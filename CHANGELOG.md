@@ -2,6 +2,34 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.0.16] - 2026-11-27
+
+### 1. Date
+2026-11-27
+
+### 2. What Changed
+- **Private GitHub Repository Created and Pushed:**
+  - Created private repository `Giedel/latentspace-app` at `https://github.com/Giedel/latentspace-app`.
+  - Corrected Git author identity on all commits to `Giedel <g.escobido.538095@umindanao.edu.ph>`.
+  - Committed the pending `.flutter-plugins` entry to `.gitignore`.
+  - Configured `gh auth git-credential` as the local Git credential helper.
+  - Pushed `main` to `origin/main` with tracking set.
+
+### 3. Why It Changed
+- Establish private remote version control for LatentSpace on GitHub under the authenticated account `Giedel`.
+
+### 4. Files Affected
+- `.gitignore` (new commit for `.flutter-plugins` entry)
+- Local Git config (`credential.helper` set to `gh auth git-credential`)
+
+### 5. Testing
+- `flutter analyze`: No issues found (ran in 12.3s).
+- `flutter test`: 20/20 tests passed.
+- `git status`: Working tree clean, branch tracking `origin/main`.
+- `gh repo view Giedel/latentspace-app`: Visibility confirmed `PRIVATE`.
+
+---
+
 ## [1.0.15] - 2026-11-27
 
 ### 1. Date
