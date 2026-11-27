@@ -1,0 +1,556 @@
+# Changelog
+
+All notable changes to the LatentSpace project will be documented in this file.
+
+## [1.0.15] - 2026-11-27
+
+### 1. Date
+2026-11-27
+
+### 2. What Changed
+- **Git Version Control Initialization & Ignore Configuration:**
+  - Updated root `.gitignore` to exclude Flutter/Dart/Android build outputs, IDE files, `.env*` files, signing keys/keystores, AI model binaries (`*.litertlm`, `*.gguf`, `*.tflite`, `*.onnx`, `*.bin`), APK/AAB binaries, and local SQLite database files while preserving `pubspec.lock`, `CHANGELOG.md`, and `docs/`.
+  - Updated `android/.gitignore` so Gradle wrapper files (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`) are properly tracked.
+  - Documented Semantic Versioning (`MAJOR.MINOR.PATCH`) and the recommended Git commit workflow in `README.md`.
+  - Initialized the local Git repository on the `main` branch with initial commit `chore: initialize LatentSpace repository`.
+
+### 3. Why It Changed
+- Establish clean local version control, prevent accidental tracking of large model binaries or secrets, and prepare the repository for private GitHub hosting.
+
+### 4. Files Affected
+- Modified:
+  - `.gitignore`
+  - `android/.gitignore`
+  - `README.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Inspected `git status` and staged file list to verify no large binaries, build artifacts, or sensitive credentials are tracked.
+- Verified `pubspec.lock` and Gradle wrapper files are included.
+
+## [1.0.14] - 2026-11-27
+
+### 1. Date
+2026-11-27
+
+### 2. What Changed
+- **Final Corrections to AI Result Review, Recovery & Atomic Approval Design:**
+  - Updated `docs/architecture/APPLICATION_ARCHITECTURE.md` (v1.3.0) and `docs/architecture/DATABASE_DESIGN.md` (v2.3.0).
+  - **Preserved Previous Proposals During Retry:**
+    - Added `attempt_number` to `pending_validation_records` and added `'superseded'` to its `status` `CHECK` constraint.
+    - Replaced proposal purging on retry with marking prior attempt proposals as `'superseded'` so History preserves all previous AI proposals while isolating only the latest valid attempt (`attempt_number = core_ai_actions.attempt_count`) for approval.
+  - **Strengthened Atomic Approval & Interrupted Approval Recovery:**
+    - Added a 6-point pre-commit verification checklist (task awaiting approval, ownership/attempt match, valid final disposition, domain data validity, single-commit guard, and complete relational links).
+    - Persisted `edited_payload` and final item dispositions atomically inside the `BEGIN IMMEDIATE TRANSACTION` ... `COMMIT` block alongside `core_ai_actions.review_report` and `pending_validation_records.proposed_payload`.
+    - Documented interrupted approval recovery via SQLite WAL atomicity and idempotency guards.
+  - **Corrected Android Background Claims:**
+    - Removed unsupported fixed timing claims (`~5–10s` CPU throttling) and documented device/OEM variability accurately without promising uninterrupted inference after process termination.
+
+### 3. Why It Changed
+- Preserve complete historical auditability across retries, guarantee atomic durability for user edits and approvals, and ensure Android background behavior claims are accurate.
+
+### 4. Files Affected
+- Modified:
+  - `docs/architecture/APPLICATION_ARCHITECTURE.md`
+  - `docs/architecture/DATABASE_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Cross-document consistency review of all 11 tables, constraints, lifecycles, and transaction blocks.
+- Confirmed zero application source code modifications.
+
+## [1.0.13] - 2026-11-25
+
+### 1. Date
+2026-11-25
+
+### 2. What Changed
+- **Finalized AI Result Review & Approval, Background Recovery, and Retry Specification:**
+  - Updated `docs/architecture/APPLICATION_ARCHITECTURE.md` (v1.2.0) and `docs/architecture/DATABASE_DESIGN.md` (v2.2.0).
+  - Standardized on the official term **AI Result Review and Approval** throughout both architectural documents.
+  - Specified the complete contents of the **AI Review Report**: original request, identified intents, detected values, intended actions, proposed records, uncertain info/clarifications, and warnings.
+  - Defined the unified 8-step workflow establishing that approval applies to the **complete AI task result as an all-or-nothing unit**, not individual records.
+  - Specified atomic SQLite transactions (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`) with idempotency guards and rollbacks, guaranteeing that all approved records, status updates, and foreign keys succeed or fail together.
+  - Corrected Android background execution documentation: removed unconditional claims regarding `SIGKILL` on Recents removal, accurately detailing OEM variances across the 5 Android operational states without promising uninterrupted local inference after process death.
+  - Strengthened retry architecture: in-place retry using `attempt_count` on `core_ai_actions` and `attempt_number` on `ai_action_events`, preserving task identity and audit history while preventing domain record duplication.
+  - Evaluated and rejected an `ai_action_attempts` table as unnecessary relational overhead.
+
+### 3. Why It Changed
+- Finalize the review report structure, atomic multi-record database transactions, nuanced Android background execution realities, and idempotent retry architecture prior to implementation.
+
+### 4. Files Affected
+- Modified:
+  - `docs/architecture/APPLICATION_ARCHITECTURE.md`
+  - `docs/architecture/DATABASE_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Cross-document validation between Application Architecture and Database Design specifications.
+- SQLite transaction and DDL syntax validation.
+
+## [1.0.12] - 2026-11-25
+
+### 1. Date
+2026-11-25
+
+### 2. What Changed
+- **Reconciliation & Correction of Application & Database Architecture Documents:**
+  - Synchronized `docs/architecture/APPLICATION_ARCHITECTURE.md` (v1.1.0) and `docs/architecture/DATABASE_DESIGN.md` (v2.1.0) to eliminate discrepancies across table names, schema definitions, and lifecycles.
+  - Standardized on an identical **11-table SQLite inventory** across both specifications:
+    1. `core_ai_actions`
+    2. `ai_action_events`
+    3. `pending_validation_records`
+    4. `domain_finance_ledger`
+    5. `domain_admin_tasks`
+    6. `schedule_events`
+    7. `reminders`
+    8. `user_context_memory`
+    9. `memory_embeddings`
+    10. `action_dependencies`
+    11. `intent_registry`
+  - **Resolved Validation Storage Conflict:**
+    - Selected the dedicated staging table `pending_validation_records` to store individual AI-proposed records with domain linkage, foreign keys, and status tracking, rather than storing them solely as untyped JSON in `core_ai_actions`. Documented reasons: enables domain-specific querying, granular per-item editing, partial approvals across multi-intent queries, and explicit foreign key audit trails.
+  - **Standardized AI Task Lifecycle:**
+    - Formalized the exact 11-step lifecycle from request creation through execution, progress logging, staging, user review, approval/rejection, and persistent domain commit.
+  - **Action Event Logging Rules:**
+    - Specified observable milestone event types; explicitly prohibited logging private internal chain-of-thought or high-frequency per-token writes.
+  - **Background Execution & Crash Recovery:**
+    - Distinguished the 5 practical Android operational states (chat exit, app backgrounding, swiped from recents, Low Memory Killer, force stop).
+    - Specified in-place retry architecture with `attempt_count` tracking and idempotent crash recovery upon app launch without duplicate domain insertions.
+    - Explained why a Foreground Service is not currently necessary.
+  - **History Architecture:**
+    - Documented History as an independent administrative activity inspection feature housed under Profile (independent of chat UI).
+
+### 3. Why It Changed
+- Ensure both architecture specifications describe the exact same system design, relational tables, lifecycles, and failure recovery protocols.
+
+### 4. Files Affected
+- Modified:
+  - `docs/architecture/APPLICATION_ARCHITECTURE.md`
+  - `docs/architecture/DATABASE_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Cross-document verification: Validated exact matching of table names, schemas, constraints, and lifecycle states between both documents.
+- SQLite DDL syntax validation.
+
+## [1.0.11] - 2026-11-25
+
+### 1. Date
+2026-11-25
+
+### 2. What Changed
+- **Comprehensive Database Architecture Specification:**
+  - Created `docs/architecture/DATABASE_DESIGN.md` establishing the complete SQLite database specification.
+  - Retained and modernized the 7 existing design tables (`core_ai_actions`, `domain_finance_ledger`, `domain_admin_tasks`, `user_context_memory`, `memory_embeddings`, `action_dependencies`, `intent_registry`).
+  - Added 3 new normalized tables:
+    - `ai_action_events`: Dedicated activity and progress logging table tracking observable milestones for AI tasks, supporting real-time updates and activity log reconstruction without storing private internal chain-of-thought.
+    - `schedule_events`: Calendar time-blocked events with start/end timestamps and Android `CalendarContract` two-way synchronization fields.
+    - `reminders`: Time-based notification alert triggers with Android notification IDs and task/event linkage.
+  - Decoupled task execution status (`pending`, `running`, `completed`, `failed`, `interrupted`, `cancelled`) from user validation status (`not_required`, `pending`, `approved`, `rejected`, `edited_and_approved`).
+  - Replaced single `inferred_domain` in `core_ai_actions` with `target_domains` (JSON array) and structured output staging to natively support multiple domain records from a single user prompt.
+  - Enforced monetary precision using integer minor currency units (`amount_minor`) alongside ISO 4217 codes.
+  - Defined practical Android background execution limits and designed a deterministic crash recovery protocol for interrupted AI tasks upon app restart.
+  - Formulated the History feature architecture as an AI task inspection ledger accessible from the Profile screen (independent of chat UI).
+  - Specified complete SQLite-compatible DDL schemas, constraints, foreign key delete rules, WAL mode pragmas, and indexing strategies.
+
+### 3. Why It Changed
+- Finalize the core database design and AI task execution/recovery architecture prior to database implementation.
+
+### 4. Files Affected
+- Created:
+  - `docs/architecture/DATABASE_DESIGN.md`
+- Modified:
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Verified DDL syntax against SQLite 3 standards.
+- Verified foreign key relationships, cascade matrix, check constraints, and index definitions.
+- Confirmed strict compliance with `AGENTS.md` and offline-first principles.
+
+## [1.0.10] - 2026-11-25
+
+### 1. Date
+2026-11-25
+
+### 2. What Changed
+- **Comprehensive Application Architecture Specification:**
+  - Created `docs/architecture/APPLICATION_ARCHITECTURE.md` defining the complete architecture for LatentSpace as an offline-first personal and financial assistant.
+  - Clearly separated implemented components (Flutter shell, LiteRT-LM runtime, SAF model importer, testing screen) from proposed domain features.
+  - Specified feature-based modular architecture across `dashboard`, `tasks`, `schedule`, `reminders`, `finance`, `assistant`, and `validation`.
+  - Defined Riverpod state management patterns with unidirectional reactive data flow and repository abstraction.
+  - Detailed the on-device AI Assistant pipeline using Google Gemma 4 E2B IT via LiteRT-LM, including intent classification, Generative Information Extraction (GIE), strict JSON formatting, multi-intent decomposition, and Taglish colloquial handling.
+  - Designed the unified multimodal input pipeline combining text input, on-device Speech-to-Text (STT), and receipt OCR.
+  - Established a strict 6-step Human-in-the-Loop (HITL) validation workflow ensuring zero unconfirmed database writes.
+  - Proposed complete SQLite schema across 8 relational tables (`conversations`, `chat_messages`, `pending_validation_records`, `expense_categories`, `expenses`, `tasks`, `schedule_events`, `reminders`) with foreign key constraints.
+  - Outlined local-first offline operation and two-way Android Calendar Provider synchronization with Last-Write-Wins conflict resolution.
+  - Documented the UI architecture featuring the Dashboard hub, floating navigation bar, elevated circular assistant button, and expandable draggable chat bottom sheet.
+  - Defined security architecture covering SQLCipher local encryption, biometric gating for financial data, and permission handling.
+
+### 3. Why It Changed
+- Provide the complete architectural blueprint and engineering specification for LatentSpace prior to implementing domain features and persistent storage.
+
+### 4. Files Affected
+- Created:
+  - `docs/architecture/APPLICATION_ARCHITECTURE.md`
+- Modified:
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Verified document structure, mermaid diagram syntax, and alignment with `AGENTS.md` and `AI_RUNTIME_DESIGN.md`.
+
+## [1.0.9] - 2026-11-24
+
+### 1. Date
+2026-11-24
+
+### 2. What Changed
+- **Resolved Duplicate Model Entry & Dropdown Value Crash:**
+  - Diagnosed root causes:
+    - `ModelDescriptor` lacked value-based equality (`operator ==` and `hashCode`), causing reference mismatch between newly imported model objects and models re-scanned from disk during `refreshModels()`.
+    - Flutter's `DropdownButtonFormField` asserted that the current selected value matches exactly one item in the dropdown list (`items.where((item) => item.value == value).length == 1`). When the reference mismatch occurred, `length == 0`, triggering Flutter's assertion error: *"There should be exactly one item with [DropdownButton]'s value: $value. Either zero or 2 or more [DropdownMenuItem]s were detected with the same value, respectively."*
+  - **Android Native SAF Importer (`ModelImportChannelHandler.kt`):**
+    - Switched from `absolutePath` to `canonicalPath` (`targetFile.canonicalPath` and `file.canonicalPath`) to ensure consistent, canonical paths across all file access points.
+  - **Model Descriptor (`ModelDescriptor.dart`):**
+    - Documented `id` as canonical file path.
+    - Implemented value-based `operator ==` and `hashCode` based on `modelPath`.
+  - **Model File Manager (`ModelFileManager.dart`):**
+    - Ensured `id` is consistently set to the canonical model path for all imported and discovered models.
+  - **AI Runtime Test Controller (`AiRuntimeTestNotifier`):**
+    - Added `_deduplicateModels()` to ensure lists of models never contain duplicate entries for the same canonical path.
+    - Updated `pickAndImportModel()` to perform an atomic state transition, deduplicating the combined list and selecting the matching model instance.
+    - Updated `refreshModels()` to preserve the currently selected model by canonical path across refreshes.
+    - Added `selectModelByPath(String path)`.
+  - **AI Runtime Test UI (`AiRuntimeTestPage`):**
+    - Configured `DropdownButtonFormField<String>` using unique `model.modelPath` as value with `isExpanded: true` to prevent layout overflow.
+    - Added safe disambiguation for models with identical display names by displaying `${model.displayName} (${model.modelPath})`.
+    - Keyed dropdown dynamically with `ValueKey('model_dropdown_${selectedPath}_${uniqueMap.length}')` to handle state transitions safely.
+    - Extracted `StatusChip` into `lib/features/testing/widgets/status_chip.dart` to maintain `AiRuntimeTestPage` strictly under 300 lines (298 lines).
+  - **Testing & Verification:**
+    - Created `test/features/testing/ai_runtime_test_deduplication_test.dart` with 5 targeted test cases:
+      1. Importing one model creates exactly one model entry.
+      2. Refreshing the model list does not create duplicates.
+      3. Reopening the screen does not create duplicates.
+      4. Two different files with the same display filename are handled safely without dropdown assertion errors.
+      5. Selected model remains valid and preserved after refreshing the list.
+    - Built debug APK and updated `/root/Downloads/latentspace-debug.apk`.
+
+### 3. Why It Changed
+- Fix the regression where importing a `.litertlm` file caused a duplicate item error in the temporary AI runtime test screen dropdown.
+
+### 4. Files Affected
+- Created:
+  - `lib/features/testing/widgets/status_chip.dart`
+  - `test/features/testing/ai_runtime_test_deduplication_test.dart`
+- Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/ModelImportChannelHandler.kt`
+  - `lib/core/ai/runtime/model_manager/model_descriptor.dart`
+  - `lib/core/ai/runtime/model_manager/model_file_manager.dart`
+  - `lib/features/testing/controllers/ai_runtime_test_controller.dart`
+  - `lib/features/testing/pages/ai_runtime_test_page.dart`
+  - `test/core/ai/runtime/litert_engine_test.dart`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (20/20 unit, widget, and platform channel tests passed).
+- `flutter build apk --debug`: Succeeded in 35.9s.
+- APK verified: `/root/Downloads/latentspace-debug.apk` (216 MB).
+
+## [1.0.8] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- **Storage Access Framework (SAF) Model Importer (Android Native):**
+  - Created `ModelImportChannelHandler.kt` handling platform channels `com.latentspace/model_import` and `com.latentspace/import_progress`.
+  - Enables user-driven `.litertlm` model file selection via Android Storage Access Framework (`ACTION_OPEN_DOCUMENT`) without requiring ADB.
+  - Implemented buffered stream copy (256 KB buffer) directly from `content://` URI to `context.filesDir/models/litert/`, verifying available storage headroom beforehand and reporting live copy progress without loading model bytes into Dart VM memory.
+  - Wired activity result lifecycle and SAF handling in `MainActivity.kt`.
+- **Model File Manager Service (Dart Layer):**
+  - Created `ModelFileManager` in `lib/core/ai/runtime/model_manager/model_file_manager.dart` managing file picker invocations, progress event listening, listing imported models, and file deletion.
+- **Temporary AI Runtime Testing Screen:**
+  - Created `AiRuntimeTestState` in `lib/features/testing/models/ai_runtime_test_state.dart`.
+  - Created `AiRuntimeTestNotifier` with Riverpod in `lib/features/testing/controllers/ai_runtime_test_controller.dart` managing model selection, loading, prompt dispatching, live stream reception, cancellation, and error handling.
+  - Created `AiRuntimeTestPage` in `lib/features/testing/pages/ai_runtime_test_page.dart` presenting model import with progress bar, model loading/unloading, prompt text input with generate/cancel/clear controls, live streamed output viewer, and runtime status cards.
+  - Added entry button on `HomePage` to launch the testing screen.
+- **Testing & Verification:**
+  - Added unit and widget tests in `test/features/testing/ai_runtime_test_screen_test.dart` verifying navigation, initial state, model loading, stream collection, and cancellation.
+  - Built updated debug APK (`latentspace-debug.apk`) copied to `/root/Downloads/latentspace-debug.apk`.
+
+### 3. Why It Changed
+- Build a temporary testing UI allowing complete interactive verification of the LiteRT-LM on-device inference runtime directly on physical Android devices (Xiaomi Pad 8) without requiring ADB commands.
+
+### 4. Files Affected
+- Created:
+  - `android/app/src/main/kotlin/com/example/latentspace/ModelImportChannelHandler.kt`
+  - `lib/core/ai/runtime/model_manager/model_file_manager.dart`
+  - `lib/features/testing/models/ai_runtime_test_state.dart`
+  - `lib/features/testing/controllers/ai_runtime_test_controller.dart`
+  - `lib/features/testing/pages/ai_runtime_test_page.dart`
+  - `test/features/testing/ai_runtime_test_screen_test.dart`
+- Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/MainActivity.kt`
+  - `lib/features/home/pages/home_page.dart`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (14/14 tests passed across widget, unit, and platform channel suites).
+- `flutter build apk --debug`: Succeeded (APK assembled in 37.9s).
+
+## [1.0.7] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- **Immediate Cancellation Dispatch:**
+  - Optimized `handleCancel` in `InferenceChannelHandler.kt` to invoke `conversation.cancelProcess()` synchronously on the calling thread without queueing behind the worker thread's active generation loop, ensuring immediate C++ inference interruption.
+- **Enhanced Storage & Model File Validation:**
+  - Added truncation check (`file.length() < 100MB`) returning `LOAD_FAILED` if a model file is incomplete.
+  - Added explicit storage headroom enforcement (`usableSpace < 256MB`) returning `ERR_INSUFFICIENT_STORAGE`.
+- **Thread Safety Hardening:**
+  - Decorated shared state references (`engine`, `conversation`, `generationJob`, `isGenerating`, `wasCancelled`) with `@Volatile` ensuring thread visibility across the platform thread and single-threaded worker executor.
+- **Physical Device Readiness:**
+  - Prepared step-by-step test protocol and ADB installation runbooks for physical device inference on the Xiaomi Pad 8.
+
+### 3. Why It Changed
+- Final code review prior to physical hardware testing: ensure cancellation immediately breaks native inference, prevent thread race conditions, validate storage thresholds, and document the physical execution protocol.
+
+### 4. Files Affected
+- Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (9/9 tests passed).
+- `flutter build apk --debug`: Succeeded (APK assembled in 35.7s).
+
+## [1.0.6] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- **Package Name & Path Reconciliation:**
+  - Verified `applicationId` as `com.example.latentspace` across `android/app/build.gradle.kts` and Kotlin declarations.
+  - Replaced legacy `/data/user/0/com.latentspace/` references in `docs/architecture/AI_RUNTIME_DESIGN.md` with `com.example.latentspace`.
+  - Updated `InferenceChannelHandler.kt` to dynamically resolve model paths using Android `context.filesDir`.
+  - Added `getDefaultModelDir` channel method and Dart client support.
+- **Model Installation Protocol & Pre-Load Validation:**
+  - Corrected model installation guidance in documentation and Dart code: documented debug installation via `adb exec-out run-as com.example.latentspace ...` or `/data/local/tmp/` staging (replacing the invalid assumption that direct `adb push` can write to root-restricted `/data/user/0/`).
+  - Implemented pre-load file validation in Kotlin: verified file existence (`file.exists()`), readability permissions (`file.canRead()`), and available storage space (`parentFile.usableSpace`) before loading.
+- **LiteRT-LM API Alignment (Conversation vs. Session):**
+  - Confirmed and verified LiteRT-LM 0.19.1 Kotlin API methods using direct byte-code inspection.
+  - Refactored `InferenceChannelHandler.kt` to use the higher-level `Conversation` API (`engine.createConversation(ConversationConfig())`) and `sendMessageAsync` with Kotlin Flow streaming.
+  - Verified that no deprecated methods are used.
+- **Thread Concurrency & Resource Ownership:**
+  - Established dedicated single-threaded worker executor (`litert-runtime-worker`) that strictly owns `Engine` and `Conversation` lifecycle.
+  - Conordinated initialization, generation, cancellation, and cleanup sequentially on the worker thread.
+  - Implemented atomic `closeEngineInternal()` preventing double-close calls and ensuring no resources are released while generation is active.
+- **Cancellation & State Recreation:**
+  - Implemented cancellation via `conversation.cancelProcess()` and coroutine job cancellation.
+  - Implemented safe conversation reset (`recreateConversationSafe()`) upon cancellation so subsequent requests start from a clean conversation state without needing a model reload.
+- **Testing:**
+  - Added comprehensive Dart unit and platform-channel mock test suite in `test/core/ai/runtime/litert_engine_test.dart` testing `loadModel`, error handling (`FILE_NOT_FOUND`, `MODEL_NOT_LOADED`), directory resolution, stream token handling with `endOfStream` sentinel, and cancellation delegation.
+
+### 3. Why It Changed
+- Perform Phase 1 final integration review: fix sandbox permission assumptions, improve thread safety and resource lifecycle, adopt the recommended Conversation API, and add thorough unit test coverage.
+
+### 4. Files Affected
+- Created:
+  - `test/core/ai/runtime/litert_engine_test.dart`
+- Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
+  - `android/app/src/main/kotlin/com/example/latentspace/MainActivity.kt`
+  - `lib/core/ai/runtime/engines/litert/litert_engine.dart`
+  - `docs/architecture/AI_RUNTIME_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (9/9 unit and widget tests passed).
+- `flutter build apk --debug`: Succeeded (APK assembled in 36.3s).
+
+## [1.0.5] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- **Architecture Specification Corrections (`docs/architecture/AI_RUNTIME_DESIGN.md`):**
+  - Updated Android memory management strategy: replaced reliance on `TRIM_MEMORY_RUNNING_MODERATE/LOW/CRITICAL` (no longer delivered from Android 14+) with supported signals (`ActivityManager.getMemoryInfo()` polling on a background thread, `Debug.MemoryInfo`, `onLowMemory()`, and `onTrimMemory(TRIM_MEMORY_COMPLETE/UI_HIDDEN)`).
+  - Clarified model eviction safety: eviction requests are dispatched to the runtime background worker; models are never unloaded while active inference is executing.
+  - Removed unverified MTP acceptance rate percentage claims (65–85%, 30–50%), stipulating empirical benchmarking per device, backend, and task domain.
+  - Pinned LiteRT-LM Android dependency to stable release `0.19.1` (released November 2026), documenting compatibility with AGP 9.3.1 and Kotlin 2.4.20.
+  - Clarified KV cache behavior: 28 sliding-window layers maintain bounded ring buffers (512 tokens), while 7 global full-attention layers scale with context.
+- **LiteRT-LM Android Integration (Proof of Concept):**
+  - Added LiteRT-LM dependency (`com.google.ai.edge.litertlm:litertlm-android:0.19.1`) to `android/app/build.gradle.kts`.
+  - Added optional native library declarations (`libvndksupport.so`, `libOpenCL.so`) in `android/app/src/main/AndroidManifest.xml` for OpenCL GPU delegate support.
+  - Created `InferenceChannelHandler.kt` handling platform channels `com.latentspace/inference` (`loadModel`, `generate`, `cancel`, `closeEngine`) and `com.latentspace/token_stream` (streaming token output).
+  - Wired channel registration and lifecycle management in `MainActivity.kt`.
+- **Flutter Core AI Runtime Layer:**
+  - Created `InferenceEngine` abstract interface and `InferenceEngineException` in `lib/core/ai/runtime/interfaces/inference_engine.dart`.
+  - Created `ModelDescriptor` data class in `lib/core/ai/runtime/model_manager/model_descriptor.dart`.
+  - Implemented `LiteRtEngine` in `lib/core/ai/runtime/engines/litert/litert_engine.dart` connecting to native channels via asynchronous streaming (`Stream<String>`).
+
+### 3. Why It Changed
+- Implement Phase 1 of the AI Runtime plan: finalize technical corrections to the architectural design document and establish a minimal LiteRT-LM proof of concept connecting Flutter and native Android without modifying user-facing UI or adding unnecessary third-party packages.
+
+### 4. Files Affected
+- Created:
+  - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
+  - `lib/core/ai/runtime/interfaces/inference_engine.dart`
+  - `lib/core/ai/runtime/model_manager/model_descriptor.dart`
+  - `lib/core/ai/runtime/engines/litert/litert_engine.dart`
+- Modified:
+  - `docs/architecture/AI_RUNTIME_DESIGN.md`
+  - `android/app/build.gradle.kts`
+  - `android/app/src/main/AndroidManifest.xml`
+  - `android/app/src/main/kotlin/com/example/latentspace/MainActivity.kt`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (1/1 smoke tests passed).
+- `flutter build apk --debug`: Succeeded (`build/app/outputs/flutter-apk/app-debug.apk` built in 54.6s).
+
+
+## [1.0.4] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- Corrected Gemma 4 E2B IT exact architecture specification in `docs/architecture/AI_RUNTIME_DESIGN.md`: 35 total hidden layers, hybrid attention with 28 local sliding-window layers (512 tokens window) and 7 global full-attention layers.
+- Removed inaccurate generic linear KV cache formulas, noting that cache memory must be measured directly from runtime allocations due to sliding-window ring buffers.
+- Corrected LiteRT-LM GPU backend documentation: identified support as OpenCL and OpenGL ES (not Vulkan), and specified required `AndroidManifest.xml` native library declarations (`libOpenCL.so`, `libvndksupport.so`).
+- Refined MTP recommendations: documented task entropy sensitivity (code/summarization vs. high-entropy chat), requirement for bundle-level MTP support, and testing MTP on CPU and GPU separately.
+- Enhanced memory management: removed unverified 70% limit and hardcoded thresholds, establishing a progressive eviction sequence (unload MTP drafter first, then truncate idle caches) driven by Android `ComponentCallbacks2` memory trims and `ActivityManager.MemoryInfo`.
+- Pinned LiteRT-LM target dependency to `0.18.0` in the Android Gradle specification, verified against the project's AGP 9.3.1 and Kotlin 2.4.20 setup.
+- Structured comprehensive benchmark protocol recording 10 parameters across model details, TTFT, TPS, peak RAM, thermals, and output quality across 4 task domains.
+
+### 3. Why It Changed
+- Finalize the technical design document with accurate, verified model architectural facts, corrected runtime backend details, and realistic memory and benchmarking controls.
+
+### 4. Files Affected
+- Modified:
+  - `docs/architecture/AI_RUNTIME_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Verified architecture against official Google Gemma 4 E2B IT model configuration (`num_hidden_layers: 35`, sliding window: 512, GQA), LiteRT-LM Android OpenCL native library specifications, and Android Gradle setup.
+
+## [1.0.3] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- Revised `docs/architecture/AI_RUNTIME_DESIGN.md` to provide equal, rigorous evaluation of LiteRT-LM (Google AI Edge) and llama.cpp (ggml-org).
+- Clarified native integration trade-offs (Platform Channels for LiteRT-LM vs. Dart FFI for llama.cpp) and corrected memory transfer characteristics (confirming `Dart_PostCObject` copies data into the Dart VM heap).
+- Replaced hardcoded memory thresholds with dynamic, measurement-based calculations incorporating model weights, KV cache sizing formulas, and Android `ActivityManager.MemoryInfo` safety thresholds.
+- Specified distinct model formats (GGUF vs. `.litertlm`), storage topologies, and integrity verification protocols.
+- Structured a standardized 4-configuration benchmark protocol across the Realme RMX3085 (Helio G95) and Xiaomi Pad 8 (Snapdragon 8s Gen 4).
+- Added an explicit separation table between confirmed technical facts and assumptions requiring hardware verification.
+- Recommended a staged implementation order (testing LiteRT-LM first as the official baseline, followed by llama.cpp).
+
+### 3. Why It Changed
+- Refine the architectural blueprint with measurement-driven rigor, eliminate unsupported assumptions, and prepare a verifiable benchmark strategy before native code implementation.
+
+### 4. Files Affected
+- Modified:
+  - `docs/architecture/AI_RUNTIME_DESIGN.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Verified architecture against Google AI Edge LiteRT-LM documentation, llama.cpp Gemma 4 MTP references, and Flutter platform integration specifications.
+
+## [1.0.2] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- Created comprehensive AI Runtime Technical Architecture and Implementation Plan in `docs/architecture/AI_RUNTIME_DESIGN.md`.
+- Specified target device envelopes (Xiaomi Pad 8 vs Realme RMX3085) with strict physical RAM boundaries.
+- Defined integration architecture connecting Flutter to native C++ inference via Dart FFI and background isolates.
+- Formulated Gemma 4 E2B IT and Gemma 4 E2B IT Assistant Multi-Token Prediction (MTP) lifecycle, validation, and fallback mechanisms.
+- Established benchmark protocol across 10 hardware and performance metrics.
+
+### 3. Why It Changed
+- Provide a rigorous, modular, offline-first technical specification before implementing native inference code or integrating models.
+
+### 4. Files Affected
+- Created:
+  - `docs/architecture/AI_RUNTIME_DESIGN.md`
+- Modified:
+  - `CHANGELOG.md`
+
+### 5. Testing
+- Verified architecture against Flutter 3.50.0 Dart FFI capabilities, Android NDK CMake patterns, and Gemma 4 MTP speculative decoding specifications.
+
+## [1.0.1] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- Removed unused dependency `cupertino_icons` from `pubspec.yaml` and resolved lockfile.
+- Updated `README.md` to reflect the cleaned direct dependency manifest.
+
+### 3. Why It Changed
+- `cupertino_icons` was an unnecessary template dependency. The application targets Android using Material 3 UI (`material_ui`) and has no references to Cupertino icons.
+
+### 4. Files Affected
+- Modified:
+  - `pubspec.yaml`
+  - `pubspec.lock`
+  - `README.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter pub get`: Removed `cupertino_icons` from locked dependencies.
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (1/1 tests passed).
+
+## [1.0.0] - 2026-11-23
+
+### 1. Date
+2026-11-23
+
+### 2. What Changed
+- Removed the deprecated test Flutter application (`my_flutter_app`).
+- Initialized fresh Flutter project `latentspace` targeting Android.
+- Configured Riverpod (`flutter_riverpod` ^3.5.0) as the application state management architecture.
+- Established clean feature-based modular structure with initial core constants, Material 3 theming, and landing screen (`HomePage`).
+- Added widget smoke testing verifying application startup and Riverpod initialization.
+- Added comprehensive documentation and build instructions in `README.md`.
+
+### 3. Why It Changed
+- Set up a clean, production-ready foundation for the LatentSpace on-device AI agent platform following the global development guidelines in `AGENTS.md`.
+
+### 4. Files Affected
+- Deleted:
+  - `/root/development/projects/my_flutter_app/` (entire legacy test project)
+- Created:
+  - `lib/main.dart`
+  - `lib/app.dart`
+  - `lib/core/constants/app_constants.dart`
+  - `lib/core/theme/app_theme.dart`
+  - `lib/features/home/pages/home_page.dart`
+  - `test/widget_test.dart`
+  - `README.md`
+  - `CHANGELOG.md`
+- Modified:
+  - `pubspec.yaml` (added `flutter_riverpod: ^3.5.0` dependency, updated metadata)
+
+### 5. Testing
+- `flutter doctor`: Verified Flutter 3.50.0, Dart 3.14.0, Android SDK 36.0.0, Java 17 toolchain healthy.
+- `flutter pub get`: Resolved and fetched all project dependencies without conflict.
+- `flutter analyze`: Passed with 0 issues.
+- `flutter test`: Passed (1/1 test passed: `LatentSpace smoke test verifying title display`).
+- `flutter build apk --debug`: Succeeded, output APK generated at `build/app/outputs/flutter-apk/app-debug.apk`.

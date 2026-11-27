@@ -1,0 +1,78 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+*.tmp
+*.bak
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IDE & Editor specific
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+.widget_preview/
+
+# Symbolication & Obfuscation related
+app.*.symbols
+app.*.map.json
+
+# Android build outputs & local config
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/.gradle/
+/android/.cxx/
+/android/captures/
+**/local.properties
+
+# Local environment & credentials
+.env
+.env.*
+key.properties
+*.keystore
+*.jks
+*.p12
+*.pem
+credentials.json
+service-account*.json
+
+# AI Models (downloaded or imported)
+*.litertlm
+*.gguf
+*.tflite
+*.onnx
+*.safetensors
+*.bin
+/models/
+
+# Android & iOS packaged binaries
+*.apk
+*.aab
+*.ipa
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
