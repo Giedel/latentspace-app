@@ -1,0 +1,7781 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'app_database.dart';
+
+// ignore_for_file: type=lint
+class $WorkspacesTable extends Workspaces
+    with TableInfo<$WorkspacesTable, Workspace> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WorkspacesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rootUriMeta = const VerificationMeta(
+    'rootUri',
+  );
+  @override
+  late final GeneratedColumn<String> rootUri = GeneratedColumn<String>(
+    'root_uri',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    rootUri,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'workspaces';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Workspace> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('root_uri')) {
+      context.handle(
+        _rootUriMeta,
+        rootUri.isAcceptableOrUnknown(data['root_uri']!, _rootUriMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rootUriMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Workspace map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Workspace(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      rootUri: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}root_uri'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WorkspacesTable createAlias(String alias) {
+    return $WorkspacesTable(attachedDatabase, alias);
+  }
+}
+
+class Workspace extends DataClass implements Insertable<Workspace> {
+  final String id;
+  final String name;
+
+  /// Persisted SAF tree URI granting access to the workspace root.
+  final String rootUri;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const Workspace({
+    required this.id,
+    required this.name,
+    required this.rootUri,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['root_uri'] = Variable<String>(rootUri);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  WorkspacesCompanion toCompanion(bool nullToAbsent) {
+    return WorkspacesCompanion(
+      id: Value(id),
+      name: Value(name),
+      rootUri: Value(rootUri),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Workspace.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Workspace(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      rootUri: serializer.fromJson<String>(json['rootUri']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'rootUri': serializer.toJson<String>(rootUri),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Workspace copyWith({
+    String? id,
+    String? name,
+    String? rootUri,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => Workspace(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    rootUri: rootUri ?? this.rootUri,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  Workspace copyWithCompanion(WorkspacesCompanion data) {
+    return Workspace(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      rootUri: data.rootUri.present ? data.rootUri.value : this.rootUri,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Workspace(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('rootUri: $rootUri, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, rootUri, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Workspace &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.rootUri == this.rootUri &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class WorkspacesCompanion extends UpdateCompanion<Workspace> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> rootUri;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const WorkspacesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.rootUri = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorkspacesCompanion.insert({
+    required String id,
+    required String name,
+    required String rootUri,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       rootUri = Value(rootUri),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<Workspace> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? rootUri,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (rootUri != null) 'root_uri': rootUri,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorkspacesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? rootUri,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return WorkspacesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      rootUri: rootUri ?? this.rootUri,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (rootUri.present) {
+      map['root_uri'] = Variable<String>(rootUri.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkspacesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('rootUri: $rootUri, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentTasksTable extends AgentTasks
+    with TableInfo<$AgentTasksTable, AgentTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _workspaceLabelMeta = const VerificationMeta(
+    'workspaceLabel',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceLabel = GeneratedColumn<String>(
+    'workspace_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _userRequestMeta = const VerificationMeta(
+    'userRequest',
+  );
+  @override
+  late final GeneratedColumn<String> userRequest = GeneratedColumn<String>(
+    'user_request',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('queued'),
+  );
+  static const VerificationMeta _attemptCountMeta = const VerificationMeta(
+    'attemptCount',
+  );
+  @override
+  late final GeneratedColumn<int> attemptCount = GeneratedColumn<int>(
+    'attempt_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _validationStatusMeta = const VerificationMeta(
+    'validationStatus',
+  );
+  @override
+  late final GeneratedColumn<String> validationStatus = GeneratedColumn<String>(
+    'validation_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('not_required'),
+  );
+  static const VerificationMeta _resultPayloadMeta = const VerificationMeta(
+    'resultPayload',
+  );
+  @override
+  late final GeneratedColumn<String> resultPayload = GeneratedColumn<String>(
+    'result_payload',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorDetailsMeta = const VerificationMeta(
+    'errorDetails',
+  );
+  @override
+  late final GeneratedColumn<String> errorDetails = GeneratedColumn<String>(
+    'error_details',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _validatedAtMeta = const VerificationMeta(
+    'validatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> validatedAt = GeneratedColumn<DateTime>(
+    'validated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    workspaceLabel,
+    title,
+    userRequest,
+    status,
+    attemptCount,
+    validationStatus,
+    resultPayload,
+    errorDetails,
+    createdAt,
+    startedAt,
+    completedAt,
+    validatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AgentTask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('workspace_label')) {
+      context.handle(
+        _workspaceLabelMeta,
+        workspaceLabel.isAcceptableOrUnknown(
+          data['workspace_label']!,
+          _workspaceLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('user_request')) {
+      context.handle(
+        _userRequestMeta,
+        userRequest.isAcceptableOrUnknown(
+          data['user_request']!,
+          _userRequestMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_userRequestMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('attempt_count')) {
+      context.handle(
+        _attemptCountMeta,
+        attemptCount.isAcceptableOrUnknown(
+          data['attempt_count']!,
+          _attemptCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('validation_status')) {
+      context.handle(
+        _validationStatusMeta,
+        validationStatus.isAcceptableOrUnknown(
+          data['validation_status']!,
+          _validationStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('result_payload')) {
+      context.handle(
+        _resultPayloadMeta,
+        resultPayload.isAcceptableOrUnknown(
+          data['result_payload']!,
+          _resultPayloadMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error_details')) {
+      context.handle(
+        _errorDetailsMeta,
+        errorDetails.isAcceptableOrUnknown(
+          data['error_details']!,
+          _errorDetailsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('validated_at')) {
+      context.handle(
+        _validatedAtMeta,
+        validatedAt.isAcceptableOrUnknown(
+          data['validated_at']!,
+          _validatedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentTask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      ),
+      workspaceLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_label'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      userRequest: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_request'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      attemptCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_count'],
+      )!,
+      validationStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}validation_status'],
+      )!,
+      resultPayload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result_payload'],
+      ),
+      errorDetails: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_details'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      ),
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+      validatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}validated_at'],
+      ),
+    );
+  }
+
+  @override
+  $AgentTasksTable createAlias(String alias) {
+    return $AgentTasksTable(attachedDatabase, alias);
+  }
+}
+
+class AgentTask extends DataClass implements Insertable<AgentTask> {
+  final String id;
+  final String? workspaceId;
+  final String? workspaceLabel;
+  final String? title;
+  final String userRequest;
+
+  /// One of the values in `AgentTaskStatus`.
+  final String status;
+  final int attemptCount;
+
+  /// One of the values in `AgentValidationStatus`.
+  final String validationStatus;
+  final String? resultPayload;
+  final String? errorDetails;
+  final DateTime createdAt;
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+  final DateTime? validatedAt;
+  const AgentTask({
+    required this.id,
+    this.workspaceId,
+    this.workspaceLabel,
+    this.title,
+    required this.userRequest,
+    required this.status,
+    required this.attemptCount,
+    required this.validationStatus,
+    this.resultPayload,
+    this.errorDetails,
+    required this.createdAt,
+    this.startedAt,
+    this.completedAt,
+    this.validatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || workspaceId != null) {
+      map['workspace_id'] = Variable<String>(workspaceId);
+    }
+    if (!nullToAbsent || workspaceLabel != null) {
+      map['workspace_label'] = Variable<String>(workspaceLabel);
+    }
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    map['user_request'] = Variable<String>(userRequest);
+    map['status'] = Variable<String>(status);
+    map['attempt_count'] = Variable<int>(attemptCount);
+    map['validation_status'] = Variable<String>(validationStatus);
+    if (!nullToAbsent || resultPayload != null) {
+      map['result_payload'] = Variable<String>(resultPayload);
+    }
+    if (!nullToAbsent || errorDetails != null) {
+      map['error_details'] = Variable<String>(errorDetails);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || startedAt != null) {
+      map['started_at'] = Variable<DateTime>(startedAt);
+    }
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    if (!nullToAbsent || validatedAt != null) {
+      map['validated_at'] = Variable<DateTime>(validatedAt);
+    }
+    return map;
+  }
+
+  AgentTasksCompanion toCompanion(bool nullToAbsent) {
+    return AgentTasksCompanion(
+      id: Value(id),
+      workspaceId: workspaceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceId),
+      workspaceLabel: workspaceLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceLabel),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
+      userRequest: Value(userRequest),
+      status: Value(status),
+      attemptCount: Value(attemptCount),
+      validationStatus: Value(validationStatus),
+      resultPayload: resultPayload == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resultPayload),
+      errorDetails: errorDetails == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorDetails),
+      createdAt: Value(createdAt),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      validatedAt: validatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(validatedAt),
+    );
+  }
+
+  factory AgentTask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentTask(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String?>(json['workspaceId']),
+      workspaceLabel: serializer.fromJson<String?>(json['workspaceLabel']),
+      title: serializer.fromJson<String?>(json['title']),
+      userRequest: serializer.fromJson<String>(json['userRequest']),
+      status: serializer.fromJson<String>(json['status']),
+      attemptCount: serializer.fromJson<int>(json['attemptCount']),
+      validationStatus: serializer.fromJson<String>(json['validationStatus']),
+      resultPayload: serializer.fromJson<String?>(json['resultPayload']),
+      errorDetails: serializer.fromJson<String?>(json['errorDetails']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      startedAt: serializer.fromJson<DateTime?>(json['startedAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      validatedAt: serializer.fromJson<DateTime?>(json['validatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String?>(workspaceId),
+      'workspaceLabel': serializer.toJson<String?>(workspaceLabel),
+      'title': serializer.toJson<String?>(title),
+      'userRequest': serializer.toJson<String>(userRequest),
+      'status': serializer.toJson<String>(status),
+      'attemptCount': serializer.toJson<int>(attemptCount),
+      'validationStatus': serializer.toJson<String>(validationStatus),
+      'resultPayload': serializer.toJson<String?>(resultPayload),
+      'errorDetails': serializer.toJson<String?>(errorDetails),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'startedAt': serializer.toJson<DateTime?>(startedAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'validatedAt': serializer.toJson<DateTime?>(validatedAt),
+    };
+  }
+
+  AgentTask copyWith({
+    String? id,
+    Value<String?> workspaceId = const Value.absent(),
+    Value<String?> workspaceLabel = const Value.absent(),
+    Value<String?> title = const Value.absent(),
+    String? userRequest,
+    String? status,
+    int? attemptCount,
+    String? validationStatus,
+    Value<String?> resultPayload = const Value.absent(),
+    Value<String?> errorDetails = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> startedAt = const Value.absent(),
+    Value<DateTime?> completedAt = const Value.absent(),
+    Value<DateTime?> validatedAt = const Value.absent(),
+  }) => AgentTask(
+    id: id ?? this.id,
+    workspaceId: workspaceId.present ? workspaceId.value : this.workspaceId,
+    workspaceLabel: workspaceLabel.present
+        ? workspaceLabel.value
+        : this.workspaceLabel,
+    title: title.present ? title.value : this.title,
+    userRequest: userRequest ?? this.userRequest,
+    status: status ?? this.status,
+    attemptCount: attemptCount ?? this.attemptCount,
+    validationStatus: validationStatus ?? this.validationStatus,
+    resultPayload: resultPayload.present
+        ? resultPayload.value
+        : this.resultPayload,
+    errorDetails: errorDetails.present ? errorDetails.value : this.errorDetails,
+    createdAt: createdAt ?? this.createdAt,
+    startedAt: startedAt.present ? startedAt.value : this.startedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    validatedAt: validatedAt.present ? validatedAt.value : this.validatedAt,
+  );
+  AgentTask copyWithCompanion(AgentTasksCompanion data) {
+    return AgentTask(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      workspaceLabel: data.workspaceLabel.present
+          ? data.workspaceLabel.value
+          : this.workspaceLabel,
+      title: data.title.present ? data.title.value : this.title,
+      userRequest: data.userRequest.present
+          ? data.userRequest.value
+          : this.userRequest,
+      status: data.status.present ? data.status.value : this.status,
+      attemptCount: data.attemptCount.present
+          ? data.attemptCount.value
+          : this.attemptCount,
+      validationStatus: data.validationStatus.present
+          ? data.validationStatus.value
+          : this.validationStatus,
+      resultPayload: data.resultPayload.present
+          ? data.resultPayload.value
+          : this.resultPayload,
+      errorDetails: data.errorDetails.present
+          ? data.errorDetails.value
+          : this.errorDetails,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      validatedAt: data.validatedAt.present
+          ? data.validatedAt.value
+          : this.validatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentTask(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('workspaceLabel: $workspaceLabel, ')
+          ..write('title: $title, ')
+          ..write('userRequest: $userRequest, ')
+          ..write('status: $status, ')
+          ..write('attemptCount: $attemptCount, ')
+          ..write('validationStatus: $validationStatus, ')
+          ..write('resultPayload: $resultPayload, ')
+          ..write('errorDetails: $errorDetails, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('validatedAt: $validatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    workspaceLabel,
+    title,
+    userRequest,
+    status,
+    attemptCount,
+    validationStatus,
+    resultPayload,
+    errorDetails,
+    createdAt,
+    startedAt,
+    completedAt,
+    validatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentTask &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.workspaceLabel == this.workspaceLabel &&
+          other.title == this.title &&
+          other.userRequest == this.userRequest &&
+          other.status == this.status &&
+          other.attemptCount == this.attemptCount &&
+          other.validationStatus == this.validationStatus &&
+          other.resultPayload == this.resultPayload &&
+          other.errorDetails == this.errorDetails &&
+          other.createdAt == this.createdAt &&
+          other.startedAt == this.startedAt &&
+          other.completedAt == this.completedAt &&
+          other.validatedAt == this.validatedAt);
+}
+
+class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
+  final Value<String> id;
+  final Value<String?> workspaceId;
+  final Value<String?> workspaceLabel;
+  final Value<String?> title;
+  final Value<String> userRequest;
+  final Value<String> status;
+  final Value<int> attemptCount;
+  final Value<String> validationStatus;
+  final Value<String?> resultPayload;
+  final Value<String?> errorDetails;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> startedAt;
+  final Value<DateTime?> completedAt;
+  final Value<DateTime?> validatedAt;
+  final Value<int> rowid;
+  const AgentTasksCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.workspaceLabel = const Value.absent(),
+    this.title = const Value.absent(),
+    this.userRequest = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attemptCount = const Value.absent(),
+    this.validationStatus = const Value.absent(),
+    this.resultPayload = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.validatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentTasksCompanion.insert({
+    required String id,
+    this.workspaceId = const Value.absent(),
+    this.workspaceLabel = const Value.absent(),
+    this.title = const Value.absent(),
+    required String userRequest,
+    this.status = const Value.absent(),
+    this.attemptCount = const Value.absent(),
+    this.validationStatus = const Value.absent(),
+    this.resultPayload = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    required DateTime createdAt,
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.validatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userRequest = Value(userRequest),
+       createdAt = Value(createdAt);
+  static Insertable<AgentTask> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? workspaceLabel,
+    Expression<String>? title,
+    Expression<String>? userRequest,
+    Expression<String>? status,
+    Expression<int>? attemptCount,
+    Expression<String>? validationStatus,
+    Expression<String>? resultPayload,
+    Expression<String>? errorDetails,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? completedAt,
+    Expression<DateTime>? validatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (workspaceLabel != null) 'workspace_label': workspaceLabel,
+      if (title != null) 'title': title,
+      if (userRequest != null) 'user_request': userRequest,
+      if (status != null) 'status': status,
+      if (attemptCount != null) 'attempt_count': attemptCount,
+      if (validationStatus != null) 'validation_status': validationStatus,
+      if (resultPayload != null) 'result_payload': resultPayload,
+      if (errorDetails != null) 'error_details': errorDetails,
+      if (createdAt != null) 'created_at': createdAt,
+      if (startedAt != null) 'started_at': startedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (validatedAt != null) 'validated_at': validatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentTasksCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? workspaceId,
+    Value<String?>? workspaceLabel,
+    Value<String?>? title,
+    Value<String>? userRequest,
+    Value<String>? status,
+    Value<int>? attemptCount,
+    Value<String>? validationStatus,
+    Value<String?>? resultPayload,
+    Value<String?>? errorDetails,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? startedAt,
+    Value<DateTime?>? completedAt,
+    Value<DateTime?>? validatedAt,
+    Value<int>? rowid,
+  }) {
+    return AgentTasksCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      workspaceLabel: workspaceLabel ?? this.workspaceLabel,
+      title: title ?? this.title,
+      userRequest: userRequest ?? this.userRequest,
+      status: status ?? this.status,
+      attemptCount: attemptCount ?? this.attemptCount,
+      validationStatus: validationStatus ?? this.validationStatus,
+      resultPayload: resultPayload ?? this.resultPayload,
+      errorDetails: errorDetails ?? this.errorDetails,
+      createdAt: createdAt ?? this.createdAt,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      validatedAt: validatedAt ?? this.validatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (workspaceLabel.present) {
+      map['workspace_label'] = Variable<String>(workspaceLabel.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (userRequest.present) {
+      map['user_request'] = Variable<String>(userRequest.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (attemptCount.present) {
+      map['attempt_count'] = Variable<int>(attemptCount.value);
+    }
+    if (validationStatus.present) {
+      map['validation_status'] = Variable<String>(validationStatus.value);
+    }
+    if (resultPayload.present) {
+      map['result_payload'] = Variable<String>(resultPayload.value);
+    }
+    if (errorDetails.present) {
+      map['error_details'] = Variable<String>(errorDetails.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (validatedAt.present) {
+      map['validated_at'] = Variable<DateTime>(validatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('workspaceLabel: $workspaceLabel, ')
+          ..write('title: $title, ')
+          ..write('userRequest: $userRequest, ')
+          ..write('status: $status, ')
+          ..write('attemptCount: $attemptCount, ')
+          ..write('validationStatus: $validationStatus, ')
+          ..write('resultPayload: $resultPayload, ')
+          ..write('errorDetails: $errorDetails, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('validatedAt: $validatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentEventsTable extends AgentEvents
+    with TableInfo<$AgentEventsTable, AgentEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES agent_tasks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _attemptNumberMeta = const VerificationMeta(
+    'attemptNumber',
+  );
+  @override
+  late final GeneratedColumn<int> attemptNumber = GeneratedColumn<int>(
+    'attempt_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventTypeMeta = const VerificationMeta(
+    'eventType',
+  );
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+    'event_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('running'),
+  );
+  static const VerificationMeta _toolCallIdMeta = const VerificationMeta(
+    'toolCallId',
+  );
+  @override
+  late final GeneratedColumn<String> toolCallId = GeneratedColumn<String>(
+    'tool_call_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metadataJsonMeta = const VerificationMeta(
+    'metadataJson',
+  );
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+    'metadata_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    attemptNumber,
+    sequence,
+    eventType,
+    description,
+    status,
+    toolCallId,
+    metadataJson,
+    startedAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AgentEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('attempt_number')) {
+      context.handle(
+        _attemptNumberMeta,
+        attemptNumber.isAcceptableOrUnknown(
+          data['attempt_number']!,
+          _attemptNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(
+        _eventTypeMeta,
+        eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventTypeMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('tool_call_id')) {
+      context.handle(
+        _toolCallIdMeta,
+        toolCallId.isAcceptableOrUnknown(
+          data['tool_call_id']!,
+          _toolCallIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+        _metadataJsonMeta,
+        metadataJson.isAcceptableOrUnknown(
+          data['metadata_json']!,
+          _metadataJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      attemptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_number'],
+      )!,
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      eventType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_type'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      toolCallId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool_call_id'],
+      ),
+      metadataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metadata_json'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $AgentEventsTable createAlias(String alias) {
+    return $AgentEventsTable(attachedDatabase, alias);
+  }
+}
+
+class AgentEvent extends DataClass implements Insertable<AgentEvent> {
+  final String id;
+  final String taskId;
+  final int attemptNumber;
+
+  /// Monotonic per task/attempt ordering of events.
+  final int sequence;
+  final String eventType;
+  final String description;
+
+  /// One of the values in `AgentEventStatus`.
+  final String status;
+
+  /// Optional link to the tool call this event describes.
+  final String? toolCallId;
+
+  /// Optional structured metadata encoded as JSON.
+  final String? metadataJson;
+  final DateTime startedAt;
+  final DateTime? completedAt;
+  const AgentEvent({
+    required this.id,
+    required this.taskId,
+    required this.attemptNumber,
+    required this.sequence,
+    required this.eventType,
+    required this.description,
+    required this.status,
+    this.toolCallId,
+    this.metadataJson,
+    required this.startedAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['attempt_number'] = Variable<int>(attemptNumber);
+    map['sequence'] = Variable<int>(sequence);
+    map['event_type'] = Variable<String>(eventType);
+    map['description'] = Variable<String>(description);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || toolCallId != null) {
+      map['tool_call_id'] = Variable<String>(toolCallId);
+    }
+    if (!nullToAbsent || metadataJson != null) {
+      map['metadata_json'] = Variable<String>(metadataJson);
+    }
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  AgentEventsCompanion toCompanion(bool nullToAbsent) {
+    return AgentEventsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      attemptNumber: Value(attemptNumber),
+      sequence: Value(sequence),
+      eventType: Value(eventType),
+      description: Value(description),
+      status: Value(status),
+      toolCallId: toolCallId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCallId),
+      metadataJson: metadataJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadataJson),
+      startedAt: Value(startedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory AgentEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentEvent(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      attemptNumber: serializer.fromJson<int>(json['attemptNumber']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      eventType: serializer.fromJson<String>(json['eventType']),
+      description: serializer.fromJson<String>(json['description']),
+      status: serializer.fromJson<String>(json['status']),
+      toolCallId: serializer.fromJson<String?>(json['toolCallId']),
+      metadataJson: serializer.fromJson<String?>(json['metadataJson']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'attemptNumber': serializer.toJson<int>(attemptNumber),
+      'sequence': serializer.toJson<int>(sequence),
+      'eventType': serializer.toJson<String>(eventType),
+      'description': serializer.toJson<String>(description),
+      'status': serializer.toJson<String>(status),
+      'toolCallId': serializer.toJson<String?>(toolCallId),
+      'metadataJson': serializer.toJson<String?>(metadataJson),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  AgentEvent copyWith({
+    String? id,
+    String? taskId,
+    int? attemptNumber,
+    int? sequence,
+    String? eventType,
+    String? description,
+    String? status,
+    Value<String?> toolCallId = const Value.absent(),
+    Value<String?> metadataJson = const Value.absent(),
+    DateTime? startedAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => AgentEvent(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    attemptNumber: attemptNumber ?? this.attemptNumber,
+    sequence: sequence ?? this.sequence,
+    eventType: eventType ?? this.eventType,
+    description: description ?? this.description,
+    status: status ?? this.status,
+    toolCallId: toolCallId.present ? toolCallId.value : this.toolCallId,
+    metadataJson: metadataJson.present ? metadataJson.value : this.metadataJson,
+    startedAt: startedAt ?? this.startedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  AgentEvent copyWithCompanion(AgentEventsCompanion data) {
+    return AgentEvent(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      attemptNumber: data.attemptNumber.present
+          ? data.attemptNumber.value
+          : this.attemptNumber,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      status: data.status.present ? data.status.value : this.status,
+      toolCallId: data.toolCallId.present
+          ? data.toolCallId.value
+          : this.toolCallId,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentEvent(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('sequence: $sequence, ')
+          ..write('eventType: $eventType, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    attemptNumber,
+    sequence,
+    eventType,
+    description,
+    status,
+    toolCallId,
+    metadataJson,
+    startedAt,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentEvent &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.attemptNumber == this.attemptNumber &&
+          other.sequence == this.sequence &&
+          other.eventType == this.eventType &&
+          other.description == this.description &&
+          other.status == this.status &&
+          other.toolCallId == this.toolCallId &&
+          other.metadataJson == this.metadataJson &&
+          other.startedAt == this.startedAt &&
+          other.completedAt == this.completedAt);
+}
+
+class AgentEventsCompanion extends UpdateCompanion<AgentEvent> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<int> attemptNumber;
+  final Value<int> sequence;
+  final Value<String> eventType;
+  final Value<String> description;
+  final Value<String> status;
+  final Value<String?> toolCallId;
+  final Value<String?> metadataJson;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const AgentEventsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.attemptNumber = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.description = const Value.absent(),
+    this.status = const Value.absent(),
+    this.toolCallId = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentEventsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.attemptNumber = const Value.absent(),
+    required int sequence,
+    required String eventType,
+    required String description,
+    this.status = const Value.absent(),
+    this.toolCallId = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    required DateTime startedAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       sequence = Value(sequence),
+       eventType = Value(eventType),
+       description = Value(description),
+       startedAt = Value(startedAt);
+  static Insertable<AgentEvent> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<int>? attemptNumber,
+    Expression<int>? sequence,
+    Expression<String>? eventType,
+    Expression<String>? description,
+    Expression<String>? status,
+    Expression<String>? toolCallId,
+    Expression<String>? metadataJson,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (attemptNumber != null) 'attempt_number': attemptNumber,
+      if (sequence != null) 'sequence': sequence,
+      if (eventType != null) 'event_type': eventType,
+      if (description != null) 'description': description,
+      if (status != null) 'status': status,
+      if (toolCallId != null) 'tool_call_id': toolCallId,
+      if (metadataJson != null) 'metadata_json': metadataJson,
+      if (startedAt != null) 'started_at': startedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<int>? attemptNumber,
+    Value<int>? sequence,
+    Value<String>? eventType,
+    Value<String>? description,
+    Value<String>? status,
+    Value<String?>? toolCallId,
+    Value<String?>? metadataJson,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return AgentEventsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      attemptNumber: attemptNumber ?? this.attemptNumber,
+      sequence: sequence ?? this.sequence,
+      eventType: eventType ?? this.eventType,
+      description: description ?? this.description,
+      status: status ?? this.status,
+      toolCallId: toolCallId ?? this.toolCallId,
+      metadataJson: metadataJson ?? this.metadataJson,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (attemptNumber.present) {
+      map['attempt_number'] = Variable<int>(attemptNumber.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (toolCallId.present) {
+      map['tool_call_id'] = Variable<String>(toolCallId.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('sequence: $sequence, ')
+          ..write('eventType: $eventType, ')
+          ..write('description: $description, ')
+          ..write('status: $status, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AgentToolCallsTable extends AgentToolCalls
+    with TableInfo<$AgentToolCallsTable, AgentToolCall> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AgentToolCallsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES agent_tasks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _attemptNumberMeta = const VerificationMeta(
+    'attemptNumber',
+  );
+  @override
+  late final GeneratedColumn<int> attemptNumber = GeneratedColumn<int>(
+    'attempt_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _toolNameMeta = const VerificationMeta(
+    'toolName',
+  );
+  @override
+  late final GeneratedColumn<String> toolName = GeneratedColumn<String>(
+    'tool_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _argumentsJsonMeta = const VerificationMeta(
+    'argumentsJson',
+  );
+  @override
+  late final GeneratedColumn<String> argumentsJson = GeneratedColumn<String>(
+    'arguments_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resultJsonMeta = const VerificationMeta(
+    'resultJson',
+  );
+  @override
+  late final GeneratedColumn<String> resultJson = GeneratedColumn<String>(
+    'result_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _riskLevelMeta = const VerificationMeta(
+    'riskLevel',
+  );
+  @override
+  late final GeneratedColumn<String> riskLevel = GeneratedColumn<String>(
+    'risk_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('safe'),
+  );
+  static const VerificationMeta _approvalStateMeta = const VerificationMeta(
+    'approvalState',
+  );
+  @override
+  late final GeneratedColumn<String> approvalState = GeneratedColumn<String>(
+    'approval_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('not_required'),
+  );
+  static const VerificationMeta _errorDetailsMeta = const VerificationMeta(
+    'errorDetails',
+  );
+  @override
+  late final GeneratedColumn<String> errorDetails = GeneratedColumn<String>(
+    'error_details',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    attemptNumber,
+    toolName,
+    argumentsJson,
+    resultJson,
+    riskLevel,
+    approvalState,
+    errorDetails,
+    startedAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'agent_tool_calls';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AgentToolCall> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('attempt_number')) {
+      context.handle(
+        _attemptNumberMeta,
+        attemptNumber.isAcceptableOrUnknown(
+          data['attempt_number']!,
+          _attemptNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tool_name')) {
+      context.handle(
+        _toolNameMeta,
+        toolName.isAcceptableOrUnknown(data['tool_name']!, _toolNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toolNameMeta);
+    }
+    if (data.containsKey('arguments_json')) {
+      context.handle(
+        _argumentsJsonMeta,
+        argumentsJson.isAcceptableOrUnknown(
+          data['arguments_json']!,
+          _argumentsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_argumentsJsonMeta);
+    }
+    if (data.containsKey('result_json')) {
+      context.handle(
+        _resultJsonMeta,
+        resultJson.isAcceptableOrUnknown(data['result_json']!, _resultJsonMeta),
+      );
+    }
+    if (data.containsKey('risk_level')) {
+      context.handle(
+        _riskLevelMeta,
+        riskLevel.isAcceptableOrUnknown(data['risk_level']!, _riskLevelMeta),
+      );
+    }
+    if (data.containsKey('approval_state')) {
+      context.handle(
+        _approvalStateMeta,
+        approvalState.isAcceptableOrUnknown(
+          data['approval_state']!,
+          _approvalStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error_details')) {
+      context.handle(
+        _errorDetailsMeta,
+        errorDetails.isAcceptableOrUnknown(
+          data['error_details']!,
+          _errorDetailsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AgentToolCall map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AgentToolCall(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      attemptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_number'],
+      )!,
+      toolName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool_name'],
+      )!,
+      argumentsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}arguments_json'],
+      )!,
+      resultJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result_json'],
+      ),
+      riskLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}risk_level'],
+      )!,
+      approvalState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}approval_state'],
+      )!,
+      errorDetails: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_details'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $AgentToolCallsTable createAlias(String alias) {
+    return $AgentToolCallsTable(attachedDatabase, alias);
+  }
+}
+
+class AgentToolCall extends DataClass implements Insertable<AgentToolCall> {
+  final String id;
+  final String taskId;
+  final int attemptNumber;
+  final String toolName;
+
+  /// JSON-encoded arguments passed to the tool.
+  final String argumentsJson;
+
+  /// JSON-encoded result returned by the tool, null until it completes.
+  final String? resultJson;
+
+  /// One of the values in `ToolRisk`.
+  final String riskLevel;
+
+  /// One of the values in `ApprovalState`.
+  final String approvalState;
+  final String? errorDetails;
+  final DateTime startedAt;
+  final DateTime? completedAt;
+  const AgentToolCall({
+    required this.id,
+    required this.taskId,
+    required this.attemptNumber,
+    required this.toolName,
+    required this.argumentsJson,
+    this.resultJson,
+    required this.riskLevel,
+    required this.approvalState,
+    this.errorDetails,
+    required this.startedAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['attempt_number'] = Variable<int>(attemptNumber);
+    map['tool_name'] = Variable<String>(toolName);
+    map['arguments_json'] = Variable<String>(argumentsJson);
+    if (!nullToAbsent || resultJson != null) {
+      map['result_json'] = Variable<String>(resultJson);
+    }
+    map['risk_level'] = Variable<String>(riskLevel);
+    map['approval_state'] = Variable<String>(approvalState);
+    if (!nullToAbsent || errorDetails != null) {
+      map['error_details'] = Variable<String>(errorDetails);
+    }
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  AgentToolCallsCompanion toCompanion(bool nullToAbsent) {
+    return AgentToolCallsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      attemptNumber: Value(attemptNumber),
+      toolName: Value(toolName),
+      argumentsJson: Value(argumentsJson),
+      resultJson: resultJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resultJson),
+      riskLevel: Value(riskLevel),
+      approvalState: Value(approvalState),
+      errorDetails: errorDetails == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorDetails),
+      startedAt: Value(startedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory AgentToolCall.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AgentToolCall(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      attemptNumber: serializer.fromJson<int>(json['attemptNumber']),
+      toolName: serializer.fromJson<String>(json['toolName']),
+      argumentsJson: serializer.fromJson<String>(json['argumentsJson']),
+      resultJson: serializer.fromJson<String?>(json['resultJson']),
+      riskLevel: serializer.fromJson<String>(json['riskLevel']),
+      approvalState: serializer.fromJson<String>(json['approvalState']),
+      errorDetails: serializer.fromJson<String?>(json['errorDetails']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'attemptNumber': serializer.toJson<int>(attemptNumber),
+      'toolName': serializer.toJson<String>(toolName),
+      'argumentsJson': serializer.toJson<String>(argumentsJson),
+      'resultJson': serializer.toJson<String?>(resultJson),
+      'riskLevel': serializer.toJson<String>(riskLevel),
+      'approvalState': serializer.toJson<String>(approvalState),
+      'errorDetails': serializer.toJson<String?>(errorDetails),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  AgentToolCall copyWith({
+    String? id,
+    String? taskId,
+    int? attemptNumber,
+    String? toolName,
+    String? argumentsJson,
+    Value<String?> resultJson = const Value.absent(),
+    String? riskLevel,
+    String? approvalState,
+    Value<String?> errorDetails = const Value.absent(),
+    DateTime? startedAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => AgentToolCall(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    attemptNumber: attemptNumber ?? this.attemptNumber,
+    toolName: toolName ?? this.toolName,
+    argumentsJson: argumentsJson ?? this.argumentsJson,
+    resultJson: resultJson.present ? resultJson.value : this.resultJson,
+    riskLevel: riskLevel ?? this.riskLevel,
+    approvalState: approvalState ?? this.approvalState,
+    errorDetails: errorDetails.present ? errorDetails.value : this.errorDetails,
+    startedAt: startedAt ?? this.startedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  AgentToolCall copyWithCompanion(AgentToolCallsCompanion data) {
+    return AgentToolCall(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      attemptNumber: data.attemptNumber.present
+          ? data.attemptNumber.value
+          : this.attemptNumber,
+      toolName: data.toolName.present ? data.toolName.value : this.toolName,
+      argumentsJson: data.argumentsJson.present
+          ? data.argumentsJson.value
+          : this.argumentsJson,
+      resultJson: data.resultJson.present
+          ? data.resultJson.value
+          : this.resultJson,
+      riskLevel: data.riskLevel.present ? data.riskLevel.value : this.riskLevel,
+      approvalState: data.approvalState.present
+          ? data.approvalState.value
+          : this.approvalState,
+      errorDetails: data.errorDetails.present
+          ? data.errorDetails.value
+          : this.errorDetails,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentToolCall(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('toolName: $toolName, ')
+          ..write('argumentsJson: $argumentsJson, ')
+          ..write('resultJson: $resultJson, ')
+          ..write('riskLevel: $riskLevel, ')
+          ..write('approvalState: $approvalState, ')
+          ..write('errorDetails: $errorDetails, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    attemptNumber,
+    toolName,
+    argumentsJson,
+    resultJson,
+    riskLevel,
+    approvalState,
+    errorDetails,
+    startedAt,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AgentToolCall &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.attemptNumber == this.attemptNumber &&
+          other.toolName == this.toolName &&
+          other.argumentsJson == this.argumentsJson &&
+          other.resultJson == this.resultJson &&
+          other.riskLevel == this.riskLevel &&
+          other.approvalState == this.approvalState &&
+          other.errorDetails == this.errorDetails &&
+          other.startedAt == this.startedAt &&
+          other.completedAt == this.completedAt);
+}
+
+class AgentToolCallsCompanion extends UpdateCompanion<AgentToolCall> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<int> attemptNumber;
+  final Value<String> toolName;
+  final Value<String> argumentsJson;
+  final Value<String?> resultJson;
+  final Value<String> riskLevel;
+  final Value<String> approvalState;
+  final Value<String?> errorDetails;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> completedAt;
+  final Value<int> rowid;
+  const AgentToolCallsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.attemptNumber = const Value.absent(),
+    this.toolName = const Value.absent(),
+    this.argumentsJson = const Value.absent(),
+    this.resultJson = const Value.absent(),
+    this.riskLevel = const Value.absent(),
+    this.approvalState = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AgentToolCallsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.attemptNumber = const Value.absent(),
+    required String toolName,
+    required String argumentsJson,
+    this.resultJson = const Value.absent(),
+    this.riskLevel = const Value.absent(),
+    this.approvalState = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    required DateTime startedAt,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       toolName = Value(toolName),
+       argumentsJson = Value(argumentsJson),
+       startedAt = Value(startedAt);
+  static Insertable<AgentToolCall> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<int>? attemptNumber,
+    Expression<String>? toolName,
+    Expression<String>? argumentsJson,
+    Expression<String>? resultJson,
+    Expression<String>? riskLevel,
+    Expression<String>? approvalState,
+    Expression<String>? errorDetails,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (attemptNumber != null) 'attempt_number': attemptNumber,
+      if (toolName != null) 'tool_name': toolName,
+      if (argumentsJson != null) 'arguments_json': argumentsJson,
+      if (resultJson != null) 'result_json': resultJson,
+      if (riskLevel != null) 'risk_level': riskLevel,
+      if (approvalState != null) 'approval_state': approvalState,
+      if (errorDetails != null) 'error_details': errorDetails,
+      if (startedAt != null) 'started_at': startedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AgentToolCallsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<int>? attemptNumber,
+    Value<String>? toolName,
+    Value<String>? argumentsJson,
+    Value<String?>? resultJson,
+    Value<String>? riskLevel,
+    Value<String>? approvalState,
+    Value<String?>? errorDetails,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return AgentToolCallsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      attemptNumber: attemptNumber ?? this.attemptNumber,
+      toolName: toolName ?? this.toolName,
+      argumentsJson: argumentsJson ?? this.argumentsJson,
+      resultJson: resultJson ?? this.resultJson,
+      riskLevel: riskLevel ?? this.riskLevel,
+      approvalState: approvalState ?? this.approvalState,
+      errorDetails: errorDetails ?? this.errorDetails,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (attemptNumber.present) {
+      map['attempt_number'] = Variable<int>(attemptNumber.value);
+    }
+    if (toolName.present) {
+      map['tool_name'] = Variable<String>(toolName.value);
+    }
+    if (argumentsJson.present) {
+      map['arguments_json'] = Variable<String>(argumentsJson.value);
+    }
+    if (resultJson.present) {
+      map['result_json'] = Variable<String>(resultJson.value);
+    }
+    if (riskLevel.present) {
+      map['risk_level'] = Variable<String>(riskLevel.value);
+    }
+    if (approvalState.present) {
+      map['approval_state'] = Variable<String>(approvalState.value);
+    }
+    if (errorDetails.present) {
+      map['error_details'] = Variable<String>(errorDetails.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AgentToolCallsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('toolName: $toolName, ')
+          ..write('argumentsJson: $argumentsJson, ')
+          ..write('resultJson: $resultJson, ')
+          ..write('riskLevel: $riskLevel, ')
+          ..write('approvalState: $approvalState, ')
+          ..write('errorDetails: $errorDetails, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TaskArtifactsTable extends TaskArtifacts
+    with TableInfo<$TaskArtifactsTable, TaskArtifact> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TaskArtifactsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES agent_tasks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _diffMeta = const VerificationMeta('diff');
+  @override
+  late final GeneratedColumn<String> diff = GeneratedColumn<String>(
+    'diff',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    kind,
+    path,
+    diff,
+    summary,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'task_artifacts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TaskArtifact> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    }
+    if (data.containsKey('diff')) {
+      context.handle(
+        _diffMeta,
+        diff.isAcceptableOrUnknown(data['diff']!, _diffMeta),
+      );
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TaskArtifact map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TaskArtifact(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      ),
+      diff: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}diff'],
+      ),
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TaskArtifactsTable createAlias(String alias) {
+    return $TaskArtifactsTable(attachedDatabase, alias);
+  }
+}
+
+class TaskArtifact extends DataClass implements Insertable<TaskArtifact> {
+  final String id;
+  final String taskId;
+
+  /// Artifact category, e.g. `file`, `diff`, or `summary`.
+  final String kind;
+  final String? path;
+  final String? diff;
+  final String? summary;
+  final DateTime createdAt;
+  const TaskArtifact({
+    required this.id,
+    required this.taskId,
+    required this.kind,
+    this.path,
+    this.diff,
+    this.summary,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || path != null) {
+      map['path'] = Variable<String>(path);
+    }
+    if (!nullToAbsent || diff != null) {
+      map['diff'] = Variable<String>(diff);
+    }
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  TaskArtifactsCompanion toCompanion(bool nullToAbsent) {
+    return TaskArtifactsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      kind: Value(kind),
+      path: path == null && nullToAbsent ? const Value.absent() : Value(path),
+      diff: diff == null && nullToAbsent ? const Value.absent() : Value(diff),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TaskArtifact.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TaskArtifact(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      path: serializer.fromJson<String?>(json['path']),
+      diff: serializer.fromJson<String?>(json['diff']),
+      summary: serializer.fromJson<String?>(json['summary']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'kind': serializer.toJson<String>(kind),
+      'path': serializer.toJson<String?>(path),
+      'diff': serializer.toJson<String?>(diff),
+      'summary': serializer.toJson<String?>(summary),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  TaskArtifact copyWith({
+    String? id,
+    String? taskId,
+    String? kind,
+    Value<String?> path = const Value.absent(),
+    Value<String?> diff = const Value.absent(),
+    Value<String?> summary = const Value.absent(),
+    DateTime? createdAt,
+  }) => TaskArtifact(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    kind: kind ?? this.kind,
+    path: path.present ? path.value : this.path,
+    diff: diff.present ? diff.value : this.diff,
+    summary: summary.present ? summary.value : this.summary,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TaskArtifact copyWithCompanion(TaskArtifactsCompanion data) {
+    return TaskArtifact(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      path: data.path.present ? data.path.value : this.path,
+      diff: data.diff.present ? data.diff.value : this.diff,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskArtifact(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('kind: $kind, ')
+          ..write('path: $path, ')
+          ..write('diff: $diff, ')
+          ..write('summary: $summary, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, taskId, kind, path, diff, summary, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TaskArtifact &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.kind == this.kind &&
+          other.path == this.path &&
+          other.diff == this.diff &&
+          other.summary == this.summary &&
+          other.createdAt == this.createdAt);
+}
+
+class TaskArtifactsCompanion extends UpdateCompanion<TaskArtifact> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String> kind;
+  final Value<String?> path;
+  final Value<String?> diff;
+  final Value<String?> summary;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const TaskArtifactsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.path = const Value.absent(),
+    this.diff = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TaskArtifactsCompanion.insert({
+    required String id,
+    required String taskId,
+    required String kind,
+    this.path = const Value.absent(),
+    this.diff = const Value.absent(),
+    this.summary = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       kind = Value(kind),
+       createdAt = Value(createdAt);
+  static Insertable<TaskArtifact> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? kind,
+    Expression<String>? path,
+    Expression<String>? diff,
+    Expression<String>? summary,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (kind != null) 'kind': kind,
+      if (path != null) 'path': path,
+      if (diff != null) 'diff': diff,
+      if (summary != null) 'summary': summary,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TaskArtifactsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String>? kind,
+    Value<String?>? path,
+    Value<String?>? diff,
+    Value<String?>? summary,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return TaskArtifactsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      kind: kind ?? this.kind,
+      path: path ?? this.path,
+      diff: diff ?? this.diff,
+      summary: summary ?? this.summary,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (diff.present) {
+      map['diff'] = Variable<String>(diff.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskArtifactsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('kind: $kind, ')
+          ..write('path: $path, ')
+          ..write('diff: $diff, ')
+          ..write('summary: $summary, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FileSnapshotsTable extends FileSnapshots
+    with TableInfo<$FileSnapshotsTable, FileSnapshot> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FileSnapshotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES agent_tasks (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _toolCallIdMeta = const VerificationMeta(
+    'toolCallId',
+  );
+  @override
+  late final GeneratedColumn<String> toolCallId = GeneratedColumn<String>(
+    'tool_call_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _originalPathMeta = const VerificationMeta(
+    'originalPath',
+  );
+  @override
+  late final GeneratedColumn<String> originalPath = GeneratedColumn<String>(
+    'original_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _snapshotPathMeta = const VerificationMeta(
+    'snapshotPath',
+  );
+  @override
+  late final GeneratedColumn<String> snapshotPath = GeneratedColumn<String>(
+    'snapshot_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checksumMeta = const VerificationMeta(
+    'checksum',
+  );
+  @override
+  late final GeneratedColumn<String> checksum = GeneratedColumn<String>(
+    'checksum',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _restoredAtMeta = const VerificationMeta(
+    'restoredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> restoredAt = GeneratedColumn<DateTime>(
+    'restored_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    toolCallId,
+    workspaceId,
+    originalPath,
+    snapshotPath,
+    checksum,
+    createdAt,
+    restoredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'file_snapshots';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FileSnapshot> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('tool_call_id')) {
+      context.handle(
+        _toolCallIdMeta,
+        toolCallId.isAcceptableOrUnknown(
+          data['tool_call_id']!,
+          _toolCallIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('original_path')) {
+      context.handle(
+        _originalPathMeta,
+        originalPath.isAcceptableOrUnknown(
+          data['original_path']!,
+          _originalPathMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_originalPathMeta);
+    }
+    if (data.containsKey('snapshot_path')) {
+      context.handle(
+        _snapshotPathMeta,
+        snapshotPath.isAcceptableOrUnknown(
+          data['snapshot_path']!,
+          _snapshotPathMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotPathMeta);
+    }
+    if (data.containsKey('checksum')) {
+      context.handle(
+        _checksumMeta,
+        checksum.isAcceptableOrUnknown(data['checksum']!, _checksumMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('restored_at')) {
+      context.handle(
+        _restoredAtMeta,
+        restoredAt.isAcceptableOrUnknown(data['restored_at']!, _restoredAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FileSnapshot map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FileSnapshot(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      toolCallId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool_call_id'],
+      ),
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      ),
+      originalPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_path'],
+      )!,
+      snapshotPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}snapshot_path'],
+      )!,
+      checksum: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}checksum'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      restoredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}restored_at'],
+      ),
+    );
+  }
+
+  @override
+  $FileSnapshotsTable createAlias(String alias) {
+    return $FileSnapshotsTable(attachedDatabase, alias);
+  }
+}
+
+class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
+  final String id;
+  final String taskId;
+  final String? toolCallId;
+  final String? workspaceId;
+
+  /// Path of the file that was modified.
+  final String originalPath;
+
+  /// Path of the stored backup copy inside app storage.
+  final String snapshotPath;
+  final String? checksum;
+  final DateTime createdAt;
+  final DateTime? restoredAt;
+  const FileSnapshot({
+    required this.id,
+    required this.taskId,
+    this.toolCallId,
+    this.workspaceId,
+    required this.originalPath,
+    required this.snapshotPath,
+    this.checksum,
+    required this.createdAt,
+    this.restoredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    if (!nullToAbsent || toolCallId != null) {
+      map['tool_call_id'] = Variable<String>(toolCallId);
+    }
+    if (!nullToAbsent || workspaceId != null) {
+      map['workspace_id'] = Variable<String>(workspaceId);
+    }
+    map['original_path'] = Variable<String>(originalPath);
+    map['snapshot_path'] = Variable<String>(snapshotPath);
+    if (!nullToAbsent || checksum != null) {
+      map['checksum'] = Variable<String>(checksum);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || restoredAt != null) {
+      map['restored_at'] = Variable<DateTime>(restoredAt);
+    }
+    return map;
+  }
+
+  FileSnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return FileSnapshotsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      toolCallId: toolCallId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCallId),
+      workspaceId: workspaceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceId),
+      originalPath: Value(originalPath),
+      snapshotPath: Value(snapshotPath),
+      checksum: checksum == null && nullToAbsent
+          ? const Value.absent()
+          : Value(checksum),
+      createdAt: Value(createdAt),
+      restoredAt: restoredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restoredAt),
+    );
+  }
+
+  factory FileSnapshot.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FileSnapshot(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      toolCallId: serializer.fromJson<String?>(json['toolCallId']),
+      workspaceId: serializer.fromJson<String?>(json['workspaceId']),
+      originalPath: serializer.fromJson<String>(json['originalPath']),
+      snapshotPath: serializer.fromJson<String>(json['snapshotPath']),
+      checksum: serializer.fromJson<String?>(json['checksum']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      restoredAt: serializer.fromJson<DateTime?>(json['restoredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'toolCallId': serializer.toJson<String?>(toolCallId),
+      'workspaceId': serializer.toJson<String?>(workspaceId),
+      'originalPath': serializer.toJson<String>(originalPath),
+      'snapshotPath': serializer.toJson<String>(snapshotPath),
+      'checksum': serializer.toJson<String?>(checksum),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'restoredAt': serializer.toJson<DateTime?>(restoredAt),
+    };
+  }
+
+  FileSnapshot copyWith({
+    String? id,
+    String? taskId,
+    Value<String?> toolCallId = const Value.absent(),
+    Value<String?> workspaceId = const Value.absent(),
+    String? originalPath,
+    String? snapshotPath,
+    Value<String?> checksum = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> restoredAt = const Value.absent(),
+  }) => FileSnapshot(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    toolCallId: toolCallId.present ? toolCallId.value : this.toolCallId,
+    workspaceId: workspaceId.present ? workspaceId.value : this.workspaceId,
+    originalPath: originalPath ?? this.originalPath,
+    snapshotPath: snapshotPath ?? this.snapshotPath,
+    checksum: checksum.present ? checksum.value : this.checksum,
+    createdAt: createdAt ?? this.createdAt,
+    restoredAt: restoredAt.present ? restoredAt.value : this.restoredAt,
+  );
+  FileSnapshot copyWithCompanion(FileSnapshotsCompanion data) {
+    return FileSnapshot(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      toolCallId: data.toolCallId.present
+          ? data.toolCallId.value
+          : this.toolCallId,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      originalPath: data.originalPath.present
+          ? data.originalPath.value
+          : this.originalPath,
+      snapshotPath: data.snapshotPath.present
+          ? data.snapshotPath.value
+          : this.snapshotPath,
+      checksum: data.checksum.present ? data.checksum.value : this.checksum,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      restoredAt: data.restoredAt.present
+          ? data.restoredAt.value
+          : this.restoredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FileSnapshot(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('originalPath: $originalPath, ')
+          ..write('snapshotPath: $snapshotPath, ')
+          ..write('checksum: $checksum, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('restoredAt: $restoredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    toolCallId,
+    workspaceId,
+    originalPath,
+    snapshotPath,
+    checksum,
+    createdAt,
+    restoredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FileSnapshot &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.toolCallId == this.toolCallId &&
+          other.workspaceId == this.workspaceId &&
+          other.originalPath == this.originalPath &&
+          other.snapshotPath == this.snapshotPath &&
+          other.checksum == this.checksum &&
+          other.createdAt == this.createdAt &&
+          other.restoredAt == this.restoredAt);
+}
+
+class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String?> toolCallId;
+  final Value<String?> workspaceId;
+  final Value<String> originalPath;
+  final Value<String> snapshotPath;
+  final Value<String?> checksum;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> restoredAt;
+  final Value<int> rowid;
+  const FileSnapshotsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.toolCallId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.originalPath = const Value.absent(),
+    this.snapshotPath = const Value.absent(),
+    this.checksum = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.restoredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FileSnapshotsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.toolCallId = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    required String originalPath,
+    required String snapshotPath,
+    this.checksum = const Value.absent(),
+    required DateTime createdAt,
+    this.restoredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       originalPath = Value(originalPath),
+       snapshotPath = Value(snapshotPath),
+       createdAt = Value(createdAt);
+  static Insertable<FileSnapshot> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? toolCallId,
+    Expression<String>? workspaceId,
+    Expression<String>? originalPath,
+    Expression<String>? snapshotPath,
+    Expression<String>? checksum,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? restoredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (toolCallId != null) 'tool_call_id': toolCallId,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (originalPath != null) 'original_path': originalPath,
+      if (snapshotPath != null) 'snapshot_path': snapshotPath,
+      if (checksum != null) 'checksum': checksum,
+      if (createdAt != null) 'created_at': createdAt,
+      if (restoredAt != null) 'restored_at': restoredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FileSnapshotsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String?>? toolCallId,
+    Value<String?>? workspaceId,
+    Value<String>? originalPath,
+    Value<String>? snapshotPath,
+    Value<String?>? checksum,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? restoredAt,
+    Value<int>? rowid,
+  }) {
+    return FileSnapshotsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      toolCallId: toolCallId ?? this.toolCallId,
+      workspaceId: workspaceId ?? this.workspaceId,
+      originalPath: originalPath ?? this.originalPath,
+      snapshotPath: snapshotPath ?? this.snapshotPath,
+      checksum: checksum ?? this.checksum,
+      createdAt: createdAt ?? this.createdAt,
+      restoredAt: restoredAt ?? this.restoredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (toolCallId.present) {
+      map['tool_call_id'] = Variable<String>(toolCallId.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (originalPath.present) {
+      map['original_path'] = Variable<String>(originalPath.value);
+    }
+    if (snapshotPath.present) {
+      map['snapshot_path'] = Variable<String>(snapshotPath.value);
+    }
+    if (checksum.present) {
+      map['checksum'] = Variable<String>(checksum.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (restoredAt.present) {
+      map['restored_at'] = Variable<DateTime>(restoredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FileSnapshotsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('originalPath: $originalPath, ')
+          ..write('snapshotPath: $snapshotPath, ')
+          ..write('checksum: $checksum, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('restoredAt: $restoredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalModelsTable extends LocalModels
+    with TableInfo<$LocalModelsTable, LocalModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalModelsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _engineTypeMeta = const VerificationMeta(
+    'engineType',
+  );
+  @override
+  late final GeneratedColumn<String> engineType = GeneratedColumn<String>(
+    'engine_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('litert'),
+  );
+  static const VerificationMeta _importedAtMeta = const VerificationMeta(
+    'importedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> importedAt = GeneratedColumn<DateTime>(
+    'imported_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    displayName,
+    path,
+    sizeBytes,
+    engineType,
+    importedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_models';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    }
+    if (data.containsKey('engine_type')) {
+      context.handle(
+        _engineTypeMeta,
+        engineType.isAcceptableOrUnknown(data['engine_type']!, _engineTypeMeta),
+      );
+    }
+    if (data.containsKey('imported_at')) {
+      context.handle(
+        _importedAtMeta,
+        importedAt.isAcceptableOrUnknown(data['imported_at']!, _importedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_importedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      ),
+      engineType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}engine_type'],
+      )!,
+      importedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}imported_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalModelsTable createAlias(String alias) {
+    return $LocalModelsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalModel extends DataClass implements Insertable<LocalModel> {
+  final String id;
+  final String displayName;
+  final String path;
+  final int? sizeBytes;
+
+  /// Inference engine key, e.g. `litert`.
+  final String engineType;
+  final DateTime importedAt;
+  const LocalModel({
+    required this.id,
+    required this.displayName,
+    required this.path,
+    this.sizeBytes,
+    required this.engineType,
+    required this.importedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['display_name'] = Variable<String>(displayName);
+    map['path'] = Variable<String>(path);
+    if (!nullToAbsent || sizeBytes != null) {
+      map['size_bytes'] = Variable<int>(sizeBytes);
+    }
+    map['engine_type'] = Variable<String>(engineType);
+    map['imported_at'] = Variable<DateTime>(importedAt);
+    return map;
+  }
+
+  LocalModelsCompanion toCompanion(bool nullToAbsent) {
+    return LocalModelsCompanion(
+      id: Value(id),
+      displayName: Value(displayName),
+      path: Value(path),
+      sizeBytes: sizeBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sizeBytes),
+      engineType: Value(engineType),
+      importedAt: Value(importedAt),
+    );
+  }
+
+  factory LocalModel.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalModel(
+      id: serializer.fromJson<String>(json['id']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      path: serializer.fromJson<String>(json['path']),
+      sizeBytes: serializer.fromJson<int?>(json['sizeBytes']),
+      engineType: serializer.fromJson<String>(json['engineType']),
+      importedAt: serializer.fromJson<DateTime>(json['importedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'displayName': serializer.toJson<String>(displayName),
+      'path': serializer.toJson<String>(path),
+      'sizeBytes': serializer.toJson<int?>(sizeBytes),
+      'engineType': serializer.toJson<String>(engineType),
+      'importedAt': serializer.toJson<DateTime>(importedAt),
+    };
+  }
+
+  LocalModel copyWith({
+    String? id,
+    String? displayName,
+    String? path,
+    Value<int?> sizeBytes = const Value.absent(),
+    String? engineType,
+    DateTime? importedAt,
+  }) => LocalModel(
+    id: id ?? this.id,
+    displayName: displayName ?? this.displayName,
+    path: path ?? this.path,
+    sizeBytes: sizeBytes.present ? sizeBytes.value : this.sizeBytes,
+    engineType: engineType ?? this.engineType,
+    importedAt: importedAt ?? this.importedAt,
+  );
+  LocalModel copyWithCompanion(LocalModelsCompanion data) {
+    return LocalModel(
+      id: data.id.present ? data.id.value : this.id,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      path: data.path.present ? data.path.value : this.path,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      engineType: data.engineType.present
+          ? data.engineType.value
+          : this.engineType,
+      importedAt: data.importedAt.present
+          ? data.importedAt.value
+          : this.importedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalModel(')
+          ..write('id: $id, ')
+          ..write('displayName: $displayName, ')
+          ..write('path: $path, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('engineType: $engineType, ')
+          ..write('importedAt: $importedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, displayName, path, sizeBytes, engineType, importedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalModel &&
+          other.id == this.id &&
+          other.displayName == this.displayName &&
+          other.path == this.path &&
+          other.sizeBytes == this.sizeBytes &&
+          other.engineType == this.engineType &&
+          other.importedAt == this.importedAt);
+}
+
+class LocalModelsCompanion extends UpdateCompanion<LocalModel> {
+  final Value<String> id;
+  final Value<String> displayName;
+  final Value<String> path;
+  final Value<int?> sizeBytes;
+  final Value<String> engineType;
+  final Value<DateTime> importedAt;
+  final Value<int> rowid;
+  const LocalModelsCompanion({
+    this.id = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.path = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.engineType = const Value.absent(),
+    this.importedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalModelsCompanion.insert({
+    required String id,
+    required String displayName,
+    required String path,
+    this.sizeBytes = const Value.absent(),
+    this.engineType = const Value.absent(),
+    required DateTime importedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       displayName = Value(displayName),
+       path = Value(path),
+       importedAt = Value(importedAt);
+  static Insertable<LocalModel> custom({
+    Expression<String>? id,
+    Expression<String>? displayName,
+    Expression<String>? path,
+    Expression<int>? sizeBytes,
+    Expression<String>? engineType,
+    Expression<DateTime>? importedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (displayName != null) 'display_name': displayName,
+      if (path != null) 'path': path,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (engineType != null) 'engine_type': engineType,
+      if (importedAt != null) 'imported_at': importedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalModelsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? displayName,
+    Value<String>? path,
+    Value<int?>? sizeBytes,
+    Value<String>? engineType,
+    Value<DateTime>? importedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalModelsCompanion(
+      id: id ?? this.id,
+      displayName: displayName ?? this.displayName,
+      path: path ?? this.path,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      engineType: engineType ?? this.engineType,
+      importedAt: importedAt ?? this.importedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (engineType.present) {
+      map['engine_type'] = Variable<String>(engineType.value);
+    }
+    if (importedAt.present) {
+      map['imported_at'] = Variable<DateTime>(importedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalModelsCompanion(')
+          ..write('id: $id, ')
+          ..write('displayName: $displayName, ')
+          ..write('path: $path, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('engineType: $engineType, ')
+          ..write('importedAt: $importedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppSettingsTable extends AppSettings
+    with TableInfo<$AppSettingsTable, AppSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  AppSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppSetting(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $AppSettingsTable createAlias(String alias) {
+    return $AppSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class AppSetting extends DataClass implements Insertable<AppSetting> {
+  final String key;
+  final String value;
+  const AppSetting({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  AppSettingsCompanion toCompanion(bool nullToAbsent) {
+    return AppSettingsCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory AppSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppSetting(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  AppSetting copyWith({String? key, String? value}) =>
+      AppSetting(key: key ?? this.key, value: value ?? this.value);
+  AppSetting copyWithCompanion(AppSettingsCompanion data) {
+    return AppSetting(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSetting(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppSetting &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const AppSettingsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppSettingsCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<AppSetting> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppSettingsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return AppSettingsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$AppDatabase extends GeneratedDatabase {
+  _$AppDatabase(QueryExecutor e) : super(e);
+  $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $WorkspacesTable workspaces = $WorkspacesTable(this);
+  late final $AgentTasksTable agentTasks = $AgentTasksTable(this);
+  late final $AgentEventsTable agentEvents = $AgentEventsTable(this);
+  late final $AgentToolCallsTable agentToolCalls = $AgentToolCallsTable(this);
+  late final $TaskArtifactsTable taskArtifacts = $TaskArtifactsTable(this);
+  late final $FileSnapshotsTable fileSnapshots = $FileSnapshotsTable(this);
+  late final $LocalModelsTable localModels = $LocalModelsTable(this);
+  late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final Index idxAgentTasksStatus = Index(
+    'idx_agent_tasks_status',
+    'CREATE INDEX idx_agent_tasks_status ON agent_tasks (status)',
+  );
+  late final Index idxAgentTasksCreated = Index(
+    'idx_agent_tasks_created',
+    'CREATE INDEX idx_agent_tasks_created ON agent_tasks (created_at)',
+  );
+  late final Index idxAgentEventsTaskSequence = Index(
+    'idx_agent_events_task_sequence',
+    'CREATE INDEX idx_agent_events_task_sequence ON agent_events (task_id, attempt_number, sequence)',
+  );
+  late final Index idxAgentToolCallsTask = Index(
+    'idx_agent_tool_calls_task',
+    'CREATE INDEX idx_agent_tool_calls_task ON agent_tool_calls (task_id)',
+  );
+  late final Index idxFileSnapshotsTask = Index(
+    'idx_file_snapshots_task',
+    'CREATE INDEX idx_file_snapshots_task ON file_snapshots (task_id)',
+  );
+  late final WorkspaceDao workspaceDao = WorkspaceDao(this as AppDatabase);
+  late final AgentTaskDao agentTaskDao = AgentTaskDao(this as AppDatabase);
+  late final AgentEventDao agentEventDao = AgentEventDao(this as AppDatabase);
+  late final AgentToolCallDao agentToolCallDao = AgentToolCallDao(
+    this as AppDatabase,
+  );
+  late final ModelDao modelDao = ModelDao(this as AppDatabase);
+  late final SettingsDao settingsDao = SettingsDao(this as AppDatabase);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    workspaces,
+    agentTasks,
+    agentEvents,
+    agentToolCalls,
+    taskArtifacts,
+    fileSnapshots,
+    localModels,
+    appSettings,
+    idxAgentTasksStatus,
+    idxAgentTasksCreated,
+    idxAgentEventsTaskSequence,
+    idxAgentToolCallsTask,
+    idxFileSnapshotsTask,
+  ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('agent_tasks', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'agent_tasks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('agent_events', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'agent_tasks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('agent_tool_calls', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'agent_tasks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('task_artifacts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'agent_tasks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('file_snapshots', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('file_snapshots', kind: UpdateKind.update)],
+    ),
+  ]);
+}
+
+typedef $$WorkspacesTableCreateCompanionBuilder = WorkspacesCompanion Function({
+  required String id,
+  required String name,
+  required String rootUri,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$WorkspacesTableUpdateCompanionBuilder = WorkspacesCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> rootUri,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+final class $$WorkspacesTableReferences
+    extends BaseReferences<_$AppDatabase, $WorkspacesTable, Workspace> {
+  $$WorkspacesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AgentTasksTable, List<AgentTask>>
+  _agentTasksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.agentTasks,
+    aliasName: 'workspaces__id__agent_tasks__workspace_id',
+  );
+
+  $$AgentTasksTableProcessedTableManager get agentTasksRefs {
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_agentTasksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$FileSnapshotsTable, List<FileSnapshot>>
+  _fileSnapshotsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.fileSnapshots,
+    aliasName: 'workspaces__id__file_snapshots__workspace_id',
+  );
+
+  $$FileSnapshotsTableProcessedTableManager get fileSnapshotsRefs {
+    final manager = $$FileSnapshotsTableTableManager(
+      $_db,
+      $_db.fileSnapshots,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_fileSnapshotsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WorkspacesTableFilterComposer
+    extends Composer<_$AppDatabase, $WorkspacesTable> {
+  $$WorkspacesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rootUri => $composableBuilder(
+    column: $table.rootUri,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> agentTasksRefs(
+    Expression<bool> Function($$AgentTasksTableFilterComposer f) f,
+  ) {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> fileSnapshotsRefs(
+    Expression<bool> Function($$FileSnapshotsTableFilterComposer f) f,
+  ) {
+    final $$FileSnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.fileSnapshots,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FileSnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.fileSnapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WorkspacesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WorkspacesTable> {
+  $$WorkspacesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rootUri => $composableBuilder(
+    column: $table.rootUri,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WorkspacesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WorkspacesTable> {
+  $$WorkspacesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get rootUri =>
+      $composableBuilder(column: $table.rootUri, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  Expression<T> agentTasksRefs<T extends Object>(
+    Expression<T> Function($$AgentTasksTableAnnotationComposer a) f,
+  ) {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> fileSnapshotsRefs<T extends Object>(
+    Expression<T> Function($$FileSnapshotsTableAnnotationComposer a) f,
+  ) {
+    final $$FileSnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.fileSnapshots,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FileSnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.fileSnapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WorkspacesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WorkspacesTable,
+          Workspace,
+          $$WorkspacesTableFilterComposer,
+          $$WorkspacesTableOrderingComposer,
+          $$WorkspacesTableAnnotationComposer,
+          $$WorkspacesTableCreateCompanionBuilder,
+          $$WorkspacesTableUpdateCompanionBuilder,
+          (Workspace, $$WorkspacesTableReferences),
+          Workspace,
+          PrefetchHooks Function({bool agentTasksRefs, bool fileSnapshotsRefs})
+        > {
+  $$WorkspacesTableTableManager(_$AppDatabase db, $WorkspacesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WorkspacesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WorkspacesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WorkspacesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> rootUri = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkspacesCompanion(
+                id: id,
+                name: name,
+                rootUri: rootUri,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String rootUri,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WorkspacesCompanion.insert(
+                id: id,
+                name: name,
+                rootUri: rootUri,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WorkspacesTable, Workspace>(table),
+                  $$WorkspacesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({agentTasksRefs = false, fileSnapshotsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (agentTasksRefs) db.agentTasks,
+                    if (fileSnapshotsRefs) db.fileSnapshots,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (agentTasksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          AgentTask,
+                          $AgentTasksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._agentTasksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).agentTasksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
+                      if (fileSnapshotsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          FileSnapshot,
+                          $FileSnapshotsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._fileSnapshotsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).fileSnapshotsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$WorkspacesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WorkspacesTable,
+      Workspace,
+      $$WorkspacesTableFilterComposer,
+      $$WorkspacesTableOrderingComposer,
+      $$WorkspacesTableAnnotationComposer,
+      $$WorkspacesTableCreateCompanionBuilder,
+      $$WorkspacesTableUpdateCompanionBuilder,
+      (Workspace, $$WorkspacesTableReferences),
+      Workspace,
+      PrefetchHooks Function({bool agentTasksRefs, bool fileSnapshotsRefs})
+    >;
+typedef $$AgentTasksTableCreateCompanionBuilder = AgentTasksCompanion Function({
+  required String id,
+  Value<String?> workspaceId,
+  Value<String?> workspaceLabel,
+  Value<String?> title,
+  required String userRequest,
+  Value<String> status,
+  Value<int> attemptCount,
+  Value<String> validationStatus,
+  Value<String?> resultPayload,
+  Value<String?> errorDetails,
+  required DateTime createdAt,
+  Value<DateTime?> startedAt,
+  Value<DateTime?> completedAt,
+  Value<DateTime?> validatedAt,
+  Value<int> rowid,
+});
+typedef $$AgentTasksTableUpdateCompanionBuilder = AgentTasksCompanion Function({
+  Value<String> id,
+  Value<String?> workspaceId,
+  Value<String?> workspaceLabel,
+  Value<String?> title,
+  Value<String> userRequest,
+  Value<String> status,
+  Value<int> attemptCount,
+  Value<String> validationStatus,
+  Value<String?> resultPayload,
+  Value<String?> errorDetails,
+  Value<DateTime> createdAt,
+  Value<DateTime?> startedAt,
+  Value<DateTime?> completedAt,
+  Value<DateTime?> validatedAt,
+  Value<int> rowid,
+});
+
+final class $$AgentTasksTableReferences
+    extends BaseReferences<_$AppDatabase, $AgentTasksTable, AgentTask> {
+  $$AgentTasksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) =>
+      db.workspaces.createAlias('agent_tasks__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager? get workspaceId {
+    final $_column = $_itemColumn<String>('workspace_id');
+    if ($_column == null) return null;
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$AgentEventsTable, List<AgentEvent>>
+  _agentEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.agentEvents,
+    aliasName: 'agent_tasks__id__agent_events__task_id',
+  );
+
+  $$AgentEventsTableProcessedTableManager get agentEventsRefs {
+    final manager = $$AgentEventsTableTableManager(
+      $_db,
+      $_db.agentEvents,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_agentEventsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$AgentToolCallsTable, List<AgentToolCall>>
+  _agentToolCallsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.agentToolCalls,
+    aliasName: 'agent_tasks__id__agent_tool_calls__task_id',
+  );
+
+  $$AgentToolCallsTableProcessedTableManager get agentToolCallsRefs {
+    final manager = $$AgentToolCallsTableTableManager(
+      $_db,
+      $_db.agentToolCalls,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_agentToolCallsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TaskArtifactsTable, List<TaskArtifact>>
+  _taskArtifactsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.taskArtifacts,
+    aliasName: 'agent_tasks__id__task_artifacts__task_id',
+  );
+
+  $$TaskArtifactsTableProcessedTableManager get taskArtifactsRefs {
+    final manager = $$TaskArtifactsTableTableManager(
+      $_db,
+      $_db.taskArtifacts,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_taskArtifactsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$FileSnapshotsTable, List<FileSnapshot>>
+  _fileSnapshotsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.fileSnapshots,
+    aliasName: 'agent_tasks__id__file_snapshots__task_id',
+  );
+
+  $$FileSnapshotsTableProcessedTableManager get fileSnapshotsRefs {
+    final manager = $$FileSnapshotsTableTableManager(
+      $_db,
+      $_db.fileSnapshots,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_fileSnapshotsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$AgentTasksTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentTasksTable> {
+  $$AgentTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceLabel => $composableBuilder(
+    column: $table.workspaceLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userRequest => $composableBuilder(
+    column: $table.userRequest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get validationStatus => $composableBuilder(
+    column: $table.validationStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get resultPayload => $composableBuilder(
+    column: $table.resultPayload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get validatedAt => $composableBuilder(
+    column: $table.validatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> agentEventsRefs(
+    Expression<bool> Function($$AgentEventsTableFilterComposer f) f,
+  ) {
+    final $$AgentEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentEvents,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.agentEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> agentToolCallsRefs(
+    Expression<bool> Function($$AgentToolCallsTableFilterComposer f) f,
+  ) {
+    final $$AgentToolCallsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentToolCalls,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentToolCallsTableFilterComposer(
+            $db: $db,
+            $table: $db.agentToolCalls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> taskArtifactsRefs(
+    Expression<bool> Function($$TaskArtifactsTableFilterComposer f) f,
+  ) {
+    final $$TaskArtifactsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskArtifacts,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskArtifactsTableFilterComposer(
+            $db: $db,
+            $table: $db.taskArtifacts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> fileSnapshotsRefs(
+    Expression<bool> Function($$FileSnapshotsTableFilterComposer f) f,
+  ) {
+    final $$FileSnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.fileSnapshots,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FileSnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.fileSnapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$AgentTasksTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentTasksTable> {
+  $$AgentTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceLabel => $composableBuilder(
+    column: $table.workspaceLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userRequest => $composableBuilder(
+    column: $table.userRequest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get validationStatus => $composableBuilder(
+    column: $table.validationStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get resultPayload => $composableBuilder(
+    column: $table.resultPayload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get validatedAt => $composableBuilder(
+    column: $table.validatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentTasksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentTasksTable> {
+  $$AgentTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceLabel => $composableBuilder(
+    column: $table.workspaceLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get userRequest => $composableBuilder(
+    column: $table.userRequest,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get validationStatus => $composableBuilder(
+    column: $table.validationStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get resultPayload => $composableBuilder(
+    column: $table.resultPayload,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get validatedAt => $composableBuilder(
+    column: $table.validatedAt,
+    builder: (column) => column,
+  );
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> agentEventsRefs<T extends Object>(
+    Expression<T> Function($$AgentEventsTableAnnotationComposer a) f,
+  ) {
+    final $$AgentEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentEvents,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> agentToolCallsRefs<T extends Object>(
+    Expression<T> Function($$AgentToolCallsTableAnnotationComposer a) f,
+  ) {
+    final $$AgentToolCallsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.agentToolCalls,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentToolCallsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentToolCalls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> taskArtifactsRefs<T extends Object>(
+    Expression<T> Function($$TaskArtifactsTableAnnotationComposer a) f,
+  ) {
+    final $$TaskArtifactsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskArtifacts,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskArtifactsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.taskArtifacts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> fileSnapshotsRefs<T extends Object>(
+    Expression<T> Function($$FileSnapshotsTableAnnotationComposer a) f,
+  ) {
+    final $$FileSnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.fileSnapshots,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FileSnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.fileSnapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$AgentTasksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AgentTasksTable,
+          AgentTask,
+          $$AgentTasksTableFilterComposer,
+          $$AgentTasksTableOrderingComposer,
+          $$AgentTasksTableAnnotationComposer,
+          $$AgentTasksTableCreateCompanionBuilder,
+          $$AgentTasksTableUpdateCompanionBuilder,
+          (AgentTask, $$AgentTasksTableReferences),
+          AgentTask,
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool agentEventsRefs,
+            bool agentToolCallsRefs,
+            bool taskArtifactsRefs,
+            bool fileSnapshotsRefs,
+          })
+        > {
+  $$AgentTasksTableTableManager(_$AppDatabase db, $AgentTasksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentTasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> workspaceId = const Value.absent(),
+                Value<String?> workspaceLabel = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<String> userRequest = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> attemptCount = const Value.absent(),
+                Value<String> validationStatus = const Value.absent(),
+                Value<String?> resultPayload = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<DateTime?> validatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentTasksCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                workspaceLabel: workspaceLabel,
+                title: title,
+                userRequest: userRequest,
+                status: status,
+                attemptCount: attemptCount,
+                validationStatus: validationStatus,
+                resultPayload: resultPayload,
+                errorDetails: errorDetails,
+                createdAt: createdAt,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                validatedAt: validatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> workspaceId = const Value.absent(),
+                Value<String?> workspaceLabel = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                required String userRequest,
+                Value<String> status = const Value.absent(),
+                Value<int> attemptCount = const Value.absent(),
+                Value<String> validationStatus = const Value.absent(),
+                Value<String?> resultPayload = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<DateTime?> validatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentTasksCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                workspaceLabel: workspaceLabel,
+                title: title,
+                userRequest: userRequest,
+                status: status,
+                attemptCount: attemptCount,
+                validationStatus: validationStatus,
+                resultPayload: resultPayload,
+                errorDetails: errorDetails,
+                createdAt: createdAt,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                validatedAt: validatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AgentTasksTable, AgentTask>(table),
+                  $$AgentTasksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                workspaceId = false,
+                agentEventsRefs = false,
+                agentToolCallsRefs = false,
+                taskArtifactsRefs = false,
+                fileSnapshotsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (agentEventsRefs) db.agentEvents,
+                    if (agentToolCallsRefs) db.agentToolCalls,
+                    if (taskArtifactsRefs) db.taskArtifacts,
+                    if (fileSnapshotsRefs) db.fileSnapshots,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$AgentTasksTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$AgentTasksTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (agentEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AgentTask,
+                          $AgentTasksTable,
+                          AgentEvent,
+                          $AgentEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AgentTasksTableReferences
+                              ._agentEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AgentTasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).agentEventsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                      if (agentToolCallsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AgentTask,
+                          $AgentTasksTable,
+                          AgentToolCall,
+                          $AgentToolCallsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AgentTasksTableReferences
+                              ._agentToolCallsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AgentTasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).agentToolCallsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                      if (taskArtifactsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AgentTask,
+                          $AgentTasksTable,
+                          TaskArtifact,
+                          $TaskArtifactsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AgentTasksTableReferences
+                              ._taskArtifactsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AgentTasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).taskArtifactsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                      if (fileSnapshotsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AgentTask,
+                          $AgentTasksTable,
+                          FileSnapshot,
+                          $FileSnapshotsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AgentTasksTableReferences
+                              ._fileSnapshotsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AgentTasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).fileSnapshotsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$AgentTasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AgentTasksTable,
+      AgentTask,
+      $$AgentTasksTableFilterComposer,
+      $$AgentTasksTableOrderingComposer,
+      $$AgentTasksTableAnnotationComposer,
+      $$AgentTasksTableCreateCompanionBuilder,
+      $$AgentTasksTableUpdateCompanionBuilder,
+      (AgentTask, $$AgentTasksTableReferences),
+      AgentTask,
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool agentEventsRefs,
+        bool agentToolCallsRefs,
+        bool taskArtifactsRefs,
+        bool fileSnapshotsRefs,
+      })
+    >;
+typedef $$AgentEventsTableCreateCompanionBuilder =
+    AgentEventsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<int> attemptNumber,
+      required int sequence,
+      required String eventType,
+      required String description,
+      Value<String> status,
+      Value<String?> toolCallId,
+      Value<String?> metadataJson,
+      required DateTime startedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$AgentEventsTableUpdateCompanionBuilder =
+    AgentEventsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<int> attemptNumber,
+      Value<int> sequence,
+      Value<String> eventType,
+      Value<String> description,
+      Value<String> status,
+      Value<String?> toolCallId,
+      Value<String?> metadataJson,
+      Value<DateTime> startedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+final class $$AgentEventsTableReferences
+    extends BaseReferences<_$AppDatabase, $AgentEventsTable, AgentEvent> {
+  $$AgentEventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $AgentTasksTable _taskIdTable(_$AppDatabase db) =>
+      db.agentTasks.createAlias('agent_events__task_id__agent_tasks__id');
+
+  $$AgentTasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AgentEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentEventsTable> {
+  $$AgentEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AgentTasksTableFilterComposer get taskId {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentEventsTable> {
+  $$AgentEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AgentTasksTableOrderingComposer get taskId {
+    final $$AgentTasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentEventsTable> {
+  $$AgentEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  $$AgentTasksTableAnnotationComposer get taskId {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AgentEventsTable,
+          AgentEvent,
+          $$AgentEventsTableFilterComposer,
+          $$AgentEventsTableOrderingComposer,
+          $$AgentEventsTableAnnotationComposer,
+          $$AgentEventsTableCreateCompanionBuilder,
+          $$AgentEventsTableUpdateCompanionBuilder,
+          (AgentEvent, $$AgentEventsTableReferences),
+          AgentEvent,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$AgentEventsTableTableManager(_$AppDatabase db, $AgentEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<int> attemptNumber = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<String> eventType = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> toolCallId = const Value.absent(),
+                Value<String?> metadataJson = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentEventsCompanion(
+                id: id,
+                taskId: taskId,
+                attemptNumber: attemptNumber,
+                sequence: sequence,
+                eventType: eventType,
+                description: description,
+                status: status,
+                toolCallId: toolCallId,
+                metadataJson: metadataJson,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<int> attemptNumber = const Value.absent(),
+                required int sequence,
+                required String eventType,
+                required String description,
+                Value<String> status = const Value.absent(),
+                Value<String?> toolCallId = const Value.absent(),
+                Value<String?> metadataJson = const Value.absent(),
+                required DateTime startedAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentEventsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                attemptNumber: attemptNumber,
+                sequence: sequence,
+                eventType: eventType,
+                description: description,
+                status: status,
+                toolCallId: toolCallId,
+                metadataJson: metadataJson,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AgentEventsTable, AgentEvent>(table),
+                  $$AgentEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$AgentEventsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$AgentEventsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AgentEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AgentEventsTable,
+      AgentEvent,
+      $$AgentEventsTableFilterComposer,
+      $$AgentEventsTableOrderingComposer,
+      $$AgentEventsTableAnnotationComposer,
+      $$AgentEventsTableCreateCompanionBuilder,
+      $$AgentEventsTableUpdateCompanionBuilder,
+      (AgentEvent, $$AgentEventsTableReferences),
+      AgentEvent,
+      PrefetchHooks Function({bool taskId})
+    >;
+typedef $$AgentToolCallsTableCreateCompanionBuilder =
+    AgentToolCallsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<int> attemptNumber,
+      required String toolName,
+      required String argumentsJson,
+      Value<String?> resultJson,
+      Value<String> riskLevel,
+      Value<String> approvalState,
+      Value<String?> errorDetails,
+      required DateTime startedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$AgentToolCallsTableUpdateCompanionBuilder =
+    AgentToolCallsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<int> attemptNumber,
+      Value<String> toolName,
+      Value<String> argumentsJson,
+      Value<String?> resultJson,
+      Value<String> riskLevel,
+      Value<String> approvalState,
+      Value<String?> errorDetails,
+      Value<DateTime> startedAt,
+      Value<DateTime?> completedAt,
+      Value<int> rowid,
+    });
+
+final class $$AgentToolCallsTableReferences
+    extends BaseReferences<_$AppDatabase, $AgentToolCallsTable, AgentToolCall> {
+  $$AgentToolCallsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AgentTasksTable _taskIdTable(_$AppDatabase db) =>
+      db.agentTasks.createAlias('agent_tool_calls__task_id__agent_tasks__id');
+
+  $$AgentTasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AgentToolCallsTableFilterComposer
+    extends Composer<_$AppDatabase, $AgentToolCallsTable> {
+  $$AgentToolCallsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toolName => $composableBuilder(
+    column: $table.toolName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get argumentsJson => $composableBuilder(
+    column: $table.argumentsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get resultJson => $composableBuilder(
+    column: $table.resultJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get riskLevel => $composableBuilder(
+    column: $table.riskLevel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get approvalState => $composableBuilder(
+    column: $table.approvalState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AgentTasksTableFilterComposer get taskId {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentToolCallsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AgentToolCallsTable> {
+  $$AgentToolCallsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toolName => $composableBuilder(
+    column: $table.toolName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get argumentsJson => $composableBuilder(
+    column: $table.argumentsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get resultJson => $composableBuilder(
+    column: $table.resultJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get riskLevel => $composableBuilder(
+    column: $table.riskLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get approvalState => $composableBuilder(
+    column: $table.approvalState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AgentTasksTableOrderingComposer get taskId {
+    final $$AgentTasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentToolCallsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AgentToolCallsTable> {
+  $$AgentToolCallsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toolName =>
+      $composableBuilder(column: $table.toolName, builder: (column) => column);
+
+  GeneratedColumn<String> get argumentsJson => $composableBuilder(
+    column: $table.argumentsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get resultJson => $composableBuilder(
+    column: $table.resultJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get riskLevel =>
+      $composableBuilder(column: $table.riskLevel, builder: (column) => column);
+
+  GeneratedColumn<String> get approvalState => $composableBuilder(
+    column: $table.approvalState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  $$AgentTasksTableAnnotationComposer get taskId {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AgentToolCallsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AgentToolCallsTable,
+          AgentToolCall,
+          $$AgentToolCallsTableFilterComposer,
+          $$AgentToolCallsTableOrderingComposer,
+          $$AgentToolCallsTableAnnotationComposer,
+          $$AgentToolCallsTableCreateCompanionBuilder,
+          $$AgentToolCallsTableUpdateCompanionBuilder,
+          (AgentToolCall, $$AgentToolCallsTableReferences),
+          AgentToolCall,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$AgentToolCallsTableTableManager(
+    _$AppDatabase db,
+    $AgentToolCallsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AgentToolCallsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AgentToolCallsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AgentToolCallsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<int> attemptNumber = const Value.absent(),
+                Value<String> toolName = const Value.absent(),
+                Value<String> argumentsJson = const Value.absent(),
+                Value<String?> resultJson = const Value.absent(),
+                Value<String> riskLevel = const Value.absent(),
+                Value<String> approvalState = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentToolCallsCompanion(
+                id: id,
+                taskId: taskId,
+                attemptNumber: attemptNumber,
+                toolName: toolName,
+                argumentsJson: argumentsJson,
+                resultJson: resultJson,
+                riskLevel: riskLevel,
+                approvalState: approvalState,
+                errorDetails: errorDetails,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<int> attemptNumber = const Value.absent(),
+                required String toolName,
+                required String argumentsJson,
+                Value<String?> resultJson = const Value.absent(),
+                Value<String> riskLevel = const Value.absent(),
+                Value<String> approvalState = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                required DateTime startedAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AgentToolCallsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                attemptNumber: attemptNumber,
+                toolName: toolName,
+                argumentsJson: argumentsJson,
+                resultJson: resultJson,
+                riskLevel: riskLevel,
+                approvalState: approvalState,
+                errorDetails: errorDetails,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AgentToolCallsTable, AgentToolCall>(table),
+                  $$AgentToolCallsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$AgentToolCallsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$AgentToolCallsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AgentToolCallsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AgentToolCallsTable,
+      AgentToolCall,
+      $$AgentToolCallsTableFilterComposer,
+      $$AgentToolCallsTableOrderingComposer,
+      $$AgentToolCallsTableAnnotationComposer,
+      $$AgentToolCallsTableCreateCompanionBuilder,
+      $$AgentToolCallsTableUpdateCompanionBuilder,
+      (AgentToolCall, $$AgentToolCallsTableReferences),
+      AgentToolCall,
+      PrefetchHooks Function({bool taskId})
+    >;
+typedef $$TaskArtifactsTableCreateCompanionBuilder =
+    TaskArtifactsCompanion Function({
+      required String id,
+      required String taskId,
+      required String kind,
+      Value<String?> path,
+      Value<String?> diff,
+      Value<String?> summary,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$TaskArtifactsTableUpdateCompanionBuilder =
+    TaskArtifactsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String> kind,
+      Value<String?> path,
+      Value<String?> diff,
+      Value<String?> summary,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$TaskArtifactsTableReferences
+    extends BaseReferences<_$AppDatabase, $TaskArtifactsTable, TaskArtifact> {
+  $$TaskArtifactsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AgentTasksTable _taskIdTable(_$AppDatabase db) =>
+      db.agentTasks.createAlias('task_artifacts__task_id__agent_tasks__id');
+
+  $$AgentTasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TaskArtifactsTableFilterComposer
+    extends Composer<_$AppDatabase, $TaskArtifactsTable> {
+  $$TaskArtifactsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get diff => $composableBuilder(
+    column: $table.diff,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AgentTasksTableFilterComposer get taskId {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskArtifactsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TaskArtifactsTable> {
+  $$TaskArtifactsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get diff => $composableBuilder(
+    column: $table.diff,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AgentTasksTableOrderingComposer get taskId {
+    final $$AgentTasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskArtifactsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TaskArtifactsTable> {
+  $$TaskArtifactsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get diff =>
+      $composableBuilder(column: $table.diff, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$AgentTasksTableAnnotationComposer get taskId {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskArtifactsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TaskArtifactsTable,
+          TaskArtifact,
+          $$TaskArtifactsTableFilterComposer,
+          $$TaskArtifactsTableOrderingComposer,
+          $$TaskArtifactsTableAnnotationComposer,
+          $$TaskArtifactsTableCreateCompanionBuilder,
+          $$TaskArtifactsTableUpdateCompanionBuilder,
+          (TaskArtifact, $$TaskArtifactsTableReferences),
+          TaskArtifact,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$TaskArtifactsTableTableManager(_$AppDatabase db, $TaskArtifactsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TaskArtifactsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TaskArtifactsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TaskArtifactsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> path = const Value.absent(),
+                Value<String?> diff = const Value.absent(),
+                Value<String?> summary = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskArtifactsCompanion(
+                id: id,
+                taskId: taskId,
+                kind: kind,
+                path: path,
+                diff: diff,
+                summary: summary,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                required String kind,
+                Value<String?> path = const Value.absent(),
+                Value<String?> diff = const Value.absent(),
+                Value<String?> summary = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TaskArtifactsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                kind: kind,
+                path: path,
+                diff: diff,
+                summary: summary,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TaskArtifactsTable, TaskArtifact>(table),
+                  $$TaskArtifactsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$TaskArtifactsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$TaskArtifactsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TaskArtifactsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TaskArtifactsTable,
+      TaskArtifact,
+      $$TaskArtifactsTableFilterComposer,
+      $$TaskArtifactsTableOrderingComposer,
+      $$TaskArtifactsTableAnnotationComposer,
+      $$TaskArtifactsTableCreateCompanionBuilder,
+      $$TaskArtifactsTableUpdateCompanionBuilder,
+      (TaskArtifact, $$TaskArtifactsTableReferences),
+      TaskArtifact,
+      PrefetchHooks Function({bool taskId})
+    >;
+typedef $$FileSnapshotsTableCreateCompanionBuilder =
+    FileSnapshotsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> toolCallId,
+      Value<String?> workspaceId,
+      required String originalPath,
+      required String snapshotPath,
+      Value<String?> checksum,
+      required DateTime createdAt,
+      Value<DateTime?> restoredAt,
+      Value<int> rowid,
+    });
+typedef $$FileSnapshotsTableUpdateCompanionBuilder =
+    FileSnapshotsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> toolCallId,
+      Value<String?> workspaceId,
+      Value<String> originalPath,
+      Value<String> snapshotPath,
+      Value<String?> checksum,
+      Value<DateTime> createdAt,
+      Value<DateTime?> restoredAt,
+      Value<int> rowid,
+    });
+
+final class $$FileSnapshotsTableReferences
+    extends BaseReferences<_$AppDatabase, $FileSnapshotsTable, FileSnapshot> {
+  $$FileSnapshotsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AgentTasksTable _taskIdTable(_$AppDatabase db) =>
+      db.agentTasks.createAlias('file_snapshots__task_id__agent_tasks__id');
+
+  $$AgentTasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) =>
+      db.workspaces.createAlias('file_snapshots__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager? get workspaceId {
+    final $_column = $_itemColumn<String>('workspace_id');
+    if ($_column == null) return null;
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$FileSnapshotsTableFilterComposer
+    extends Composer<_$AppDatabase, $FileSnapshotsTable> {
+  $$FileSnapshotsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalPath => $composableBuilder(
+    column: $table.originalPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get checksum => $composableBuilder(
+    column: $table.checksum,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get restoredAt => $composableBuilder(
+    column: $table.restoredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AgentTasksTableFilterComposer get taskId {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FileSnapshotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FileSnapshotsTable> {
+  $$FileSnapshotsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalPath => $composableBuilder(
+    column: $table.originalPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get checksum => $composableBuilder(
+    column: $table.checksum,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get restoredAt => $composableBuilder(
+    column: $table.restoredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AgentTasksTableOrderingComposer get taskId {
+    final $$AgentTasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FileSnapshotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FileSnapshotsTable> {
+  $$FileSnapshotsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originalPath => $composableBuilder(
+    column: $table.originalPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get checksum =>
+      $composableBuilder(column: $table.checksum, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get restoredAt => $composableBuilder(
+    column: $table.restoredAt,
+    builder: (column) => column,
+  );
+
+  $$AgentTasksTableAnnotationComposer get taskId {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FileSnapshotsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FileSnapshotsTable,
+          FileSnapshot,
+          $$FileSnapshotsTableFilterComposer,
+          $$FileSnapshotsTableOrderingComposer,
+          $$FileSnapshotsTableAnnotationComposer,
+          $$FileSnapshotsTableCreateCompanionBuilder,
+          $$FileSnapshotsTableUpdateCompanionBuilder,
+          (FileSnapshot, $$FileSnapshotsTableReferences),
+          FileSnapshot,
+          PrefetchHooks Function({bool taskId, bool workspaceId})
+        > {
+  $$FileSnapshotsTableTableManager(_$AppDatabase db, $FileSnapshotsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FileSnapshotsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FileSnapshotsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FileSnapshotsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String?> toolCallId = const Value.absent(),
+                Value<String?> workspaceId = const Value.absent(),
+                Value<String> originalPath = const Value.absent(),
+                Value<String> snapshotPath = const Value.absent(),
+                Value<String?> checksum = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> restoredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FileSnapshotsCompanion(
+                id: id,
+                taskId: taskId,
+                toolCallId: toolCallId,
+                workspaceId: workspaceId,
+                originalPath: originalPath,
+                snapshotPath: snapshotPath,
+                checksum: checksum,
+                createdAt: createdAt,
+                restoredAt: restoredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<String?> toolCallId = const Value.absent(),
+                Value<String?> workspaceId = const Value.absent(),
+                required String originalPath,
+                required String snapshotPath,
+                Value<String?> checksum = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> restoredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FileSnapshotsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                toolCallId: toolCallId,
+                workspaceId: workspaceId,
+                originalPath: originalPath,
+                snapshotPath: snapshotPath,
+                checksum: checksum,
+                createdAt: createdAt,
+                restoredAt: restoredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FileSnapshotsTable, FileSnapshot>(table),
+                  $$FileSnapshotsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false, workspaceId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$FileSnapshotsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$FileSnapshotsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (workspaceId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.workspaceId,
+                        referencedTable: $$FileSnapshotsTableReferences
+                            ._workspaceIdTable(db),
+                        referencedColumn: $$FileSnapshotsTableReferences
+                            ._workspaceIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$FileSnapshotsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FileSnapshotsTable,
+      FileSnapshot,
+      $$FileSnapshotsTableFilterComposer,
+      $$FileSnapshotsTableOrderingComposer,
+      $$FileSnapshotsTableAnnotationComposer,
+      $$FileSnapshotsTableCreateCompanionBuilder,
+      $$FileSnapshotsTableUpdateCompanionBuilder,
+      (FileSnapshot, $$FileSnapshotsTableReferences),
+      FileSnapshot,
+      PrefetchHooks Function({bool taskId, bool workspaceId})
+    >;
+typedef $$LocalModelsTableCreateCompanionBuilder =
+    LocalModelsCompanion Function({
+      required String id,
+      required String displayName,
+      required String path,
+      Value<int?> sizeBytes,
+      Value<String> engineType,
+      required DateTime importedAt,
+      Value<int> rowid,
+    });
+typedef $$LocalModelsTableUpdateCompanionBuilder =
+    LocalModelsCompanion Function({
+      Value<String> id,
+      Value<String> displayName,
+      Value<String> path,
+      Value<int?> sizeBytes,
+      Value<String> engineType,
+      Value<DateTime> importedAt,
+      Value<int> rowid,
+    });
+
+class $$LocalModelsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalModelsTable> {
+  $$LocalModelsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get engineType => $composableBuilder(
+    column: $table.engineType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalModelsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalModelsTable> {
+  $$LocalModelsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get engineType => $composableBuilder(
+    column: $table.engineType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalModelsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalModelsTable> {
+  $$LocalModelsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get engineType => $composableBuilder(
+    column: $table.engineType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get importedAt => $composableBuilder(
+    column: $table.importedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalModelsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalModelsTable,
+          LocalModel,
+          $$LocalModelsTableFilterComposer,
+          $$LocalModelsTableOrderingComposer,
+          $$LocalModelsTableAnnotationComposer,
+          $$LocalModelsTableCreateCompanionBuilder,
+          $$LocalModelsTableUpdateCompanionBuilder,
+          (
+            LocalModel,
+            BaseReferences<_$AppDatabase, $LocalModelsTable, LocalModel>,
+          ),
+          LocalModel,
+          PrefetchHooks Function()
+        > {
+  $$LocalModelsTableTableManager(_$AppDatabase db, $LocalModelsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalModelsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalModelsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalModelsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<int?> sizeBytes = const Value.absent(),
+                Value<String> engineType = const Value.absent(),
+                Value<DateTime> importedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalModelsCompanion(
+                id: id,
+                displayName: displayName,
+                path: path,
+                sizeBytes: sizeBytes,
+                engineType: engineType,
+                importedAt: importedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String displayName,
+                required String path,
+                Value<int?> sizeBytes = const Value.absent(),
+                Value<String> engineType = const Value.absent(),
+                required DateTime importedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalModelsCompanion.insert(
+                id: id,
+                displayName: displayName,
+                path: path,
+                sizeBytes: sizeBytes,
+                engineType: engineType,
+                importedAt: importedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalModelsTable, LocalModel>(table),
+                  BaseReferences<_$AppDatabase, $LocalModelsTable, LocalModel>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalModelsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalModelsTable,
+      LocalModel,
+      $$LocalModelsTableFilterComposer,
+      $$LocalModelsTableOrderingComposer,
+      $$LocalModelsTableAnnotationComposer,
+      $$LocalModelsTableCreateCompanionBuilder,
+      $$LocalModelsTableUpdateCompanionBuilder,
+      (
+        LocalModel,
+        BaseReferences<_$AppDatabase, $LocalModelsTable, LocalModel>,
+      ),
+      LocalModel,
+      PrefetchHooks Function()
+    >;
+typedef $$AppSettingsTableCreateCompanionBuilder =
+    AppSettingsCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$AppSettingsTableUpdateCompanionBuilder =
+    AppSettingsCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$AppSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$AppSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppSettingsTable,
+          AppSetting,
+          $$AppSettingsTableFilterComposer,
+          $$AppSettingsTableOrderingComposer,
+          $$AppSettingsTableAnnotationComposer,
+          $$AppSettingsTableCreateCompanionBuilder,
+          $$AppSettingsTableUpdateCompanionBuilder,
+          (
+            AppSetting,
+            BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>,
+          ),
+          AppSetting,
+          PrefetchHooks Function()
+        > {
+  $$AppSettingsTableTableManager(_$AppDatabase db, $AppSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AppSettingsCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => AppSettingsCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppSettingsTable, AppSetting>(table),
+                  BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppSettingsTable,
+      AppSetting,
+      $$AppSettingsTableFilterComposer,
+      $$AppSettingsTableOrderingComposer,
+      $$AppSettingsTableAnnotationComposer,
+      $$AppSettingsTableCreateCompanionBuilder,
+      $$AppSettingsTableUpdateCompanionBuilder,
+      (
+        AppSetting,
+        BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>,
+      ),
+      AppSetting,
+      PrefetchHooks Function()
+    >;
+
+class $AppDatabaseManager {
+  final _$AppDatabase _db;
+  $AppDatabaseManager(this._db);
+  $$WorkspacesTableTableManager get workspaces =>
+      $$WorkspacesTableTableManager(_db, _db.workspaces);
+  $$AgentTasksTableTableManager get agentTasks =>
+      $$AgentTasksTableTableManager(_db, _db.agentTasks);
+  $$AgentEventsTableTableManager get agentEvents =>
+      $$AgentEventsTableTableManager(_db, _db.agentEvents);
+  $$AgentToolCallsTableTableManager get agentToolCalls =>
+      $$AgentToolCallsTableTableManager(_db, _db.agentToolCalls);
+  $$TaskArtifactsTableTableManager get taskArtifacts =>
+      $$TaskArtifactsTableTableManager(_db, _db.taskArtifacts);
+  $$FileSnapshotsTableTableManager get fileSnapshots =>
+      $$FileSnapshotsTableTableManager(_db, _db.fileSnapshots);
+  $$LocalModelsTableTableManager get localModels =>
+      $$LocalModelsTableTableManager(_db, _db.localModels);
+  $$AppSettingsTableTableManager get appSettings =>
+      $$AppSettingsTableTableManager(_db, _db.appSettings);
+}

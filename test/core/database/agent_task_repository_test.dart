@@ -1,0 +1,131 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_status.dart';
+import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
+import 'package:latentspace/core/database/repositories/workspace_repository.dart';
+
+import '../../helpers/test_database.dart';
+
+void main() {
+  late AppDatabase database;
+  late WorkspaceRepository workspaceRepository;
+  late AgentTaskRepository repository;
+  late String workspaceId;
+
+  setUp(() async {
+    database = createTestDatabase();
+    workspaceRepository = WorkspaceRepository(database.workspaceDao);
+    repository = AgentTaskRepository(database.agentTaskDao);
+    final workspace = await workspaceRepository.add(
+      name: 'Notes',
+      rootUri: 'content://tree/notes',
+    );
+    workspaceId = workspace.id;
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  group('AgentTaskRepository', () {
+    test('creates a queued task with a workspace snapshot', () async {
+      final task = await repository.create(
+        userRequest: '  Summarize my notes  ',
+        workspaceId: workspaceId,
+        workspaceLabel: 'Notes',
+        title: 'Summary',
+      );
+
+      expect(task.userRequest, 'Summarize my notes');
+      expect(task.status, AgentTaskStatus.queued);
+      expect(task.attemptCount, 1);
+      expect(task.validationStatus, AgentValidationStatus.notRequired);
+      expect(task.workspaceId, workspaceId);
+      expect(task.workspaceLabel, 'Notes');
+      expect(task.title, 'Summary');
+    });
+
+    test('rejects an empty request', () async {
+      await expectLater(
+        repository.create(userRequest: '   ', workspaceId: workspaceId),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('walks through the task lifecycle', () async {
+      final task = await repository.create(
+        userRequest: 'Do work',
+        workspaceId: workspaceId,
+      );
+
+      expect(await repository.markRunning(task.id), isTrue);
+      expect((await repository.findById(task.id))?.status, AgentTaskStatus.running);
+
+      expect(
+        await repository.markCompleted(task.id, resultPayload: '{"ok":true}'),
+        isTrue,
+      );
+      final completed = await repository.findById(task.id);
+      expect(completed?.status, AgentTaskStatus.completed);
+      expect(completed?.resultPayload, '{"ok":true}');
+      expect(completed?.completedAt, isNotNull);
+
+      expect(
+        await repository.setValidationStatus(
+          task.id,
+          AgentValidationStatus.pending,
+        ),
+        isTrue,
+      );
+      expect(
+        (await repository.findById(task.id))?.validationStatus,
+        AgentValidationStatus.pending,
+      );
+    });
+
+    test('marks failures, cancellations, and attempts', () async {
+      final task = await repository.create(
+        userRequest: 'Do work',
+        workspaceId: workspaceId,
+      );
+
+      expect(
+        await repository.markFailed(task.id, errorDetails: 'boom'),
+        isTrue,
+      );
+      expect((await repository.findById(task.id))?.status, AgentTaskStatus.failed);
+
+      expect(await repository.markCancelled(task.id), isTrue);
+      expect(
+        (await repository.findById(task.id))?.status,
+        AgentTaskStatus.cancelled,
+      );
+
+      expect(await repository.incrementAttempt(task.id), 1);
+      expect((await repository.findById(task.id))?.attemptCount, 2);
+    });
+
+    test('finds only active tasks', () async {
+      final first = await repository.create(
+        userRequest: 'First',
+        workspaceId: workspaceId,
+      );
+      await repository.markRunning(first.id);
+
+      final active = await repository.findActiveTask();
+      expect(active?.id, first.id);
+
+      await repository.markCompleted(first.id);
+      expect(await repository.findActiveTask(), isNull);
+    });
+
+    test('deletes a task', () async {
+      final task = await repository.create(
+        userRequest: 'Do work',
+        workspaceId: workspaceId,
+      );
+      expect(await repository.delete(task.id), 1);
+      expect(await repository.findById(task.id), isNull);
+    });
+  });
+}

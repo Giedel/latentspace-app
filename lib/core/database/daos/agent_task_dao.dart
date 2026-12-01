@@ -1,0 +1,108 @@
+import 'package:drift/drift.dart';
+
+import '../../ai/agent/agent_status.dart';
+import '../app_database.dart';
+import '../tables/agent_tasks_table.dart';
+
+part 'agent_task_dao.g.dart';
+
+@DriftAccessor(tables: [AgentTasks])
+class AgentTaskDao extends DatabaseAccessor<AppDatabase>
+    with _$AgentTaskDaoMixin {
+  AgentTaskDao(super.db);
+
+  Future<void> insertTask(AgentTasksCompanion task) {
+    return into(agentTasks).insert(task);
+  }
+
+  Future<AgentTask?> findById(String id) {
+    return (select(agentTasks)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Stream<AgentTask?> watchById(String id) {
+    return (select(agentTasks)..where((t) => t.id.equals(id)))
+        .watchSingleOrNull();
+  }
+
+  Stream<List<AgentTask>> watchTasks({Set<String>? statuses}) {
+    final query = select(agentTasks)
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    if (statuses != null && statuses.isNotEmpty) {
+      query.where((t) => t.status.isIn(statuses.toList()));
+    }
+    return query.watch();
+  }
+
+  Future<List<AgentTask>> getByStatuses(Iterable<String> statuses) {
+    return (select(agentTasks)
+          ..where((t) => t.status.isIn(statuses.toList()))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+  }
+
+  /// Returns the task currently occupying the single active slot, if any.
+  Future<AgentTask?> findActiveTask() {
+    return (select(agentTasks)
+          ..where((t) => t.status.isIn(AgentTaskStatus.active.toList()))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<int> updateStatus(
+    String id,
+    String status, {
+    String? errorDetails,
+    DateTime? startedAt,
+    DateTime? completedAt,
+  }) {
+    return (update(agentTasks)..where((t) => t.id.equals(id))).write(
+      AgentTasksCompanion(
+        status: Value(status),
+        errorDetails: errorDetails == null
+            ? const Value.absent()
+            : Value(errorDetails),
+        startedAt:
+            startedAt == null ? const Value.absent() : Value(startedAt),
+        completedAt:
+            completedAt == null ? const Value.absent() : Value(completedAt),
+      ),
+    );
+  }
+
+  Future<int> setResult(String id, String resultPayload) {
+    return (update(agentTasks)..where((t) => t.id.equals(id))).write(
+      AgentTasksCompanion(resultPayload: Value(resultPayload)),
+    );
+  }
+
+  Future<int> incrementAttempt(String id) async {
+    final task = await findById(id);
+    if (task == null) return 0;
+    return (update(agentTasks)..where((t) => t.id.equals(id))).write(
+      AgentTasksCompanion(attemptCount: Value(task.attemptCount + 1)),
+    );
+  }
+
+  Future<int> setValidationStatus(
+    String id,
+    String status, {
+    DateTime? validatedAt,
+  }) {
+    return (update(agentTasks)..where((t) => t.id.equals(id))).write(
+      AgentTasksCompanion(
+        validationStatus: Value(status),
+        validatedAt: validatedAt == null
+            ? const Value.absent()
+            : Value(validatedAt),
+      ),
+    );
+  }
+
+  /// Deletes a task. Related events, tool calls, artifacts, and snapshots are
+  /// removed by foreign-key cascades.
+  Future<int> deleteTask(String id) {
+    return (delete(agentTasks)..where((t) => t.id.equals(id))).go();
+  }
+}

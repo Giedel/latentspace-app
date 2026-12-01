@@ -1,0 +1,49 @@
+import 'package:drift/drift.dart';
+
+import 'workspaces_table.dart';
+
+/// A single agent task request and its lifecycle state.
+///
+/// [workspaceLabel] is a snapshot of the workspace name at task creation time
+/// so History remains readable even after the workspace is removed. Removing a
+/// workspace therefore sets [workspaceId] to null instead of deleting history.
+@DataClassName('AgentTask')
+@TableIndex(name: 'idx_agent_tasks_status', columns: {#status})
+@TableIndex(name: 'idx_agent_tasks_created', columns: {#createdAt})
+class AgentTasks extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get workspaceId => text()
+      .nullable()
+      .references(Workspaces, #id, onDelete: KeyAction.setNull)();
+
+  TextColumn get workspaceLabel => text().nullable()();
+
+  TextColumn get title => text().nullable()();
+
+  TextColumn get userRequest => text()();
+
+  /// One of the values in `AgentTaskStatus`.
+  TextColumn get status => text().withDefault(const Constant('queued'))();
+
+  IntColumn get attemptCount => integer().withDefault(const Constant(1))();
+
+  /// One of the values in `AgentValidationStatus`.
+  TextColumn get validationStatus =>
+      text().withDefault(const Constant('not_required'))();
+
+  TextColumn get resultPayload => text().nullable()();
+
+  TextColumn get errorDetails => text().nullable()();
+
+  DateTimeColumn get createdAt => dateTime()();
+
+  DateTimeColumn get startedAt => dateTime().nullable()();
+
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  DateTimeColumn get validatedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}

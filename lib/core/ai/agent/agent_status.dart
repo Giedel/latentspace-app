@@ -1,0 +1,88 @@
+/// Lifecycle states for an agent task.
+///
+/// Kept as string constants so database rows remain readable and easy to
+/// migrate. Repositories validate against these sets before writing.
+abstract final class AgentTaskStatus {
+  static const queued = 'queued';
+  static const running = 'running';
+  static const waitingPermission = 'waiting_permission';
+  static const completed = 'completed';
+  static const failed = 'failed';
+  static const interrupted = 'interrupted';
+  static const cancelled = 'cancelled';
+
+  static const all = <String>{
+    queued,
+    running,
+    waitingPermission,
+    completed,
+    failed,
+    interrupted,
+    cancelled,
+  };
+
+  /// States that represent a task still occupying the single active slot.
+  static const active = <String>{queued, running, waitingPermission};
+
+  /// States from which a task may be retried.
+  static const retryable = <String>{failed, interrupted};
+}
+
+/// Human review state for a completed task result.
+abstract final class AgentValidationStatus {
+  static const notRequired = 'not_required';
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const rejected = 'rejected';
+
+  static const all = <String>{
+    notRequired,
+    pending,
+    approved,
+    rejected,
+  };
+}
+
+/// Observable event types written to the activity timeline.
+abstract final class AgentEventType {
+  static const taskStarted = 'TASK_STARTED';
+  static const toolStarted = 'TOOL_STARTED';
+  static const toolFinished = 'TOOL_FINISHED';
+  static const permissionRequested = 'PERMISSION_REQUESTED';
+  static const permissionResolved = 'PERMISSION_RESOLVED';
+  static const taskCompleted = 'TASK_COMPLETED';
+  static const taskFailed = 'TASK_FAILED';
+  static const taskCancelled = 'TASK_CANCELLED';
+  static const taskInterrupted = 'TASK_INTERRUPTED';
+  static const taskRetryInitiated = 'TASK_RETRY_INITIATED';
+}
+
+/// Status of an individual activity event.
+abstract final class AgentEventStatus {
+  static const running = 'running';
+  static const success = 'success';
+  static const failed = 'failed';
+  static const cancelled = 'cancelled';
+
+  static const all = <String>{running, success, failed, cancelled};
+}
+
+/// Risk classification used by the permission policy.
+abstract final class ToolRisk {
+  static const safe = 'safe';
+  static const destructive = 'destructive';
+  static const sensitive = 'sensitive';
+  static const external = 'external';
+
+  static const all = <String>{safe, destructive, sensitive, external};
+}
+
+/// Permission decision recorded for a tool call.
+abstract final class ApprovalState {
+  static const notRequired = 'not_required';
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const denied = 'denied';
+
+  static const all = <String>{notRequired, pending, approved, denied};
+}

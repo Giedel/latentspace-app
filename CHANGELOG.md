@@ -2,6 +2,84 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.1.0+18] - 2026-12-01
+
+### 1. Date
+2026-12-01
+
+### 2. What Changed
+- **Phase A — Persistence and Dependency Foundation:**
+  - Added Drift (`drift` 2.35.x) with `package:sqlite3` 3.x native bindings. Avoided the end-of-life `sqlite3_flutter_libs`/`drift_flutter` shims by using `drift/native` with `path_provider` directly.
+  - Added an agent-centric SQLite schema (schema version 1) in `lib/core/database/tables/`:
+    - `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`, `file_snapshots`, `local_models`, `app_settings`.
+  - Enabled `PRAGMA foreign_keys = ON`, WAL journal mode, `synchronous = NORMAL`, and `busy_timeout = 5000`, with an explicit migration hook for future versions.
+  - Added DAOs for workspaces, tasks, events, tool calls, models, and settings, plus Drift-generated companions.
+  - Added repositories: `WorkspaceRepository`, `AgentTaskRepository`, `AgentEventRepository`, `ModelRepository`, and `SettingsRepository`.
+  - Added Riverpod DI providers for the database, DAOs, and repositories, plus `RecoveryService` wiring.
+  - Added `RecoveryService`, which marks orphaned `queued`/`running`/`waiting_permission` tasks as `interrupted` and appends a real `TASK_INTERRUPTED` event inside a transaction. It is not yet invoked from app startup.
+  - Added `AgentTaskStatus`, `AgentValidationStatus`, `AgentEventStatus`, `AgentEventType`, `ToolRisk`, and `ApprovalState` constants.
+  - Preserved the existing model import, LiteRT engine, native Kotlin handlers, and runtime test screen without modification.
+- **Versioning:** Advanced `pubspec.yaml` to `1.1.0+18` (new backwards-compatible foundation capability; build number 18).
+- **Documentation:** Updated `README.md` with the database foundation, dependencies, structure, and code-generation command. Added `docs/architecture/PHASE_A_FOUNDATION.md`.
+
+### 3. Why It Changed
+- Establish the persistent, agent-centric data foundation and dependency-injection layer required before implementing the agent loop, tools, chat, History, and background execution, without rewriting the working inference runtime.
+
+### 4. Files Affected
+- Modified:
+  - `pubspec.yaml`, `pubspec.lock`
+  - `README.md`, `CHANGELOG.md`
+  - `linux/flutter/generated_plugins.cmake`, `windows/flutter/generated_plugins.cmake` (path_provider plugin registration)
+- Created:
+  - `lib/core/ai/agent/agent_status.dart`
+  - `lib/core/database/app_database.dart` (+ `app_database.g.dart`)
+  - `lib/core/database/database_providers.dart`
+  - `lib/core/database/tables/` (8 table files)
+  - `lib/core/database/daos/` (6 DAOs + generated `.g.dart` files)
+  - `lib/core/database/repositories/` (5 repositories)
+  - `lib/core/services/recovery_service.dart`, `lib/core/services/service_providers.dart`
+  - `test/helpers/test_database.dart`
+  - `test/core/database/` (workspace, settings, task, event, provider tests)
+  - `test/core/services/recovery_service_test.dart`
+  - `docs/architecture/PHASE_A_FOUNDATION.md`
+
+### 5. Testing
+- `flutter analyze`: No issues found.
+- `flutter test`: 45/45 tests passed (20 existing runtime tests + 25 new database, repository, recovery, and provider tests).
+- Not verified: Android APK build and on-device behavior. The environment's AAPT2 is routed through `droiddeck-fex` and fails to start (requires Steam Linux Runtime 3.0), and no Android device or emulator is available. No runtime claims are made.
+
+---
+
+## [1.0.16+17] - 2026-12-01
+
+### 1. Date
+2026-12-01
+
+### 2. What Changed
+- **Repository Hygiene and Version Synchronization (no application behavior change):**
+  - Synchronized `pubspec.yaml` version from `1.0.0+1` to `1.0.16+17`, matching the latest documented release (`1.0.16`) and advancing the build number from `1` to `17`.
+  - Updated `README.md`:
+    - Corrected the framework version to Flutter `3.50.1`.
+    - Replaced the stale project-structure tree with the actual `lib/`, Android native, and `test/` layout.
+    - Added a "Current Implementation Status" section that clearly separates implemented runtime prototype components from planned agent/database/chat/history features.
+    - Documented the Android platform channels and model storage location.
+- No Dart or Kotlin application source was modified. The duplicate-model import logic was intentionally left unchanged pending runtime evidence.
+
+### 3. Why It Changed
+- The version in `pubspec.yaml` had drifted far behind `CHANGELOG.md`, and the README described an older structure that omitted the inference runtime and testing modules. Correcting both gives a truthful baseline before architecture implementation begins.
+
+### 4. Files Affected
+- Modified:
+  - `pubspec.yaml`
+  - `README.md`
+  - `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` and `flutter test` were run after the documentation and version changes (see task report for results).
+- Runtime verification of the model import/duplicate issue remains **unverified** because no Android device or emulator was available. The existing debug APK was built after the v1.0.9 deduplication fix but has not been exercised on hardware.
+
+---
+
 ## [1.0.16] - 2026-11-27
 
 ### 1. Date
