@@ -398,6 +398,46 @@ void main() {
       expect(await fileSystem.readText('real.txt'), 'content');
     });
 
+    test(
+      'restoring a link over a directory never follows links inside that '
+      'directory',
+      () async {
+        final outsideDirectory = await Directory.systemTemp.createTemp(
+          'latentspace_restore_link_outside_',
+        );
+        addTearDown(() async {
+          if (await outsideDirectory.exists()) {
+            await outsideDirectory.delete(recursive: true);
+          }
+        });
+        final outsideSecret = File(
+          p.join(outsideDirectory.path, 'secret.txt'),
+        );
+        await outsideSecret.writeAsString('secret');
+
+        await fileSystem.writeText('real.txt', 'content');
+        await fileSystem.createSymlink('link.txt', 'real.txt');
+        final snapshot = await snapshots.capture(
+          taskId: taskId,
+          path: 'link.txt',
+          kind: 'symlink',
+        );
+
+        await fileSystem.delete('link.txt');
+        await fileSystem.createDirectory('link.txt');
+        await fileSystem.writeText('link.txt/inner.txt', 'inner');
+        await Link(p.join(root.path, 'link.txt', 'out')).create(
+          outsideDirectory.path,
+        );
+
+        await snapshots.rollback(snapshot.id);
+
+        expect((await fileSystem.stat('link.txt')).isSymlink, isTrue);
+        expect(await fileSystem.readSymlink('link.txt'), 'real.txt');
+        expect(await outsideSecret.readAsString(), 'secret');
+      },
+    );
+
     test('refuses to restore a directory over a file', () async {
       await fileSystem.createDirectory('dir');
       final snapshot = await snapshots.capture(
@@ -476,5 +516,55 @@ void main() {
       expect((await fileSystem.stat('a.txt')).isSymlink, isTrue);
       expect(await fileSystem.readText('b.txt'), 'b-content');
     });
+  });
+
+  group('ordering and documented rollback limits', () {
+    test('orders snapshots with identical timestamps by id', () async {
+      final createdAt = DateTime.utc(2026, 1, 1);
+      for (final id in ['z-snapshot', 'a-snapshot']) {
+        await database.fileSnapshotDao.insertSnapshot(
+          FileSnapshotsCompanion.insert(
+            id: id,
+            taskId: taskId,
+            originalPath: '$id.txt',
+            snapshotPath: '/tmp/$id',
+            createdAt: createdAt,
+          ),
+        );
+      }
+
+      final unrestored = await database.fileSnapshotDao.getUnrestoredForTask(
+        taskId,
+      );
+      expect(unrestored.map((snapshot) => snapshot.id), [
+        'a-snapshot',
+        'z-snapshot',
+      ]);
+
+      final all = await database.fileSnapshotDao.getForTask(taskId);
+      expect(all.map((snapshot) => snapshot.id), [
+        'a-snapshot',
+        'z-snapshot',
+      ]);
+    });
+
+    test(
+      'restores prior content but leaves files created during the task',
+      () async {
+        await fileSystem.writeText('a.txt', 'original');
+        final snapshot = await snapshots.capture(
+          taskId: taskId,
+          path: 'a.txt',
+        );
+
+        await fileSystem.writeText('a.txt', 'changed');
+        await fileSystem.writeText('new.txt', 'created during task');
+
+        await snapshots.rollback(snapshot.id);
+
+        expect(await fileSystem.readText('a.txt'), 'original');
+        expect(await fileSystem.readText('new.txt'), 'created during task');
+      },
+    );
   });
 }

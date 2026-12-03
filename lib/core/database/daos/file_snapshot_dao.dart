@@ -22,7 +22,10 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
   Future<List<FileSnapshot>> getForTask(String taskId) {
     return (select(fileSnapshots)
           ..where((t) => t.taskId.equals(taskId))
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
         .get();
   }
 
@@ -31,7 +34,10 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
           ..where(
             (t) => t.taskId.equals(taskId) & t.restoredAt.isNull(),
           )
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
         .get();
   }
 

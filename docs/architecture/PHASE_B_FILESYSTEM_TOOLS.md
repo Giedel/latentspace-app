@@ -93,11 +93,16 @@ The executor preserves `ToolException` subclasses and wraps unexpected errors in
 `FileSnapshotService` writes original bytes to a `SnapshotStorage` outside the workspace and records a row in `file_snapshots` with an FNV-1a 64-bit checksum formatted as 16 unsigned lowercase hex digits.
 
 - `capture` rejects unknown `kind` values, checks that a `symlink` capture really targets a link and a `directory` capture really targets a directory, and rejects missing files and files above the snapshot limit (5 MB).
-- `rollback` loads the snapshot and verifies the checksum before touching the workspace, clears conflicting entries (removes a symlink without touching its target; refuses to restore a file over a directory or a directory over a file), recreates missing parent directories, and sets `restored_at`. Unknown kinds fail before any mutation.
-- `rollbackTask` restores all unrestored snapshots for a task newest-first, so the oldest original content wins when a file was edited repeatedly. Nested symbolic links restore correctly because their parent directories are recreated first (child snapshots are newer than their directory snapshot).
+- `rollback` loads the snapshot and verifies the checksum before touching the workspace, clears conflicting entries, recreates missing parent directories, and sets `restored_at`. Unknown kinds fail before any mutation.
+  - A file snapshot removes a conflicting symlink (without following it) and refuses to replace a directory.
+  - A directory snapshot removes a conflicting symlink and is a no-op when a directory already exists, but refuses to replace a file.
+  - A symlink snapshot removes whatever occupies the path first — including a non-empty directory — **without following any links inside it**, recreates missing parents, and writes the raw stored target. Removing the directory mirrors the destructive change the snapshot was taken for, and it never touches an outside target reachable through a link inside that directory.
+- `rollbackTask` restores all unrestored snapshots for a task newest-first, so the oldest original content wins when a file was edited repeatedly. Snapshots are ordered by `createdAt` and then by `id`, so captures with identical timestamps still restore deterministically. Nested symbolic links restore correctly because their parent directories are recreated first (child snapshots are newer than their directory snapshot).
 - Snapshot storage is cleaned up if the database insert fails. `DirectorySnapshotStorage` verifies that each locator resolves inside the snapshot directory before reading or deleting, and refuses to save through a planted symbolic link.
 
 Tools snapshot before overwriting, editing, moving, renaming, or deleting. Destructive tools refuse symbolic-link paths before capturing, so a rejected mutation never leaves a snapshot behind; `delete` still removes links themselves because cleanup and rollback depend on it.
+
+**Rollback limitation:** rollback restores the prior content captured in snapshots; it does **not** remove files or directories that were newly created during the task. Creating a new entry is not a destructive edit, so it is not snapshotted and no snapshot records that the path did not previously exist. For example, moving a file to a new destination restores the source but leaves the moved copy at the destination.
 
 ## 6. Explicit Non-Goals
 
