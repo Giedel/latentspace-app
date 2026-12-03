@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../database/app_database.dart';
 import '../database/daos/file_snapshot_dao.dart';
+import 'file_system_entry.dart';
 import 'sandbox_file_system.dart';
 import 'snapshot_storage.dart';
 import 'workspace_path.dart';
@@ -129,33 +131,102 @@ class FileSnapshotService {
 
   Future<void> _restore(FileSnapshot snapshot) async {
     switch (snapshot.kind) {
-      case 'directory':
-        await fileSystem.createDirectory(
-          snapshot.originalPath,
-          recursive: true,
-        );
-        break;
-      case 'symlink':
-        final target = utf8.decode(await storage.load(snapshot.snapshotPath));
-        await fileSystem.createSymlink(snapshot.originalPath, target);
-        break;
       case 'file':
+        await _restoreFile(snapshot);
+      case 'directory':
+        await _restoreDirectory(snapshot);
+      case 'symlink':
+        await _restoreSymlink(snapshot);
       default:
-        final bytes = await storage.load(snapshot.snapshotPath);
-        final expected = snapshot.checksum;
-        if (expected != null && _checksum(bytes) != expected) {
-          throw FileSnapshotException(
-            'Snapshot checksum mismatch: ${snapshot.id}',
-          );
-        }
-        await fileSystem.writeBytes(
-          snapshot.originalPath,
-          bytes,
-          createParents: true,
+        throw FileSnapshotException(
+          'Unknown snapshot kind "${snapshot.kind}" for ${snapshot.id}',
         );
-        break;
     }
     await dao.markRestored(snapshot.id, _clock());
+  }
+
+  /// Restores original bytes, replacing a symbolic link at the target path
+  /// (removing only the link) and refusing to write over a directory.
+  Future<void> _restoreFile(FileSnapshot snapshot) async {
+    final bytes = await storage.load(snapshot.snapshotPath);
+    _verifyChecksum(snapshot, bytes);
+    final current = await _currentEntry(snapshot.originalPath);
+    if (current != null) {
+      if (current.isSymlink) {
+        await fileSystem.delete(snapshot.originalPath);
+      } else if (current.isDirectory) {
+        throw FileSnapshotException(
+          'Cannot restore the file "${snapshot.originalPath}" over a directory',
+        );
+      }
+    }
+    await fileSystem.writeBytes(
+      snapshot.originalPath,
+      bytes,
+      createParents: true,
+    );
+  }
+
+  /// Restores a directory, replacing a symbolic link that took its place.
+  ///
+  /// An existing directory is left untouched: newest-first ordering already
+  /// restored its contents, so recreating it would not clear anything.
+  Future<void> _restoreDirectory(FileSnapshot snapshot) async {
+    final current = await _currentEntry(snapshot.originalPath);
+    if (current != null) {
+      if (current.isSymlink) {
+        await fileSystem.delete(snapshot.originalPath);
+      } else if (current.isDirectory) {
+        return;
+      } else {
+        throw FileSnapshotException(
+          'Cannot restore the directory "${snapshot.originalPath}" over a file',
+        );
+      }
+    }
+    await fileSystem.createDirectory(snapshot.originalPath, recursive: true);
+  }
+
+  /// Restores a symbolic link with its raw stored target, so links that are
+  /// broken or point outside the workspace come back exactly as they were.
+  ///
+  /// Any entry that replaced the link is removed first and missing parent
+  /// directories are created, because newest-first ordering restores nested
+  /// links before the directories that used to contain them.
+  Future<void> _restoreSymlink(FileSnapshot snapshot) async {
+    final bytes = await storage.load(snapshot.snapshotPath);
+    _verifyChecksum(snapshot, bytes);
+    final target = utf8.decode(bytes);
+    final current = await _currentEntry(snapshot.originalPath);
+    if (current != null) {
+      await fileSystem.delete(snapshot.originalPath, recursive: true);
+    }
+    await fileSystem.createDirectory(
+      p.posix.dirname(snapshot.originalPath),
+      recursive: true,
+    );
+    await fileSystem.createSymlink(snapshot.originalPath, target);
+  }
+
+  /// Entry at [path], or null when nothing exists there.
+  ///
+  /// Unsafe paths propagate so a malicious snapshot row can never resolve
+  /// outside the workspace.
+  Future<FileSystemEntry?> _currentEntry(String path) async {
+    try {
+      return await fileSystem.stat(path);
+    } on SandboxFileSystemException {
+      return null;
+    }
+  }
+
+  void _verifyChecksum(FileSnapshot snapshot, List<int> bytes) {
+    final expected = snapshot.checksum;
+    if (expected != null && _checksum(bytes) != expected) {
+      throw FileSnapshotException(
+        'Snapshot checksum mismatch: ${snapshot.id}',
+      );
+    }
   }
 
   Future<List<int>> _readOriginal(String normalizedPath) async {

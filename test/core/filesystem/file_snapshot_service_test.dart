@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
@@ -262,6 +263,163 @@ void main() {
       );
 
       expect(await outsideFile.readAsString(), 'outside');
+    });
+  });
+
+  group('restore conflicts', () {
+    test(
+      'restores file bytes over a conflicting symlink without touching its '
+      'target',
+      () async {
+        await fileSystem.writeText('a.txt', 'original');
+        final snapshot = await snapshots.capture(
+          taskId: taskId,
+          path: 'a.txt',
+        );
+
+        await fileSystem.delete('a.txt');
+        await fileSystem.writeText('b.txt', 'b-content');
+        await fileSystem.createSymlink('a.txt', 'b.txt');
+
+        await snapshots.rollback(snapshot.id);
+
+        expect((await fileSystem.stat('a.txt')).isFile, isTrue);
+        expect(await fileSystem.readText('a.txt'), 'original');
+        expect(await fileSystem.readText('b.txt'), 'b-content');
+      },
+    );
+
+    test('restores nested symbolic links before their parent directories',
+        () async {
+      await fileSystem.writeText('outside-target.txt', 'outside');
+      await fileSystem.createDirectory('tree/sub');
+      await fileSystem.createSymlink('tree/sub/alias', '../../outside-target.txt');
+
+      await snapshots.capture(taskId: taskId, path: 'tree', kind: 'directory');
+      await snapshots.capture(
+        taskId: taskId,
+        path: 'tree/sub',
+        kind: 'directory',
+      );
+      await snapshots.capture(
+        taskId: taskId,
+        path: 'tree/sub/alias',
+        kind: 'symlink',
+      );
+
+      await fileSystem.delete('tree', recursive: true);
+
+      expect(await snapshots.rollbackTask(taskId), 3);
+
+      expect((await fileSystem.stat('tree')).isDirectory, isTrue);
+      expect((await fileSystem.stat('tree/sub')).isDirectory, isTrue);
+      expect((await fileSystem.stat('tree/sub/alias')).isSymlink, isTrue);
+      expect(
+        await fileSystem.readSymlink('tree/sub/alias'),
+        '../../outside-target.txt',
+      );
+      expect(await fileSystem.readText('tree/sub/alias'), 'outside');
+    });
+
+    test('restores a symbolic link over a directory that replaced it',
+        () async {
+      await fileSystem.writeText('real.txt', 'content');
+      await fileSystem.createSymlink('link.txt', 'real.txt');
+      final snapshot = await snapshots.capture(
+        taskId: taskId,
+        path: 'link.txt',
+        kind: 'symlink',
+      );
+
+      await fileSystem.delete('link.txt');
+      await fileSystem.createDirectory('link.txt');
+      await fileSystem.writeText('link.txt/inner.txt', 'inner');
+
+      await snapshots.rollback(snapshot.id);
+
+      expect((await fileSystem.stat('link.txt')).isSymlink, isTrue);
+      expect(await fileSystem.readSymlink('link.txt'), 'real.txt');
+      expect(await fileSystem.exists('link.txt/inner.txt'), isFalse);
+      expect(await fileSystem.readText('real.txt'), 'content');
+    });
+
+    test('refuses to restore a directory over a file', () async {
+      await fileSystem.createDirectory('dir');
+      final snapshot = await snapshots.capture(
+        taskId: taskId,
+        path: 'dir',
+        kind: 'directory',
+      );
+      await fileSystem.delete('dir', recursive: true);
+      await fileSystem.writeText('dir', 'now a file');
+
+      await expectLater(
+        snapshots.rollback(snapshot.id),
+        throwsA(isA<FileSnapshotException>()),
+      );
+
+      expect(await fileSystem.readText('dir'), 'now a file');
+      expect(
+        (await database.fileSnapshotDao.findById(snapshot.id))?.restoredAt,
+        isNull,
+      );
+    });
+
+    test('rejects unknown snapshot kinds without touching the workspace',
+        () async {
+      await fileSystem.writeText('a.txt', 'current');
+      final source = await snapshots.capture(
+        taskId: taskId,
+        path: 'a.txt',
+      );
+      await database.fileSnapshotDao.insertSnapshot(
+        FileSnapshotsCompanion.insert(
+          id: 'weird-snapshot',
+          taskId: taskId,
+          kind: Value('weird'),
+          originalPath: 'a.txt',
+          snapshotPath: source.snapshotPath,
+          createdAt: DateTime.utc(2026, 1, 3),
+        ),
+      );
+
+      await expectLater(
+        snapshots.rollbackTask(taskId),
+        throwsA(
+          isA<FileSnapshotException>().having(
+            (error) => error.message,
+            'message',
+            contains('Unknown snapshot kind'),
+          ),
+        ),
+      );
+
+      expect(await fileSystem.readText('a.txt'), 'current');
+      expect(
+        (await database.fileSnapshotDao.findById('weird-snapshot'))?.restoredAt,
+        isNull,
+      );
+    });
+
+    test('verifies the checksum before touching the workspace', () async {
+      await fileSystem.writeText('a.txt', 'original');
+      final snapshot = await snapshots.capture(
+        taskId: taskId,
+        path: 'a.txt',
+      );
+
+      await fileSystem.delete('a.txt');
+      await fileSystem.writeText('b.txt', 'b-content');
+      await fileSystem.createSymlink('a.txt', 'b.txt');
+      await File(snapshot.snapshotPath).writeAsString('tampered');
+
+      await expectLater(
+        snapshots.rollback(snapshot.id),
+        throwsA(isA<FileSnapshotException>()),
+      );
+
+      expect((await fileSystem.stat('a.txt')).isSymlink, isTrue);
+      expect(await fileSystem.readText('b.txt'), 'b-content');
     });
   });
 }
