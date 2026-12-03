@@ -52,9 +52,10 @@ lib/core/ai/agent/tools/
 
 The temporary backend resolves every path in two stages: the parent chain is always verified to resolve inside the canonical workspace root, and — for reads — a symbolic link at the final component must also resolve inside the root (a broken link or one that escapes the root throws a clear error). Mutation methods (`writeBytes`, `writeText`, `createDirectory`, `copy`) refuse to run when the final component is a symbolic link, so a write can never land on a link's target.
 
-Symbolic links themselves are safe to manage:
+Symbolic links themselves are safe to manage at the backend level:
 
-- `exists`, `stat`, `delete`, `readSymlink`, and `move` treat the final component as the entry itself, so broken links and links that point outside the workspace can be inspected, moved, and deleted. Deleting a link removes only the link, never its target.
+- In `TempDirectoryFileSystem`, `exists`, `stat`, `delete`, `readSymlink`, and `move` treat the final component as the entry itself, so broken links and links that point outside the workspace can be inspected, moved, and deleted at the backend layer without touching their targets. Deleting a link removes only the link, never its target.
+- User-facing tools are intentionally stricter: `organize_files` rejects symbolic links as both source and destination for `move`, `rename`, and `copy` (only `delete` operates on a link itself). Backend support for moving links does not imply tool-layer support.
 - `readSymlink` returns the raw stored target without following it or validating where it points.
 - `stat` and `list` report a link's target size and modification time only when the target stays inside the workspace; broken or outside links fall back to size 0 and the current time.
 - `list` never follows links; it returns them only when `includeSymlinks` is true.
@@ -69,7 +70,7 @@ Residual limitation: validation and use are separate filesystem calls, so a host
 | `search_files` | safe | Search names and/or content; file-level results with line numbers and short previews. |
 | `create_file` | destructive | Create text; overwrite requires `overwrite: true` and snapshots the original. |
 | `edit_file` | destructive | Literal text replacement; rejects ambiguous matches unless `replace_all` is set. |
-| `organize_files` | destructive | `move`, `copy`, `rename`, `create_directory`, `delete`; snapshots affected files. |
+| `organize_files` | destructive | `move`, `copy`, `rename`, `create_directory`, `delete`; snapshots affected files. (`move`, `rename`, and `copy` reject symbolic links as source or destination; `delete` can remove a link itself.) |
 
 Terminal commands are intentionally not implemented.
 
