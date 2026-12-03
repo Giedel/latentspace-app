@@ -2,6 +2,70 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.2.0+19] - 2026-12-03
+
+### 1. Date
+2026-12-03
+
+### 2. What Changed
+- **Phase B — Filesystem Tool Layer:**
+  - Added a backend-independent `SandboxFileSystem` contract over workspace-relative paths, plus `FileSystemEntry` metadata.
+  - Added `WorkspacePath` normalization that rejects absolute paths, parent traversal, backslashes, and null bytes.
+  - Added `TempDirectoryFileSystem` for development and tests. It verifies symlinks against the canonical workspace root, detects symlinks without following them, and lists them only when explicitly requested.
+  - Added `SnapshotStorage` + `DirectorySnapshotStorage` and `FileSnapshotService` with FNV-1a checksums, file/directory/symlink snapshots, single-snapshot rollback, and newest-first task rollback that continues after individual failures.
+  - Added `FileSnapshotDao` and wired `fileSnapshotDaoProvider`; regenerated Drift code. Advanced the database schema to version `3` with migrations adding `file_snapshots.kind` (v2) and `file_snapshots.creation_order` (v3, populated by an `AFTER INSERT` SQLite trigger and backfilled for existing rows).
+  - Added the tool framework: `AgentTool`, `ToolContext`, `ToolResult`, JSON-schema-subset argument validation, typed accessors, `ToolRegistry`, `ToolPermissionPolicy`, and `ToolExecutor`.
+  - Added five filesystem tools: `read_file` and `search_files` (safe); `create_file`, `edit_file`, and `organize_files` (destructive). `organize_files` supports move, copy, rename, create_directory, and recursive delete.
+  - Destructive tools snapshot affected files, directories, and symlinks before overwriting, editing, moving, renaming, or deleting.
+  - Explicit denial blocks execution even for safe tools; safe tools otherwise run without prompting.
+  - Preserved the existing inference runtime, native Kotlin handlers, and runtime test screen.
+- **Phase B review hardening (symlink safety and snapshot integrity):**
+  - `TempDirectoryFileSystem` resolves every path in two stages: the parent chain is always verified inside the canonical workspace root, and reads additionally require the final component's link target (if any) to stay inside. `writeBytes`, `writeText`, `createDirectory`, and `copy` now refuse a symbolic link at the final component instead of writing through to its target. `exists`, `stat`, `delete`, `readSymlink`, and `move` operate on the link itself, so broken and outside-pointing links can be inspected, moved, and deleted without touching their targets; `delete` on a link never removes the target. Symlink metadata is taken from the target only when it stays inside the workspace (size 0 / current time otherwise). `move` with overwrite deletes a link destination via `Link.delete()`, leaving the target untouched.
+  - Destructive tools (`create_file`, `edit_file`, `organize_files` move/rename/copy) reject symbolic-link paths via `rejectSymlink` before `captureBeforeChange`, so refused mutations leave no stray snapshot rows; `delete` still removes links because cleanup and rollback depend on it.
+  - `search_files` name mode matches file names (`entry.name`) instead of relative paths.
+  - `FileSnapshotService` validates snapshot `kind` on capture (unknown kinds rejected) and on restore (unknown kind fails before any workspace mutation); rollback verifies the checksum before touching the workspace, clears conflicting entries (deletes a link without following it; refuses file-over-directory and directory-over-file restores), recreates missing parent directories so nested symlink trees restore correctly newest-first, and refuses to restore through a link. Checksums are now formatted as 16 unsigned lowercase hex digits — Dart's signed 64-bit ints previously produced negative, unpadded strings (`toUnsigned(64)` is a no-op for values ≥ 2^63).
+  - `DirectorySnapshotStorage` validates that each locator resolves lexically and by ancestor-resolution walk inside the snapshot directory before reading or deleting (broken or escaping links rejected), and refuses to save through a planted symbolic link.
+  - Database migration test added: schema `1` → `2` adds `file_snapshots.kind` on the system SQLite (including `DROP COLUMN` support) and legacy rows read back as `kind == 'file'`.
+  - `FileSnapshotDao`: `getForTask` and `getUnrestoredForTask` order by `createdAt` and then `creation_order` (a dedicated integer column populated by a SQLite `AFTER INSERT` trigger) so snapshots with identical timestamps restore deterministically in true creation order regardless of random UUIDs or `VACUUM`.
+  - Documentation & regression coverage: documented the Phase B listing statement (links are listed only when `includeSymlinks` is true), symlink rules, symlink-over-directory restoration (removes the directory without following links inside it), stable snapshot ordering, rollback limitations (newly created files/directories are not removed, so moving a file leaves the moved destination copy), and the `requiredByOperation` schema-stripping note (LOW-6 — prompt-integration note, no runtime code today) in `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md` and `README.md`. Added 3 regression tests in `test/core/filesystem/file_snapshot_service_test.dart`.
+- **Versioning:** Advanced `pubspec.yaml` to `1.2.0+19` (new backwards-compatible capability; build number 19).
+- **Documentation:** Updated `README.md` with the tool layer, safety rules, limits, and structure. Added `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`.
+
+### 3. Why It Changed
+- Implement the approved Phase B scope: testable filesystem tools with strict workspace boundaries, snapshots/rollback, validation, and risk-based permissions, while keeping the implementation independent of Android SAF so a backend can be added later without rewriting tools or the agent engine.
+- The post-implementation review (HIGH-1, MED-1..4, LOW-1..5, LOW-7) found a symlink write-through flaw that could corrupt link targets with a failed rollback, broken/outside links that could not be managed or deleted, a signed-checksum formatting bug, missing v1→v2 migration coverage, locator-escape gaps in snapshot storage, and a basename mismatch in name search. The hardening closes all of them without widening permissions, weakening path validation, or following links during mutations.
+
+### 4. Files Affected
+- Modified:
+  - `pubspec.yaml`, `README.md`, `CHANGELOG.md`
+  - `lib/core/database/app_database.dart` and `lib/core/database/app_database.g.dart`
+  - `lib/core/database/database_providers.dart`
+  - `lib/core/database/tables/file_snapshots_table.dart`
+  - `lib/core/database/daos/file_snapshot_dao.dart` (stable `createdAt`, `creationOrder` ordering)
+  - `lib/core/filesystem/temp_directory_file_system.dart`, `lib/core/filesystem/sandbox_file_system.dart`, `lib/core/filesystem/snapshot_storage.dart`, `lib/core/filesystem/file_snapshot_service.dart` (review hardening)
+  - `lib/core/ai/agent/tools/filesystem_tool_support.dart` (`rejectSymlink`)
+  - `lib/core/ai/agent/tools/filesystem/create_file_tool.dart`, `edit_file_tool.dart`, `organize_files_tool.dart`, `search_files_tool.dart` (symlink guards; basename matching)
+  - `test/core/filesystem/` (extended), `test/core/ai/agent/tools/` (extended)
+  - `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md` (symlink rules, snapshot/restore, and schema-stripping updates)
+- Created:
+  - `lib/core/database/daos/file_snapshot_dao.dart` (+ generated `.g.dart`)
+  - `lib/core/filesystem/` — `file_system_entry.dart`, `workspace_path.dart`, `sandbox_file_system.dart`, `temp_directory_file_system.dart`, `snapshot_storage.dart`, `file_snapshot_service.dart`
+  - `lib/core/ai/agent/tools/` — `agent_tool.dart`, `tool_arguments.dart`, `tool_exceptions.dart`, `tool_registry.dart`, `tool_permissions.dart`, `tool_executor.dart`, `filesystem_tool_support.dart`, `filesystem_tools.dart`
+  - `lib/core/ai/agent/tools/filesystem/` — read, create, edit, organize, and search tools
+  - `test/core/filesystem/` — path, temp backend, snapshot, snapshot storage, and locator-escape tests
+  - `test/core/database/file_snapshot_migration_test.dart` (v1 → v2 schema migration regression test)
+  - `test/core/ai/agent/tools/` — argument, permission/executor, and filesystem tool tests
+  - `test/helpers/filesystem_tool_test_context.dart`
+  - `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`
+
+### 5. Testing
+- `flutter analyze`: No issues found.
+- `flutter test`: 187/187 tests passed (baseline was 145; +42 regression tests covering the review findings: symlink resolution/guards, tool-level symlink refusal, nested-symlink and conflict restore, symlink-over-directory safety, kind validation, unsigned checksums, locator escapes, name-mode matching, v1 → v3 and v2 → v3 schema migrations, identical-timestamp creation-order snapshot rollback, `VACUUM` ordering stability, and rollback limitations).
+- `flutter build apk --debug`: Succeeded. APK: `build/app/outputs/flutter-apk/app-debug.apk` (219076283 bytes, SHA-256 `9266f57febe49644f6dc85e3f0f032fcbb674e0379564f137365de547fe9d036`), copied to `/root/Downloads/LatentSpace-1.2.0-debug.apk`. Verified applicationId `com.example.latentspace`, version `1.2.0` (code `19`), minSdk `24`. The APK is byte-identical to the Phase B build because none of the Phase A/B libraries are reachable from `main()` yet (agent-loop integration is deferred to a later phase), so the compiled kernel is unchanged.
+- Not verified: Android SAF backend (not implemented) and on-device behavior. No Android device or emulator is available, so no runtime claims are made.
+
+---
+
 ## [1.1.0+18] - 2026-12-01
 
 ### 1. Date

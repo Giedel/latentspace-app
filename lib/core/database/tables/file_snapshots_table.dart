@@ -17,9 +17,11 @@ class FileSnapshots extends Table {
 
   TextColumn get toolCallId => text().nullable()();
 
-  TextColumn get workspaceId => text()
-      .nullable()
-      .references(Workspaces, #id, onDelete: KeyAction.setNull)();
+  TextColumn get workspaceId => text().nullable().references(
+    Workspaces,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   /// Path of the file that was modified.
   TextColumn get originalPath => text()();
@@ -29,7 +31,13 @@ class FileSnapshots extends Table {
 
   TextColumn get checksum => text().nullable()();
 
+  /// Snapshot entry type: `file`, `directory`, or `symlink`.
+  TextColumn get kind => text().withDefault(const Constant('file'))();
+
   DateTimeColumn get createdAt => dateTime()();
+
+  /// Monotonically increasing insertion sequence assigned by SQLite.
+  IntColumn get creationOrder => integer().withDefault(const Constant(0))();
 
   DateTimeColumn get restoredAt => dateTime().nullable()();
 

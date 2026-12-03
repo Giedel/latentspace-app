@@ -27,7 +27,7 @@ LatentSpace is an on-device AI Agent application designed to provide privacy-fir
 
 ## Current Implementation Status
 
-The repository contains the Flutter shell, the local inference prototype, and the Phase A database foundation. It does **not** yet contain the agent loop, tools, chat, history, settings, or background-execution features described in `docs/architecture/`.
+The repository contains the Flutter shell, the local inference prototype, the Phase A database foundation, and the Phase B filesystem tool layer. It does **not** yet contain the agent loop, Android SAF workspace backend, chat, history, settings, or background-execution features described in `docs/architecture/`.
 
 Implemented:
 
@@ -37,12 +37,13 @@ Implemented:
 - Android Storage Access Framework (SAF) model importer and Dart model-file manager.
 - Temporary AI Runtime Test screen for importing, loading, and prompting a local `.litertlm` model.
 - **Phase A foundation:** Drift/SQLite database with an agent-centric schema, DAOs, repositories, Riverpod dependency injection, and an interrupted-task recovery service skeleton.
-- Unit, widget, platform-channel, database, repository, recovery, and provider tests.
+- **Phase B filesystem tools:** sandboxed `SandboxFileSystem` contract, temporary-directory backend, `read_file`, `create_file`, `edit_file`, `organize_files`, and `search_files`, with argument validation, risk-based permissions, snapshots, and rollback.
+- Unit, widget, platform-channel, database, repository, recovery, filesystem, snapshot, and tool tests.
 
 Planned (not yet implemented):
 
-- General-purpose agent engine and modular tool system (filesystem tools first).
-- Risk-based permission enforcement and file snapshots/rollback.
+- Agent engine and model/tool execution loop.
+- Android SAF workspace backend and permission-review UI.
 - Chat interface with real-time agent activity, History, and Settings UI.
 - Final-result validation and Android foreground-service background execution.
 
@@ -56,7 +57,10 @@ latentspace/
 │   │
 │   ├── core/
 │   │   ├── ai/
-│   │   │   ├── agent/agent_status.dart        # Task/event/risk/approval constants
+│   │   │   ├── agent/
+│   │   │   │   ├── agent_status.dart          # Task/event/risk/approval constants
+│   │   │   │   └── tools/                     # Tool contract, validation, registry,
+│   │   │   │       └── filesystem/            # permissions, executor, filesystem tools
 │   │   │   └── runtime/                       # Inference engine + model management
 │   │   │       ├── interfaces/inference_engine.dart
 │   │   │       ├── engines/litert/litert_engine.dart
@@ -66,9 +70,15 @@ latentspace/
 │   │   ├── database/
 │   │   │   ├── app_database.dart              # Drift database, migrations, pragmas
 │   │   │   ├── database_providers.dart        # Riverpod DI for DB/DAOs/repositories
-│   │   │   ├── daos/                          # Workspace, task, event, tool call, model, settings
+│   │   │   ├── daos/                          # Workspace, task, event, tool call, snapshot, model, settings
 │   │   │   ├── tables/                        # Agent-centric Drift table definitions
 │   │   │   └── repositories/                  # Workspace, task, event, model, settings
+│   │   ├── filesystem/
+│   │   │   ├── sandbox_file_system.dart       # Backend-independent workspace contract
+│   │   │   ├── temp_directory_file_system.dart# Development/test backend
+│   │   │   ├── workspace_path.dart            # Path normalization + traversal guard
+│   │   │   ├── snapshot_storage.dart          # Snapshot byte storage
+│   │   │   └── file_snapshot_service.dart     # Capture + rollback
 │   │   ├── services/
 │   │   │   ├── recovery_service.dart          # Interrupted-task recovery skeleton
 │   │   │   └── service_providers.dart         # Riverpod DI for services
@@ -89,10 +99,14 @@ latentspace/
 │   └── ModelImportChannelHandler.kt           # SAF picker + streamed copy into app storage
 │
 ├── test/
-│   ├── helpers/test_database.dart             # In-memory database factory
+│   ├── helpers/
+│   │   ├── test_database.dart                 # In-memory database factory
+│   │   └── filesystem_tool_test_context.dart  # Temp workspace + DB + snapshots
 │   ├── widget_test.dart
 │   ├── core/ai/runtime/litert_engine_test.dart
+│   ├── core/ai/agent/tools/                   # Argument, permission, executor, filesystem tool tests
 │   ├── core/database/                         # Workspace, settings, task, event, provider tests
+│   ├── core/filesystem/                       # Path, temp backend, snapshot tests
 │   ├── core/services/recovery_service_test.dart
 │   └── features/testing/
 │       ├── ai_runtime_test_deduplication_test.dart
@@ -102,7 +116,8 @@ latentspace/
 │   ├── APPLICATION_ARCHITECTURE.md
 │   ├── AI_RUNTIME_DESIGN.md
 │   ├── DATABASE_DESIGN.md
-│   └── PHASE_A_FOUNDATION.md                  # Implemented Phase A foundation notes
+│   ├── PHASE_A_FOUNDATION.md                  # Implemented Phase A foundation notes
+│   └── PHASE_B_FILESYSTEM_TOOLS.md            # Implemented Phase B tool layer notes
 ├── pubspec.yaml
 ├── analysis_options.yaml
 ├── CHANGELOG.md
@@ -114,13 +129,29 @@ latentspace/
 Phase A adds an additive Drift database; it does not change the existing model import or inference flow.
 
 - **Tables:** `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`, `file_snapshots`, `local_models`, `app_settings`.
-- **Integrity:** foreign keys enabled, WAL journal mode, `synchronous = NORMAL`, `busy_timeout = 5000`; schema version `1` with an explicit migration hook.
+- **Integrity:** foreign keys enabled, WAL journal mode, `synchronous = NORMAL`, `busy_timeout = 5000`; schema version `3` with explicit migration hooks. Phase B added `file_snapshots.kind` (v2) for file, directory, and symlink snapshots, and `file_snapshots.creation_order` (v3) assigned by SQLite on insert for permanent creation-order rollback.
 - **Relationships:** deleting a task cascades to its events, tool calls, artifacts, and snapshots. Removing a workspace sets `agent_tasks.workspace_id` to null and keeps the stored `workspace_label` so History survives workspace removal.
 - **Recovery:** `RecoveryService` marks orphaned active tasks as `interrupted` and logs a real `TASK_INTERRUPTED` event. It is ready but not yet invoked from app startup.
 - **Code generation:** after changing Drift tables or DAOs, run:
 
 ```bash
 dart run build_runner build
+```
+
+### Filesystem Tools (Phase B)
+
+Phase B adds a sandboxed tool layer above the filesystem abstraction. It does not use Android SAF yet; the temporary-directory backend exists for development and tests. A SAF backend can implement the same contract later.
+
+- **Boundary rules:** paths are workspace-relative only. Absolute paths, `..` traversal, backslashes, and null bytes are rejected. Symlinks are never followed outside the workspace: reads reject broken or escaping links, mutations refuse to write through a link at all, and the backend can inspect, move, and delete links without ever touching their targets. At the tool layer, `create_file`, `edit_file`, and `organize_files` (`move`, `rename`, `copy`) reject symbolic-link paths as source or destination; only `organize_files` `delete` removes a link itself.
+- **Tools:** `read_file` and `search_files` are safe; `create_file`, `edit_file`, and `organize_files` modify the workspace and are classified destructive.
+- **Permissions:** `ToolExecutor` validates arguments against each tool schema, then applies `ToolPermissionPolicy`. Safe tools run automatically; destructive tools require an explicit `approved` decision, and an explicit denial always blocks.
+- **Snapshots:** files are captured before overwrite, edit, move, rename, or delete; destructive tools refuse symbolic-link paths before capturing so a rejected call leaves no snapshot behind. `FileSnapshotService` stores original bytes outside the workspace, records an unsigned FNV-1a checksum in `file_snapshots`, and can restore one snapshot or an entire task (newest first, ordered deterministically by `createdAt` then `creation_order`), clearing conflicting links (and removing a directory when restoring a symlink over it without following links inside) and recreating parent directories as needed. Rollback only restores previously captured content and does not remove newly created files or directories (for example, rolling back a move restores the source while leaving the moved destination copy).
+- **Limits:** reads default to 100 KB (5 MB hard cap), edits are capped at 5 MB, search content defaults to 200 KB per file, and snapshots are capped at 5 MB.
+- **Not included:** terminal/shell tools, the native SAF channel, the permission-review UI, and agent-loop integration.
+
+```dart
+final registry = createFilesystemToolRegistry();
+final executor = ToolExecutor(registry: registry);
 ```
 
 ### Native Channels (Android)
