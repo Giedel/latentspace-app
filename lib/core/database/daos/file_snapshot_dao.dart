@@ -24,7 +24,7 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
           ..where((t) => t.taskId.equals(taskId))
           ..orderBy([
             (t) => OrderingTerm.asc(t.createdAt),
-            (t) => OrderingTerm.asc(t.id),
+            (t) => OrderingTerm.asc(const CustomExpression<int>('rowid')),
           ]))
         .get();
   }
@@ -36,7 +36,7 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
           )
           ..orderBy([
             (t) => OrderingTerm.asc(t.createdAt),
-            (t) => OrderingTerm.asc(t.id),
+            (t) => OrderingTerm.asc(const CustomExpression<int>('rowid')),
           ]))
         .get();
   }

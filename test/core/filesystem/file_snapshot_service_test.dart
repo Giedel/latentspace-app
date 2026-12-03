@@ -519,7 +519,7 @@ void main() {
   });
 
   group('ordering and documented rollback limits', () {
-    test('orders snapshots with identical timestamps by id', () async {
+    test('orders snapshots with identical timestamps by creation order', () async {
       final createdAt = DateTime.utc(2026, 1, 1);
       for (final id in ['z-snapshot', 'a-snapshot']) {
         await database.fileSnapshotDao.insertSnapshot(
@@ -537,16 +537,59 @@ void main() {
         taskId,
       );
       expect(unrestored.map((snapshot) => snapshot.id), [
-        'a-snapshot',
         'z-snapshot',
+        'a-snapshot',
       ]);
 
       final all = await database.fileSnapshotDao.getForTask(taskId);
       expect(all.map((snapshot) => snapshot.id), [
-        'a-snapshot',
         'z-snapshot',
+        'a-snapshot',
       ]);
     });
+
+    test(
+      'rollbackTask restores true original content when timestamps match and '
+      'IDs are random-looking',
+      () async {
+        final ids = [
+          'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          '123e4567-e89b-12d3-a456-426614174000',
+        ];
+        var nextId = 0;
+        final sameTimestampSnapshots = FileSnapshotService(
+          fileSystem: fileSystem,
+          storage: storage,
+          dao: database.fileSnapshotDao,
+          idGenerator: () => ids[nextId++],
+          clock: () => DateTime.utc(2026, 1, 1),
+        );
+
+        await fileSystem.writeText('doc.txt', 'original');
+        final first = await sameTimestampSnapshots.capture(
+          taskId: taskId,
+          path: 'doc.txt',
+        );
+
+        await fileSystem.writeText('doc.txt', 'changed');
+        final second = await sameTimestampSnapshots.capture(
+          taskId: taskId,
+          path: 'doc.txt',
+        );
+
+        await fileSystem.writeText('doc.txt', 'final');
+
+        final restoredCount = await sameTimestampSnapshots.rollbackTask(taskId);
+
+        expect(restoredCount, 2);
+        expect(await fileSystem.readText('doc.txt'), 'original');
+
+        final firstRow = await database.fileSnapshotDao.findById(first.id);
+        final secondRow = await database.fileSnapshotDao.findById(second.id);
+        expect(firstRow?.restoredAt, isNotNull);
+        expect(secondRow?.restoredAt, isNotNull);
+      },
+    );
 
     test(
       'restores prior content but leaves files created during the task',
