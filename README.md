@@ -142,10 +142,10 @@ dart run build_runner build
 
 Phase B adds a sandboxed tool layer above the filesystem abstraction. It does not use Android SAF yet; the temporary-directory backend exists for development and tests. A SAF backend can implement the same contract later.
 
-- **Boundary rules:** paths are workspace-relative only. Absolute paths, `..` traversal, backslashes, and null bytes are rejected. Symlinks are never followed outside the canonical workspace root.
+- **Boundary rules:** paths are workspace-relative only. Absolute paths, `..` traversal, backslashes, and null bytes are rejected. Symlinks are never followed outside the workspace: reads reject broken or escaping links, mutations refuse to write through a link at all, and links themselves can be inspected, moved, and deleted without ever touching their targets.
 - **Tools:** `read_file` and `search_files` are safe; `create_file`, `edit_file`, and `organize_files` modify the workspace and are classified destructive.
 - **Permissions:** `ToolExecutor` validates arguments against each tool schema, then applies `ToolPermissionPolicy`. Safe tools run automatically; destructive tools require an explicit `approved` decision, and an explicit denial always blocks.
-- **Snapshots:** files are captured before overwrite, edit, move, rename, or delete. `FileSnapshotService` stores original bytes outside the workspace, records a checksum in `file_snapshots`, and can restore one snapshot or an entire task (newest first).
+- **Snapshots:** files are captured before overwrite, edit, move, rename, or delete; destructive tools refuse symbolic-link paths before capturing so a rejected call leaves no snapshot behind. `FileSnapshotService` stores original bytes outside the workspace, records an unsigned FNV-1a checksum in `file_snapshots`, and can restore one snapshot or an entire task (newest first), clearing conflicting links and recreating parent directories as needed.
 - **Limits:** reads default to 100 KB (5 MB hard cap), edits are capped at 5 MB, search content defaults to 200 KB per file, and snapshots are capped at 5 MB.
 - **Not included:** terminal/shell tools, the native SAF channel, the permission-review UI, and agent-loop integration.
 

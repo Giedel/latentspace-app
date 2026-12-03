@@ -2,6 +2,7 @@
 
 **Status:** Implemented (tool contracts and filesystem tools only)
 **Date:** 2026-12-01
+**Updated:** 2026-12-03 (symlink-hardening review fixes)
 **Scope:** Sandboxed filesystem abstraction, temporary-directory backend, snapshots/rollback, tool validation, risk-based permissions, and the five initial filesystem tools.
 
 The temporary-directory backend is a development and test backend. It is not the final Android workspace implementation. Android SAF support and the permission UI are deferred.
@@ -49,7 +50,14 @@ lib/core/ai/agent/tools/
 - backslashes (portability),
 - null bytes.
 
-The temporary backend additionally resolves the nearest existing ancestor and verifies it is inside the canonical workspace root. A symlink pointing outside the root is rejected for reads, writes, moves, and deletes. Listing never follows or returns symbolic links.
+The temporary backend resolves every path in two stages: the parent chain is always verified to resolve inside the canonical workspace root, and — for reads — a symbolic link at the final component must also resolve inside the root (a broken link or one that escapes the root throws a clear error). Mutation methods (`writeBytes`, `writeText`, `createDirectory`, `copy`) refuse to run when the final component is a symbolic link, so a write can never land on a link's target.
+
+Symbolic links themselves are safe to manage:
+
+- `exists`, `stat`, `delete`, `readSymlink`, and `move` treat the final component as the entry itself, so broken links and links that point outside the workspace can be inspected, moved, and deleted. Deleting a link removes only the link, never its target.
+- `readSymlink` returns the raw stored target without following it or validating where it points.
+- `stat` and `list` report a link's target size and modification time only when the target stays inside the workspace; broken or outside links fall back to size 0 and the current time.
+- `list` never follows links; it returns them only when `includeSymlinks` is true.
 
 Residual limitation: validation and use are separate filesystem calls, so a hostile concurrent process could swap a path between them (TOCTOU). This is acceptable for app-private storage and tests; the future SAF backend must rely on Android document permissions instead.
 
@@ -69,6 +77,8 @@ Terminal commands are intentionally not implemented.
 
 `ToolArgumentValidator` supports the schema subset used by tools: object/properties/required/additionalProperties, string length, numeric range, boolean, array/items/count bounds, and enum values.
 
+`organize_files.parameterSchema` also carries a non-standard `requiredByOperation` key that only `ToolArgumentValidator` consumes. Before tool schemas are ever handed to an AI provider that enforces strict JSON Schema validation, that key must be stripped (or rewritten into standard constraints) so providers do not reject the schema. This is a prompt-integration requirement for a later phase; nothing sends schemas over the network today.
+
 `ToolExecutor` always validates before authorization and execution. `ToolPermissionPolicy`:
 
 - auto-approves safe tools,
@@ -80,14 +90,14 @@ The executor preserves `ToolException` subclasses and wraps unexpected errors in
 
 ## 5. Snapshots and Rollback
 
-`FileSnapshotService` writes original bytes to a `SnapshotStorage` outside the workspace and records a row in `file_snapshots` with an FNV-1a checksum.
+`FileSnapshotService` writes original bytes to a `SnapshotStorage` outside the workspace and records a row in `file_snapshots` with an FNV-1a 64-bit checksum formatted as 16 unsigned lowercase hex digits.
 
-- `capture` rejects missing files, directories, and files above the snapshot limit (5 MB).
-- `rollback` verifies the checksum, restores bytes, and sets `restored_at`.
-- `rollbackTask` restores all unrestored snapshots for a task newest-first, so the oldest original content wins when a file was edited repeatedly.
-- Snapshot storage is cleaned up if the database insert fails.
+- `capture` rejects unknown `kind` values, checks that a `symlink` capture really targets a link and a `directory` capture really targets a directory, and rejects missing files and files above the snapshot limit (5 MB).
+- `rollback` loads the snapshot and verifies the checksum before touching the workspace, clears conflicting entries (removes a symlink without touching its target; refuses to restore a file over a directory or a directory over a file), recreates missing parent directories, and sets `restored_at`. Unknown kinds fail before any mutation.
+- `rollbackTask` restores all unrestored snapshots for a task newest-first, so the oldest original content wins when a file was edited repeatedly. Nested symbolic links restore correctly because their parent directories are recreated first (child snapshots are newer than their directory snapshot).
+- Snapshot storage is cleaned up if the database insert fails. `DirectorySnapshotStorage` verifies that each locator resolves inside the snapshot directory before reading or deleting, and refuses to save through a planted symbolic link.
 
-Tools snapshot before overwriting, editing, moving, renaming, or deleting. Rollback recreates missing parent directories.
+Tools snapshot before overwriting, editing, moving, renaming, or deleting. Destructive tools refuse symbolic-link paths before capturing, so a rejected mutation never leaves a snapshot behind; `delete` still removes links themselves because cleanup and rollback depend on it.
 
 ## 6. Explicit Non-Goals
 
