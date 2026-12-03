@@ -1,0 +1,73 @@
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../ai/agent/agent_status.dart';
+import '../database/app_database.dart';
+
+/// Outcome of a startup recovery pass.
+class RecoveryResult {
+  const RecoveryResult({required this.recoveredTaskIds});
+
+  final List<String> recoveredTaskIds;
+
+  int get recoveredCount => recoveredTaskIds.length;
+}
+
+/// Detects tasks that were left active by a previous process and marks them as
+/// interrupted so they can be retried.
+///
+/// This is a foundation skeleton. It is intentionally not started from the UI
+/// yet; a later phase invokes it during app launch once the agent loop exists.
+class RecoveryService {
+  RecoveryService(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+
+  final AppDatabase _db;
+  final Uuid _uuid;
+
+  /// Marks every queued/running/waiting task as interrupted and appends a
+  /// `TASK_INTERRUPTED` event under its current attempt.
+  Future<RecoveryResult> recoverInterruptedTasks({DateTime? now}) async {
+    final timestamp = now ?? DateTime.now();
+    final orphaned = await _db.agentTaskDao.getByStatuses(
+      AgentTaskStatus.active,
+    );
+    final recovered = <String>[];
+
+    for (final task in orphaned) {
+      final didRecover = await _db.transaction(() async {
+        final rows = await _db.agentTaskDao.updateStatus(
+          task.id,
+          AgentTaskStatus.interrupted,
+          errorDetails:
+              'Recovered after an interrupted run. The task can be retried.',
+          completedAt: timestamp,
+        );
+        if (rows == 0) return false;
+
+        final sequence = await _db.agentEventDao.nextSequence(
+          task.id,
+          task.attemptCount,
+        );
+        await _db.agentEventDao.insertEvent(
+          AgentEventsCompanion.insert(
+            id: _uuid.v4(),
+            taskId: task.id,
+            attemptNumber: Value(task.attemptCount),
+            sequence: sequence,
+            eventType: AgentEventType.taskInterrupted,
+            description:
+                'Task was interrupted before completion and can be retried.',
+            status: const Value(AgentEventStatus.failed),
+            startedAt: timestamp,
+            completedAt: Value(timestamp),
+          ),
+        );
+        return true;
+      });
+
+      if (didRecover) recovered.add(task.id);
+    }
+
+    return RecoveryResult(recoveredTaskIds: recovered);
+  }
+}

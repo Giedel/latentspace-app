@@ -1,0 +1,67 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app_database.dart';
+import 'daos/agent_event_dao.dart';
+import 'daos/agent_task_dao.dart';
+import 'daos/agent_tool_call_dao.dart';
+import 'daos/model_dao.dart';
+import 'daos/settings_dao.dart';
+import 'daos/workspace_dao.dart';
+import 'repositories/agent_event_repository.dart';
+import 'repositories/agent_task_repository.dart';
+import 'repositories/model_repository.dart';
+import 'repositories/settings_repository.dart';
+import 'repositories/workspace_repository.dart';
+
+/// Owns the single [AppDatabase] instance and closes it with the provider.
+///
+/// Tests override this provider with an in-memory database.
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final database = AppDatabase.open();
+  ref.onDispose(database.close);
+  return database;
+});
+
+final workspaceDaoProvider = Provider<WorkspaceDao>(
+  (ref) => ref.watch(appDatabaseProvider).workspaceDao,
+);
+
+final agentTaskDaoProvider = Provider<AgentTaskDao>(
+  (ref) => ref.watch(appDatabaseProvider).agentTaskDao,
+);
+
+final agentEventDaoProvider = Provider<AgentEventDao>(
+  (ref) => ref.watch(appDatabaseProvider).agentEventDao,
+);
+
+final agentToolCallDaoProvider = Provider<AgentToolCallDao>(
+  (ref) => ref.watch(appDatabaseProvider).agentToolCallDao,
+);
+
+final modelDaoProvider = Provider<ModelDao>(
+  (ref) => ref.watch(appDatabaseProvider).modelDao,
+);
+
+final settingsDaoProvider = Provider<SettingsDao>(
+  (ref) => ref.watch(appDatabaseProvider).settingsDao,
+);
+
+final workspaceRepositoryProvider = Provider<WorkspaceRepository>(
+  (ref) => WorkspaceRepository(ref.watch(workspaceDaoProvider)),
+);
+
+final agentTaskRepositoryProvider = Provider<AgentTaskRepository>(
+  (ref) => AgentTaskRepository(ref.watch(agentTaskDaoProvider)),
+);
+
+final agentEventRepositoryProvider = Provider<AgentEventRepository>(
+  (ref) => AgentEventRepository(ref.watch(agentEventDaoProvider)),
+);
+
+final modelRepositoryProvider = Provider<ModelRepository>(
+  (ref) => ModelRepository(ref.watch(modelDaoProvider)),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(settingsDaoProvider)),
+);
