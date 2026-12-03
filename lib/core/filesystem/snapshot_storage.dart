@@ -42,13 +42,19 @@ class DirectorySnapshotStorage implements SnapshotStorage {
   Future<String> save(String snapshotId, List<int> bytes) async {
     _validateSnapshotId(snapshotId);
     final file = File(p.join(_canonicalDirectory, snapshotId));
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type == FileSystemEntityType.link) {
+      throw const SnapshotStorageException(
+        'Refusing to write through a symbolic link in the snapshot directory',
+      );
+    }
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
   }
 
   @override
   Future<Uint8List> load(String locator) async {
-    _validateLocator(locator);
+    await _validateLocator(locator);
     final file = File(locator);
     if (!await file.exists()) {
       throw SnapshotStorageException('Snapshot file not found: $locator');
@@ -58,7 +64,7 @@ class DirectorySnapshotStorage implements SnapshotStorage {
 
   @override
   Future<void> delete(String locator) async {
-    _validateLocator(locator);
+    await _validateLocator(locator);
     final file = File(locator);
     if (await file.exists()) {
       await file.delete();
@@ -75,12 +81,50 @@ class DirectorySnapshotStorage implements SnapshotStorage {
     }
   }
 
-  void _validateLocator(String locator) {
+  /// Lexical checks: [locator] must be an absolute path inside the snapshot
+  /// directory.
+  void _validateLocatorSyntax(String locator) {
     if (!p.isAbsolute(locator) ||
         !p.isWithin(_canonicalDirectory, locator)) {
       throw const SnapshotStorageException(
         'Snapshot locator is outside the snapshot directory',
       );
+    }
+  }
+
+  /// Full checks: lexical containment plus resolution of the nearest existing
+  /// ancestor, so a planted symbolic link can never redirect a read or an
+  /// unlink outside the snapshot directory.
+  ///
+  /// When nothing exists at [locator] yet the walk ends at the snapshot
+  /// directory itself and the caller decides what a missing file means.
+  Future<void> _validateLocator(String locator) async {
+    _validateLocatorSyntax(locator);
+    var probe = locator;
+    while (true) {
+      final type = await FileSystemEntity.type(probe, followLinks: false);
+      if (type != FileSystemEntityType.notFound) {
+        final String resolved;
+        try {
+          resolved = await File(probe).resolveSymbolicLinks();
+        } on FileSystemException {
+          throw const SnapshotStorageException(
+            'Broken symbolic link in snapshot locator',
+          );
+        }
+        if (!p.equals(_canonicalDirectory, resolved) &&
+            !p.isWithin(_canonicalDirectory, resolved)) {
+          throw const SnapshotStorageException(
+            'Snapshot locator is outside the snapshot directory',
+          );
+        }
+        return;
+      }
+      final parent = p.dirname(probe);
+      if (parent == probe) {
+        return;
+      }
+      probe = parent;
     }
   }
 }
