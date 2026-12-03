@@ -2,6 +2,53 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.2.0+19] - 2026-12-03
+
+### 1. Date
+2026-12-03
+
+### 2. What Changed
+- **Phase B — Filesystem Tool Layer:**
+  - Added a backend-independent `SandboxFileSystem` contract over workspace-relative paths, plus `FileSystemEntry` metadata.
+  - Added `WorkspacePath` normalization that rejects absolute paths, parent traversal, backslashes, and null bytes.
+  - Added `TempDirectoryFileSystem` for development and tests. It verifies symlinks against the canonical workspace root, detects symlinks without following them, and lists them only when explicitly requested.
+  - Added `SnapshotStorage` + `DirectorySnapshotStorage` and `FileSnapshotService` with FNV-1a checksums, file/directory/symlink snapshots, single-snapshot rollback, and newest-first task rollback that continues after individual failures.
+  - Added `FileSnapshotDao` and wired `fileSnapshotDaoProvider`; regenerated Drift code. Advanced the database schema to version `2` with a migration adding `file_snapshots.kind`.
+  - Added the tool framework: `AgentTool`, `ToolContext`, `ToolResult`, JSON-schema-subset argument validation, typed accessors, `ToolRegistry`, `ToolPermissionPolicy`, and `ToolExecutor`.
+  - Added five filesystem tools: `read_file` and `search_files` (safe); `create_file`, `edit_file`, and `organize_files` (destructive). `organize_files` supports move, copy, rename, create_directory, and recursive delete.
+  - Destructive tools snapshot affected files, directories, and symlinks before overwriting, editing, moving, renaming, or deleting.
+  - Explicit denial blocks execution even for safe tools; safe tools otherwise run without prompting.
+  - Preserved the existing inference runtime, native Kotlin handlers, and runtime test screen.
+- **Versioning:** Advanced `pubspec.yaml` to `1.2.0+19` (new backwards-compatible capability; build number 19).
+- **Documentation:** Updated `README.md` with the tool layer, safety rules, limits, and structure. Added `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`.
+
+### 3. Why It Changed
+- Implement the approved Phase B scope: testable filesystem tools with strict workspace boundaries, snapshots/rollback, validation, and risk-based permissions, while keeping the implementation independent of Android SAF so a backend can be added later without rewriting tools or the agent engine.
+
+### 4. Files Affected
+- Modified:
+  - `pubspec.yaml`, `README.md`, `CHANGELOG.md`
+  - `lib/core/database/app_database.dart` and `lib/core/database/app_database.g.dart`
+  - `lib/core/database/database_providers.dart`
+  - `lib/core/database/tables/file_snapshots_table.dart`
+- Created:
+  - `lib/core/database/daos/file_snapshot_dao.dart` (+ generated `.g.dart`)
+  - `lib/core/filesystem/` — `file_system_entry.dart`, `workspace_path.dart`, `sandbox_file_system.dart`, `temp_directory_file_system.dart`, `snapshot_storage.dart`, `file_snapshot_service.dart`
+  - `lib/core/ai/agent/tools/` — `agent_tool.dart`, `tool_arguments.dart`, `tool_exceptions.dart`, `tool_registry.dart`, `tool_permissions.dart`, `tool_executor.dart`, `filesystem_tool_support.dart`, `filesystem_tools.dart`
+  - `lib/core/ai/agent/tools/filesystem/` — read, create, edit, organize, and search tools
+  - `test/core/filesystem/` — path, temp backend, and snapshot tests
+  - `test/core/ai/agent/tools/` — argument, permission/executor, and filesystem tool tests
+  - `test/helpers/filesystem_tool_test_context.dart`
+  - `docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`
+
+### 5. Testing
+- `flutter analyze`: No issues found.
+- `flutter test`: 145/145 tests passed.
+- `flutter build apk --debug`: Succeeded. APK: `build/app/outputs/flutter-apk/app-debug.apk` (219076283 bytes, SHA-256 `9266f57febe49644f6dc85e3f0f032fcbb674e0379564f137365de547fe9d036`), copied to `/root/Downloads/LatentSpace-1.2.0-debug.apk`. Verified applicationId `com.example.latentspace`, version `1.2.0` (code `19`), minSdk `24`.
+- Not verified: Android SAF backend (not implemented) and on-device behavior. No Android device or emulator is available, so no runtime claims are made.
+
+---
+
 ## [1.1.0+18] - 2026-12-01
 
 ### 1. Date
