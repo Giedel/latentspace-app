@@ -36,6 +36,9 @@ class FileSnapshots extends Table {
 
   DateTimeColumn get createdAt => dateTime()();
 
+  /// Monotonically increasing insertion sequence assigned by SQLite.
+  IntColumn get creationOrder => integer().withDefault(const Constant(0))();
+
   DateTimeColumn get restoredAt => dateTime().nullable()();
 
   @override

@@ -60,17 +60,25 @@ void main() {
       ),
     );
 
-    // Rebuild the exact schema version 1 shape: file_snapshots without kind.
+    // Rebuild the exact schema version 1 shape: file_snapshots without kind
+    // or creation_order.
+    await versionOne.customStatement(
+      'DROP TRIGGER IF EXISTS trg_file_snapshots_creation_order',
+    );
+    await versionOne.customStatement(
+      'ALTER TABLE file_snapshots DROP COLUMN creation_order',
+    );
     await versionOne.customStatement('ALTER TABLE file_snapshots DROP COLUMN kind');
     await versionOne.customStatement('PRAGMA user_version = 1');
     await closeDatabase(versionOne);
 
-    // Reopening runs the registered version 1 to version 2 migration.
+    // Reopening runs the registered version 1 to version 3 migration.
     final upgraded = openDatabase();
 
     final migrated = await upgraded.fileSnapshotDao.findById('legacy-snapshot');
     expect(migrated, isNotNull);
     expect(migrated!.kind, 'file');
+    expect(migrated.creationOrder, 1);
 
     await upgraded.fileSnapshotDao.insertSnapshot(
       FileSnapshotsCompanion.insert(
@@ -86,6 +94,7 @@ void main() {
       'post-migration-snapshot',
     );
     expect(inserted?.kind, 'symlink');
+    expect(inserted?.creationOrder, 2);
 
     expect(await upgraded.fileSnapshotDao.getForTask(task.id), hasLength(2));
     expect(
@@ -96,6 +105,77 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 2);
+    expect(userVersion.data['user_version'], 3);
+  });
+
+  test('upgrades a schema version 2 database to version 3 and preserves '
+      'creation order across VACUUM', () async {
+    final versionTwo = openDatabase();
+    final workspace = await WorkspaceRepository(versionTwo.workspaceDao).add(
+      name: 'Workspace',
+      rootUri: 'content://tree/workspace',
+    );
+    final task = await AgentTaskRepository(versionTwo.agentTaskDao).create(
+      userRequest: 'v2 to v3 migration test',
+      workspaceId: workspace.id,
+    );
+
+    final sameTimestamp = DateTime.utc(2026, 1, 1);
+    final v2Ids = [
+      'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+      '7a9b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d',
+      '123e4567-e89b-12d3-a456-426614174000',
+    ];
+    for (final id in v2Ids) {
+      await versionTwo.fileSnapshotDao.insertSnapshot(
+        FileSnapshotsCompanion.insert(
+          id: id,
+          taskId: task.id,
+          originalPath: 'doc.txt',
+          snapshotPath: '/tmp/$id',
+          createdAt: sameTimestamp,
+        ),
+      );
+    }
+
+    // Rebuild the exact schema version 2 shape: without creation_order.
+    await versionTwo.customStatement(
+      'DROP TRIGGER IF EXISTS trg_file_snapshots_creation_order',
+    );
+    await versionTwo.customStatement(
+      'ALTER TABLE file_snapshots DROP COLUMN creation_order',
+    );
+    await versionTwo.customStatement('PRAGMA user_version = 2');
+    await closeDatabase(versionTwo);
+
+    final upgraded = openDatabase();
+
+    final migratedList = await upgraded.fileSnapshotDao.getForTask(task.id);
+    expect(migratedList.map((s) => s.id), v2Ids);
+    expect(migratedList.map((s) => s.creationOrder), [1, 2, 3]);
+
+    const postMigrationId = '00000000-0000-4000-8000-000000000001';
+    await upgraded.fileSnapshotDao.insertSnapshot(
+      FileSnapshotsCompanion.insert(
+        id: postMigrationId,
+        taskId: task.id,
+        originalPath: 'doc.txt',
+        snapshotPath: '/tmp/$postMigrationId',
+        createdAt: sameTimestamp,
+      ),
+    );
+
+    await upgraded.customStatement('VACUUM');
+
+    final afterVacuum = await upgraded.fileSnapshotDao.getUnrestoredForTask(
+      task.id,
+    );
+    expect(afterVacuum.map((s) => s.id), [...v2Ids, postMigrationId]);
+    expect(afterVacuum.map((s) => s.creationOrder), [1, 2, 3, 4]);
+
+    final userVersion = await upgraded
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    expect(userVersion.data['user_version'], 3);
   });
 }

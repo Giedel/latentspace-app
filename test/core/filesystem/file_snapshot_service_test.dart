@@ -588,6 +588,39 @@ void main() {
         final secondRow = await database.fileSnapshotDao.findById(second.id);
         expect(firstRow?.restoredAt, isNotNull);
         expect(secondRow?.restoredAt, isNotNull);
+        expect(firstRow!.creationOrder, lessThan(secondRow!.creationOrder));
+      },
+    );
+
+    test(
+      'rollbackTask preserves creation order after VACUUM',
+      () async {
+        final ids = [
+          'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          '123e4567-e89b-12d3-a456-426614174000',
+        ];
+        var nextId = 0;
+        final sameTimestampSnapshots = FileSnapshotService(
+          fileSystem: fileSystem,
+          storage: storage,
+          dao: database.fileSnapshotDao,
+          idGenerator: () => ids[nextId++],
+          clock: () => DateTime.utc(2026, 1, 1),
+        );
+
+        await fileSystem.writeText('doc.txt', 'original');
+        await sameTimestampSnapshots.capture(taskId: taskId, path: 'doc.txt');
+
+        await fileSystem.writeText('doc.txt', 'changed');
+        await sameTimestampSnapshots.capture(taskId: taskId, path: 'doc.txt');
+
+        await fileSystem.writeText('doc.txt', 'final');
+
+        await database.customStatement('VACUUM');
+
+        final restoredCount = await sameTimestampSnapshots.rollbackTask(taskId);
+        expect(restoredCount, 2);
+        expect(await fileSystem.readText('doc.txt'), 'original');
       },
     );
 

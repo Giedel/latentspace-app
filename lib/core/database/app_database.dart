@@ -56,17 +56,30 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (m) async {
         await m.createAll();
+        await _createSnapshotOrderTrigger();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
           await m.addColumn(fileSnapshots, fileSnapshots.kind);
+        }
+        if (from < 3) {
+          await m.addColumn(fileSnapshots, fileSnapshots.creationOrder);
+          await customStatement('''
+            UPDATE file_snapshots
+            SET creation_order = (
+              SELECT COUNT(*)
+              FROM file_snapshots AS older
+              WHERE older.rowid <= file_snapshots.rowid
+            )
+          ''');
+          await _createSnapshotOrderTrigger();
         }
       },
       beforeOpen: (details) async {
@@ -74,6 +87,23 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('PRAGMA busy_timeout = 5000');
       },
     );
+  }
+
+  Future<void> _createSnapshotOrderTrigger() {
+    return customStatement('''
+      CREATE TRIGGER IF NOT EXISTS trg_file_snapshots_creation_order
+      AFTER INSERT ON file_snapshots
+      FOR EACH ROW
+      WHEN NEW.creation_order = 0
+      BEGIN
+        UPDATE file_snapshots
+        SET creation_order = (
+          SELECT COALESCE(MAX(creation_order), 0) + 1
+          FROM file_snapshots
+        )
+        WHERE id = NEW.id;
+      END
+    ''');
   }
 
   static QueryExecutor _openConnection() {
