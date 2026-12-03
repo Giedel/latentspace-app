@@ -29,7 +29,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
 
   @override
   Future<bool> exists(String relativePath) async {
-    final candidate = await _resolve(relativePath);
+    final candidate = await _resolve(relativePath, followFinalLink: false);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     return type != FileSystemEntityType.notFound;
   }
@@ -37,19 +37,13 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
   @override
   Future<FileSystemEntry> stat(String relativePath) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: false);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
       throw SandboxFileSystemException('Path not found: $normalized');
     }
     if (type == FileSystemEntityType.link) {
-      return FileSystemEntry(
-        relativePath: normalized,
-        name: p.basename(candidate),
-        type: FileSystemEntryType.symlink,
-        sizeBytes: 0,
-        modifiedAt: DateTime.now(),
-      );
+      return _symlinkEntry(normalized, candidate);
     }
     if (type != FileSystemEntityType.file &&
         type != FileSystemEntityType.directory) {
@@ -76,7 +70,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     bool includeSymlinks = false,
   }) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: true);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     if (type != FileSystemEntityType.directory) {
       throw SandboxFileSystemException('Not a directory: $normalized');
@@ -91,13 +85,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
           continue;
         }
         entries.add(
-          FileSystemEntry(
-            relativePath: _relativePath(entity.path),
-            name: p.basename(entity.path),
-            type: FileSystemEntryType.symlink,
-            sizeBytes: 0,
-            modifiedAt: DateTime.now(),
-          ),
+          await _symlinkEntry(_relativePath(entity.path), entity.path),
         );
         continue;
       }
@@ -131,7 +119,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
   @override
   Future<Uint8List> readBytes(String relativePath, {int? maxBytes}) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: true);
     final type = await FileSystemEntity.type(candidate, followLinks: true);
     if (type != FileSystemEntityType.file) {
       throw SandboxFileSystemException('Not a file: $normalized');
@@ -166,8 +154,13 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     bool createParents = false,
   }) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
-    final type = await FileSystemEntity.type(candidate, followLinks: true);
+    final candidate = await _resolve(normalized, followFinalLink: false);
+    final type = await FileSystemEntity.type(candidate, followLinks: false);
+    if (type == FileSystemEntityType.link) {
+      throw SandboxFileSystemException(
+        'Refusing to write through a symbolic link: $normalized',
+      );
+    }
     if (type == FileSystemEntityType.directory) {
       throw SandboxFileSystemException(
         'Cannot write to a directory: $normalized',
@@ -196,8 +189,13 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     bool recursive = true,
   }) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
-    final type = await FileSystemEntity.type(candidate, followLinks: true);
+    final candidate = await _resolve(normalized, followFinalLink: false);
+    final type = await FileSystemEntity.type(candidate, followLinks: false);
+    if (type == FileSystemEntityType.link) {
+      throw SandboxFileSystemException(
+        'Refusing to create a directory over a symbolic link: $normalized',
+      );
+    }
     if (type == FileSystemEntityType.directory) {
       return;
     }
@@ -210,7 +208,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
   @override
   Future<void> createSymlink(String relativePath, String target) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: false);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     if (type != FileSystemEntityType.notFound) {
       throw SandboxFileSystemException('A path already exists at: $normalized');
@@ -221,7 +219,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
   @override
   Future<String> readSymlink(String relativePath) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: false);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     if (type != FileSystemEntityType.link) {
       throw SandboxFileSystemException('Not a symbolic link: $normalized');
@@ -241,8 +239,11 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const SandboxFileSystemException('Cannot move the workspace root');
     }
-    final sourceCandidate = await _resolve(source);
-    final destinationCandidate = await _resolve(destination);
+    final sourceCandidate = await _resolve(source, followFinalLink: false);
+    final destinationCandidate = await _resolve(
+      destination,
+      followFinalLink: false,
+    );
     final sourceType = await FileSystemEntity.type(
       sourceCandidate,
       followLinks: false,
@@ -253,7 +254,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
 
     final destinationType = await FileSystemEntity.type(
       destinationCandidate,
-      followLinks: true,
+      followLinks: false,
     );
     if (destinationType != FileSystemEntityType.notFound) {
       if (!overwrite) {
@@ -266,7 +267,11 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
           'Overwriting a directory is not supported: $destination',
         );
       }
-      await File(destinationCandidate).delete();
+      if (destinationType == FileSystemEntityType.link) {
+        await Link(destinationCandidate).delete();
+      } else {
+        await File(destinationCandidate).delete();
+      }
     }
     await _ensureParentExists(
       destinationCandidate,
@@ -295,19 +300,32 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const SandboxFileSystemException('Cannot copy the workspace root');
     }
-    final sourceCandidate = await _resolve(source);
-    final destinationCandidate = await _resolve(destination);
+    final sourceCandidate = await _resolve(source, followFinalLink: false);
+    final destinationCandidate = await _resolve(
+      destination,
+      followFinalLink: false,
+    );
     final sourceType = await FileSystemEntity.type(
       sourceCandidate,
-      followLinks: true,
+      followLinks: false,
     );
+    if (sourceType == FileSystemEntityType.link) {
+      throw SandboxFileSystemException(
+        'Refusing to copy a symbolic link: $source',
+      );
+    }
     if (sourceType != FileSystemEntityType.file) {
       throw SandboxFileSystemException('Only files can be copied: $source');
     }
     final destinationType = await FileSystemEntity.type(
       destinationCandidate,
-      followLinks: true,
+      followLinks: false,
     );
+    if (destinationType == FileSystemEntityType.link) {
+      throw SandboxFileSystemException(
+        'Refusing to copy through a symbolic link: $destination',
+      );
+    }
     if (destinationType != FileSystemEntityType.notFound && !overwrite) {
       throw SandboxFileSystemException(
         'Destination already exists: $destination',
@@ -333,7 +351,7 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
         'Cannot delete the workspace root',
       );
     }
-    final candidate = await _resolve(normalized);
+    final candidate = await _resolve(normalized, followFinalLink: false);
     final type = await FileSystemEntity.type(candidate, followLinks: false);
     switch (type) {
       case FileSystemEntityType.directory:
@@ -371,40 +389,141 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
     return relative.split(p.separator).join('/');
   }
 
-  /// Resolves [relativePath] to an absolute path after verifying that the
-  /// nearest existing ancestor (which may be the target itself) does not
-  /// escape the canonical root through a symlink.
-  Future<String> _resolve(String relativePath) async {
+  /// Resolves [relativePath] to an absolute path inside the workspace.
+  ///
+  /// The parent chain is always verified first, so no operation can traverse
+  /// a symlink that escapes the canonical root or a broken one that cannot be
+  /// resolved.
+  ///
+  /// When [followFinalLink] is true the final component is verified as well:
+  /// reading through a broken link or a link that escapes the root throws
+  /// instead of being followed. Mutation methods pass false and reject a
+  /// symlink final component themselves, so a write never lands on a link's
+  /// target.
+  Future<String> _resolve(
+    String relativePath, {
+    required bool followFinalLink,
+  }) async {
     final normalized = WorkspacePath.normalize(relativePath);
-    final candidate = normalized == WorkspacePath.root
-        ? _canonicalRoot
-        : p.join(_canonicalRoot, normalized);
+    if (normalized == WorkspacePath.root) {
+      return _canonicalRoot;
+    }
+    final candidate = p.join(_canonicalRoot, normalized);
     if (!WorkspacePath.isWithin(_canonicalRoot, candidate)) {
       throw UnsafeWorkspacePathException(
         relativePath,
         'resolved path escapes the workspace root',
       );
     }
+    await _verifyContained(p.dirname(candidate), relativePath);
+    if (!followFinalLink) {
+      return candidate;
+    }
+    final type = await FileSystemEntity.type(candidate, followLinks: false);
+    if (type == FileSystemEntityType.link) {
+      final resolved = await _tryResolve(candidate);
+      if (resolved == null) {
+        throw SandboxFileSystemException('Broken symbolic link: $normalized');
+      }
+      if (!WorkspacePath.isWithin(_canonicalRoot, resolved)) {
+        throw UnsafeWorkspacePathException(
+          relativePath,
+          'symbolic link escapes the workspace root',
+        );
+      }
+    }
+    return candidate;
+  }
 
-    var probe = candidate;
+  /// Verifies that [path] and every link between the workspace root and it
+  /// resolve inside the canonical root.
+  ///
+  /// Walks up from [path] to the nearest existing ancestor because
+  /// intermediate components may not exist yet.
+  Future<void> _verifyContained(String path, String rawPath) async {
+    var probe = path;
     while (true) {
       final type = await FileSystemEntity.type(probe, followLinks: false);
       if (type != FileSystemEntityType.notFound) {
-        final resolved = await File(probe).resolveSymbolicLinks();
+        final resolved = await _tryResolve(probe);
+        if (resolved == null) {
+          throw SandboxFileSystemException(
+            type == FileSystemEntityType.link
+                ? 'Broken symbolic link in path: $rawPath'
+                : 'Cannot resolve path: $rawPath',
+          );
+        }
         if (!WorkspacePath.isWithin(_canonicalRoot, resolved)) {
           throw UnsafeWorkspacePathException(
-            relativePath,
+            rawPath,
             'symbolic link escapes the workspace root',
           );
         }
-        break;
+        return;
       }
       final parent = p.dirname(probe);
       if (parent == probe) {
-        break;
+        return;
       }
       probe = parent;
     }
-    return candidate;
+  }
+
+  /// Returns the fully resolved path, or null when [path] cannot be resolved
+  /// (for example a broken symbolic link).
+  Future<String?> _tryResolve(String path) async {
+    try {
+      return await File(path).resolveSymbolicLinks();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// Builds an entry for the symbolic link at [candidate].
+  ///
+  /// Size and modification time come from the link target only when that
+  /// target stays inside the workspace. Broken links and links that escape
+  /// the root fall back to zero size and the current time instead of leaking
+  /// or fabricating target metadata.
+  Future<FileSystemEntry> _symlinkEntry(
+    String relativePath,
+    String candidate,
+  ) async {
+    var sizeBytes = 0;
+    var modifiedAt = DateTime.now();
+    final target = await _linkTarget(candidate);
+    if (target.isNotEmpty) {
+      final lexicalTarget = p.isAbsolute(target)
+          ? p.normalize(target)
+          : p.normalize(p.join(p.dirname(candidate), target));
+      if (WorkspacePath.isWithin(_canonicalRoot, lexicalTarget)) {
+        final resolved = await _tryResolve(candidate);
+        if (resolved != null &&
+            WorkspacePath.isWithin(_canonicalRoot, resolved)) {
+          try {
+            final targetStat = await File(resolved).stat();
+            sizeBytes = targetStat.size;
+            modifiedAt = targetStat.modified;
+          } on FileSystemException {
+            // Keep the fallback metadata when the target disappears.
+          }
+        }
+      }
+    }
+    return FileSystemEntry(
+      relativePath: relativePath,
+      name: p.basename(candidate),
+      type: FileSystemEntryType.symlink,
+      sizeBytes: sizeBytes,
+      modifiedAt: modifiedAt,
+    );
+  }
+
+  Future<String> _linkTarget(String candidate) async {
+    try {
+      return await Link(candidate).target();
+    } on FileSystemException {
+      return '';
+    }
   }
 }

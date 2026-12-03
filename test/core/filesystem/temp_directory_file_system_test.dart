@@ -245,4 +245,202 @@ void main() {
       expect(await fileSystem.readText('alias/file.txt'), 'inside');
     });
   });
+
+  group('symlink inspection and deletion', () {
+    test('reports broken links without following them', () async {
+      final missingTarget = p.join(root.path, 'missing-target');
+      await Link(p.join(root.path, 'broken')).create(missingTarget);
+
+      expect(await fileSystem.exists('broken'), isTrue);
+      expect((await fileSystem.stat('broken')).isSymlink, isTrue);
+      expect(await fileSystem.readSymlink('broken'), missingTarget);
+
+      await fileSystem.delete('broken');
+      expect(await fileSystem.exists('broken'), isFalse);
+    });
+
+    test('reports links that point outside the workspace', () async {
+      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+      await Link(p.join(root.path, 'out')).create(outside.path);
+
+      expect(await fileSystem.exists('out'), isTrue);
+      expect((await fileSystem.stat('out')).isSymlink, isTrue);
+      expect(await fileSystem.readSymlink('out'), outside.path);
+    });
+
+    test('deletes links without touching their targets', () async {
+      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+      await Link(p.join(root.path, 'out')).create(outside.path);
+
+      await fileSystem.delete('out');
+      expect(await fileSystem.exists('out'), isFalse);
+      expect(
+        await File(p.join(outside.path, 'secret.txt')).readAsString(),
+        'secret',
+      );
+    });
+
+    test('deletes a directory tree containing an outside link', () async {
+      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+      await fileSystem.createDirectory('tree');
+      await Link(p.join(root.path, 'tree', 'out')).create(outside.path);
+
+      await fileSystem.delete('tree', recursive: true);
+
+      expect(await fileSystem.exists('tree'), isFalse);
+      expect(
+        await File(p.join(outside.path, 'secret.txt')).readAsString(),
+        'secret',
+      );
+    });
+
+    test('refuses reads and deletes through escaping links', () async {
+      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+      await Link(p.join(root.path, 'out')).create(outside.path);
+
+      expect(
+        () => fileSystem.readText('out/secret.txt'),
+        throwsA(isA<UnsafeWorkspacePathException>()),
+      );
+      expect(
+        () => fileSystem.delete('out/secret.txt'),
+        throwsA(isA<UnsafeWorkspacePathException>()),
+      );
+      expect(
+        () => fileSystem.exists('out/new.txt'),
+        throwsA(isA<UnsafeWorkspacePathException>()),
+      );
+      expect(
+        await File(p.join(outside.path, 'secret.txt')).readAsString(),
+        'secret',
+      );
+    });
+
+    test('rejects operations on paths below a broken link', () async {
+      await Link(p.join(root.path, 'broken')).create(
+        p.join(root.path, 'missing-target'),
+      );
+
+      expect(
+        () => fileSystem.exists('broken/child.txt'),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+      expect(
+        () => fileSystem.readText('broken'),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+    });
+  });
+
+  group('symlink mutation guards', () {
+    test('refuses to write through a symbolic link', () async {
+      await fileSystem.writeText('real.txt', 'original');
+      await fileSystem.createSymlink('link.txt', 'real.txt');
+
+      await expectLater(
+        fileSystem.writeText('link.txt', 'clobbered'),
+        throwsA(
+          isA<SandboxFileSystemException>().having(
+            (error) => error.message,
+            'message',
+            contains('symbolic link'),
+          ),
+        ),
+      );
+      await expectLater(
+        fileSystem.createDirectory('link.txt'),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+
+      expect(await fileSystem.readText('real.txt'), 'original');
+      expect(await fileSystem.readSymlink('link.txt'), 'real.txt');
+    });
+
+    test('refuses copies whose source or destination is a link', () async {
+      await fileSystem.writeText('real.txt', 'content');
+      await fileSystem.createSymlink('source-link.txt', 'real.txt');
+      await fileSystem.writeText('other.txt', 'other');
+      await fileSystem.createSymlink('dest-link.txt', 'other.txt');
+
+      await expectLater(
+        fileSystem.copy('source-link.txt', 'copy.txt'),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+      await expectLater(
+        fileSystem.copy('real.txt', 'dest-link.txt', overwrite: true),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+
+      expect(await fileSystem.readText('other.txt'), 'other');
+      expect(await fileSystem.readSymlink('dest-link.txt'), 'other.txt');
+      expect(await fileSystem.exists('copy.txt'), isFalse);
+    });
+
+    test('moves replace a link destination without touching its target',
+        () async {
+      await fileSystem.writeText('moved.txt', 'moved');
+      await fileSystem.writeText('target.txt', 'target');
+      await fileSystem.createSymlink('dest.txt', 'target.txt');
+
+      await fileSystem.move('moved.txt', 'dest.txt', overwrite: true);
+
+      expect(await fileSystem.readText('dest.txt'), 'moved');
+      expect((await fileSystem.stat('dest.txt')).isFile, isTrue);
+      expect(await fileSystem.readText('target.txt'), 'target');
+    });
+
+    test('moves a symbolic link as the link itself', () async {
+      await fileSystem.writeText('real.txt', 'content');
+      await fileSystem.createSymlink('link.txt', 'real.txt');
+
+      await fileSystem.move('link.txt', 'moved-link.txt');
+
+      expect(await fileSystem.exists('link.txt'), isFalse);
+      expect(await fileSystem.readSymlink('moved-link.txt'), 'real.txt');
+      expect(await fileSystem.readText('moved-link.txt'), 'content');
+    });
+  });
+
+  group('symlink metadata', () {
+    test('reports target metadata only for links inside the workspace',
+        () async {
+      final inside = File(p.join(root.path, 'real.txt'));
+      await inside.writeAsString('inside');
+      await Link(p.join(root.path, 'alias')).create(inside.path);
+      await Link(p.join(root.path, 'broken')).create(
+        p.join(root.path, 'missing-target'),
+      );
+      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+      await Link(p.join(root.path, 'out')).create(outside.path);
+
+      final alias = await fileSystem.stat('alias');
+      final insideStat = await inside.stat();
+      expect(alias.sizeBytes, insideStat.size);
+      expect(alias.modifiedAt, insideStat.modified);
+
+      expect((await fileSystem.stat('broken')).sizeBytes, 0);
+      expect((await fileSystem.stat('out')).sizeBytes, 0);
+    });
+
+    test('lists links with the same metadata rules when requested', () async {
+      final inside = File(p.join(root.path, 'real.txt'));
+      await inside.writeAsString('inside');
+      await Link(p.join(root.path, 'alias')).create(inside.path);
+
+      final withoutLinks = await fileSystem.list(WorkspacePath.root);
+      expect(
+        withoutLinks.map((entry) => entry.relativePath),
+        isNot(contains('alias')),
+      );
+
+      final withLinks = await fileSystem.list(
+        WorkspacePath.root,
+        includeSymlinks: true,
+      );
+      final alias = withLinks.singleWhere((entry) => entry.name == 'alias');
+      expect(alias.isSymlink, isTrue);
+      expect(alias.sizeBytes, await inside.length());
+      expect(alias.modifiedAt, (await inside.stat()).modified);
+    });
+  });
 }
