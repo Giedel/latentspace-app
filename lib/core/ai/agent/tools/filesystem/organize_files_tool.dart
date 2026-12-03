@@ -124,6 +124,16 @@ class OrganizeFilesTool implements AgentTool {
         'Source and destination are the same path',
       );
     }
+    await rejectSymlink(
+      context.fileSystem,
+      source,
+      message: 'Cannot move "$source" because it is a symbolic link',
+    );
+    await rejectSymlink(
+      context.fileSystem,
+      destination,
+      message: 'Cannot move onto "$destination" because it is a symbolic link',
+    );
     final destinationExists = await context.fileSystem.exists(destination);
     if (destinationExists && !overwrite) {
       throw ToolExecutionException(
@@ -163,6 +173,16 @@ class OrganizeFilesTool implements AgentTool {
         'Source and destination are the same path',
       );
     }
+    await rejectSymlink(
+      context.fileSystem,
+      source,
+      message: 'Cannot copy "$source" because it is a symbolic link',
+    );
+    await rejectSymlink(
+      context.fileSystem,
+      destination,
+      message: 'Cannot copy onto "$destination" because it is a symbolic link',
+    );
     final destinationExists = await context.fileSystem.exists(destination);
     if (destinationExists && !overwrite) {
       throw ToolExecutionException(

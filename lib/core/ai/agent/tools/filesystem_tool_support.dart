@@ -25,6 +25,26 @@ Future<T> runSandbox<T>(Future<T> Function() action) async {
   }
 }
 
+/// Throws [ToolExecutionException] with [message] when [path] exists as a
+/// symbolic link.
+///
+/// Destructive tools call this before capturing snapshots so a refused
+/// mutation never leaves a stray snapshot row behind and a write never lands
+/// on the link's target.
+Future<void> rejectSymlink(
+  SandboxFileSystem fileSystem,
+  String path, {
+  required String message,
+}) async {
+  if (!await fileSystem.exists(path)) {
+    return;
+  }
+  final entry = await fileSystem.stat(path);
+  if (entry.isSymlink) {
+    throw ToolExecutionException(message);
+  }
+}
+
 /// Captures a file, symbolic link, or directory tree before a destructive
 /// change.
 ///

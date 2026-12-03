@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../../helpers/filesystem_tool_test_context.dart';
 
@@ -492,6 +495,175 @@ void main() {
         throwsA(isA<ToolPermissionException>()),
       );
       expect(await context.fileSystem.exists('a.txt'), isTrue);
+    });
+  });
+
+  group('symlink protection', () {
+    test('create_file refuses to write through a link', () async {
+      await context.fileSystem.writeText('real.txt', 'original');
+      await context.fileSystem.createSymlink('link.txt', 'real.txt');
+
+      await expectLater(
+        context.runApproved('create_file', {
+          'path': 'link.txt',
+          'content': 'clobbered',
+          'overwrite': true,
+        }),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (error) => error.message,
+            'message',
+            contains('symbolic link'),
+          ),
+        ),
+      );
+
+      expect(await context.fileSystem.readText('real.txt'), 'original');
+      expect(await context.fileSystem.readSymlink('link.txt'), 'real.txt');
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+    });
+
+    test('edit_file refuses to write through a link', () async {
+      await context.fileSystem.writeText('real.txt', 'original');
+      await context.fileSystem.createSymlink('link.txt', 'real.txt');
+
+      await expectLater(
+        context.runApproved('edit_file', {
+          'path': 'link.txt',
+          'old_text': 'original',
+          'new_text': 'edited',
+        }),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (error) => error.message,
+            'message',
+            contains('symbolic link'),
+          ),
+        ),
+      );
+
+      expect(await context.fileSystem.readText('real.txt'), 'original');
+      expect(await context.fileSystem.readSymlink('link.txt'), 'real.txt');
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+    });
+
+    test('move refuses a link source', () async {
+      await context.fileSystem.writeText('real.txt', 'content');
+      await context.fileSystem.createSymlink('link.txt', 'real.txt');
+
+      await expectLater(
+        context.runApproved('organize_files', {
+          'operation': 'move',
+          'source': 'link.txt',
+          'destination': 'moved.txt',
+        }),
+        throwsA(isA<ToolExecutionException>()),
+      );
+
+      expect(await context.fileSystem.exists('moved.txt'), isFalse);
+      expect(await context.fileSystem.readSymlink('link.txt'), 'real.txt');
+      expect(await context.fileSystem.readText('real.txt'), 'content');
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+    });
+
+    test('move refuses to land on a link destination', () async {
+      await context.fileSystem.writeText('source.txt', 'source');
+      await context.fileSystem.writeText('target.txt', 'target');
+      await context.fileSystem.createSymlink('dest.txt', 'target.txt');
+
+      await expectLater(
+        context.runApproved('organize_files', {
+          'operation': 'move',
+          'source': 'source.txt',
+          'destination': 'dest.txt',
+          'overwrite': true,
+        }),
+        throwsA(isA<ToolExecutionException>()),
+      );
+
+      expect(await context.fileSystem.exists('source.txt'), isTrue);
+      expect(await context.fileSystem.readSymlink('dest.txt'), 'target.txt');
+      expect(await context.fileSystem.readText('target.txt'), 'target');
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+    });
+
+    test('copy refuses link sources and destinations', () async {
+      await context.fileSystem.writeText('real.txt', 'content');
+      await context.fileSystem.writeText('other.txt', 'other');
+      await context.fileSystem.createSymlink('source-link.txt', 'real.txt');
+      await context.fileSystem.createSymlink('dest-link.txt', 'other.txt');
+
+      await expectLater(
+        context.runApproved('organize_files', {
+          'operation': 'copy',
+          'source': 'source-link.txt',
+          'destination': 'copy.txt',
+        }),
+        throwsA(isA<ToolExecutionException>()),
+      );
+      await expectLater(
+        context.runApproved('organize_files', {
+          'operation': 'copy',
+          'source': 'real.txt',
+          'destination': 'dest-link.txt',
+          'overwrite': true,
+        }),
+        throwsA(isA<ToolExecutionException>()),
+      );
+
+      expect(await context.fileSystem.exists('copy.txt'), isFalse);
+      expect(await context.fileSystem.readText('other.txt'), 'other');
+      expect(
+        await context.fileSystem.readSymlink('dest-link.txt'),
+        'other.txt',
+      );
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+    });
+
+    test('delete refuses paths behind an outside link but removes the link',
+        () async {
+      final outside = await Directory.systemTemp.createTemp(
+        'latentspace_tools_outside_',
+      );
+      addTearDown(() async {
+        if (await outside.exists()) {
+          await outside.delete(recursive: true);
+        }
+      });
+      final outsideFile = File(p.join(outside.path, 'secret.txt'));
+      await outsideFile.writeAsString('secret');
+      await Link(p.join(context.root.path, 'out')).create(outside.path);
+
+      await expectLater(
+        context.runApproved('organize_files', {
+          'operation': 'delete',
+          'path': 'out/secret.txt',
+        }),
+        throwsA(isA<ToolExecutionException>()),
+      );
+      expect(await outsideFile.readAsString(), 'secret');
+
+      await context.runApproved('organize_files', {
+        'operation': 'delete',
+        'path': 'out',
+      });
+      expect(await context.fileSystem.exists('out'), isFalse);
+      expect(await outsideFile.readAsString(), 'secret');
     });
   });
 }

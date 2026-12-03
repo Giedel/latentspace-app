@@ -45,6 +45,12 @@ class CreateFileTool implements AgentTool {
 
     return runSandbox(() async {
       final normalized = WorkspacePath.normalize(path);
+      await rejectSymlink(
+        context.fileSystem,
+        normalized,
+        message: 'Cannot create a file at "$normalized" because the path is a '
+            'symbolic link',
+      );
       final existed = await context.fileSystem.exists(normalized);
       if (existed) {
         final entry = await context.fileSystem.stat(normalized);

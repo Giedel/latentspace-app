@@ -52,6 +52,12 @@ class EditFileTool implements AgentTool {
 
     return runSandbox(() async {
       final normalized = WorkspacePath.normalize(path);
+      await rejectSymlink(
+        context.fileSystem,
+        normalized,
+        message: 'Cannot edit "$normalized" because the path is a symbolic '
+            'link',
+      );
       final original = await context.fileSystem.readText(
         normalized,
         maxBytes: maxFileBytes,
