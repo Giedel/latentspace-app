@@ -50,13 +50,15 @@ class FileSnapshotService {
     String? toolCallId,
     String kind = 'file',
   }) async {
+    if (kind != 'file' && kind != 'directory' && kind != 'symlink') {
+      throw FileSnapshotException('Unknown snapshot kind: $kind');
+    }
     final normalized = WorkspacePath.normalize(path);
-    List<int> bytes;
-    String? symlinkTarget;
+    final List<int> bytes;
     if (kind == 'symlink') {
-      symlinkTarget = await fileSystem.readSymlink(normalized);
-      bytes = utf8.encode(symlinkTarget);
+      bytes = utf8.encode(await _readSymlinkTarget(normalized));
     } else if (kind == 'directory') {
+      await _verifyDirectory(normalized);
       bytes = const [];
     } else {
       bytes = await _readOriginal(normalized);
@@ -242,12 +244,44 @@ class FileSnapshotService {
     }
   }
 
+  Future<String> _readSymlinkTarget(String normalizedPath) async {
+    try {
+      return await fileSystem.readSymlink(normalizedPath);
+    } on SandboxFileSystemException catch (error) {
+      throw FileSnapshotException(
+        'Cannot snapshot "$normalizedPath": ${error.message}',
+      );
+    }
+  }
+
+  Future<void> _verifyDirectory(String normalizedPath) async {
+    final FileSystemEntry entry;
+    try {
+      entry = await fileSystem.stat(normalizedPath);
+    } on SandboxFileSystemException catch (error) {
+      throw FileSnapshotException(
+        'Cannot snapshot "$normalizedPath": ${error.message}',
+      );
+    }
+    if (!entry.isDirectory) {
+      throw FileSnapshotException(
+        'Cannot snapshot "$normalizedPath": not a directory',
+      );
+    }
+  }
+
   String _checksum(List<int> bytes) {
     var hash = 0xcbf29ce484222325;
     for (final byte in bytes) {
       hash ^= byte;
       hash = (hash * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
     }
-    return hash.toRadixString(16).padLeft(16, '0');
+    // Dart ints are signed, so a 64-bit hash with the top bit set renders as
+    // a negative number from toRadixString. Format both halves unsigned so
+    // every checksum is exactly 16 lowercase hex digits.
+    final high = (hash >> 32) & 0xffffffff;
+    final low = hash & 0xffffffff;
+    return '${high.toRadixString(16).padLeft(8, '0')}'
+        '${low.toRadixString(16).padLeft(8, '0')}';
   }
 }

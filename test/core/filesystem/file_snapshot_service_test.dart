@@ -116,6 +116,61 @@ void main() {
         throwsA(isA<FileSnapshotException>()),
       );
     });
+
+    test('emits an unsigned 16-digit FNV-1a checksum', () async {
+      await fileSystem.writeBytes('empty.bin', const []);
+      final empty = await snapshots.capture(taskId: taskId, path: 'empty.bin');
+      expect(empty.checksum, 'cbf29ce484222325');
+
+      await fileSystem.writeBytes('one.bin', const [0x61]);
+      final one = await snapshots.capture(taskId: taskId, path: 'one.bin');
+      expect(one.checksum, 'af63dc4c8601ec8c');
+
+      expect(empty.checksum, matches(RegExp(r'^[0-9a-f]{16}$')));
+    });
+
+    test('rejects unknown snapshot kinds', () async {
+      await fileSystem.writeText('a.txt', 'x');
+      await expectLater(
+        snapshots.capture(taskId: taskId, path: 'a.txt', kind: 'blob'),
+        throwsA(
+          isA<FileSnapshotException>().having(
+            (error) => error.message,
+            'message',
+            contains('Unknown snapshot kind'),
+          ),
+        ),
+      );
+      expect(
+        await database.fileSnapshotDao.getForTask(taskId),
+        isEmpty,
+      );
+    });
+
+    test('validates directory and symlink kinds against the real entry',
+        () async {
+      await fileSystem.writeText('file.txt', 'x');
+      await expectLater(
+        snapshots.capture(taskId: taskId, path: 'file.txt', kind: 'directory'),
+        throwsA(isA<FileSnapshotException>()),
+      );
+
+      await fileSystem.createDirectory('dir');
+      await expectLater(
+        snapshots.capture(taskId: taskId, path: 'dir', kind: 'symlink'),
+        throwsA(isA<FileSnapshotException>()),
+      );
+
+      await expectLater(
+        snapshots.capture(taskId: taskId, path: 'missing', kind: 'symlink'),
+        throwsA(isA<FileSnapshotException>()),
+      );
+
+      expect(
+        await database.fileSnapshotDao.getForTask(taskId),
+        isEmpty,
+      );
+    });
   });
 
   group('rollback', () {
