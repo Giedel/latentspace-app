@@ -107,6 +107,22 @@ void main() {
       });
     });
 
+    test('matches file names instead of relative paths', () async {
+      final byPathSegment = await context.run('search_files', {
+        'query': 'notes',
+        'mode': 'name',
+      });
+      expect(byPathSegment.toJson()['matches'], isEmpty);
+
+      final byName = await context.run('search_files', {
+        'query': 'alpha',
+        'mode': 'name',
+      });
+      final matches = byName.toJson()['matches'] as List;
+      expect(matches, hasLength(1));
+      expect((matches.single as Map)['path'], 'notes/alpha.txt');
+    });
+
     test('finds content case-insensitively with line numbers', () async {
       final result = await context.run('search_files', {
         'query': 'HELLO',

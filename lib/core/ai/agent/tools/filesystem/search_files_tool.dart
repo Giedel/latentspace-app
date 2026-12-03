@@ -77,7 +77,7 @@ class SearchFilesTool implements AgentTool {
           continue;
         }
         final nameMatch = _contains(
-          entry.relativePath,
+          entry.name,
           query,
           caseSensitive,
         );
