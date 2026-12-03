@@ -1,0 +1,78 @@
+import 'dart:convert';
+
+import '../../agent_status.dart';
+import '../../../../filesystem/workspace_path.dart';
+import '../agent_tool.dart';
+import '../filesystem_tool_support.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+
+class CreateFileTool implements AgentTool {
+  @override
+  String get name => 'create_file';
+
+  @override
+  String get description =>
+      'Create a UTF-8 text file inside the workspace. Existing files are only '
+      'replaced when overwrite is true, and the original is snapshotted first.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+        'type': 'object',
+        'properties': {
+          'path': {'type': 'string', 'minLength': 1},
+          'content': {'type': 'string'},
+          'overwrite': {'type': 'boolean'},
+          'create_parents': {'type': 'boolean'},
+        },
+        'required': ['path', 'content'],
+        'additionalProperties': false,
+      };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) {
+    final path = ToolArguments.requireString(arguments, 'path');
+    final content = ToolArguments.requireString(arguments, 'content');
+    final overwrite = ToolArguments.optionalBool(arguments, 'overwrite');
+    final createParents =
+        ToolArguments.optionalBool(arguments, 'create_parents');
+
+    return runSandbox(() async {
+      final normalized = WorkspacePath.normalize(path);
+      final existed = await context.fileSystem.exists(normalized);
+      if (existed) {
+        final entry = await context.fileSystem.stat(normalized);
+        if (entry.isDirectory) {
+          throw ToolExecutionException(
+            'Cannot create a file over a directory: $normalized',
+          );
+        }
+        if (!overwrite) {
+          throw ToolExecutionException(
+            'File already exists: $normalized (set overwrite to true)',
+          );
+        }
+        await captureBeforeChange(context, normalized);
+      }
+
+      await context.fileSystem.writeText(
+        normalized,
+        content,
+        createParents: createParents,
+      );
+
+      return ToolResult({
+        'path': normalized,
+        'size_bytes': utf8.encode(content).length,
+        'created': !existed,
+        'overwritten': existed,
+      });
+    });
+  }
+}
