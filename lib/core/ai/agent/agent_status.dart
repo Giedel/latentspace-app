@@ -86,3 +86,14 @@ abstract final class ApprovalState {
 
   static const all = <String>{notRequired, pending, approved, denied};
 }
+
+/// Persistent user preference controlling tool permission prompts during task
+/// execution.
+abstract final class TaskPermissionMode {
+  static const settingKey = 'task_permission_mode';
+  static const autonomous = 'autonomous';
+  static const requirePermission = 'require_permission';
+  static const defaultMode = requirePermission;
+
+  static const all = <String>{autonomous, requirePermission};
+}

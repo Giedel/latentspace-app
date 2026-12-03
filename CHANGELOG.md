@@ -2,6 +2,44 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [Unreleased] - Phase C (C1)
+
+### 1. Date
+2026-12-03
+
+### 2. What Changed
+- **Phase C — Agent Loop (C1):**
+  - Added `TaskPermissionMode` (`autonomous`, `require_permission`, default `require_permission`) and typed `SettingsRepository.getTaskPermissionMode()` / `setTaskPermissionMode()` helpers.
+  - Added `AgentResponseParser`, `UnderstandingProposal`, and `AgentModelResponse` (`ToolCallResponse`, `FinalAnswerResponse`) for structured JSON model outputs.
+  - Added `AgentPromptBuilder` to construct understanding-confirmation and bounded-execution prompts (stripping non-standard `requiredByOperation` keys from tool schemas).
+  - Added `AgentRunner` and supporting models (`UnderstandingDecision`, `ToolPermissionRequest`, `AgentRunResult`, `AgentRunnerBusyException`) connecting `InferenceEngine`, `ToolRegistry`, `ToolExecutor`, `AgentTaskRepository`, `AgentEventRepository`, `AgentToolCallDao`, and `SettingsRepository`.
+  - Enforced mandatory understanding approval (with correction/cancellation loop) before any task actions, bounded execution (`maxSteps`), single-active-task guard, cancellation, and real milestone/tool-call persistence (without persisting per-token streams or private reasoning).
+  - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
+  - Added 16 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+
+### 3. Why It Changed
+- Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
+
+### 4. Files Affected
+- Modified:
+  - `lib/core/ai/agent/agent_status.dart`
+  - `lib/core/database/repositories/settings_repository.dart`
+  - `lib/core/services/service_providers.dart`
+  - `CHANGELOG.md`
+- Created:
+  - `lib/core/ai/agent/agent_response.dart`
+  - `lib/core/ai/agent/agent_prompt_builder.dart`
+  - `lib/core/ai/agent/agent_runner_models.dart`
+  - `lib/core/ai/agent/agent_runner.dart`
+  - `test/core/ai/agent/agent_response_test.dart`
+  - `test/core/ai/agent/agent_runner_test.dart`
+
+### 5. Testing
+- `flutter analyze`: No issues found.
+- `flutter test`: 203/203 tests passed (187 existing + 16 new C1 unit tests covering `AgentResponseParser`, understanding approval/correction/cancellation, `require_permission` and `autonomous` modes, tool execution, invalid tool calls, model errors, cancellation, `maxSteps` limits, single-active-task enforcement, event recording, and Riverpod DI).
+
+---
+
 ## [1.2.0+19] - 2026-12-03
 
 ### 1. Date

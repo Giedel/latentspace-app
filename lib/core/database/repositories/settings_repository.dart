@@ -1,3 +1,4 @@
+import '../../ai/agent/agent_status.dart';
 import '../daos/settings_dao.dart';
 
 /// Typed access to the key/value settings store.
@@ -21,6 +22,28 @@ class SettingsRepository {
     final value = await _dao.getValue(key);
     if (value == null) return null;
     return value == 'true';
+  }
+
+  /// Returns the persisted `task_permission_mode`, defaulting to
+  /// [TaskPermissionMode.requirePermission] when unset or invalid.
+  Future<String> getTaskPermissionMode() async {
+    final value = await getString(TaskPermissionMode.settingKey);
+    if (value != null && TaskPermissionMode.all.contains(value)) {
+      return value;
+    }
+    return TaskPermissionMode.defaultMode;
+  }
+
+  /// Persists `task_permission_mode`, validating against supported modes.
+  Future<void> setTaskPermissionMode(String mode) {
+    if (!TaskPermissionMode.all.contains(mode)) {
+      throw ArgumentError.value(
+        mode,
+        'mode',
+        'Unsupported task_permission_mode',
+      );
+    }
+    return setString(TaskPermissionMode.settingKey, mode);
   }
 
   Future<int> remove(String key) => _dao.removeValue(key);
