@@ -4,6 +4,7 @@ import 'app_database.dart';
 import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
+import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
@@ -36,6 +37,10 @@ final agentEventDaoProvider = Provider<AgentEventDao>(
 
 final agentToolCallDaoProvider = Provider<AgentToolCallDao>(
   (ref) => ref.watch(appDatabaseProvider).agentToolCallDao,
+);
+
+final fileSnapshotDaoProvider = Provider<FileSnapshotDao>(
+  (ref) => ref.watch(appDatabaseProvider).fileSnapshotDao,
 );
 
 final modelDaoProvider = Provider<ModelDao>(

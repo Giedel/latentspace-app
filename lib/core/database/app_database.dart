@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
+import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
@@ -43,6 +44,7 @@ part 'app_database.g.dart';
     AgentTaskDao,
     AgentEventDao,
     AgentToolCallDao,
+    FileSnapshotDao,
     ModelDao,
     SettingsDao,
   ],
@@ -54,7 +56,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -63,8 +65,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
       },
       onUpgrade: (m, from, to) async {
-        // Schema version 1 is the initial foundation. Future phases add
-        // migrations here.
+        if (from < 2) {
+          await m.addColumn(fileSnapshots, fileSnapshots.kind);
+        }
       },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');

@@ -3138,6 +3138,16 @@ class $FileSnapshotsTable extends FileSnapshots
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('file'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -3169,6 +3179,7 @@ class $FileSnapshotsTable extends FileSnapshots
     originalPath,
     snapshotPath,
     checksum,
+    kind,
     createdAt,
     restoredAt,
   ];
@@ -3243,6 +3254,12 @@ class $FileSnapshotsTable extends FileSnapshots
         checksum.isAcceptableOrUnknown(data['checksum']!, _checksumMeta),
       );
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -3294,6 +3311,10 @@ class $FileSnapshotsTable extends FileSnapshots
         DriftSqlType.string,
         data['${effectivePrefix}checksum'],
       ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -3323,6 +3344,9 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
   /// Path of the stored backup copy inside app storage.
   final String snapshotPath;
   final String? checksum;
+
+  /// Snapshot entry type: `file`, `directory`, or `symlink`.
+  final String kind;
   final DateTime createdAt;
   final DateTime? restoredAt;
   const FileSnapshot({
@@ -3333,6 +3357,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     required this.originalPath,
     required this.snapshotPath,
     this.checksum,
+    required this.kind,
     required this.createdAt,
     this.restoredAt,
   });
@@ -3352,6 +3377,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     if (!nullToAbsent || checksum != null) {
       map['checksum'] = Variable<String>(checksum);
     }
+    map['kind'] = Variable<String>(kind);
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || restoredAt != null) {
       map['restored_at'] = Variable<DateTime>(restoredAt);
@@ -3374,6 +3400,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       checksum: checksum == null && nullToAbsent
           ? const Value.absent()
           : Value(checksum),
+      kind: Value(kind),
       createdAt: Value(createdAt),
       restoredAt: restoredAt == null && nullToAbsent
           ? const Value.absent()
@@ -3394,6 +3421,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       originalPath: serializer.fromJson<String>(json['originalPath']),
       snapshotPath: serializer.fromJson<String>(json['snapshotPath']),
       checksum: serializer.fromJson<String?>(json['checksum']),
+      kind: serializer.fromJson<String>(json['kind']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       restoredAt: serializer.fromJson<DateTime?>(json['restoredAt']),
     );
@@ -3409,6 +3437,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       'originalPath': serializer.toJson<String>(originalPath),
       'snapshotPath': serializer.toJson<String>(snapshotPath),
       'checksum': serializer.toJson<String?>(checksum),
+      'kind': serializer.toJson<String>(kind),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'restoredAt': serializer.toJson<DateTime?>(restoredAt),
     };
@@ -3422,6 +3451,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     String? originalPath,
     String? snapshotPath,
     Value<String?> checksum = const Value.absent(),
+    String? kind,
     DateTime? createdAt,
     Value<DateTime?> restoredAt = const Value.absent(),
   }) => FileSnapshot(
@@ -3432,6 +3462,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     originalPath: originalPath ?? this.originalPath,
     snapshotPath: snapshotPath ?? this.snapshotPath,
     checksum: checksum.present ? checksum.value : this.checksum,
+    kind: kind ?? this.kind,
     createdAt: createdAt ?? this.createdAt,
     restoredAt: restoredAt.present ? restoredAt.value : this.restoredAt,
   );
@@ -3452,6 +3483,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           ? data.snapshotPath.value
           : this.snapshotPath,
       checksum: data.checksum.present ? data.checksum.value : this.checksum,
+      kind: data.kind.present ? data.kind.value : this.kind,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       restoredAt: data.restoredAt.present
           ? data.restoredAt.value
@@ -3469,6 +3501,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           ..write('originalPath: $originalPath, ')
           ..write('snapshotPath: $snapshotPath, ')
           ..write('checksum: $checksum, ')
+          ..write('kind: $kind, ')
           ..write('createdAt: $createdAt, ')
           ..write('restoredAt: $restoredAt')
           ..write(')'))
@@ -3484,6 +3517,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     originalPath,
     snapshotPath,
     checksum,
+    kind,
     createdAt,
     restoredAt,
   );
@@ -3498,6 +3532,7 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           other.originalPath == this.originalPath &&
           other.snapshotPath == this.snapshotPath &&
           other.checksum == this.checksum &&
+          other.kind == this.kind &&
           other.createdAt == this.createdAt &&
           other.restoredAt == this.restoredAt);
 }
@@ -3510,6 +3545,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
   final Value<String> originalPath;
   final Value<String> snapshotPath;
   final Value<String?> checksum;
+  final Value<String> kind;
   final Value<DateTime> createdAt;
   final Value<DateTime?> restoredAt;
   final Value<int> rowid;
@@ -3521,6 +3557,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     this.originalPath = const Value.absent(),
     this.snapshotPath = const Value.absent(),
     this.checksum = const Value.absent(),
+    this.kind = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.restoredAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3533,6 +3570,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     required String originalPath,
     required String snapshotPath,
     this.checksum = const Value.absent(),
+    this.kind = const Value.absent(),
     required DateTime createdAt,
     this.restoredAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3549,6 +3587,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     Expression<String>? originalPath,
     Expression<String>? snapshotPath,
     Expression<String>? checksum,
+    Expression<String>? kind,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? restoredAt,
     Expression<int>? rowid,
@@ -3561,6 +3600,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
       if (originalPath != null) 'original_path': originalPath,
       if (snapshotPath != null) 'snapshot_path': snapshotPath,
       if (checksum != null) 'checksum': checksum,
+      if (kind != null) 'kind': kind,
       if (createdAt != null) 'created_at': createdAt,
       if (restoredAt != null) 'restored_at': restoredAt,
       if (rowid != null) 'rowid': rowid,
@@ -3575,6 +3615,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     Value<String>? originalPath,
     Value<String>? snapshotPath,
     Value<String?>? checksum,
+    Value<String>? kind,
     Value<DateTime>? createdAt,
     Value<DateTime?>? restoredAt,
     Value<int>? rowid,
@@ -3587,6 +3628,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
       originalPath: originalPath ?? this.originalPath,
       snapshotPath: snapshotPath ?? this.snapshotPath,
       checksum: checksum ?? this.checksum,
+      kind: kind ?? this.kind,
       createdAt: createdAt ?? this.createdAt,
       restoredAt: restoredAt ?? this.restoredAt,
       rowid: rowid ?? this.rowid,
@@ -3617,6 +3659,9 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     if (checksum.present) {
       map['checksum'] = Variable<String>(checksum.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -3639,6 +3684,7 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
           ..write('originalPath: $originalPath, ')
           ..write('snapshotPath: $snapshotPath, ')
           ..write('checksum: $checksum, ')
+          ..write('kind: $kind, ')
           ..write('createdAt: $createdAt, ')
           ..write('restoredAt: $restoredAt, ')
           ..write('rowid: $rowid')
@@ -4308,6 +4354,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final AgentTaskDao agentTaskDao = AgentTaskDao(this as AppDatabase);
   late final AgentEventDao agentEventDao = AgentEventDao(this as AppDatabase);
   late final AgentToolCallDao agentToolCallDao = AgentToolCallDao(
+    this as AppDatabase,
+  );
+  late final FileSnapshotDao fileSnapshotDao = FileSnapshotDao(
     this as AppDatabase,
   );
   late final ModelDao modelDao = ModelDao(this as AppDatabase);
@@ -6899,6 +6948,7 @@ typedef $$FileSnapshotsTableCreateCompanionBuilder =
       required String originalPath,
       required String snapshotPath,
       Value<String?> checksum,
+      Value<String> kind,
       required DateTime createdAt,
       Value<DateTime?> restoredAt,
       Value<int> rowid,
@@ -6912,6 +6962,7 @@ typedef $$FileSnapshotsTableUpdateCompanionBuilder =
       Value<String> originalPath,
       Value<String> snapshotPath,
       Value<String?> checksum,
+      Value<String> kind,
       Value<DateTime> createdAt,
       Value<DateTime?> restoredAt,
       Value<int> rowid,
@@ -6991,6 +7042,11 @@ class $$FileSnapshotsTableFilterComposer
 
   ColumnFilters<String> get checksum => $composableBuilder(
     column: $table.checksum,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7085,6 +7141,11 @@ class $$FileSnapshotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -7171,6 +7232,9 @@ class $$FileSnapshotsTableAnnotationComposer
 
   GeneratedColumn<String> get checksum =>
       $composableBuilder(column: $table.checksum, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -7262,6 +7326,7 @@ class $$FileSnapshotsTableTableManager
                 Value<String> originalPath = const Value.absent(),
                 Value<String> snapshotPath = const Value.absent(),
                 Value<String?> checksum = const Value.absent(),
+                Value<String> kind = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> restoredAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -7273,6 +7338,7 @@ class $$FileSnapshotsTableTableManager
                 originalPath: originalPath,
                 snapshotPath: snapshotPath,
                 checksum: checksum,
+                kind: kind,
                 createdAt: createdAt,
                 restoredAt: restoredAt,
                 rowid: rowid,
@@ -7286,6 +7352,7 @@ class $$FileSnapshotsTableTableManager
                 required String originalPath,
                 required String snapshotPath,
                 Value<String?> checksum = const Value.absent(),
+                Value<String> kind = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> restoredAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -7297,6 +7364,7 @@ class $$FileSnapshotsTableTableManager
                 originalPath: originalPath,
                 snapshotPath: snapshotPath,
                 checksum: checksum,
+                kind: kind,
                 createdAt: createdAt,
                 restoredAt: restoredAt,
                 rowid: rowid,
