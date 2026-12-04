@@ -860,4 +860,58 @@ void main() {
       expect(events[5].status, AgentEventStatus.cancelled);
     },
   );
+
+  test(
+    'invalid tool arguments complete the record without a pending approval',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Create file","proposed_actions":["Create invalid.txt"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"create_file","arguments":{"path":"invalid.txt"}}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Could not create the file."}',
+            ),
+      ]);
+      final runner = buildRunner(engine);
+      final permissionRequests = <ToolPermissionRequest>[];
+
+      final result = await runner.runTask(
+        userRequest: 'Create invalid.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionRequest: (request) async {
+          permissionRequests.add(request);
+          return true;
+        },
+      );
+
+      expect(result.status, AgentTaskStatus.completed);
+      expect(permissionRequests, isEmpty);
+      expect(await fileSystem.exists('invalid.txt'), isFalse);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.first.completedAt, isNotNull);
+      expect(calls.first.errorDetails, isNotNull);
+      expect(calls.first.approvalState, isNot(ApprovalState.pending));
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.completed);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCompleted,
+      ]);
+      expect(events[2].status, AgentEventStatus.failed);
+    },
+  );
 }

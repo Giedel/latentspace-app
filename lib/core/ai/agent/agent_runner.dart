@@ -387,7 +387,7 @@ class AgentRunner {
       startedAt: startedAt,
     );
 
-    var approvalState = ApprovalState.pending;
+    var approvalState = ApprovalState.notRequired;
     try {
       if (tool != null) {
         final validationErrors = ToolArgumentValidator.validate(
@@ -397,6 +397,7 @@ class AgentRunner {
         if (validationErrors.isEmpty) {
           final decision = policy.evaluate(risk: tool.risk);
           if (decision.state == ApprovalState.pending) {
+            approvalState = ApprovalState.pending;
             approvalState = await _requestToolPermission(
               task: task,
               attempt: attempt,
@@ -409,11 +410,7 @@ class AgentRunner {
           } else {
             approvalState = decision.state;
           }
-        } else {
-          approvalState = ApprovalState.notRequired;
         }
-      } else {
-        approvalState = ApprovalState.notRequired;
       }
 
       _throwIfCancelled();
