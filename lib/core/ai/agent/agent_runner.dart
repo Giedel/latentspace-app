@@ -360,6 +360,7 @@ class AgentRunner {
     required ToolExecutor executor,
     required ToolPermissionHandler? onPermissionRequest,
   }) async {
+    _throwIfCancelled();
     final toolCallId = _uuid.v4();
     final tool = toolRegistry.find(call.toolName);
     final risk = tool?.risk ?? 'unknown';
@@ -386,8 +387,8 @@ class AgentRunner {
       startedAt: startedAt,
     );
 
+    var approvalState = ApprovalState.pending;
     try {
-      var approvalState = ApprovalState.notRequired;
       if (tool != null) {
         final validationErrors = ToolArgumentValidator.validate(
           call.arguments,
@@ -408,9 +409,16 @@ class AgentRunner {
           } else {
             approvalState = decision.state;
           }
+        } else {
+          approvalState = ApprovalState.notRequired;
         }
+      } else {
+        approvalState = ApprovalState.notRequired;
       }
+
+      _throwIfCancelled();
       await toolCallDao.setApprovalState(toolCallId, approvalState);
+      _throwIfCancelled();
 
       final result = await executor.execute(
         toolName: call.toolName,
@@ -447,10 +455,13 @@ class AgentRunner {
       );
     } on _TaskCancelledSignal {
       final cancelledAt = DateTime.now();
-      await toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
+      final resolvedApprovalState = approvalState == ApprovalState.pending
+          ? ApprovalState.denied
+          : approvalState;
+      await toolCallDao.setApprovalState(toolCallId, resolvedApprovalState);
       await toolCallDao.complete(
         toolCallId,
-        errorDetails: 'Cancelled while waiting for permission',
+        errorDetails: 'Cancelled before tool execution',
         completedAt: cancelledAt,
       );
       await eventRepository.append(
@@ -547,6 +558,7 @@ class AgentRunner {
       completedAt: DateTime.now(),
     );
     await taskRepository.markRunning(task.id);
+    _throwIfCancelled();
     return resolved;
   }
 

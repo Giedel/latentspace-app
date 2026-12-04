@@ -12,6 +12,7 @@ import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_event_repository.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
@@ -78,6 +79,23 @@ class _SensitiveTool implements AgentTool {
     Map<String, Object?> arguments,
   ) async {
     return const ToolResult({'ok': true});
+  }
+}
+
+class _CancellingToolCallDao extends AgentToolCallDao {
+  _CancellingToolCallDao(super.db, {required this.onSetApprovalState});
+
+  final Future<void> Function(String approvalState) onSetApprovalState;
+  bool _triggered = false;
+
+  @override
+  Future<int> setApprovalState(String id, String approvalState) async {
+    final rows = await super.setApprovalState(id, approvalState);
+    if (!_triggered && approvalState == ApprovalState.approved) {
+      _triggered = true;
+      await onSetApprovalState(approvalState);
+    }
+    return rows;
   }
 }
 
@@ -729,4 +747,117 @@ void main() {
     expect(engine.prompts[2], isNot(contains('SECRET_FIRST_REQUEST')));
     expect(engine.prompts[3], isNot(contains('SECRET_FIRST_REQUEST')));
   });
+
+  test(
+    'cancelling after permission approval but before tool execution prevents '
+    'side effects',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Create file","proposed_actions":["Create a.txt"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"create_file","arguments":{"path":"a.txt","content":"should-not-exist"}}',
+            ),
+      ]);
+      late AgentRunner runner;
+      runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'Create a.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionRequest: (_) async {
+          await runner.cancelActiveTask();
+          return true;
+        },
+      );
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(result.stepsUsed, 1);
+      expect(await fileSystem.exists('a.txt'), isFalse);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.first.approvalState, ApprovalState.denied);
+      expect(calls.first.completedAt, isNotNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.permissionRequested,
+        AgentEventType.permissionResolved,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events[3].status, AgentEventStatus.cancelled);
+      expect(events[4].status, AgentEventStatus.cancelled);
+      expect(events[5].status, AgentEventStatus.cancelled);
+    },
+  );
+
+  test(
+    'cancelling during approval-state DB update prevents tool execution and '
+    'leaves no pending records',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Create file","proposed_actions":["Create b.txt"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"create_file","arguments":{"path":"b.txt","content":"should-not-exist"}}',
+            ),
+      ]);
+      late AgentRunner runner;
+      final dao = _CancellingToolCallDao(
+        database,
+        onSetApprovalState: (_) => runner.cancelActiveTask(),
+      );
+      runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: taskRepo,
+        eventRepository: eventRepo,
+        toolCallDao: dao,
+        settingsRepository: settingsRepo,
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Create b.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionRequest: (_) async => true,
+      );
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(result.stepsUsed, 1);
+      expect(await fileSystem.exists('b.txt'), isFalse);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.first.approvalState, ApprovalState.approved);
+      expect(calls.first.completedAt, isNotNull);
+      expect(calls.first.errorDetails, contains('Cancelled'));
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.permissionRequested,
+        AgentEventType.permissionResolved,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events[3].status, AgentEventStatus.success);
+      expect(events[4].status, AgentEventStatus.cancelled);
+      expect(events[5].status, AgentEventStatus.cancelled);
+    },
+  );
 }

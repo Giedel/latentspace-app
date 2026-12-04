@@ -17,7 +17,7 @@ All notable changes to the LatentSpace project will be documented in this file.
   - Updated `InferenceChannelHandler` to recreate its LiteRT `Conversation` after each generation turn so `generate(prompt)` remains stateless across steps and tasks without changing `InferenceEngine`.
   - Temporary C1 safety policy: until structured, enforceable task-scope grants exist, both `require_permission` and `autonomous` modes keep `destructive`, `sensitive`, and `external` tools behind explicit user approval (auto-approving only `safe` tools).
   - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
-  - Added 24 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Added 27 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
 
 ### 3. Why It Changed
 - Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
@@ -39,7 +39,7 @@ All notable changes to the LatentSpace project will be documented in this file.
 
 ### 5. Testing
 - `flutter analyze`: No issues found.
-- `flutter test`: 211/211 tests passed (187 existing + 24 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, model errors, mid-stream/understanding/permission-wait cancellation, `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
+- `flutter test`: 214/214 tests passed (187 existing + 27 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, model errors, mid-stream/understanding/permission-wait cancellation, cancellation after permission approval but before tool execution, cancellation during approval-state persistence (leaving no pending tool-call records and no filesystem side effects), `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
 - Not verified: Android native `InferenceChannelHandler` Kotlin behavior on a physical device or emulator.
 
 ---
