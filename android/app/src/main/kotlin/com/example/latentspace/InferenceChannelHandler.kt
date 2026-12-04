@@ -189,8 +189,15 @@ class InferenceChannelHandler(
                         }
                         .onCompletion { cause ->
                             isGenerating = false
-                            if (wasCancelled) {
-                                Log.i(TAG, "Cancelled; resetting conversation state for clean subsequent inference.")
+                            if (!isEngineClosed.get()) {
+                                Log.i(
+                                    TAG,
+                                    if (wasCancelled) {
+                                        "Cancelled; resetting conversation state for clean subsequent inference."
+                                    } else {
+                                        "Turn completed; resetting conversation state for stateless inference."
+                                    }
+                                )
                                 recreateConversationSafe()
                             }
                             mainHandler.post { eventSink?.success(SENTINEL_END_OF_STREAM) }

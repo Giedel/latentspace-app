@@ -123,6 +123,7 @@ void main() {
     InferenceEngine engine, {
     ToolRegistry? registry,
     int maxSteps = 10,
+    int maxUnderstandingParseRetries = 3,
   }) {
     return AgentRunner(
       inferenceEngine: engine,
@@ -132,6 +133,7 @@ void main() {
       toolCallDao: database.agentToolCallDao,
       settingsRepository: settingsRepo,
       maxSteps: maxSteps,
+      maxUnderstandingParseRetries: maxUnderstandingParseRetries,
     );
   }
 
@@ -250,48 +252,56 @@ void main() {
     ]);
   });
 
-  test('autonomous mode auto-approves destructive workspace tools but still requires understanding and sensitive permissions', () async {
-    await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
-    final registry = createFilesystemToolRegistry()..register(_SensitiveTool());
+  test(
+    'autonomous mode auto-approves safe tools while keeping destructive and '
+    'sensitive tools behind explicit permission in C1',
+    () async {
+      await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
+      await fileSystem.writeText('read.txt', 'hello');
+      final registry = createFilesystemToolRegistry()..register(_SensitiveTool());
 
-    final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-            '{"understanding":"Create auto.txt and probe","proposed_actions":["Create auto.txt","Run sensitive_probe"]}',
-          ),
-      (_) => _emitText(
-            '{"type":"tool_call","tool":"create_file","arguments":{"path":"auto.txt","content":"ok"}}',
-          ),
-      (_) => _emitText(
-            '{"type":"tool_call","tool":"sensitive_probe","arguments":{}}',
-          ),
-      (_) => _emitText(
-            '{"type":"final_answer","answer":"Finished"}',
-          ),
-    ]);
-    final runner = buildRunner(engine, registry: registry);
-    var understandingAsked = false;
-    final promptedTools = <String>[];
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Read, create, and probe","proposed_actions":["Read read.txt","Create auto.txt","Run sensitive_probe"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"read_file","arguments":{"path":"read.txt"}}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"create_file","arguments":{"path":"auto.txt","content":"ok"}}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"sensitive_probe","arguments":{}}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Finished"}',
+            ),
+      ]);
+      final runner = buildRunner(engine, registry: registry);
+      var understandingAsked = false;
+      final promptedTools = <String>[];
 
-    final result = await runner.runTask(
-      userRequest: 'Create auto.txt and probe',
-      workspaceId: workspaceId,
-      fileSystem: fileSystem,
-      snapshots: snapshots,
-      onUnderstandingConfirmation: (_) async {
-        understandingAsked = true;
-        return const UnderstandingDecision.approve();
-      },
-      onPermissionRequest: (request) async {
-        promptedTools.add(request.toolName);
-        return true;
-      },
-    );
+      final result = await runner.runTask(
+        userRequest: 'Read, create, and probe',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async {
+          understandingAsked = true;
+          return const UnderstandingDecision.approve();
+        },
+        onPermissionRequest: (request) async {
+          promptedTools.add(request.toolName);
+          return true;
+        },
+      );
 
-    expect(understandingAsked, isTrue);
-    expect(promptedTools, ['sensitive_probe']);
-    expect(result.status, AgentTaskStatus.completed);
-    expect(await fileSystem.readText('auto.txt'), 'ok');
-  });
+      expect(understandingAsked, isTrue);
+      expect(promptedTools, ['create_file', 'sensitive_probe']);
+      expect(result.status, AgentTaskStatus.completed);
+      expect(await fileSystem.readText('auto.txt'), 'ok');
+    },
+  );
 
   test('handles invalid tool calls safely and allows recovery', () async {
     final engine = _ScriptedInferenceEngine([
@@ -464,5 +474,224 @@ void main() {
     final runner = container.read(agentRunnerProvider);
     expect(runner.isRunning, isFalse);
     expect(runner.toolRegistry.contains('read_file'), isTrue);
+  });
+
+  test('prevents simultaneous runTask calls before first await', () async {
+    final gate = Completer<UnderstandingDecision>();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Wait","proposed_actions":["Wait"]}',
+          ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = buildRunner(engine);
+
+    final firstFuture = runner.runTask(
+      userRequest: 'First simultaneous task',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) => gate.future,
+    );
+
+    await expectLater(
+      runner.runTask(
+        userRequest: 'Second simultaneous task',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      ),
+      throwsA(isA<AgentRunnerBusyException>()),
+    );
+
+    gate.complete(const UnderstandingDecision.approve());
+    final firstResult = await firstFuture;
+    expect(firstResult.status, AgentTaskStatus.completed);
+  });
+
+  test('cancelling while waiting for permission closes tool call and events cleanly', () async {
+    final permissionGate = Completer<bool>();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Create a file","proposed_actions":["Create a.txt"]}',
+          ),
+      (_) => _emitText(
+            '{"type":"tool_call","tool":"create_file","arguments":{"path":"a.txt","content":"hi"}}',
+          ),
+    ]);
+    final runner = buildRunner(engine);
+
+    final future = runner.runTask(
+      userRequest: 'Create a.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+      onPermissionRequest: (_) => permissionGate.future,
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await runner.cancelActiveTask();
+
+    final result = await future;
+    expect(result.status, AgentTaskStatus.cancelled);
+    expect(await fileSystem.exists('a.txt'), isFalse);
+
+    final calls = await database.agentToolCallDao.getForTask(result.taskId);
+    expect(calls, hasLength(1));
+    expect(calls.first.approvalState, ApprovalState.denied);
+    expect(calls.first.completedAt, isNotNull);
+    expect(calls.first.errorDetails, contains('Cancelled'));
+
+    final events = await eventRepo.getForTask(result.taskId);
+    expect(events.map((e) => e.eventType), [
+      AgentEventType.taskStarted,
+      AgentEventType.toolStarted,
+      AgentEventType.permissionRequested,
+      AgentEventType.permissionResolved,
+      AgentEventType.toolFinished,
+      AgentEventType.taskCancelled,
+    ]);
+    expect(events[3].status, AgentEventStatus.cancelled);
+    expect(events[4].status, AgentEventStatus.cancelled);
+    expect(events[5].status, AgentEventStatus.cancelled);
+  });
+
+  test('cancelling while waiting for understanding unblocks immediately', () async {
+    final understandingGate = Completer<UnderstandingDecision>();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Wait","proposed_actions":["Wait"]}',
+          ),
+    ]);
+    final runner = buildRunner(engine);
+
+    final future = runner.runTask(
+      userRequest: 'Wait for confirmation',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) => understandingGate.future,
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await runner.cancelActiveTask();
+
+    final result = await future;
+    expect(result.status, AgentTaskStatus.cancelled);
+    expect(runner.isRunning, isFalse);
+  });
+
+  test('retries malformed understanding responses within retry limit', () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText('not valid json'),
+      (_) => _emitText(
+            'Sure! {"understanding":"Read a.txt","proposed_actions":["Read a.txt"]}',
+          ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = buildRunner(engine, maxUnderstandingParseRetries: 2);
+
+    final result = await runner.runTask(
+      userRequest: 'Read a.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(engine.prompts[1], contains('Previous output error:'));
+  });
+
+  test('fails safely when understanding parse retries are exhausted', () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText('invalid 1'),
+      (_) => _emitText('invalid 2'),
+    ]);
+    final runner = buildRunner(engine, maxUnderstandingParseRetries: 2);
+
+    final result = await runner.runTask(
+      userRequest: 'Read a.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.failed);
+    expect(result.errorDetails, contains('Understanding output remained invalid'));
+  });
+
+  test('reports accurate stepsUsed when inference fails mid-loop', () async {
+    await fileSystem.writeText('notes.txt', 'hello');
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Read notes","proposed_actions":["Read notes.txt"]}',
+          ),
+      (_) => _emitText(
+            '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
+          ),
+      (_) => Stream.error(
+            const InferenceEngineException(
+              code: 'GENERATE_FAILED',
+              message: 'Native error on step 2',
+            ),
+          ),
+    ]);
+    final runner = buildRunner(engine);
+
+    final result = await runner.runTask(
+      userRequest: 'Read notes',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.failed);
+    expect(result.stepsUsed, 2);
+  });
+
+  test('does not leak previous task context into subsequent tasks', () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Task one","proposed_actions":["Finish"]}',
+          ),
+      (_) => _emitText('{"type":"final_answer","answer":"First done"}'),
+      (_) => _emitText(
+            '{"understanding":"Task two","proposed_actions":["Finish"]}',
+          ),
+      (_) => _emitText('{"type":"final_answer","answer":"Second done"}'),
+    ]);
+    final runner = buildRunner(engine);
+
+    final first = await runner.runTask(
+      userRequest: 'SECRET_FIRST_REQUEST',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+    final second = await runner.runTask(
+      userRequest: 'SECOND_REQUEST',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(first.status, AgentTaskStatus.completed);
+    expect(second.status, AgentTaskStatus.completed);
+    expect(engine.prompts[2], isNot(contains('SECRET_FIRST_REQUEST')));
+    expect(engine.prompts[3], isNot(contains('SECRET_FIRST_REQUEST')));
   });
 }

@@ -36,6 +36,7 @@ class AgentRunner {
     this.promptBuilder = const AgentPromptBuilder(),
     this.maxSteps = 10,
     this.maxUnderstandingRevisions = 5,
+    this.maxUnderstandingParseRetries = 3,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid() {
     if (maxSteps < 1) {
@@ -45,6 +46,13 @@ class AgentRunner {
       throw ArgumentError.value(
         maxUnderstandingRevisions,
         'maxUnderstandingRevisions',
+        'Must be at least 1',
+      );
+    }
+    if (maxUnderstandingParseRetries < 1) {
+      throw ArgumentError.value(
+        maxUnderstandingParseRetries,
+        'maxUnderstandingParseRetries',
         'Must be at least 1',
       );
     }
@@ -59,19 +67,29 @@ class AgentRunner {
   final AgentPromptBuilder promptBuilder;
   final int maxSteps;
   final int maxUnderstandingRevisions;
+  final int maxUnderstandingParseRetries;
   final Uuid _uuid;
 
+  bool _isBusy = false;
   String? _activeTaskId;
   bool _cancelRequested = false;
   bool _isGenerating = false;
+  Completer<void>? _cancelCompleter;
 
-  bool get isRunning => _activeTaskId != null;
+  bool get isRunning => _isBusy || _activeTaskId != null;
   String? get activeTaskId => _activeTaskId;
 
   /// Requests cancellation of the currently active task, if any.
+  ///
+  /// Unblocks pending understanding/permission callbacks immediately and
+  /// forwards cancellation to [inferenceEngine] when generation is active.
   Future<void> cancelActiveTask() async {
-    if (_activeTaskId == null) return;
+    if (!_isBusy && _activeTaskId == null) return;
     _cancelRequested = true;
+    final completer = _cancelCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
     if (_isGenerating) {
       await inferenceEngine.cancel();
     }
@@ -90,38 +108,46 @@ class AgentRunner {
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     ToolPermissionHandler? onPermissionRequest,
   }) async {
-    if (_activeTaskId != null) {
+    if (_isBusy || _activeTaskId != null) {
       throw AgentRunnerBusyException(
-        'Another agent task is already active ($_activeTaskId)',
+        'Another agent task is already active (${_activeTaskId ?? 'starting'})',
       );
     }
-    final existingActive = await taskRepository.findActiveTask();
-    if (existingActive != null) {
-      throw AgentRunnerBusyException(
-        'Another active task exists in storage (${existingActive.id})',
-      );
-    }
-
-    final task = await taskRepository.create(
-      userRequest: userRequest,
-      workspaceId: workspaceId,
-      workspaceLabel: workspaceLabel,
-      title: title,
-    );
-    _activeTaskId = task.id;
+    _isBusy = true;
     _cancelRequested = false;
+    _cancelCompleter = Completer<void>();
+
+    String? createdTaskId;
+    var attempt = 1;
+    var stepsUsed = 0;
+    UnderstandingProposal? approvedUnderstanding;
 
     try {
-      final attempt = task.attemptCount;
-      final approved = await _confirmUnderstanding(
+      final existingActive = await taskRepository.findActiveTask();
+      if (existingActive != null) {
+        throw AgentRunnerBusyException(
+          'Another active task exists in storage (${existingActive.id})',
+        );
+      }
+
+      final task = await taskRepository.create(
+        userRequest: userRequest,
+        workspaceId: workspaceId,
+        workspaceLabel: workspaceLabel,
+        title: title,
+      );
+      createdTaskId = task.id;
+      attempt = task.attemptCount;
+      _activeTaskId = task.id;
+
+      approvedUnderstanding = await _confirmUnderstanding(
         task: task,
-        attempt: attempt,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
       if (_cancelRequested) {
         return await _cancelTask(task.id, attempt);
       }
-      if (approved == null) {
+      if (approvedUnderstanding == null) {
         return await _failTask(
           task.id,
           attempt,
@@ -145,44 +171,86 @@ class AgentRunner {
       return await _executeLoop(
         task: task,
         attempt: attempt,
-        approvedUnderstanding: approved,
+        approvedUnderstanding: approvedUnderstanding,
         fileSystem: fileSystem,
         snapshots: snapshots,
         policy: policy,
         executor: executor,
         onPermissionRequest: onPermissionRequest,
+        onStepStarted: (step) => stepsUsed = step,
       );
     } on _TaskCancelledSignal {
-      return _cancelTask(task.id, task.attemptCount);
+      if (createdTaskId != null) {
+        return await _cancelTask(createdTaskId, attempt);
+      }
+      rethrow;
     } on InferenceEngineException catch (error) {
-      return _failTask(task.id, task.attemptCount, error.toString());
+      if (createdTaskId == null) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        error.toString(),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
     } catch (error) {
-      return _failTask(task.id, task.attemptCount, error.toString());
+      if (createdTaskId == null) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        error.toString(),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
     } finally {
+      _isBusy = false;
       _activeTaskId = null;
       _isGenerating = false;
       _cancelRequested = false;
+      _cancelCompleter = null;
     }
   }
 
   Future<UnderstandingProposal?> _confirmUnderstanding({
     required AgentTask task,
-    required int attempt,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
     final corrections = <String>[];
-    for (var revision = 0; revision < maxUnderstandingRevisions; revision++) {
+    var revision = 0;
+    var parseFailures = 0;
+    String? parseErrorFeedback;
+
+    while (revision < maxUnderstandingRevisions) {
       _throwIfCancelled();
       final prompt = promptBuilder.buildUnderstandingPrompt(
         userRequest: task.userRequest,
         tools: toolRegistry.all,
         userCorrections: corrections,
+        parseErrorFeedback: parseErrorFeedback,
       );
       final raw = await _generateText(prompt);
       _throwIfCancelled();
 
-      final proposal = AgentResponseParser.parseUnderstanding(raw);
-      final decision = await onUnderstandingConfirmation(proposal);
+      final UnderstandingProposal proposal;
+      try {
+        proposal = AgentResponseParser.parseUnderstanding(raw);
+        parseErrorFeedback = null;
+        parseFailures = 0;
+      } on AgentResponseParseException catch (error) {
+        parseFailures++;
+        if (parseFailures >= maxUnderstandingParseRetries) {
+          throw AgentResponseParseException(
+            'Understanding output remained invalid after '
+            '$maxUnderstandingParseRetries attempts: ${error.message}',
+          );
+        }
+        parseErrorFeedback = error.message;
+        continue;
+      }
+
+      final decision = await _raceWithCancel(
+        onUnderstandingConfirmation(proposal),
+      );
       _throwIfCancelled();
 
       switch (decision.action) {
@@ -193,6 +261,7 @@ class AgentRunner {
           return null;
         case UnderstandingAction.correct:
           corrections.add(decision.correction!);
+          revision++;
       }
     }
     return null;
@@ -207,12 +276,14 @@ class AgentRunner {
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required ToolPermissionHandler? onPermissionRequest,
+    required void Function(int step) onStepStarted,
   }) async {
     final observations = <AgentStepObservation>[];
     String? parseErrorFeedback;
 
     for (var step = 1; step <= maxSteps; step++) {
       _throwIfCancelled();
+      onStepStarted(step);
       final prompt = promptBuilder.buildExecutionPrompt(
         userRequest: task.userRequest,
         approvedUnderstanding: approvedUnderstanding,
@@ -315,32 +386,32 @@ class AgentRunner {
       startedAt: startedAt,
     );
 
-    var approvalState = ApprovalState.notRequired;
-    if (tool != null) {
-      final validationErrors = ToolArgumentValidator.validate(
-        call.arguments,
-        tool.parameterSchema,
-      );
-      if (validationErrors.isEmpty) {
-        final decision = policy.evaluate(risk: tool.risk);
-        if (decision.state == ApprovalState.pending) {
-          approvalState = await _requestToolPermission(
-            task: task,
-            attempt: attempt,
-            toolCallId: toolCallId,
-            tool: tool,
-            arguments: call.arguments,
-            reason: decision.reason,
-            onPermissionRequest: onPermissionRequest,
-          );
-        } else {
-          approvalState = decision.state;
+    try {
+      var approvalState = ApprovalState.notRequired;
+      if (tool != null) {
+        final validationErrors = ToolArgumentValidator.validate(
+          call.arguments,
+          tool.parameterSchema,
+        );
+        if (validationErrors.isEmpty) {
+          final decision = policy.evaluate(risk: tool.risk);
+          if (decision.state == ApprovalState.pending) {
+            approvalState = await _requestToolPermission(
+              task: task,
+              attempt: attempt,
+              toolCallId: toolCallId,
+              tool: tool,
+              arguments: call.arguments,
+              reason: decision.reason,
+              onPermissionRequest: onPermissionRequest,
+            );
+          } else {
+            approvalState = decision.state;
+          }
         }
       }
-    }
-    await toolCallDao.setApprovalState(toolCallId, approvalState);
+      await toolCallDao.setApprovalState(toolCallId, approvalState);
 
-    try {
       final result = await executor.execute(
         toolName: call.toolName,
         arguments: call.arguments,
@@ -374,6 +445,24 @@ class AgentRunner {
         output: result.toJson(),
         isError: false,
       );
+    } on _TaskCancelledSignal {
+      final cancelledAt = DateTime.now();
+      await toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
+      await toolCallDao.complete(
+        toolCallId,
+        errorDetails: 'Cancelled while waiting for permission',
+        completedAt: cancelledAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} cancelled',
+        status: AgentEventStatus.cancelled,
+        toolCallId: toolCallId,
+        completedAt: cancelledAt,
+      );
+      rethrow;
     } on ToolException catch (error) {
       final completedAt = DateTime.now();
       await toolCallDao.complete(
@@ -418,19 +507,34 @@ class AgentRunner {
       toolCallId: toolCallId,
     );
 
-    final granted = onPermissionRequest == null
-        ? false
-        : await onPermissionRequest(
-            ToolPermissionRequest(
-              taskId: task.id,
-              toolCallId: toolCallId,
-              toolName: tool.name,
-              risk: tool.risk,
-              arguments: arguments,
-              reason: reason,
-            ),
-          );
-    _throwIfCancelled();
+    final bool granted;
+    try {
+      granted = onPermissionRequest == null
+          ? false
+          : await _raceWithCancel(
+              onPermissionRequest(
+                ToolPermissionRequest(
+                  taskId: task.id,
+                  toolCallId: toolCallId,
+                  toolName: tool.name,
+                  risk: tool.risk,
+                  arguments: arguments,
+                  reason: reason,
+                ),
+              ),
+            );
+    } on _TaskCancelledSignal {
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.permissionResolved,
+        description: '${tool.name} permission cancelled',
+        status: AgentEventStatus.cancelled,
+        toolCallId: toolCallId,
+        completedAt: DateTime.now(),
+      );
+      rethrow;
+    }
 
     final resolved = granted ? ApprovalState.approved : ApprovalState.denied;
     await eventRepository.append(
@@ -446,15 +550,31 @@ class AgentRunner {
     return resolved;
   }
 
+  /// Temporary C1 safety policy: until structured, enforceable task-scope
+  /// grants can be derived from the approved understanding without relying on
+  /// prompt instructions alone, both `require_permission` and `autonomous`
+  /// modes keep `destructive`, `sensitive`, and `external` tools behind
+  /// explicit user approval.
   ToolPermissionPolicy _policyForMode(String mode) {
-    if (mode == TaskPermissionMode.autonomous) {
-      return const ToolPermissionPolicy(
-        autoApproveRiskLevels: {ToolRisk.safe, ToolRisk.destructive},
-      );
-    }
     return const ToolPermissionPolicy(
       autoApproveRiskLevels: {ToolRisk.safe},
     );
+  }
+
+  Future<T> _raceWithCancel<T>(Future<T> future) async {
+    _throwIfCancelled();
+    final cancelCompleter = _cancelCompleter;
+    if (cancelCompleter == null) {
+      return future;
+    }
+    final outcome = await Future.any<Object?>([
+      future,
+      cancelCompleter.future.then((_) => const _TaskCancelledSignal()),
+    ]);
+    if (outcome is _TaskCancelledSignal || _cancelRequested) {
+      throw const _TaskCancelledSignal();
+    }
+    return outcome as T;
   }
 
   Future<String> _generateText(String prompt) async {

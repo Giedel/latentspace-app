@@ -27,6 +27,7 @@ class AgentPromptBuilder {
     required String userRequest,
     required List<AgentTool> tools,
     List<String> userCorrections = const [],
+    String? parseErrorFeedback,
   }) {
     final toolLines = tools
         .map((tool) => '- ${tool.name} (${tool.risk}): ${tool.description}')
@@ -53,6 +54,11 @@ class AgentPromptBuilder {
       for (final correction in userCorrections) {
         buffer.writeln('- $correction');
       }
+    }
+
+    if (parseErrorFeedback != null && parseErrorFeedback.isNotEmpty) {
+      buffer.writeln();
+      buffer.writeln('Previous output error: $parseErrorFeedback');
     }
 
     return buffer.toString();

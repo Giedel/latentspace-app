@@ -125,13 +125,22 @@ abstract final class AgentResponseParser {
   }
 
   static Map<String, Object?> _decodeJsonObject(String raw) {
-    final cleaned = _stripCodeFence(raw.trim());
-    if (cleaned.isEmpty) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
       throw const AgentResponseParseException('Model returned an empty response');
     }
+
+    final candidate = _extractFirstJsonObject(_stripCodeFence(trimmed)) ??
+        _extractFirstJsonObject(trimmed);
+    if (candidate == null) {
+      throw const AgentResponseParseException(
+        'Model output does not contain a JSON object',
+      );
+    }
+
     final Object? decoded;
     try {
-      decoded = jsonDecode(cleaned);
+      decoded = jsonDecode(candidate);
     } on FormatException catch (error) {
       throw AgentResponseParseException(
         'Model output is not valid JSON: ${error.message}',
@@ -152,5 +161,42 @@ abstract final class AgentResponseParser {
     final closingFence = input.lastIndexOf('```');
     if (closingFence <= firstNewline) return input;
     return input.substring(firstNewline + 1, closingFence).trim();
+  }
+
+  /// Extracts the first balanced `{...}` object while respecting JSON string
+  /// literals and escape sequences so braces inside strings are ignored.
+  static String? _extractFirstJsonObject(String input) {
+    final start = input.indexOf('{');
+    if (start == -1) return null;
+
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+
+    for (var i = start; i < input.length; i++) {
+      final codeUnit = input.codeUnitAt(i);
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (codeUnit == 0x5C /* \ */) {
+          escaped = true;
+        } else if (codeUnit == 0x22 /* " */) {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (codeUnit == 0x22 /* " */) {
+        inString = true;
+      } else if (codeUnit == 0x7B /* { */) {
+        depth++;
+      } else if (codeUnit == 0x7D /* } */) {
+        depth--;
+        if (depth == 0) {
+          return input.substring(start, i + 1);
+        }
+      }
+    }
+    return null;
   }
 }

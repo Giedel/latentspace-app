@@ -26,11 +26,31 @@ void main() {
       expect(proposal.proposedActions, ['Search workspace']);
     });
 
-    test('rejects missing proposed_actions', () {
-      const raw = '{"understanding": "Do something", "proposed_actions": []}';
+    test('extracts balanced JSON surrounded by short prose', () {
+      const raw = '''Here is my understanding:
+{"understanding": "Check {notes}", "proposed_actions": ["Read notes.txt"]}
+Please confirm.''';
 
+      final proposal = AgentResponseParser.parseUnderstanding(raw);
+      expect(proposal.understanding, 'Check {notes}');
+      expect(proposal.proposedActions, ['Read notes.txt']);
+    });
+
+    test('rejects missing proposed_actions and malformed JSON', () {
       expect(
-        () => AgentResponseParser.parseUnderstanding(raw),
+        () => AgentResponseParser.parseUnderstanding(
+          '{"understanding": "Do something", "proposed_actions": []}',
+        ),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseUnderstanding('{malformed json'),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseUnderstanding(
+          '{"proposed_actions": ["Step 1"]}',
+        ),
         throwsA(isA<AgentResponseParseException>()),
       );
     });
@@ -53,17 +73,39 @@ void main() {
       expect(call.arguments, {'path': 'notes.txt'});
     });
 
-    test('parses final_answer response', () {
-      const raw = '{"type": "final_answer", "answer": "All done."}';
+    test('parses fenced and prose-wrapped step responses with braces in strings', () {
+      const raw = '''Sure, here is the final answer:
+```json
+{"type": "final_answer", "answer": "Use {braces} safely."}
+```
+Done.''';
 
       final parsed = AgentResponseParser.parseStep(raw);
       expect(parsed, isA<FinalAnswerResponse>());
-      expect((parsed as FinalAnswerResponse).answer, 'All done.');
+      expect((parsed as FinalAnswerResponse).answer, 'Use {braces} safely.');
     });
 
-    test('rejects unknown type and invalid JSON', () {
+    test('rejects unknown type, missing required fields, and invalid JSON', () {
       expect(
         () => AgentResponseParser.parseStep('{"type": "unknown"}'),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseStep(
+          '{"type": "tool_call", "tool": "read_file"}',
+        ),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseStep(
+          '{"type": "tool_call", "arguments": {"path": "a.txt"}}',
+        ),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseStep(
+          '{"type": "final_answer", "answer": "   "}',
+        ),
         throwsA(isA<AgentResponseParseException>()),
       );
       expect(

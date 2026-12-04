@@ -13,15 +13,18 @@ All notable changes to the LatentSpace project will be documented in this file.
   - Added `AgentResponseParser`, `UnderstandingProposal`, and `AgentModelResponse` (`ToolCallResponse`, `FinalAnswerResponse`) for structured JSON model outputs.
   - Added `AgentPromptBuilder` to construct understanding-confirmation and bounded-execution prompts (stripping non-standard `requiredByOperation` keys from tool schemas).
   - Added `AgentRunner` and supporting models (`UnderstandingDecision`, `ToolPermissionRequest`, `AgentRunResult`, `AgentRunnerBusyException`) connecting `InferenceEngine`, `ToolRegistry`, `ToolExecutor`, `AgentTaskRepository`, `AgentEventRepository`, `AgentToolCallDao`, and `SettingsRepository`.
-  - Enforced mandatory understanding approval (with correction/cancellation loop) before any task actions, bounded execution (`maxSteps`), single-active-task guard, cancellation, and real milestone/tool-call persistence (without persisting per-token streams or private reasoning).
+  - Enforced mandatory understanding approval (with correction/cancellation loop and bounded parse-error retries), bounded execution (`maxSteps`), synchronous single-active-task guard, immediate callback-unblocking cancellation (with clean tool-call/permission-event closure), accurate `stepsUsed` reporting, and real milestone/tool-call persistence (without persisting per-token streams or private reasoning).
+  - Updated `InferenceChannelHandler` to recreate its LiteRT `Conversation` after each generation turn so `generate(prompt)` remains stateless across steps and tasks without changing `InferenceEngine`.
+  - Temporary C1 safety policy: until structured, enforceable task-scope grants exist, both `require_permission` and `autonomous` modes keep `destructive`, `sensitive`, and `external` tools behind explicit user approval (auto-approving only `safe` tools).
   - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
-  - Added 16 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Added 24 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
 
 ### 3. Why It Changed
 - Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
 
 ### 4. Files Affected
 - Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
   - `lib/core/ai/agent/agent_status.dart`
   - `lib/core/database/repositories/settings_repository.dart`
   - `lib/core/services/service_providers.dart`
@@ -36,7 +39,8 @@ All notable changes to the LatentSpace project will be documented in this file.
 
 ### 5. Testing
 - `flutter analyze`: No issues found.
-- `flutter test`: 203/203 tests passed (187 existing + 16 new C1 unit tests covering `AgentResponseParser`, understanding approval/correction/cancellation, `require_permission` and `autonomous` modes, tool execution, invalid tool calls, model errors, cancellation, `maxSteps` limits, single-active-task enforcement, event recording, and Riverpod DI).
+- `flutter test`: 211/211 tests passed (187 existing + 24 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, model errors, mid-stream/understanding/permission-wait cancellation, `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
+- Not verified: Android native `InferenceChannelHandler` Kotlin behavior on a physical device or emulator.
 
 ---
 
