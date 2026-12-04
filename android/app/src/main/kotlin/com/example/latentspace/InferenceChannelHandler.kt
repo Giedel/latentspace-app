@@ -181,6 +181,7 @@ class InferenceChannelHandler(
             mainHandler.post { result.success(null) }
 
             generationJob = launch {
+                var didResetConversation = false
                 try {
                     conv.sendMessageAsync(prompt)
                         .catch { error ->
@@ -189,8 +190,16 @@ class InferenceChannelHandler(
                         }
                         .onCompletion { cause ->
                             isGenerating = false
-                            if (wasCancelled) {
-                                Log.i(TAG, "Cancelled; resetting conversation state for clean subsequent inference.")
+                            if (!isEngineClosed.get() && !didResetConversation) {
+                                didResetConversation = true
+                                Log.i(
+                                    TAG,
+                                    if (wasCancelled) {
+                                        "Cancelled; resetting conversation state for clean subsequent inference."
+                                    } else {
+                                        "Turn completed; resetting conversation state for stateless inference."
+                                    }
+                                )
                                 recreateConversationSafe()
                             }
                             mainHandler.post { eventSink?.success(SENTINEL_END_OF_STREAM) }
@@ -206,6 +215,11 @@ class InferenceChannelHandler(
                         }
                 } catch (e: Throwable) {
                     isGenerating = false
+                    if (!isEngineClosed.get() && !didResetConversation) {
+                        didResetConversation = true
+                        Log.i(TAG, "Synchronous generation error; resetting conversation state.")
+                        recreateConversationSafe()
+                    }
                     Log.e(TAG, "Generation collect error: ${e.message}", e)
                     mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", null) }
                 }
