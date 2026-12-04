@@ -145,7 +145,7 @@ class AgentRunner {
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
       if (_cancelRequested) {
-        return await _cancelTask(task.id, attempt);
+        return await _cancelTask(task.id, attempt, stepsUsed: stepsUsed);
       }
       if (approvedUnderstanding == null) {
         return await _failTask(
@@ -181,7 +181,7 @@ class AgentRunner {
       );
     } on _TaskCancelledSignal {
       if (createdTaskId != null) {
-        return await _cancelTask(createdTaskId, attempt);
+        return await _cancelTask(createdTaskId, attempt, stepsUsed: stepsUsed);
       }
       rethrow;
     } on InferenceEngineException catch (error) {
@@ -599,7 +599,11 @@ class AgentRunner {
     }
   }
 
-  Future<AgentRunResult> _cancelTask(String taskId, int attempt) async {
+  Future<AgentRunResult> _cancelTask(
+    String taskId,
+    int attempt, {
+    int stepsUsed = 0,
+  }) async {
     final now = DateTime.now();
     await taskRepository.markCancelled(taskId, completedAt: now);
     await eventRepository.append(
@@ -613,6 +617,7 @@ class AgentRunner {
     return AgentRunResult(
       taskId: taskId,
       status: AgentTaskStatus.cancelled,
+      stepsUsed: stepsUsed,
     );
   }
 

@@ -392,6 +392,7 @@ void main() {
 
     final result = await future;
     expect(result.status, AgentTaskStatus.cancelled);
+    expect(result.stepsUsed, 1);
     expect(engine.cancelCalled, isTrue);
     expect(runner.isRunning, isFalse);
   });
@@ -538,6 +539,7 @@ void main() {
 
     final result = await future;
     expect(result.status, AgentTaskStatus.cancelled);
+    expect(result.stepsUsed, 1);
     expect(await fileSystem.exists('a.txt'), isFalse);
 
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
@@ -582,7 +584,40 @@ void main() {
 
     final result = await future;
     expect(result.status, AgentTaskStatus.cancelled);
+    expect(result.stepsUsed, 0);
     expect(runner.isRunning, isFalse);
+  });
+
+  test('preserves stepsUsed when cancelled on a later execution step', () async {
+    await fileSystem.writeText('notes.txt', 'hello');
+    final step2Controller = StreamController<String>();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Read","proposed_actions":["Read notes.txt"]}',
+          ),
+      (_) => _emitText(
+            '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
+          ),
+      (_) => step2Controller.stream,
+    ]);
+    final runner = buildRunner(engine);
+
+    final future = runner.runTask(
+      userRequest: 'Read notes.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await runner.cancelActiveTask();
+    await step2Controller.close();
+
+    final result = await future;
+    expect(result.status, AgentTaskStatus.cancelled);
+    expect(result.stepsUsed, 2);
   });
 
   test('retries malformed understanding responses within retry limit', () async {

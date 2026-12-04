@@ -181,6 +181,7 @@ class InferenceChannelHandler(
             mainHandler.post { result.success(null) }
 
             generationJob = launch {
+                var didResetConversation = false
                 try {
                     conv.sendMessageAsync(prompt)
                         .catch { error ->
@@ -189,7 +190,8 @@ class InferenceChannelHandler(
                         }
                         .onCompletion { cause ->
                             isGenerating = false
-                            if (!isEngineClosed.get()) {
+                            if (!isEngineClosed.get() && !didResetConversation) {
+                                didResetConversation = true
                                 Log.i(
                                     TAG,
                                     if (wasCancelled) {
@@ -213,6 +215,11 @@ class InferenceChannelHandler(
                         }
                 } catch (e: Throwable) {
                     isGenerating = false
+                    if (!isEngineClosed.get() && !didResetConversation) {
+                        didResetConversation = true
+                        Log.i(TAG, "Synchronous generation error; resetting conversation state.")
+                        recreateConversationSafe()
+                    }
                     Log.e(TAG, "Generation collect error: ${e.message}", e)
                     mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", null) }
                 }
