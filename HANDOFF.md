@@ -11,7 +11,7 @@ Last reviewed: **2026-12-07** (repository inspected by an agent; not committed b
 
 **What LatentSpace is**
 
-LatentSpace is an offline-first, on-device AI agent platform built with Flutter. The long-term product is a privacy-first personal and financial assistant that uses on-device inference (Google Gemma via LiteRT-LM) to interpret text, speech-to-text audio, and receipt images, draft an AI review report, and mutate local data only after the user approves.
+LatentSpace is a general-purpose, local-first AI agent platform built with Flutter. It runs entirely on-device and uses on-device inference (Google Gemma via LiteRT-LM) to interpret text, speech-to-text audio, and images, draft an AI review report, and mutate local data only after the user approves. Personal and financial administration (tasks, schedules, reminders, expenses) is an initial use case, not a product limitation.
 
 **Main goals and design principles**
 
@@ -63,15 +63,18 @@ Phase A and Phase B are complete and merged to `main` via PR #4.
 - Phase A foundation: Drift schema v1, DAOs, repositories, Riverpod DI, recovery skeleton (`1.1.0+18`).
 - Phase B filesystem tools and review hardening: sandbox contract, temp backend, symlink safety, snapshots/rollback, schema v2/v3 (`1.2.0+19`), merged in PR #4 (`b3ea857`).
 - Phase C1 implementation (`98b396d`) and review fixes (`972fbff`, `e8a3f63`): understanding approval/correction/cancellation, bounded execution, tool-call persistence, permission modes, cancellation handling, DI wiring.
-- Additional local C1 fixes and docs (validated, **not pushed**):
+- Published C1 review commits (pushed to `origin/feat/phase-c-agent-loop`, head `650e063`; PR #5 open, not merged):
   - `cb9f15f` — cancellation guards after approval and before execution; persist resolved (non-pending) approval state when cancelled before execution.
   - `ef66e02` — invalid-argument tool calls complete with `not_required` (never `pending`); regression test added.
   - `81ff7c5` — added root `AGENTS.md` and `HANDOFF.md` project operating/handoff rules.
   - `4e969ba` — a cancellation that surfaces as an `InferenceEngineException` is reported as `cancelled`, not `failed`; regression test added.
+  - `650e063` — handoff/docs update for the pushed state.
+- Additional local C1 review fixes (validated, **not pushed**):
+  - `ab08ebf` — re-check cancellation after a tool finishes (cancelling during the final allowed tool reports `cancelled`, not the `maxSteps` failure); unexpected permission-callback errors finalize the tool call as denied/completed and fail the task instead of being treated as cancellation; two regression tests.
 
 **In progress**
 
-- PR #5 is open; local branch is 5 commits ahead of its upstream after this handoff update (`cb9f15f`, `ef66e02`, `81ff7c5`, `4e969ba`, and this docs commit). Review/merge is pending.
+- PR #5 is open; published head is `650e063`. The local branch adds `ab08ebf` and this handoff update (not pushed). Review/merge is pending.
 
 **Not started**
 
@@ -90,7 +93,6 @@ Phase A and Phase B are complete and merged to `main` via PR #4.
 - Phase B rollback does not remove newly created files/directories; TOCTOU residual documented in `PHASE_B_FILESYSTEM_TOOLS.md`.
 - `README.md` "Current Implementation Status" is stale (it still says the agent loop is not implemented). `CHANGELOG.md` is the current record.
 - `requiredByOperation` appears in `organize_files` schema; it must be stripped before strict external schema validation in a later phase.
-- Low/latent: if a caller's `onPermissionRequest` callback throws a non-cancellation error (no permission-review UI exists yet), `_executeToolStep` can leave the tool-call row `pending`. Harden when wiring the permission UI; not triggerable today.
 
 ---
 
@@ -101,10 +103,11 @@ Verified on 2026-12-07:
 | Item | Value |
 | :--- | :--- |
 | Branch | `feat/phase-c-agent-loop` |
-| Local HEAD before this handoff update | `4e969ba4ff0c7ac181ef412868208bcba82cdbe3` (`4e969ba`); this update adds one docs commit on top — confirm with `git log -1` |
-| Upstream | `origin/feat/phase-c-agent-loop` at `e8a3f63` |
-| Ahead/behind upstream | Ahead by **5** (`cb9f15f`, `ef66e02`, `81ff7c5`, `4e969ba`, and this docs commit); not behind |
-| Ahead of `origin/main` | 8 commits (`98b396d`, `972fbff`, `e8a3f63`, `cb9f15f`, `ef66e02`, `81ff7c5`, `4e969ba`, and this docs commit) |
+| Published remote HEAD | `650e0639e46833a7c2773d0b54202b2865146fa1` (`650e063`) — five C1 review commits pushed; PR #5 open, not merged |
+| Local code-fix HEAD | `ab08ebf43843b6af387fe8b9ee9cb5616d0ba43a` (`ab08ebf`) — step-limit cancellation and permission-callback error fixes |
+| This handoff update | One docs commit on top of `ab08ebf`; not pushed |
+| Ahead/behind upstream | Ahead by **2** (`ab08ebf` + this docs commit); not behind |
+| Ahead of `origin/main` | 10 commits (8 published for PR #5 + `ab08ebf` + this docs commit) |
 | PR | #5 — https://github.com/Giedel/latentspace-app/pull/5 |
 | Remote | `origin` = https://github.com/Giedel/latentspace-app.git |
 | Uncommitted changes | none |
@@ -112,7 +115,7 @@ Verified on 2026-12-07:
 | Stash | none |
 | Worktrees | single worktree at the repository path |
 
-The docs commit `81ff7c5` added `AGENTS.md` and `HANDOFF.md`. This review update adds a cancellation fix (`4e969ba`) and this handoff refresh on top. Confirm the current HEAD with `git log -1` before using this section.
+Verified on 2026-12-07 before editing: `origin/feat/phase-c-agent-loop` is at `650e063`, local HEAD is `ab08ebf`, local is 1 ahead / 0 behind upstream, and `origin/main` is at `b3ea857` (9 ahead). This handoff update adds one docs commit. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
 
 ---
 
@@ -120,6 +123,7 @@ The docs commit `81ff7c5` added `AGENTS.md` and `HANDOFF.md`. This review update
 
 | Commit | What changed | Why | Key files / notes |
 | :--- | :--- | :--- | :--- |
+| `ab08ebf` | Re-check cancellation after a tool finishes so final-step cancellation is `cancelled`; wrap unexpected permission-callback errors so records finalize as denied/failed and the task fails (distinct from cancellation). Regression tests added. | Correct task outcome and record consistency at the step limit and on callback failure. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
 | `4e969ba` | Treat a cancellation-induced `InferenceEngineException` from the inference stream as cancellation (`_TaskCancelledSignal`) instead of letting `runTask` mark the task failed; regression test injects the error after `cancelActiveTask()`. | A user cancel could be recorded as a task failure. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
 | `81ff7c5` | Add root `AGENTS.md` and `HANDOFF.md`. | Establish project-wide agent operating and handoff rules. | `AGENTS.md`, `HANDOFF.md` |
 | `ef66e02` | Initialize tool-call approval state to `not_required`; set `pending` only when permission is actually requested; invalid-argument calls complete non-pending. Regression test added. | Prevent a schema-invalid tool call from finishing with `approval_state = pending`. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
@@ -138,8 +142,8 @@ Phase A and Phase B details (scope, files, tests) are recorded in `CHANGELOG.md`
 
 Ordered; do not skip authorization boundaries.
 
-1. **Verify state** with `git status -sb` and `git log --oneline -6`. Confirm `phase-b.patch` is untouched.
-2. **With explicit authorization**, push the local commits to `origin/feat/phase-c-agent-loop` (no force-push) so PR #5 reflects them. Do not push, merge, or create PRs otherwise.
+1. **Verify state** with `git status -sb`, `git log --oneline -8`, and `git rev-list --count` — published head should be `650e063`; local adds `ab08ebf` plus one docs commit. Confirm `phase-b.patch` is untouched.
+2. **With explicit authorization**, push the new local commits (no force-push) so PR #5 reflects them. Do not push, merge, or create PRs otherwise.
 3. **Review PR #5 end-to-end** (full diff, not just the latest commit). Focus on:
    - cancellation windows and that no tool runs after cancellation before execution;
    - approval-state consistency (no `pending` after completion/cancellation);
@@ -198,7 +202,7 @@ Ordered; do not skip authorization boundaries.
 5. **Schema version 3.** WAL + foreign keys; `file_snapshots.kind` (v2) and `creation_order` (v3). Use `dart run build_runner build` after schema/DAO changes.
 6. **Deterministic snapshot rollback.** Order by `createdAt` then `creation_order`; newest-first task rollback. Rollback restores captured content and does not remove newly created entries.
 7. **Single active agent task.** `AgentRunner` rejects concurrent `runTask` calls; cancellation is cooperative (in-flight tools are allowed to finish).
-8. **Approval-state invariant.** A completed or pre-execution-cancelled tool call must not retain `pending`; invalid arguments resolve to `not_required`.
+8. **Approval-state invariant.** A completed, cancelled, or permission-failed tool call must not retain `pending`; invalid arguments resolve to `not_required`, and unexpected permission-callback errors resolve to `denied`.
 9. **Git safety.** Local commits only; no push/merge/PR/amend/published-history rewrite without explicit authorization.
 10. **Preserve `phase-b.patch`.** It is untracked and must not be deleted or overwritten.
 
@@ -206,10 +210,11 @@ Ordered; do not skip authorization boundaries.
 
 ## G. Validation Status
 
-**Verified on 2026-12-07 (current HEAD `4e969ba`, before this docs commit)**
+**Verified on 2026-12-07 (HEAD `ab08ebf`, before this docs commit)**
 
 - `flutter analyze` → **No issues found.**
-- `flutter test` → **216/216 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 29 C1 tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 22). Includes the new regression test proving a cancel-induced `InferenceEngineException` is reported as `cancelled`.
+- `flutter test` → **218/218 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 31 C1 tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 24). Includes regressions proving a cancel-induced `InferenceEngineException` is reported as `cancelled`, cancelling during the final allowed tool reports `cancelled` (not the step limit), and unexpected permission-callback errors fail the task with a denied/completed tool call.
+- `git diff --check` → clean.
 
 **Not verified for the current HEAD**
 
