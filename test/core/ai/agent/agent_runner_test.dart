@@ -415,6 +415,45 @@ void main() {
     expect(runner.isRunning, isFalse);
   });
 
+  test(
+    'treats cancellation that surfaces as an inference error as cancelled',
+    () async {
+      final controller = StreamController<String>();
+      late AgentRunner runner;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Read","proposed_actions":["Read notes.txt"]}',
+            ),
+        (_) => controller.stream,
+      ]);
+      runner = buildRunner(engine);
+
+      final future = runner.runTask(
+        userRequest: 'Read notes.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await runner.cancelActiveTask();
+      controller.addError(
+        const InferenceEngineException(
+          code: 'GENERATE_FAILED',
+          message: 'Native generation was cancelled',
+        ),
+      );
+      await controller.close();
+
+      final result = await future;
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(result.stepsUsed, 1);
+      expect(runner.isRunning, isFalse);
+    },
+  );
+
   test('enforces maxSteps execution limit', () async {
     await fileSystem.writeText('notes.txt', 'hello');
     final engine = _ScriptedInferenceEngine([

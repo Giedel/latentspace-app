@@ -17,7 +17,8 @@ All notable changes to the LatentSpace project will be documented in this file.
   - Updated `InferenceChannelHandler` to recreate its LiteRT `Conversation` after each generation turn so `generate(prompt)` remains stateless across steps and tasks without changing `InferenceEngine`.
   - Temporary C1 safety policy: until structured, enforceable task-scope grants exist, both `require_permission` and `autonomous` modes keep `destructive`, `sensitive`, and `external` tools behind explicit user approval (auto-approving only `safe` tools).
   - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
-  - Added 28 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Added 29 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Report a cancellation that surfaces from the inference stream as an `InferenceEngineException` as `cancelled` instead of `failed`, while genuine generation errors still fail; regression test injects the error after `cancelActiveTask()`.
 
 ### 3. Why It Changed
 - Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
@@ -39,7 +40,7 @@ All notable changes to the LatentSpace project will be documented in this file.
 
 ### 5. Testing
 - `flutter analyze`: No issues found.
-- `flutter test`: 215/215 tests passed (187 existing + 28 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, invalid-argument tool calls completing without a pending approval state, model errors, mid-stream/understanding/permission-wait cancellation, cancellation after permission approval but before tool execution, cancellation during approval-state persistence (leaving no pending tool-call records and no filesystem side effects), `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
+- `flutter test`: 216/216 tests passed (187 existing + 29 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, invalid-argument tool calls completing without a pending approval state, model errors, mid-stream/understanding/permission-wait cancellation, cancellation after permission approval but before tool execution, cancellation during approval-state persistence (leaving no pending tool-call records and no filesystem side effects), cancellation that surfaces as an inference error (reported as cancelled), `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
 - Not verified: Android native `InferenceChannelHandler` Kotlin behavior on a physical device or emulator.
 
 ---

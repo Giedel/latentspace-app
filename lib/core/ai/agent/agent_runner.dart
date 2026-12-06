@@ -597,6 +597,11 @@ class AgentRunner {
         buffer.write(chunk);
       }
       return buffer.toString();
+    } on InferenceEngineException {
+      if (_cancelRequested) {
+        throw const _TaskCancelledSignal();
+      }
+      rethrow;
     } finally {
       _isGenerating = false;
     }
