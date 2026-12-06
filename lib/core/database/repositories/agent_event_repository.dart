@@ -31,25 +31,93 @@ class AgentEventRepository {
     final eventId = id ?? _uuid.v4();
     final timestamp = startedAt ?? DateTime.now();
     return _dao.transaction(() async {
-      final sequence = await _dao.nextSequence(taskId, attemptNumber);
-      await _dao.insertEvent(
-        AgentEventsCompanion.insert(
-          id: eventId,
-          taskId: taskId,
-          attemptNumber: Value(attemptNumber),
-          sequence: sequence,
-          eventType: eventType,
-          description: description,
-          status: Value(status),
-          toolCallId: Value(toolCallId),
-          metadataJson: Value(metadataJson),
-          startedAt: timestamp,
-          completedAt:
-              completedAt == null ? const Value.absent() : Value(completedAt),
-        ),
+      await _insertEvent(
+        eventId: eventId,
+        taskId: taskId,
+        attemptNumber: attemptNumber,
+        eventType: eventType,
+        description: description,
+        status: status,
+        toolCallId: toolCallId,
+        metadataJson: metadataJson,
+        startedAt: timestamp,
+        completedAt: completedAt,
       );
       return eventId;
     });
+  }
+
+  /// Atomically appends one observable milestone only when no event of
+  /// [eventType] already exists for [taskId] and [attemptNumber].
+  ///
+  /// Returns the new event id, or `null` when a matching event already exists.
+  Future<String?> appendIfAbsent({
+    required String taskId,
+    required int attemptNumber,
+    required String eventType,
+    required String description,
+    String status = AgentEventStatus.running,
+    String? toolCallId,
+    String? metadataJson,
+    String? id,
+    DateTime? startedAt,
+    DateTime? completedAt,
+  }) {
+    final eventId = id ?? _uuid.v4();
+    final timestamp = startedAt ?? DateTime.now();
+    return _dao.transaction(() async {
+      final existing = await _dao.getForTask(
+        taskId,
+        attemptNumber: attemptNumber,
+      );
+      if (existing.any((event) => event.eventType == eventType)) {
+        return null;
+      }
+      await _insertEvent(
+        eventId: eventId,
+        taskId: taskId,
+        attemptNumber: attemptNumber,
+        eventType: eventType,
+        description: description,
+        status: status,
+        toolCallId: toolCallId,
+        metadataJson: metadataJson,
+        startedAt: timestamp,
+        completedAt: completedAt,
+      );
+      return eventId;
+    });
+  }
+
+  Future<void> _insertEvent({
+    required String eventId,
+    required String taskId,
+    required int attemptNumber,
+    required String eventType,
+    required String description,
+    required String status,
+    required String? toolCallId,
+    required String? metadataJson,
+    required DateTime startedAt,
+    required DateTime? completedAt,
+  }) async {
+    final sequence = await _dao.nextSequence(taskId, attemptNumber);
+    await _dao.insertEvent(
+      AgentEventsCompanion.insert(
+        id: eventId,
+        taskId: taskId,
+        attemptNumber: Value(attemptNumber),
+        sequence: sequence,
+        eventType: eventType,
+        description: description,
+        status: Value(status),
+        toolCallId: Value(toolCallId),
+        metadataJson: Value(metadataJson),
+        startedAt: startedAt,
+        completedAt:
+            completedAt == null ? const Value.absent() : Value(completedAt),
+      ),
+    );
   }
 
   Future<List<AgentEvent>> getForTask(String taskId, {int? attemptNumber}) =>

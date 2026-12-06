@@ -173,7 +173,7 @@ class _DelayedCompletionEventRepository extends AgentEventRepository {
   final Completer<void> afterCommitGate;
 
   @override
-  Future<String> append({
+  Future<String?> appendIfAbsent({
     required String taskId,
     required int attemptNumber,
     required String eventType,
@@ -191,7 +191,92 @@ class _DelayedCompletionEventRepository extends AgentEventRepository {
       }
       await afterCommitGate.future;
     }
-    return super.append(
+    return super.appendIfAbsent(
+      taskId: taskId,
+      attemptNumber: attemptNumber,
+      eventType: eventType,
+      description: description,
+      status: status,
+      toolCallId: toolCallId,
+      metadataJson: metadataJson,
+      id: id,
+      startedAt: startedAt,
+      completedAt: completedAt,
+    );
+  }
+}
+
+class _CommitThenPauseTaskRepository extends AgentTaskRepository {
+  _CommitThenPauseTaskRepository(
+    super.dao, {
+    required this.onCommittedInDb,
+    required this.afterCommitGate,
+  });
+
+  final Completer<void> onCommittedInDb;
+  final Completer<void> afterCommitGate;
+
+  @override
+  Future<bool> markCompleted(
+    String id, {
+    String? resultPayload,
+    DateTime? completedAt,
+    bool onlyIfActive = false,
+  }) async {
+    final result = await super.markCompleted(
+      id,
+      resultPayload: resultPayload,
+      completedAt: completedAt,
+      onlyIfActive: onlyIfActive,
+    );
+    if (!onCommittedInDb.isCompleted) {
+      onCommittedInDb.complete();
+    }
+    await afterCommitGate.future;
+    return result;
+  }
+}
+
+class _ExternalCancelBeforeCompleteTaskRepository extends AgentTaskRepository {
+  _ExternalCancelBeforeCompleteTaskRepository(super.dao);
+
+  @override
+  Future<bool> markCompleted(
+    String id, {
+    String? resultPayload,
+    DateTime? completedAt,
+    bool onlyIfActive = false,
+  }) async {
+    await super.markCancelled(id, completedAt: completedAt, onlyIfActive: true);
+    return super.markCompleted(
+      id,
+      resultPayload: resultPayload,
+      completedAt: completedAt,
+      onlyIfActive: onlyIfActive,
+    );
+  }
+}
+
+class _FailingCompletionEventRepository extends AgentEventRepository {
+  _FailingCompletionEventRepository(super.dao);
+
+  @override
+  Future<String?> appendIfAbsent({
+    required String taskId,
+    required int attemptNumber,
+    required String eventType,
+    required String description,
+    String status = AgentEventStatus.running,
+    String? toolCallId,
+    String? metadataJson,
+    String? id,
+    DateTime? startedAt,
+    DateTime? completedAt,
+  }) async {
+    if (eventType == AgentEventType.taskCompleted) {
+      throw StateError('Simulated completion event persistence failure');
+    }
+    return super.appendIfAbsent(
       taskId: taskId,
       attemptNumber: attemptNumber,
       eventType: eventType,
@@ -1328,6 +1413,226 @@ void main() {
         events.where((e) => e.eventType == AgentEventType.taskCancelled),
         isEmpty,
       );
+    },
+  );
+
+  test(
+    'cancellation after DB completion commits but before markCompleted returns '
+    'preserves completed outcome',
+    () async {
+      final onCommittedInDb = Completer<void>();
+      final afterCommitGate = Completer<void>();
+      final raceTaskRepo = _CommitThenPauseTaskRepository(
+        database.agentTaskDao,
+        onCommittedInDb: onCommittedInDb,
+        afterCommitGate: afterCommitGate,
+      );
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Committed first."}',
+            ),
+      ]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: raceTaskRepo,
+        eventRepository: eventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+      );
+
+      final future = runner.runTask(
+        userRequest: 'Answer directly',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await onCommittedInDb.future;
+      await runner.cancelActiveTask();
+      afterCommitGate.complete();
+
+      final result = await future;
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Committed first.');
+      expect(result.stepsUsed, 1);
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.completed);
+      expect(task?.resultPayload, 'Committed first.');
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCompleted,
+      ]);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskCancelled),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'completion event persistence failure preserves completed task and '
+    'surfaces error',
+    () async {
+      final failingEventRepo = _FailingCompletionEventRepository(
+        database.agentEventDao,
+      );
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Saved answer."}',
+            ),
+      ]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: taskRepo,
+        eventRepository: failingEventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+      );
+
+      await expectLater(
+        runner.runTask(
+          userRequest: 'Answer directly',
+          workspaceId: workspaceId,
+          fileSystem: fileSystem,
+          snapshots: snapshots,
+          onUnderstandingConfirmation: (_) async =>
+              const UnderstandingDecision.approve(),
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      final tasks = await taskRepo.getByStatuses(AgentTaskStatus.all);
+      expect(tasks, hasLength(1));
+      expect(tasks.first.status, AgentTaskStatus.completed);
+      expect(tasks.first.resultPayload, 'Saved answer.');
+
+      final events = await eventRepo.getForTask(tasks.first.id);
+      expect(events.map((e) => e.eventType), [AgentEventType.taskStarted]);
+    },
+  );
+
+  test(
+    'conditional completion update affecting zero rows handles externally '
+    'cancelled task cleanly',
+    () async {
+      final externalCancelRepo = _ExternalCancelBeforeCompleteTaskRepository(
+        database.agentTaskDao,
+      );
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Should not win"}',
+            ),
+      ]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: externalCancelRepo,
+        eventRepository: eventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Answer directly',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.cancelled);
+      expect(task?.resultPayload, isNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCancelled,
+      ]);
+    },
+  );
+
+  test(
+    'repeated cancellation and completion calls do not overwrite first '
+    'terminal state',
+    () async {
+      final cancelledTask = await taskRepo.create(
+        userRequest: 'Cancel first',
+        workspaceId: workspaceId,
+      );
+      expect(
+        await taskRepo.markCancelled(cancelledTask.id, onlyIfActive: true),
+        isTrue,
+      );
+      expect(
+        await taskRepo.markCancelled(cancelledTask.id, onlyIfActive: true),
+        isFalse,
+      );
+      expect(
+        await taskRepo.markCompleted(
+          cancelledTask.id,
+          resultPayload: 'late',
+          onlyIfActive: true,
+        ),
+        isFalse,
+      );
+      expect(
+        await taskRepo.markFailed(
+          cancelledTask.id,
+          errorDetails: 'late',
+          onlyIfActive: true,
+        ),
+        isFalse,
+      );
+      final persistedCancelled = await taskRepo.findById(cancelledTask.id);
+      expect(persistedCancelled?.status, AgentTaskStatus.cancelled);
+      expect(persistedCancelled?.resultPayload, isNull);
+
+      final completedTask = await taskRepo.create(
+        userRequest: 'Complete first',
+        workspaceId: workspaceId,
+      );
+      expect(
+        await taskRepo.markCompleted(
+          completedTask.id,
+          resultPayload: 'done',
+          onlyIfActive: true,
+        ),
+        isTrue,
+      );
+      expect(
+        await taskRepo.markCompleted(
+          completedTask.id,
+          resultPayload: 'overwrite',
+          onlyIfActive: true,
+        ),
+        isFalse,
+      );
+      expect(
+        await taskRepo.markCancelled(completedTask.id, onlyIfActive: true),
+        isFalse,
+      );
+      final persistedCompleted = await taskRepo.findById(completedTask.id);
+      expect(persistedCompleted?.status, AgentTaskStatus.completed);
+      expect(persistedCompleted?.resultPayload, 'done');
     },
   );
 }

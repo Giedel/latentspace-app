@@ -71,12 +71,13 @@ Phase A and Phase B are complete and merged to `main` via PR #4.
   - `650e063` — handoff/docs update for the pushed state.
   - `ab08ebf` — re-check cancellation after a tool finishes (cancelling during the final allowed tool reports `cancelled`, not the `maxSteps` failure); unexpected permission-callback errors finalize the tool call as denied/completed and fail the task instead of being treated as cancellation; two regression tests.
   - `c940abc` — handoff update reflecting the published C1 state and review fixes.
-- Additional local C1 review fix (validated, **not pushed**):
-  - Final-answer cancellation race fix on top of `c940abc` (`AgentRunner`, `AgentTaskDao`, `AgentTaskRepository`, 3 deterministic regression tests, and `HANDOFF.md` / `CHANGELOG.md` updates).
+- Additional local C1 review fixes (validated, **not pushed**):
+  - `0bcb208` — initial final-answer cancellation race fix (`_raceWithCancel`, `_completionCommitted`, `onlyIfActive` on `markCompleted`/`markCancelled`).
+  - Uncommitted working-tree fix on top of `0bcb208` — resolved Race A (single-statement atomic `markCompleted` in `AgentTaskDao`/`AgentTaskRepository` + inspecting committed DB state on zero-row updates so SQLite decides the single terminal winner), Race B (preserving committed terminal state on `TASK_COMPLETED` event failure while rethrowing the error honestly; `onlyIfActive` opt-in support across `AgentTaskRepository` status methods), and E1 (`AgentEventRepository.appendIfAbsent` inside a single `_dao.transaction(...)` for atomic duplicate-free terminal event insertion); 6 new deterministic tests (4 in `agent_runner_test.dart`, 2 in `agent_event_repository_test.dart`).
 
 **In progress**
 
-- PR #5 is open; published head is `c940abc`. The local branch adds the final-answer cancellation race fix and documentation updates (not pushed). Review/merge is pending.
+- PR #5 is open; published head is `c940abc`. Local HEAD is `0bcb208`, with uncommitted Race A / Race B fixes on top (validated, not committed or pushed). Review/merge is pending.
 
 **Not started**
 
@@ -106,18 +107,17 @@ Verified on 2026-12-07:
 | :--- | :--- |
 | Branch | `feat/phase-c-agent-loop` |
 | Published remote HEAD | `c940abc` — C1 implementation + review fixes pushed; PR #5 open, not merged |
-| Local HEAD (before this commit) | `c940abc` |
-| Local changes | Final-answer cancellation race fix + 3 regression tests + `HANDOFF.md` / `CHANGELOG.md` updates (1 local commit on top of `c940abc`; not pushed) |
-| Ahead/behind upstream | Ahead by **1** local commit after committing; not behind |
-| Ahead of `origin/main` | 11 commits (10 published for PR #5 + 1 local commit) |
+| Local HEAD | `0bcb208` — initial final-answer cancellation race fix (`ahead 1` of `origin/feat/phase-c-agent-loop`) |
+| Uncommitted changes | Race A / Race B finalization fixes + 4 deterministic regression tests + `HANDOFF.md` / `CHANGELOG.md` updates (validated, not committed) |
+| Ahead/behind upstream | Ahead by **1** (`0bcb208`); not behind |
+| Ahead of `origin/main` | 11 commits (10 published for PR #5 + `0bcb208`) |
 | PR | #5 — https://github.com/Giedel/latentspace-app/pull/5 |
 | Remote | `origin` = https://github.com/Giedel/latentspace-app.git |
-| Uncommitted changes | none after commit |
 | Untracked files | `phase-b.patch` (~286 KB) — **do not delete or overwrite** |
 | Stash | none |
 | Worktrees | single worktree at the repository path |
 
-Verified on 2026-12-07 before committing: `origin/feat/phase-c-agent-loop` is at `c940abc`, `origin/main` is at `b3ea857` (10 ahead on remote). Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
+Verified on 2026-12-07: `origin/feat/phase-c-agent-loop` is at `c940abc`, local HEAD is `0bcb208`, and `origin/main` is at `b3ea857`. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
 
 ---
 
@@ -212,10 +212,10 @@ Ordered; do not skip authorization boundaries.
 
 ## G. Validation Status
 
-**Verified on 2026-12-07 (final-answer cancellation race fix)**
+**Verified on 2026-12-07 (uncommitted Race A / Race B fixes on top of `0bcb208`)**
 
 - `flutter analyze` → **No issues found.**
-- `flutter test` → **221/221 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 34 C1 tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 27). Includes regressions for delayed final-answer persistence cancellation, normal completion, and cancellation after completion is committed (plus prior C1 review regressions).
+- `flutter test` → **227/227 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 38 C1 agent tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 31) + 2 `AgentEventRepository.appendIfAbsent` tests. Includes deterministic `Completer`-based regressions for Race A, Race B, zero-row conditional updates, repeated terminal updates, and atomic concurrent `appendIfAbsent`.
 - `git diff --check` → clean.
 
 **Not verified for the current HEAD**

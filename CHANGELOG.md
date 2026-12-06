@@ -17,11 +17,11 @@ All notable changes to the LatentSpace project will be documented in this file.
   - Updated `InferenceChannelHandler` to recreate its LiteRT `Conversation` after each generation turn so `generate(prompt)` remains stateless across steps and tasks without changing `InferenceEngine`.
   - Temporary C1 safety policy: until structured, enforceable task-scope grants exist, both `require_permission` and `autonomous` modes keep `destructive`, `sensitive`, and `external` tools behind explicit user approval (auto-approving only `safe` tools).
   - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
-  - Added 34 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Added 38 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
   - Report a cancellation that surfaces from the inference stream as an `InferenceEngineException` as `cancelled` instead of `failed`, while genuine generation errors still fail; regression test injects the error after `cancelActiveTask()`.
   - Re-check cancellation after each tool finishes so cancelling while the final allowed tool runs reports `cancelled` instead of the `maxSteps` failure; an already-running tool still finishes and its records complete.
   - Unexpected `onPermissionRequest` errors now finalize the permission and tool-call records as denied/failed (never `pending`) and fail the task, keeping them distinct from user cancellation.
-  - Fixed final-answer cancellation race: `AgentRunner` checks cancellation before and during `markCompleted(..., onlyIfActive: true)`, tracks `_completionCommitted` so `cancelActiveTask()` is a no-op once completion is committed, and uses `onlyIfActive` in `AgentTaskDao`/`AgentTaskRepository` (`false` by default to preserve Phase A behavior) so completion and cancellation cannot overwrite each other; added 3 deterministic regression tests.
+  - Fixed final-answer cancellation, event-persistence, and terminal-event concurrency races (Race A, Race B, and E1): `AgentTaskDao.updateStatus` / `AgentTaskRepository.markCompleted` now save `status`, `resultPayload`, and `completedAt` in a single atomic SQLite `UPDATE`; `onlyIfActive` opt-in support is available across `AgentTaskRepository` status methods (`false` by default to preserve Phase A); `AgentRunner` inspects the actual committed DB state when a conditional update affects zero rows so SQLite decides the single terminal winner; `AgentEventRepository.appendIfAbsent` performs the existence check, sequence assignment, and insert inside a single `_dao.transaction(...)`; and a `TASK_COMPLETED` event persistence failure preserves the committed `completed` task while rethrowing the error honestly (cross-repository task+event commit remains non-transactional as a documented limitation). Added 7 final-answer race/terminal-state tests in `agent_runner_test.dart` and 2 atomic `appendIfAbsent` tests in `agent_event_repository_test.dart`.
 
 ### 3. Why It Changed
 - Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
@@ -31,9 +31,11 @@ All notable changes to the LatentSpace project will be documented in this file.
   - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
   - `lib/core/ai/agent/agent_status.dart`
   - `lib/core/database/daos/agent_task_dao.dart`
+  - `lib/core/database/repositories/agent_event_repository.dart`
   - `lib/core/database/repositories/agent_task_repository.dart`
   - `lib/core/database/repositories/settings_repository.dart`
   - `lib/core/services/service_providers.dart`
+  - `test/core/database/agent_event_repository_test.dart`
   - `CHANGELOG.md`
 - Created:
   - `lib/core/ai/agent/agent_response.dart`
@@ -45,7 +47,7 @@ All notable changes to the LatentSpace project will be documented in this file.
 
 ### 5. Testing
 - `flutter analyze`: No issues found.
-- `flutter test`: 221/221 tests passed (187 existing + 34 C1 unit tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, invalid-argument tool calls completing without a pending approval state, model errors, mid-stream/understanding/permission-wait cancellation, cancellation after permission approval but before tool execution, cancellation during approval-state persistence (leaving no pending tool-call records and no filesystem side effects), cancellation that surfaces as an inference error (reported as cancelled), cancellation during the final allowed tool (reported as cancelled, not the `maxSteps` failure), unexpected permission-callback errors (task fails, tool call denied/completed, no pending state), final-answer cancellation race (delayed persistence cancels cleanly; committed completion is never overwritten), `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
+- `flutter test`: 227/227 tests passed (187 pre-C1 + 38 C1 agent tests + 2 `AgentEventRepository.appendIfAbsent` tests covering `AgentResponseParser` balanced-JSON extraction/validation, understanding approval/correction/cancellation/parse-retries, `require_permission` and `autonomous` C1 policies, tool execution, invalid tool calls, invalid-argument tool calls completing without a pending approval state, model errors, mid-stream/understanding/permission-wait cancellation, cancellation after permission approval but before tool execution, cancellation during approval-state persistence (leaving no pending tool-call records and no filesystem side effects), cancellation that surfaces as an inference error (reported as cancelled), cancellation during the final allowed tool (reported as cancelled, not the `maxSteps` failure), unexpected permission-callback errors (task fails, tool call denied/completed, no pending state), final-answer Race A & Race B (delayed persistence, DB commit before `markCompleted` return, `TASK_COMPLETED` event failure preserving `completed` task and surfacing error, zero-row conditional update, repeated terminal calls), atomic concurrent `appendIfAbsent` terminal event insertion, `maxSteps` limits, simultaneous `runTask` race guard, cross-task isolation, event recording, and Riverpod DI).
 - Not verified: Android native `InferenceChannelHandler` Kotlin behavior on a physical device or emulator.
 
 ---

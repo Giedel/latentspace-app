@@ -59,20 +59,34 @@ class AgentTaskRepository {
 
   Future<AgentTask?> findActiveTask() => _dao.findActiveTask();
 
-  Future<bool> markRunning(String id, {DateTime? startedAt}) async {
+  Future<bool> markRunning(
+    String id, {
+    DateTime? startedAt,
+    bool onlyIfActive = false,
+  }) async {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.running,
       startedAt: startedAt ?? DateTime.now(),
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
     return rows > 0;
   }
 
-  Future<bool> markWaitingPermission(String id) async {
-    final rows = await _dao.updateStatus(id, AgentTaskStatus.waitingPermission);
+  Future<bool> markWaitingPermission(
+    String id, {
+    bool onlyIfActive = false,
+  }) async {
+    final rows = await _dao.updateStatus(
+      id,
+      AgentTaskStatus.waitingPermission,
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
+    );
     return rows > 0;
   }
 
+  /// Marks [id] as completed and saves [resultPayload] and [completedAt] in a
+  /// single atomic database update.
   Future<bool> markCompleted(
     String id, {
     String? resultPayload,
@@ -82,12 +96,10 @@ class AgentTaskRepository {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.completed,
+      resultPayload: resultPayload,
       completedAt: completedAt ?? DateTime.now(),
       onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
-    if (rows > 0 && resultPayload != null) {
-      await _dao.setResult(id, resultPayload);
-    }
     return rows > 0;
   }
 
@@ -95,12 +107,14 @@ class AgentTaskRepository {
     String id, {
     required String errorDetails,
     DateTime? completedAt,
+    bool onlyIfActive = false,
   }) async {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.failed,
       errorDetails: errorDetails,
       completedAt: completedAt ?? DateTime.now(),
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
     return rows > 0;
   }
@@ -123,12 +137,14 @@ class AgentTaskRepository {
     String id, {
     required String errorDetails,
     DateTime? completedAt,
+    bool onlyIfActive = false,
   }) async {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.interrupted,
       errorDetails: errorDetails,
       completedAt: completedAt ?? DateTime.now(),
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
     return rows > 0;
   }
