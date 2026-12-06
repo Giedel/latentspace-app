@@ -82,6 +82,39 @@ class _SensitiveTool implements AgentTool {
   }
 }
 
+class _DelayedTool implements AgentTool {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+
+  @override
+  String get name => 'delayed_tool';
+
+  @override
+  String get description => 'Delayed safe test tool.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => const {
+        'type': 'object',
+        'properties': <String, Object?>{},
+        'additionalProperties': false,
+      };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await release.future;
+    return const ToolResult({'ok': true});
+  }
+}
+
 class _CancellingToolCallDao extends AgentToolCallDao {
   _CancellingToolCallDao(super.db, {required this.onSetApprovalState});
 
@@ -483,6 +516,60 @@ void main() {
     expect(result.stepsUsed, 2);
   });
 
+  test(
+    'cancelling while the final allowed tool runs reports cancelled, not the '
+    'execution limit',
+    () async {
+      final tool = _DelayedTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Run delayed tool","proposed_actions":["Run delayed_tool"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"delayed_tool","arguments":{}}',
+            ),
+      ]);
+      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+
+      final future = runner.runTask(
+        userRequest: 'Run delayed tool',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await tool.started.future;
+      await runner.cancelActiveTask();
+      tool.release.complete();
+
+      final result = await future;
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(result.stepsUsed, 1);
+      expect(runner.isRunning, isFalse);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.first.approvalState, ApprovalState.notRequired);
+      expect(calls.first.completedAt, isNotNull);
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.cancelled);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events[2].status, AgentEventStatus.success);
+      expect(events[3].status, AgentEventStatus.cancelled);
+    },
+  );
+
   test('prevents multiple active tasks concurrently', () async {
     final gate = Completer<UnderstandingDecision>();
     final engine = _ScriptedInferenceEngine([
@@ -618,6 +705,62 @@ void main() {
     expect(events[4].status, AgentEventStatus.cancelled);
     expect(events[5].status, AgentEventStatus.cancelled);
   });
+
+  test(
+    'unexpected permission callback errors fail the task without leaving a '
+    'pending tool call',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Create a file","proposed_actions":["Create a.txt"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"tool_call","tool":"create_file","arguments":{"path":"a.txt","content":"hi"}}',
+            ),
+      ]);
+      final runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'Create a.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionRequest: (_) async {
+          throw StateError('permission UI crashed');
+        },
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.errorDetails, contains('Permission request failed'));
+      expect(result.stepsUsed, 1);
+      expect(await fileSystem.exists('a.txt'), isFalse);
+      expect(runner.isRunning, isFalse);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.first.approvalState, ApprovalState.denied);
+      expect(calls.first.completedAt, isNotNull);
+      expect(calls.first.errorDetails, contains('Permission request failed'));
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.failed);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.permissionRequested,
+        AgentEventType.permissionResolved,
+        AgentEventType.toolFinished,
+        AgentEventType.taskFailed,
+      ]);
+      expect(events[3].status, AgentEventStatus.failed);
+      expect(events[4].status, AgentEventStatus.failed);
+      expect(events[5].status, AgentEventStatus.failed);
+    },
+  );
 
   test('cancelling while waiting for understanding unblocks immediately', () async {
     final understandingGate = Completer<UnderstandingDecision>();

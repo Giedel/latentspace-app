@@ -338,6 +338,7 @@ class AgentRunner {
             onPermissionRequest: onPermissionRequest,
           );
           observations.add(observation);
+          _throwIfCancelled();
       }
     }
 
@@ -471,6 +472,24 @@ class AgentRunner {
         completedAt: cancelledAt,
       );
       rethrow;
+    } on _PermissionRequestFailure catch (error) {
+      final failedAt = DateTime.now();
+      await toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
+      await toolCallDao.complete(
+        toolCallId,
+        errorDetails: error.toString(),
+        completedAt: failedAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} failed: permission request error',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: failedAt,
+      );
+      rethrow;
     } on ToolException catch (error) {
       final completedAt = DateTime.now();
       await toolCallDao.complete(
@@ -542,6 +561,17 @@ class AgentRunner {
         completedAt: DateTime.now(),
       );
       rethrow;
+    } catch (error) {
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.permissionResolved,
+        description: '${tool.name} permission could not be resolved',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: DateTime.now(),
+      );
+      throw _PermissionRequestFailure(error);
     }
 
     final resolved = granted ? ApprovalState.approved : ApprovalState.denied;
@@ -668,4 +698,15 @@ class AgentRunner {
 
 class _TaskCancelledSignal implements Exception {
   const _TaskCancelledSignal();
+}
+
+/// Wraps an unexpected failure raised while obtaining tool permission so it is
+/// not mistaken for a tool failure or a user cancellation.
+class _PermissionRequestFailure implements Exception {
+  const _PermissionRequestFailure(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Permission request failed: $cause';
 }
