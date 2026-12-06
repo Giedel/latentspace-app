@@ -74,6 +74,7 @@ class AgentRunner {
   String? _activeTaskId;
   bool _cancelRequested = false;
   bool _isGenerating = false;
+  bool _completionCommitted = false;
   Completer<void>? _cancelCompleter;
 
   bool get isRunning => _isBusy || _activeTaskId != null;
@@ -81,10 +82,11 @@ class AgentRunner {
 
   /// Requests cancellation of the currently active task, if any.
   ///
-  /// Unblocks pending understanding/permission callbacks immediately and
-  /// forwards cancellation to [inferenceEngine] when generation is active.
+  /// Unblocks pending understanding/permission/completion operations
+  /// immediately and forwards cancellation to [inferenceEngine] when generation
+  /// is active. Once completion has been committed, cancellation is a no-op.
   Future<void> cancelActiveTask() async {
-    if (!_isBusy && _activeTaskId == null) return;
+    if ((!_isBusy && _activeTaskId == null) || _completionCommitted) return;
     _cancelRequested = true;
     final completer = _cancelCompleter;
     if (completer != null && !completer.isCompleted) {
@@ -115,6 +117,7 @@ class AgentRunner {
     }
     _isBusy = true;
     _cancelRequested = false;
+    _completionCommitted = false;
     _cancelCompleter = Completer<void>();
 
     String? createdTaskId;
@@ -207,6 +210,7 @@ class AgentRunner {
       _activeTaskId = null;
       _isGenerating = false;
       _cancelRequested = false;
+      _completionCommitted = false;
       _cancelCompleter = null;
     }
   }
@@ -305,12 +309,21 @@ class AgentRunner {
 
       switch (parsed) {
         case FinalAnswerResponse(:final answer):
+          _throwIfCancelled();
           final now = DateTime.now();
-          await taskRepository.markCompleted(
-            task.id,
-            resultPayload: answer,
-            completedAt: now,
+          final didComplete = await _raceWithCancel(
+            taskRepository.markCompleted(
+              task.id,
+              resultPayload: answer,
+              completedAt: now,
+              onlyIfActive: true,
+            ),
           );
+          if (!didComplete) {
+            _throwIfCancelled();
+            throw StateError('Failed to mark task ${task.id} as completed');
+          }
+          _completionCommitted = true;
           await eventRepository.append(
             taskId: task.id,
             attemptNumber: attempt,
@@ -649,7 +662,11 @@ class AgentRunner {
     int stepsUsed = 0,
   }) async {
     final now = DateTime.now();
-    await taskRepository.markCancelled(taskId, completedAt: now);
+    await taskRepository.markCancelled(
+      taskId,
+      completedAt: now,
+      onlyIfActive: true,
+    );
     await eventRepository.append(
       taskId: taskId,
       attemptNumber: attempt,

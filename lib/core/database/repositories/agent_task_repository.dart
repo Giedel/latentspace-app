@@ -77,11 +77,13 @@ class AgentTaskRepository {
     String id, {
     String? resultPayload,
     DateTime? completedAt,
+    bool onlyIfActive = false,
   }) async {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.completed,
       completedAt: completedAt ?? DateTime.now(),
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
     if (rows > 0 && resultPayload != null) {
       await _dao.setResult(id, resultPayload);
@@ -103,11 +105,16 @@ class AgentTaskRepository {
     return rows > 0;
   }
 
-  Future<bool> markCancelled(String id, {DateTime? completedAt}) async {
+  Future<bool> markCancelled(
+    String id, {
+    DateTime? completedAt,
+    bool onlyIfActive = false,
+  }) async {
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.cancelled,
       completedAt: completedAt ?? DateTime.now(),
+      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
     );
     return rows > 0;
   }

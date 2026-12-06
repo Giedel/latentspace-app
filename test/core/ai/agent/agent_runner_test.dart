@@ -132,6 +132,80 @@ class _CancellingToolCallDao extends AgentToolCallDao {
   }
 }
 
+class _DelayedCompletionTaskRepository extends AgentTaskRepository {
+  _DelayedCompletionTaskRepository(
+    super.dao, {
+    required this.onMarkCompletedEntered,
+    required this.beforeCommitGate,
+  });
+
+  final Completer<void> onMarkCompletedEntered;
+  final Completer<void> beforeCommitGate;
+
+  @override
+  Future<bool> markCompleted(
+    String id, {
+    String? resultPayload,
+    DateTime? completedAt,
+    bool onlyIfActive = false,
+  }) async {
+    if (!onMarkCompletedEntered.isCompleted) {
+      onMarkCompletedEntered.complete();
+    }
+    await beforeCommitGate.future;
+    return super.markCompleted(
+      id,
+      resultPayload: resultPayload,
+      completedAt: completedAt,
+      onlyIfActive: onlyIfActive,
+    );
+  }
+}
+
+class _DelayedCompletionEventRepository extends AgentEventRepository {
+  _DelayedCompletionEventRepository(
+    super.dao, {
+    required this.onCompletionEventEntered,
+    required this.afterCommitGate,
+  });
+
+  final Completer<void> onCompletionEventEntered;
+  final Completer<void> afterCommitGate;
+
+  @override
+  Future<String> append({
+    required String taskId,
+    required int attemptNumber,
+    required String eventType,
+    required String description,
+    String status = AgentEventStatus.running,
+    String? toolCallId,
+    String? metadataJson,
+    String? id,
+    DateTime? startedAt,
+    DateTime? completedAt,
+  }) async {
+    if (eventType == AgentEventType.taskCompleted) {
+      if (!onCompletionEventEntered.isCompleted) {
+        onCompletionEventEntered.complete();
+      }
+      await afterCommitGate.future;
+    }
+    return super.append(
+      taskId: taskId,
+      attemptNumber: attemptNumber,
+      eventType: eventType,
+      description: description,
+      status: status,
+      toolCallId: toolCallId,
+      metadataJson: metadataJson,
+      id: id,
+      startedAt: startedAt,
+      completedAt: completedAt,
+    );
+  }
+}
+
 void main() {
   late AppDatabase database;
   late Directory tempRoot;
@@ -1094,6 +1168,166 @@ void main() {
         AgentEventType.taskCompleted,
       ]);
       expect(events[2].status, AgentEventStatus.failed);
+    },
+  );
+
+  test(
+    'cancellation while final-answer persistence is delayed cancels the task '
+    'and never records completion',
+    () async {
+      final onMarkCompletedEntered = Completer<void>();
+      final beforeCommitGate = Completer<void>();
+      final delayedTaskRepo = _DelayedCompletionTaskRepository(
+        database.agentTaskDao,
+        onMarkCompletedEntered: onMarkCompletedEntered,
+        beforeCommitGate: beforeCommitGate,
+      );
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Should not win"}',
+            ),
+      ]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: delayedTaskRepo,
+        eventRepository: eventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+      );
+
+      final future = runner.runTask(
+        userRequest: 'Answer directly',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await onMarkCompletedEntered.future;
+      await runner.cancelActiveTask();
+      final result = await future;
+
+      beforeCommitGate.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(result.stepsUsed, 1);
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.cancelled);
+      expect(task?.resultPayload, isNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskCompleted),
+        isEmpty,
+      );
+    },
+  );
+
+  test('normal final-answer completion saves answer and completion event', () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+          ),
+      (_) => _emitText(
+            '{"type":"final_answer","answer":"Final answer saved."}',
+          ),
+    ]);
+    final runner = buildRunner(engine);
+
+    final result = await runner.runTask(
+      userRequest: 'Answer directly',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Final answer saved.');
+    expect(result.stepsUsed, 1);
+
+    final task = await taskRepo.findById(result.taskId);
+    expect(task?.status, AgentTaskStatus.completed);
+    expect(task?.resultPayload, 'Final answer saved.');
+
+    final events = await eventRepo.getForTask(result.taskId);
+    expect(events.map((e) => e.eventType), [
+      AgentEventType.taskStarted,
+      AgentEventType.taskCompleted,
+    ]);
+    expect(events.last.status, AgentEventStatus.success);
+  });
+
+  test(
+    'cancellation after completion is committed leaves task completed with no '
+    'cancellation event',
+    () async {
+      final onCompletionEventEntered = Completer<void>();
+      final afterCommitGate = Completer<void>();
+      final delayedEventRepo = _DelayedCompletionEventRepository(
+        database.agentEventDao,
+        onCompletionEventEntered: onCompletionEventEntered,
+        afterCommitGate: afterCommitGate,
+      );
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
+            ),
+        (_) => _emitText(
+              '{"type":"final_answer","answer":"Committed answer."}',
+            ),
+      ]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: taskRepo,
+        eventRepository: delayedEventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+      );
+
+      final future = runner.runTask(
+        userRequest: 'Answer directly',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await onCompletionEventEntered.future;
+      await runner.cancelActiveTask();
+      afterCommitGate.complete();
+
+      final result = await future;
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Committed answer.');
+
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.completed);
+      expect(task?.resultPayload, 'Committed answer.');
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCompleted,
+      ]);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskCancelled),
+        isEmpty,
+      );
     },
   );
 }

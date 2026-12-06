@@ -63,18 +63,20 @@ Phase A and Phase B are complete and merged to `main` via PR #4.
 - Phase A foundation: Drift schema v1, DAOs, repositories, Riverpod DI, recovery skeleton (`1.1.0+18`).
 - Phase B filesystem tools and review hardening: sandbox contract, temp backend, symlink safety, snapshots/rollback, schema v2/v3 (`1.2.0+19`), merged in PR #4 (`b3ea857`).
 - Phase C1 implementation (`98b396d`) and review fixes (`972fbff`, `e8a3f63`): understanding approval/correction/cancellation, bounded execution, tool-call persistence, permission modes, cancellation handling, DI wiring.
-- Published C1 review commits (pushed to `origin/feat/phase-c-agent-loop`, head `650e063`; PR #5 open, not merged):
+- Published C1 review commits (pushed to `origin/feat/phase-c-agent-loop`, head `c940abc`; PR #5 open, not merged):
   - `cb9f15f` — cancellation guards after approval and before execution; persist resolved (non-pending) approval state when cancelled before execution.
   - `ef66e02` — invalid-argument tool calls complete with `not_required` (never `pending`); regression test added.
   - `81ff7c5` — added root `AGENTS.md` and `HANDOFF.md` project operating/handoff rules.
   - `4e969ba` — a cancellation that surfaces as an `InferenceEngineException` is reported as `cancelled`, not `failed`; regression test added.
   - `650e063` — handoff/docs update for the pushed state.
-- Additional local C1 review fixes (validated, **not pushed**):
   - `ab08ebf` — re-check cancellation after a tool finishes (cancelling during the final allowed tool reports `cancelled`, not the `maxSteps` failure); unexpected permission-callback errors finalize the tool call as denied/completed and fail the task instead of being treated as cancellation; two regression tests.
+  - `c940abc` — handoff update reflecting the published C1 state and review fixes.
+- Additional local C1 review fix (validated, **not pushed**):
+  - Final-answer cancellation race fix on top of `c940abc` (`AgentRunner`, `AgentTaskDao`, `AgentTaskRepository`, 3 deterministic regression tests, and `HANDOFF.md` / `CHANGELOG.md` updates).
 
 **In progress**
 
-- PR #5 is open; published head is `650e063`. The local branch adds `ab08ebf` and this handoff update (not pushed). Review/merge is pending.
+- PR #5 is open; published head is `c940abc`. The local branch adds the final-answer cancellation race fix and documentation updates (not pushed). Review/merge is pending.
 
 **Not started**
 
@@ -103,19 +105,19 @@ Verified on 2026-12-07:
 | Item | Value |
 | :--- | :--- |
 | Branch | `feat/phase-c-agent-loop` |
-| Published remote HEAD | `650e0639e46833a7c2773d0b54202b2865146fa1` (`650e063`) — five C1 review commits pushed; PR #5 open, not merged |
-| Local code-fix HEAD | `ab08ebf43843b6af387fe8b9ee9cb5616d0ba43a` (`ab08ebf`) — step-limit cancellation and permission-callback error fixes |
-| This handoff update | One docs commit on top of `ab08ebf`; not pushed |
-| Ahead/behind upstream | Ahead by **2** (`ab08ebf` + this docs commit); not behind |
-| Ahead of `origin/main` | 10 commits (8 published for PR #5 + `ab08ebf` + this docs commit) |
+| Published remote HEAD | `c940abc` — C1 implementation + review fixes pushed; PR #5 open, not merged |
+| Local HEAD (before this commit) | `c940abc` |
+| Local changes | Final-answer cancellation race fix + 3 regression tests + `HANDOFF.md` / `CHANGELOG.md` updates (1 local commit on top of `c940abc`; not pushed) |
+| Ahead/behind upstream | Ahead by **1** local commit after committing; not behind |
+| Ahead of `origin/main` | 11 commits (10 published for PR #5 + 1 local commit) |
 | PR | #5 — https://github.com/Giedel/latentspace-app/pull/5 |
 | Remote | `origin` = https://github.com/Giedel/latentspace-app.git |
-| Uncommitted changes | none |
+| Uncommitted changes | none after commit |
 | Untracked files | `phase-b.patch` (~286 KB) — **do not delete or overwrite** |
 | Stash | none |
 | Worktrees | single worktree at the repository path |
 
-Verified on 2026-12-07 before editing: `origin/feat/phase-c-agent-loop` is at `650e063`, local HEAD is `ab08ebf`, local is 1 ahead / 0 behind upstream, and `origin/main` is at `b3ea857` (9 ahead). This handoff update adds one docs commit. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
+Verified on 2026-12-07 before committing: `origin/feat/phase-c-agent-loop` is at `c940abc`, `origin/main` is at `b3ea857` (10 ahead on remote). Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
 
 ---
 
@@ -142,7 +144,7 @@ Phase A and Phase B details (scope, files, tests) are recorded in `CHANGELOG.md`
 
 Ordered; do not skip authorization boundaries.
 
-1. **Verify state** with `git status -sb`, `git log --oneline -8`, and `git rev-list --count` — published head should be `650e063`; local adds `ab08ebf` plus one docs commit. Confirm `phase-b.patch` is untouched.
+1. **Verify state** with `git status -sb`, `git log --oneline -8`, and `git rev-list --count` — published head is `c940abc`; local adds the final-answer cancellation race fix commit. Confirm `phase-b.patch` is untouched.
 2. **With explicit authorization**, push the new local commits (no force-push) so PR #5 reflects them. Do not push, merge, or create PRs otherwise.
 3. **Review PR #5 end-to-end** (full diff, not just the latest commit). Focus on:
    - cancellation windows and that no tool runs after cancellation before execution;
@@ -210,10 +212,10 @@ Ordered; do not skip authorization boundaries.
 
 ## G. Validation Status
 
-**Verified on 2026-12-07 (HEAD `ab08ebf`, before this docs commit)**
+**Verified on 2026-12-07 (final-answer cancellation race fix)**
 
 - `flutter analyze` → **No issues found.**
-- `flutter test` → **218/218 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 31 C1 tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 24). Includes regressions proving a cancel-induced `InferenceEngineException` is reported as `cancelled`, cancelling during the final allowed tool reports `cancelled` (not the step limit), and unexpected permission-callback errors fail the task with a denied/completed tool call.
+- `flutter test` → **221/221 tests passed, 0 failed.** Breakdown: 187 pre-C1 tests + 34 C1 tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 27). Includes regressions for delayed final-answer persistence cancellation, normal completion, and cancellation after completion is committed (plus prior C1 review regressions).
 - `git diff --check` → clean.
 
 **Not verified for the current HEAD**

@@ -56,8 +56,16 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
     String? errorDetails,
     DateTime? startedAt,
     DateTime? completedAt,
+    Set<String>? onlyIfStatusIn,
   }) {
-    return (update(agentTasks)..where((t) => t.id.equals(id))).write(
+    final query = update(agentTasks)..where((t) {
+      final idMatches = t.id.equals(id);
+      if (onlyIfStatusIn == null || onlyIfStatusIn.isEmpty) {
+        return idMatches;
+      }
+      return idMatches & t.status.isIn(onlyIfStatusIn.toList());
+    });
+    return query.write(
       AgentTasksCompanion(
         status: Value(status),
         errorDetails: errorDetails == null
