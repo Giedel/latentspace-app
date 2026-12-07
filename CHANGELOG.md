@@ -2,6 +2,36 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [Unreleased] - Phase C (C3)
+
+### 1. Date
+2026-12-07
+
+### 2. What Changed
+- **Phase C — User Approval Interface (C3):**
+  - Added an idempotent `AgentWorkspaceBootstrap` that provisions an app-private **development workspace** (temporary-directory filesystem plus snapshot storage) and registers a `workspaces` row via the new `WorkspaceRepository.findByRootUri`; exposed through `agentWorkspaceBaseDirectoryProvider` and `agentWorkspaceProvider`. Android SAF remains out of scope.
+  - Added `AgentTaskSession` (`NotifierProvider`, non-auto-disposed) and immutable `AgentTaskSessionState` bridging `AgentRunner` callbacks to UI state: submit, understanding approve/correct, tool selection limited to `allowedTools`, permission grants, cancellation, and live subscription to persisted task status, events, and tool calls.
+  - Added a backward-compatible optional `onTaskCreated(taskId)` callback to `AgentRunner.runTask` (fires after task persistence, before understanding confirmation) so the controller can subscribe immediately; execution and permission flow are unchanged.
+  - Added the agent UI: request input, understanding review card (explicit approval, correction validation, tool-scope checkboxes), blocking tool-permission dialog (hides “allow for task” for `sensitive`/`external`), real progress timeline, status section, and cancel control.
+  - Added task history: terminal task list, detail view (metadata, persisted events, tool risk/approval/timing, final answer only), and empty state; raw prompts, tool arguments, and intermediate results are not displayed.
+  - Moved `StatusChip` to `lib/shared/widgets/` and added shared status/risk/approval label-color helpers; added Home navigation to Agent Task and History.
+  - Safety preserved: no auto-approval, `ToolPermissionPolicy` remains the authority, `sensitive`/`external` tools always prompt per call, and no token streams or model reasoning are persisted.
+  - Applied the C3 review fixes: terminal `AgentRunResult.status` now sets `taskStatus`; terminal results resolve/clear pending understanding and permission completers without approving; task/event/tool-call subscriptions are cancelled on terminal completion (late responses cannot mutate a finished task); history providers are auto-disposed; the session provider stays non-auto-disposed so navigation never cancels a run; and concurrent workspace provisioning converts the `rootUri` unique-constraint race into `WorkspaceAlreadyExistsException` and reuses the existing workspace.
+
+### 3. Why It Changed
+- Give users explicit control over the agent: review understanding, choose tool scope, approve or deny individual tool calls, watch only real persisted progress, and review finished tasks.
+- Close the low-severity review findings (F2–F8) without weakening cancellation, permissions, or navigation-survival behavior.
+
+### 4. Files Affected
+- Added: `lib/core/services/agent_workspace.dart`, `lib/core/services/agent_workspace_bootstrap.dart`, `lib/core/services/agent_workspace_providers.dart`, `lib/shared/agent_status_display.dart`, `lib/shared/widgets/status_chip.dart`, `lib/features/agent/models/agent_task_session_state.dart`, `lib/features/agent/controllers/agent_task_session.dart`, `lib/features/agent/pages/agent_task_page.dart`, `lib/features/agent/widgets/understanding_review_card.dart`, `lib/features/agent/widgets/tool_permission_dialog.dart`, `lib/features/agent/widgets/task_progress_timeline.dart`, `lib/features/agent/widgets/task_progress_section.dart`, `lib/features/history/providers/history_providers.dart`, `lib/features/history/pages/task_history_page.dart`, `lib/features/history/pages/task_detail_page.dart`, `lib/features/history/widgets/task_history_tile.dart`, `test/features/agent/agent_task_session_test.dart`, `test/features/agent/agent_ui_widgets_test.dart`, `test/features/history/task_history_pages_test.dart`, `test/core/services/agent_workspace_bootstrap_test.dart`
+- Modified: `lib/core/ai/agent/agent_runner.dart`, `lib/core/database/repositories/workspace_repository.dart`, `lib/features/testing/pages/ai_runtime_test_page.dart`, `lib/features/home/pages/home_page.dart`, `test/core/ai/agent/agent_runner_test.dart`, `test/core/database/workspace_repository_test.dart`, `AGENTS.md`, `CHANGELOG.md`
+- Deleted: `lib/features/testing/widgets/status_chip.dart` (moved to shared)
+
+### 5. Testing
+- `flutter analyze` → No issues found.
+- `flutter test` → 281/281 passed, 0 failed.
+- `git diff --check` → clean.
+
 ## [Unreleased] - Phase C (C2)
 
 ### 1. Date

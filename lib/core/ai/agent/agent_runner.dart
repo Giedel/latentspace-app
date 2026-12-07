@@ -110,6 +110,7 @@ class AgentRunner {
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
+    void Function(String taskId)? onTaskCreated,
   }) async {
     if (onPermissionRequest != null && onPermissionDecision != null) {
       throw ArgumentError(
@@ -148,6 +149,10 @@ class AgentRunner {
       createdTaskId = task.id;
       attempt = task.attemptCount;
       _activeTaskId = task.id;
+      // Optional, backward-compatible hook so callers (e.g. the C3 session
+      // controller) can subscribe to persisted progress immediately. It only
+      // exposes the task id and never touches execution or permission flow.
+      onTaskCreated?.call(task.id);
 
       final confirmed = await _confirmUnderstanding(
         task: task,

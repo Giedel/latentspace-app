@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../agent/pages/agent_task_page.dart';
+import '../../history/pages/task_history_page.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
 
 /// The initial landing screen for LatentSpace.
@@ -61,6 +63,30 @@ class HomePage extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Start Agent Task'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => const AgentTaskPage(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.history),
+                label: const Text('Task History'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => const TaskHistoryPage(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
                 icon: const Icon(Icons.science_outlined),
                 label: const Text('Open AI Runtime Test Screen'),
                 onPressed: () {

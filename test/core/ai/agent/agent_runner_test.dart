@@ -2125,4 +2125,27 @@ void main() {
       );
     },
   );
+
+  test('onTaskCreated fires once with the persisted task id', () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+            '{"understanding":"Answer directly","proposed_actions":["Answer"]}',
+          ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = buildRunner(engine);
+    final createdIds = <String>[];
+
+    final result = await runner.runTask(
+      userRequest: 'Callback test',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+      onTaskCreated: createdIds.add,
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(createdIds, [result.taskId]);
+  });
 }

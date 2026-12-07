@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/ai/agent/agent_response.dart';
+import '../../../core/ai/agent/agent_runner.dart';
+import '../../../core/ai/agent/agent_runner_models.dart';
+import '../../../core/ai/agent/agent_status.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/database_providers.dart';
+import '../../../core/services/agent_workspace_providers.dart';
+import '../../../core/services/service_providers.dart';
+import '../models/agent_task_session_state.dart';
+
+/// Bridges [AgentRunner] callbacks to immutable UI state.
+///
+/// The notifier is intentionally **not** auto-disposed so an in-flight task
+/// keeps running and its state survives navigating away from the task page.
+///
+/// Permission authority stays in [AgentRunner]/`ToolPermissionPolicy`; this
+/// controller only forwards the user's explicit decisions.
+class AgentTaskSession extends Notifier<AgentTaskSessionState> {
+  Completer<UnderstandingDecision>? _understandingCompleter;
+  Completer<ToolPermissionGrant>? _permissionCompleter;
+  StreamSubscription<AgentTask?>? _taskSubscription;
+  StreamSubscription<List<AgentEvent>>? _eventSubscription;
+  StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
+  bool _disposed = false;
+  bool _cancelRequested = false;
+
+  @override
+  AgentTaskSessionState build() {
+    ref.onDispose(_dispose);
+    return const AgentTaskSessionState();
+  }
+
+  bool get isActive => state.phase.isActive;
+
+  /// Submits [userRequest] to the runner. No-op while another task is active.
+  Future<void> submit(String userRequest) async {
+    final trimmed = userRequest.trim();
+    if (trimmed.isEmpty || isActive) return;
+
+    final runner = ref.read(agentRunnerProvider);
+    if (runner.isRunning) {
+      state = state.copyWith(
+        errorMessage: () => 'Another task is already running.',
+      );
+      return;
+    }
+
+    _resetSubscriptions();
+    _cancelRequested = false;
+    state = AgentTaskSessionState(
+      phase: AgentSessionPhase.submitting,
+      userRequest: trimmed,
+    );
+
+    try {
+      final workspace = await ref.read(agentWorkspaceProvider.future);
+      if (_disposed) return;
+      // Cancellation may arrive while the workspace is still provisioning,
+      // before the runner has anything to cancel.
+      if (_cancelRequested) {
+        state = state.copyWith(phase: AgentSessionPhase.cancelled);
+        return;
+      }
+      final result = await runner.runTask(
+        userRequest: trimmed,
+        workspaceId: workspace.workspaceId,
+        workspaceLabel: workspace.label,
+        fileSystem: workspace.fileSystem,
+        snapshots: workspace.snapshots,
+        onTaskCreated: _handleTaskCreated,
+        onUnderstandingConfirmation: _handleUnderstanding,
+        onPermissionDecision: _handlePermissionDecision,
+      );
+      if (_disposed) return;
+      _applyResult(result);
+    } on AgentRunnerBusyException catch (error) {
+      if (_disposed) return;
+      _applyFailure(error.message);
+    } catch (error) {
+      if (_disposed) return;
+      // A failure before a task row exists is most likely workspace
+      // provisioning; clear the cached error so the user can retry.
+      if (state.taskId == null) {
+        ref.invalidate(agentWorkspaceProvider);
+      }
+      _applyFailure('Failed to start task: $error');
+    }
+  }
+
+  /// Approves the current understanding, granting only [selectedTools].
+  void approveUnderstanding() {
+    final completer = _understandingCompleter;
+    if (completer == null || completer.isCompleted) return;
+    final granted = state.selectedTools.toList(growable: false);
+    _understandingCompleter = null;
+    state = state.copyWith(
+      phase: AgentSessionPhase.running,
+      proposal: () => null,
+      selectedTools: const {},
+    );
+    completer.complete(UnderstandingDecision.approve(grantedTools: granted));
+  }
+
+  /// Requests a revised understanding. The user must approve it again.
+  void correctUnderstanding(String correction) {
+    final trimmed = correction.trim();
+    final completer = _understandingCompleter;
+    if (trimmed.isEmpty || completer == null || completer.isCompleted) return;
+    _understandingCompleter = null;
+    state = state.copyWith(
+      phase: AgentSessionPhase.submitting,
+      proposal: () => null,
+      selectedTools: const {},
+    );
+    completer.complete(UnderstandingDecision.correct(trimmed));
+  }
+
+  void toggleToolSelection(String toolName, bool selected) {
+    final next = {...state.selectedTools};
+    if (selected) {
+      if (state.proposal?.allowedTools.contains(toolName) ?? false) {
+        next.add(toolName);
+      }
+    } else {
+      next.remove(toolName);
+    }
+    state = state.copyWith(selectedTools: next);
+  }
+
+  /// Forwards the user's explicit permission choice to the runner.
+  void resolvePermission(ToolPermissionGrant grant) {
+    final completer = _permissionCompleter;
+    if (completer == null || completer.isCompleted) return;
+    _permissionCompleter = null;
+    state = state.copyWith(
+      phase: AgentSessionPhase.running,
+      permissionRequest: () => null,
+    );
+    completer.complete(grant);
+  }
+
+  /// Requests cooperative cancellation and unblocks any pending prompt.
+  Future<void> cancel() async {
+    final runner = ref.read(agentRunnerProvider);
+    if (!isActive && !runner.isRunning) return;
+    _cancelRequested = true;
+    if (!_disposed) {
+      state = state.copyWith(phase: AgentSessionPhase.cancelling);
+    }
+    _resolvePendingPromptsAsCancelled();
+    await runner.cancelActiveTask();
+  }
+
+  void _handleTaskCreated(String taskId) {
+    if (_disposed) return;
+    _resetSubscriptions();
+    state = state.copyWith(
+      phase: AgentSessionPhase.running,
+      taskId: () => taskId,
+    );
+
+    final tasks = ref.read(agentTaskRepositoryProvider);
+    _taskSubscription = tasks.watchById(taskId).listen((task) {
+      if (_disposed || task == null) return;
+      // Ignore late emissions so a stale status cannot overwrite the result.
+      if (!state.phase.isActive) return;
+      state = state.copyWith(taskStatus: () => task.status);
+    });
+    _eventSubscription = ref
+        .read(agentEventRepositoryProvider)
+        .watchForTask(taskId)
+        .listen((events) {
+          if (_disposed || !state.phase.isActive) return;
+          state = state.copyWith(events: events);
+        });
+    _toolCallSubscription = ref
+        .read(agentToolCallDaoProvider)
+        .watchForTask(taskId)
+        .listen((calls) {
+          if (_disposed || !state.phase.isActive) return;
+          state = state.copyWith(toolCalls: calls);
+        });
+  }
+
+  Future<UnderstandingDecision> _handleUnderstanding(
+    UnderstandingProposal proposal,
+  ) {
+    if (_disposed) {
+      return Future.value(const UnderstandingDecision.cancel());
+    }
+    if (_understandingCompleter?.isCompleted ?? false) {
+      _understandingCompleter = null;
+    }
+    final completer = Completer<UnderstandingDecision>();
+    _understandingCompleter = completer;
+    state = state.copyWith(
+      phase: AgentSessionPhase.awaitingUnderstanding,
+      proposal: () => proposal,
+      selectedTools: const {},
+      errorMessage: () => null,
+    );
+    return completer.future;
+  }
+
+  Future<ToolPermissionGrant> _handlePermissionDecision(
+    ToolPermissionRequest request,
+  ) {
+    if (_disposed) {
+      return Future.value(ToolPermissionGrant.deny);
+    }
+    if (_permissionCompleter?.isCompleted ?? false) {
+      _permissionCompleter = null;
+    }
+    final completer = Completer<ToolPermissionGrant>();
+    _permissionCompleter = completer;
+    state = state.copyWith(
+      phase: AgentSessionPhase.awaitingPermission,
+      permissionRequest: () => request,
+    );
+    return completer.future;
+  }
+
+  void _applyResult(AgentRunResult result) {
+    final phase = switch (result.status) {
+      AgentTaskStatus.completed => AgentSessionPhase.completed,
+      AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
+      AgentTaskStatus.failed => AgentSessionPhase.failed,
+      _ => AgentSessionPhase.failed,
+    };
+    // The terminal result is authoritative for phase and persisted status.
+    state = state.copyWith(
+      phase: phase,
+      taskId: () => result.taskId,
+      taskStatus: () => result.status,
+      finalAnswer: () => result.finalAnswer,
+      errorMessage: () => phase == AgentSessionPhase.failed
+          ? (result.errorDetails ??
+                'Task ended with status "${result.status}".')
+          : null,
+      proposal: () => null,
+      permissionRequest: () => null,
+      selectedTools: const {},
+    );
+    // Unblock any open prompt without approving, then stop watching progress.
+    _resolvePendingPromptsAsCancelled();
+    _resetSubscriptions();
+  }
+
+  void _applyFailure(String message) {
+    state = state.copyWith(
+      phase: AgentSessionPhase.failed,
+      errorMessage: () => message,
+      proposal: () => null,
+      permissionRequest: () => null,
+      selectedTools: const {},
+    );
+    _resolvePendingPromptsAsCancelled();
+    _resetSubscriptions();
+  }
+
+  void _resolvePendingPromptsAsCancelled() {
+    final understanding = _understandingCompleter;
+    _understandingCompleter = null;
+    if (understanding != null && !understanding.isCompleted) {
+      understanding.complete(const UnderstandingDecision.cancel());
+    }
+    final permission = _permissionCompleter;
+    _permissionCompleter = null;
+    if (permission != null && !permission.isCompleted) {
+      permission.complete(ToolPermissionGrant.deny);
+    }
+  }
+
+  void _resetSubscriptions() {
+    _taskSubscription?.cancel();
+    _eventSubscription?.cancel();
+    _toolCallSubscription?.cancel();
+    _taskSubscription = null;
+    _eventSubscription = null;
+    _toolCallSubscription = null;
+  }
+
+  /// Runs only on container teardown (app shutdown); never cancels the run.
+  void _dispose() {
+    _disposed = true;
+    _resetSubscriptions();
+    _resolvePendingPromptsAsCancelled();
+  }
+}
+
+/// Global, non-auto-disposed session provider so tasks survive navigation.
+final agentTaskSessionProvider =
+    NotifierProvider<AgentTaskSession, AgentTaskSessionState>(
+      AgentTaskSession.new,
+    );

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../controllers/ai_runtime_test_controller.dart';
-import '../widgets/status_chip.dart';
+import '../../../shared/widgets/status_chip.dart';
 
 /// Temporary screen for testing the LiteRT-LM runtime on a physical Android device.
 class AiRuntimeTestPage extends ConsumerStatefulWidget {

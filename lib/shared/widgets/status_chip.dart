@@ -1,15 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Small visual status indicator chip with color accent.
+/// Small visual status indicator chip with a color accent.
+///
+/// Shared across agent, history, and testing surfaces so status colors stay
+/// consistent.
 class StatusChip extends StatelessWidget {
   final String label;
   final Color color;
 
-  const StatusChip({
-    super.key,
-    required this.label,
-    required this.color,
-  });
+  const StatusChip({super.key, required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {

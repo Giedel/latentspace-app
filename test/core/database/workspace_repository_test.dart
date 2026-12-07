@@ -28,7 +28,8 @@ void main() {
       );
       final second = await repository.add(
         name: 'Projects',
-        rootUri: 'content://com.android.externalstorage.documents/tree/projects',
+        rootUri:
+            'content://com.android.externalstorage.documents/tree/projects',
       );
 
       final all = await repository.getAll();
@@ -62,6 +63,28 @@ void main() {
         repository.add(name: 'Notes copy', rootUri: 'content://tree/notes'),
         throwsA(isA<WorkspaceAlreadyExistsException>()),
       );
+    });
+
+    test('concurrent adds of the same root URI reuse a single row', () async {
+      Future<Object> attempt(String name) async {
+        try {
+          return await repository.add(
+            name: name,
+            rootUri: 'content://tree/shared',
+          );
+        } catch (error) {
+          return error;
+        }
+      }
+
+      final results = await Future.wait([attempt('First'), attempt('Second')]);
+
+      expect(results.whereType<Workspace>(), hasLength(1));
+      expect(
+        results.whereType<WorkspaceAlreadyExistsException>(),
+        hasLength(1),
+      );
+      expect(await repository.getAll(), hasLength(1));
     });
 
     test('renames a workspace', () async {

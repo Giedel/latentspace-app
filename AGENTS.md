@@ -46,6 +46,13 @@ Update it at these triggers:
 
 The handoff must describe the actual current state, not the intended state.
 
+### Documentation Policy
+
+- `HANDOFF.md` records stable project knowledge, current phase scope, and next steps. Do **not** write transient branch names, per-branch HEAD SHAs, or PR numbers into it.
+- Live Git state (branch, HEAD, tracking, PR status) belongs in the final report to the user and must always be re-checked from Git when needed.
+- `CHANGELOG.md` records meaningful changes only, with date, what/why, affected files, and actual test results.
+- Never claim a test or build passed unless the command was actually run and its output observed.
+
 ## Rule 2 — Save Progress Safely
 
 - Work in small, reviewable steps.
@@ -113,7 +120,7 @@ When possible, perform a separate review pass after implementation. Do not autom
 - **Preserve `phase-b.patch`** (untracked). Do not delete, move, or overwrite it without explicit approval.
 - Do not weaken cancellation guarantees, permission checks, path-safety rules, or snapshot integrity to make tests pass.
 - Keep Phase A and Phase B behavior intact unless the task explicitly changes it.
-- The current phase is Phase C1 (PR #5). Do not start Phase C2/C3/C4 or other later phases without explicit approval.
+- The current implementation scope is Phase C3 (user approval interface). Do not start Phase C4 or other later phases without explicit approval.
 - Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or handoff notes.
 
 ## Handoff Quality Standard
