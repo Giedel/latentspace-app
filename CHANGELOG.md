@@ -2,6 +2,59 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [Unreleased] - Phase C (C1)
+
+### 1. Date
+2026-12-07
+
+### 2. What Changed
+- **Phase C — Agent Loop (C1):**
+  - Added `TaskPermissionMode` (`autonomous`, `require_permission`, default `require_permission`) and typed `SettingsRepository.getTaskPermissionMode()` / `setTaskPermissionMode()` helpers.
+  - Added `AgentResponseParser`, `UnderstandingProposal`, and `AgentModelResponse` (`ToolCallResponse`, `FinalAnswerResponse`) for structured JSON model outputs.
+  - Added `AgentPromptBuilder` to construct understanding-confirmation and bounded-execution prompts (stripping non-standard `requiredByOperation` keys from tool schemas).
+  - Added `AgentRunner` and supporting models (`UnderstandingDecision`, `ToolPermissionRequest`, `AgentRunResult`, `AgentRunnerBusyException`) connecting `InferenceEngine`, `ToolRegistry`, `ToolExecutor`, `AgentTaskRepository`, `AgentEventRepository`, `AgentToolCallDao`, and `SettingsRepository`.
+  - Enforced mandatory understanding approval (with correction/cancellation loop and bounded parse-error retries), bounded execution (`maxSteps`), synchronous single-active-task guard, immediate callback-unblocking cancellation (with clean tool-call/permission-event closure), accurate `stepsUsed` reporting, and real milestone/tool-call persistence (without persisting per-token streams or private reasoning).
+  - Updated `InferenceChannelHandler` to recreate its LiteRT `Conversation` after each generation turn so `generate(prompt)` remains stateless across steps and tasks without changing `InferenceEngine`.
+  - Temporary C1 safety policy: until structured, enforceable task-scope grants exist, both `require_permission` and `autonomous` modes keep `destructive`, `sensitive`, and `external` tools behind explicit user approval (auto-approving only `safe` tools).
+  - Wired `inferenceEngineProvider`, `toolRegistryProvider`, and `agentRunnerProvider` in `lib/core/services/service_providers.dart`.
+  - Added 38 unit tests in `test/core/ai/agent/` using a scripted mock `InferenceEngine`.
+  - Report a cancellation that surfaces from the inference stream as an `InferenceEngineException` as `cancelled` instead of `failed`, while genuine generation errors still fail; regression test injects the error after `cancelActiveTask()`.
+  - Re-check cancellation after each tool finishes so cancelling while the final allowed tool runs reports `cancelled` instead of the `maxSteps` failure; an already-running tool still finishes and its records complete.
+  - Unexpected `onPermissionRequest` errors now finalize the permission and tool-call records as denied/failed (never `pending`) and fail the task, keeping them distinct from user cancellation.
+  - Fixed final-answer cancellation, event-persistence, and terminal-event concurrency races (Race A, Race B, and E1): `AgentTaskDao.updateStatus` / `AgentTaskRepository.markCompleted` now save `status`, `resultPayload`, and `completedAt` in a single atomic SQLite `UPDATE`; `onlyIfActive` opt-in support is available across `AgentTaskRepository` status methods (`false` by default to preserve Phase A); `AgentRunner` inspects the actual committed DB state when a conditional update affects zero rows so SQLite decides the single terminal winner; `AgentEventRepository.appendIfAbsent` performs the existence check, sequence assignment, and insert inside a single `_dao.transaction(...)`; and a `TASK_COMPLETED` event persistence failure preserves the committed `completed` task while rethrowing the error honestly (cross-repository task+event commit remains non-transactional as a documented limitation). Added 7 final-answer race/terminal-state tests in `agent_runner_test.dart` and 2 atomic `appendIfAbsent` tests in `agent_event_repository_test.dart`.
+  - Fixed M1 and M2 review findings: `RecoveryService.recoverInterruptedTasks` now updates status conditionally (`onlyIfStatusIn: AgentTaskStatus.active`) inside its transaction so a task completed during recovery is never overwritten or logged as `TASK_INTERRUPTED` (+1 regression test in `recovery_service_test.dart`); `AgentRunner._failTask` inspects persisted DB state when `markFailed(..., onlyIfActive: true)` affects zero rows and returns an `AgentRunResult` matching the actual committed terminal state (+3 regression tests in `agent_runner_test.dart`).
+
+### 3. Why It Changed
+- Implement the central C1 agent runner connecting local inference, understanding confirmation, permission modes, and sandboxed filesystem tools while keeping inference, UI, and persistence cleanly separated.
+
+### 4. Files Affected
+- Modified:
+  - `android/app/src/main/kotlin/com/example/latentspace/InferenceChannelHandler.kt`
+  - `lib/core/ai/agent/agent_status.dart`
+  - `lib/core/database/daos/agent_task_dao.dart`
+  - `lib/core/database/repositories/agent_event_repository.dart`
+  - `lib/core/database/repositories/agent_task_repository.dart`
+  - `lib/core/database/repositories/settings_repository.dart`
+  - `lib/core/services/recovery_service.dart`
+  - `lib/core/services/service_providers.dart`
+  - `test/core/database/agent_event_repository_test.dart`
+  - `test/core/services/recovery_service_test.dart`
+  - `CHANGELOG.md`
+- Created:
+  - `lib/core/ai/agent/agent_response.dart`
+  - `lib/core/ai/agent/agent_prompt_builder.dart`
+  - `lib/core/ai/agent/agent_runner_models.dart`
+  - `lib/core/ai/agent/agent_runner.dart`
+  - `test/core/ai/agent/agent_response_test.dart`
+  - `test/core/ai/agent/agent_runner_test.dart`
+
+### 5. Testing
+- `flutter analyze`: No issues found.
+- `flutter test`: 231/231 tests passed (187 pre-C1 + 41 C1 agent tests + 2 `AgentEventRepository.appendIfAbsent` tests + 1 `RecoveryService` conditional-update regression test).
+- Not verified: Android native `InferenceChannelHandler` Kotlin behavior on a physical device or emulator.
+
+---
+
 ## [1.2.0+19] - 2026-12-03
 
 ### 1. Date

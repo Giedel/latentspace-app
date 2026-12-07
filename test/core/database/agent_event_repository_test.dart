@@ -94,5 +94,84 @@ void main() {
       expect(event.metadataJson, contains('notes.txt'));
       expect(event.completedAt, isNotNull);
     });
+
+    test('appendIfAbsent inserts once and skips repeated calls with same type', () async {
+      await repository.append(
+        taskId: taskId,
+        attemptNumber: 1,
+        eventType: AgentEventType.taskStarted,
+        description: 'Started',
+      );
+
+      final firstId = await repository.appendIfAbsent(
+        taskId: taskId,
+        attemptNumber: 1,
+        eventType: AgentEventType.taskCompleted,
+        description: 'Completed',
+        status: AgentEventStatus.success,
+      );
+      final duplicateId = await repository.appendIfAbsent(
+        taskId: taskId,
+        attemptNumber: 1,
+        eventType: AgentEventType.taskCompleted,
+        description: 'Completed again',
+        status: AgentEventStatus.success,
+      );
+
+      expect(firstId, isNotNull);
+      expect(duplicateId, isNull);
+
+      final events = await repository.getForTask(taskId, attemptNumber: 1);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCompleted,
+      ]);
+      expect(events.map((e) => e.sequence), [1, 2]);
+    });
+
+    test('appendIfAbsent prevents duplicates under concurrent calls', () async {
+      await repository.append(
+        taskId: taskId,
+        attemptNumber: 1,
+        eventType: AgentEventType.taskStarted,
+        description: 'Started',
+      );
+
+      final results = await Future.wait(
+        List.generate(
+          5,
+          (_) => repository.appendIfAbsent(
+            taskId: taskId,
+            attemptNumber: 1,
+            eventType: AgentEventType.taskCancelled,
+            description: 'Cancelled',
+            status: AgentEventStatus.cancelled,
+          ),
+        ),
+      );
+
+      expect(results.whereType<String>(), hasLength(1));
+
+      final events = await repository.getForTask(taskId, attemptNumber: 1);
+      expect(events.map((e) => e.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events.map((e) => e.sequence), [1, 2]);
+
+      final attempt2Id = await repository.appendIfAbsent(
+        taskId: taskId,
+        attemptNumber: 2,
+        eventType: AgentEventType.taskCancelled,
+        description: 'Attempt 2 cancelled',
+        status: AgentEventStatus.cancelled,
+      );
+      expect(attempt2Id, isNotNull);
+      final attempt2Events = await repository.getForTask(
+        taskId,
+        attemptNumber: 2,
+      );
+      expect(attempt2Events.single.sequence, 1);
+    });
   });
 }

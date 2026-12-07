@@ -90,5 +90,39 @@ void main() {
         AgentTaskStatus.completed,
       );
     });
+
+    test(
+      'does not overwrite a task completed after active tasks were queried',
+      () async {
+        final task = await taskRepository.create(
+          userRequest: 'Completing during recovery',
+          workspaceId: workspaceId,
+        );
+        await taskRepository.markRunning(task.id);
+
+        final result = await recoveryService.recoverInterruptedTasks(
+          beforeRecoverTask: (taskId) async {
+            await taskRepository.markCompleted(
+              taskId,
+              resultPayload: 'completed in time',
+              onlyIfActive: true,
+            );
+          },
+        );
+
+        expect(result.recoveredCount, 0);
+        expect(result.recoveredTaskIds, isEmpty);
+
+        final persisted = await taskRepository.findById(task.id);
+        expect(persisted?.status, AgentTaskStatus.completed);
+        expect(persisted?.resultPayload, 'completed in time');
+
+        final events = await eventRepository.getForTask(task.id);
+        expect(
+          events.where((e) => e.eventType == AgentEventType.taskInterrupted),
+          isEmpty,
+        );
+      },
+    );
   });
 }

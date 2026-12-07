@@ -26,7 +26,10 @@ class RecoveryService {
 
   /// Marks every queued/running/waiting task as interrupted and appends a
   /// `TASK_INTERRUPTED` event under its current attempt.
-  Future<RecoveryResult> recoverInterruptedTasks({DateTime? now}) async {
+  Future<RecoveryResult> recoverInterruptedTasks({
+    DateTime? now,
+    Future<void> Function(String taskId)? beforeRecoverTask,
+  }) async {
     final timestamp = now ?? DateTime.now();
     final orphaned = await _db.agentTaskDao.getByStatuses(
       AgentTaskStatus.active,
@@ -34,6 +37,9 @@ class RecoveryService {
     final recovered = <String>[];
 
     for (final task in orphaned) {
+      if (beforeRecoverTask != null) {
+        await beforeRecoverTask(task.id);
+      }
       final didRecover = await _db.transaction(() async {
         final rows = await _db.agentTaskDao.updateStatus(
           task.id,
@@ -41,6 +47,7 @@ class RecoveryService {
           errorDetails:
               'Recovered after an interrupted run. The task can be retried.',
           completedAt: timestamp,
+          onlyIfStatusIn: AgentTaskStatus.active,
         );
         if (rows == 0) return false;
 

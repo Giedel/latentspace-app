@@ -1,0 +1,886 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../database/app_database.dart';
+import '../../database/daos/agent_tool_call_dao.dart';
+import '../../database/repositories/agent_event_repository.dart';
+import '../../database/repositories/agent_task_repository.dart';
+import '../../database/repositories/settings_repository.dart';
+import '../../filesystem/file_snapshot_service.dart';
+import '../../filesystem/sandbox_file_system.dart';
+import '../runtime/interfaces/inference_engine.dart';
+import 'agent_prompt_builder.dart';
+import 'agent_response.dart';
+import 'agent_runner_models.dart';
+import 'agent_status.dart';
+import 'tools/agent_tool.dart';
+import 'tools/tool_arguments.dart';
+import 'tools/tool_exceptions.dart';
+import 'tools/tool_executor.dart';
+import 'tools/tool_permissions.dart';
+import 'tools/tool_registry.dart';
+
+/// Coordinates understanding confirmation, permission enforcement, inference,
+/// and bounded tool execution for a single active agent task.
+class AgentRunner {
+  AgentRunner({
+    required this.inferenceEngine,
+    required this.toolRegistry,
+    required this.taskRepository,
+    required this.eventRepository,
+    required this.toolCallDao,
+    required this.settingsRepository,
+    this.promptBuilder = const AgentPromptBuilder(),
+    this.maxSteps = 10,
+    this.maxUnderstandingRevisions = 5,
+    this.maxUnderstandingParseRetries = 3,
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid() {
+    if (maxSteps < 1) {
+      throw ArgumentError.value(maxSteps, 'maxSteps', 'Must be at least 1');
+    }
+    if (maxUnderstandingRevisions < 1) {
+      throw ArgumentError.value(
+        maxUnderstandingRevisions,
+        'maxUnderstandingRevisions',
+        'Must be at least 1',
+      );
+    }
+    if (maxUnderstandingParseRetries < 1) {
+      throw ArgumentError.value(
+        maxUnderstandingParseRetries,
+        'maxUnderstandingParseRetries',
+        'Must be at least 1',
+      );
+    }
+  }
+
+  final InferenceEngine inferenceEngine;
+  final ToolRegistry toolRegistry;
+  final AgentTaskRepository taskRepository;
+  final AgentEventRepository eventRepository;
+  final AgentToolCallDao toolCallDao;
+  final SettingsRepository settingsRepository;
+  final AgentPromptBuilder promptBuilder;
+  final int maxSteps;
+  final int maxUnderstandingRevisions;
+  final int maxUnderstandingParseRetries;
+  final Uuid _uuid;
+
+  bool _isBusy = false;
+  String? _activeTaskId;
+  bool _cancelRequested = false;
+  bool _isGenerating = false;
+  bool _completionCommitted = false;
+  Completer<void>? _cancelCompleter;
+
+  bool get isRunning => _isBusy || _activeTaskId != null;
+  String? get activeTaskId => _activeTaskId;
+
+  /// Requests cancellation of the currently active task, if any.
+  ///
+  /// Unblocks pending understanding/permission/completion operations
+  /// immediately and forwards cancellation to [inferenceEngine] when generation
+  /// is active. Once completion has been committed, cancellation is a no-op.
+  Future<void> cancelActiveTask() async {
+    if ((!_isBusy && _activeTaskId == null) || _completionCommitted) return;
+    _cancelRequested = true;
+    final completer = _cancelCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+    if (_isGenerating) {
+      await inferenceEngine.cancel();
+    }
+  }
+
+  /// Runs one task from understanding approval through bounded tool execution.
+  ///
+  /// Throws [AgentRunnerBusyException] if another task is already active.
+  Future<AgentRunResult> runTask({
+    required String userRequest,
+    required String workspaceId,
+    String? workspaceLabel,
+    String? title,
+    required SandboxFileSystem fileSystem,
+    FileSnapshotService? snapshots,
+    required UnderstandingConfirmationHandler onUnderstandingConfirmation,
+    ToolPermissionHandler? onPermissionRequest,
+  }) async {
+    if (_isBusy || _activeTaskId != null) {
+      throw AgentRunnerBusyException(
+        'Another agent task is already active (${_activeTaskId ?? 'starting'})',
+      );
+    }
+    _isBusy = true;
+    _cancelRequested = false;
+    _completionCommitted = false;
+    _cancelCompleter = Completer<void>();
+
+    String? createdTaskId;
+    var attempt = 1;
+    var stepsUsed = 0;
+    UnderstandingProposal? approvedUnderstanding;
+
+    try {
+      final existingActive = await taskRepository.findActiveTask();
+      if (existingActive != null) {
+        throw AgentRunnerBusyException(
+          'Another active task exists in storage (${existingActive.id})',
+        );
+      }
+
+      final task = await taskRepository.create(
+        userRequest: userRequest,
+        workspaceId: workspaceId,
+        workspaceLabel: workspaceLabel,
+        title: title,
+      );
+      createdTaskId = task.id;
+      attempt = task.attemptCount;
+      _activeTaskId = task.id;
+
+      approvedUnderstanding = await _confirmUnderstanding(
+        task: task,
+        onUnderstandingConfirmation: onUnderstandingConfirmation,
+      );
+      if (_cancelRequested) {
+        return await _cancelTask(
+          task.id,
+          attempt,
+          stepsUsed: stepsUsed,
+          understanding: approvedUnderstanding,
+        );
+      }
+      if (approvedUnderstanding == null) {
+        return await _failTask(
+          task.id,
+          attempt,
+          'Understanding was not approved within $maxUnderstandingRevisions revisions',
+        );
+      }
+
+      await taskRepository.markRunning(task.id, onlyIfActive: true);
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskStarted,
+        description: 'Task execution started after understanding approval.',
+        status: AgentEventStatus.running,
+      );
+
+      final permissionMode = await settingsRepository.getTaskPermissionMode();
+      final policy = _policyForMode(permissionMode);
+      final executor = ToolExecutor(registry: toolRegistry, policy: policy);
+
+      return await _executeLoop(
+        task: task,
+        attempt: attempt,
+        approvedUnderstanding: approvedUnderstanding,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        policy: policy,
+        executor: executor,
+        onPermissionRequest: onPermissionRequest,
+        onStepStarted: (step) => stepsUsed = step,
+      );
+    } on _TaskCancelledSignal {
+      if (createdTaskId != null) {
+        return await _cancelTask(
+          createdTaskId,
+          attempt,
+          stepsUsed: stepsUsed,
+          understanding: approvedUnderstanding,
+        );
+      }
+      rethrow;
+    } on InferenceEngineException catch (error) {
+      if (createdTaskId == null || _completionCommitted) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        error.toString(),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
+    } catch (error) {
+      if (createdTaskId == null || _completionCommitted) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        error.toString(),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
+    } finally {
+      _isBusy = false;
+      _activeTaskId = null;
+      _isGenerating = false;
+      _cancelRequested = false;
+      _completionCommitted = false;
+      _cancelCompleter = null;
+    }
+  }
+
+  Future<UnderstandingProposal?> _confirmUnderstanding({
+    required AgentTask task,
+    required UnderstandingConfirmationHandler onUnderstandingConfirmation,
+  }) async {
+    final corrections = <String>[];
+    var revision = 0;
+    var parseFailures = 0;
+    String? parseErrorFeedback;
+
+    while (revision < maxUnderstandingRevisions) {
+      _throwIfCancelled();
+      final prompt = promptBuilder.buildUnderstandingPrompt(
+        userRequest: task.userRequest,
+        tools: toolRegistry.all,
+        userCorrections: corrections,
+        parseErrorFeedback: parseErrorFeedback,
+      );
+      final raw = await _generateText(prompt);
+      _throwIfCancelled();
+
+      final UnderstandingProposal proposal;
+      try {
+        proposal = AgentResponseParser.parseUnderstanding(raw);
+        parseErrorFeedback = null;
+        parseFailures = 0;
+      } on AgentResponseParseException catch (error) {
+        parseFailures++;
+        if (parseFailures >= maxUnderstandingParseRetries) {
+          throw AgentResponseParseException(
+            'Understanding output remained invalid after '
+            '$maxUnderstandingParseRetries attempts: ${error.message}',
+          );
+        }
+        parseErrorFeedback = error.message;
+        continue;
+      }
+
+      final decision = await _raceWithCancel(
+        onUnderstandingConfirmation(proposal),
+      );
+      _throwIfCancelled();
+
+      switch (decision.action) {
+        case UnderstandingAction.approve:
+          return proposal;
+        case UnderstandingAction.cancel:
+          _cancelRequested = true;
+          return null;
+        case UnderstandingAction.correct:
+          corrections.add(decision.correction!);
+          revision++;
+      }
+    }
+    return null;
+  }
+
+  Future<AgentRunResult> _executeLoop({
+    required AgentTask task,
+    required int attempt,
+    required UnderstandingProposal approvedUnderstanding,
+    required SandboxFileSystem fileSystem,
+    required FileSnapshotService? snapshots,
+    required ToolPermissionPolicy policy,
+    required ToolExecutor executor,
+    required ToolPermissionHandler? onPermissionRequest,
+    required void Function(int step) onStepStarted,
+  }) async {
+    final observations = <AgentStepObservation>[];
+    String? parseErrorFeedback;
+
+    for (var step = 1; step <= maxSteps; step++) {
+      _throwIfCancelled();
+      onStepStarted(step);
+      final prompt = promptBuilder.buildExecutionPrompt(
+        userRequest: task.userRequest,
+        approvedUnderstanding: approvedUnderstanding,
+        tools: toolRegistry.all,
+        observations: observations,
+        parseErrorFeedback: parseErrorFeedback,
+      );
+      final raw = await _generateText(prompt);
+      _throwIfCancelled();
+
+      final AgentModelResponse parsed;
+      try {
+        parsed = AgentResponseParser.parseStep(raw);
+        parseErrorFeedback = null;
+      } on AgentResponseParseException catch (error) {
+        parseErrorFeedback = error.message;
+        continue;
+      }
+
+      switch (parsed) {
+        case FinalAnswerResponse(:final answer):
+          _throwIfCancelled();
+          final now = DateTime.now();
+          final didComplete = await _raceWithCancel(
+            taskRepository.markCompleted(
+              task.id,
+              resultPayload: answer,
+              completedAt: now,
+              onlyIfActive: true,
+            ),
+          );
+          if (!didComplete) {
+            final persisted = await taskRepository.findById(task.id);
+            if (persisted?.status == AgentTaskStatus.cancelled) {
+              await _appendTerminalEventIfAbsent(
+                taskId: task.id,
+                attemptNumber: attempt,
+                eventType: AgentEventType.taskCancelled,
+                description: 'Task was cancelled.',
+                status: AgentEventStatus.cancelled,
+                completedAt: persisted?.completedAt ?? now,
+              );
+              return AgentRunResult(
+                taskId: task.id,
+                status: AgentTaskStatus.cancelled,
+                stepsUsed: step,
+              );
+            }
+            if (persisted?.status == AgentTaskStatus.completed) {
+              _completionCommitted = true;
+              await _appendTerminalEventIfAbsent(
+                taskId: task.id,
+                attemptNumber: attempt,
+                eventType: AgentEventType.taskCompleted,
+                description: 'Task completed.',
+                status: AgentEventStatus.success,
+                completedAt: persisted?.completedAt ?? now,
+              );
+              return AgentRunResult(
+                taskId: task.id,
+                status: AgentTaskStatus.completed,
+                finalAnswer: persisted?.resultPayload ?? answer,
+                stepsUsed: step,
+                understanding: approvedUnderstanding,
+              );
+            }
+            _throwIfCancelled();
+            throw StateError(
+              'Failed to mark task ${task.id} as completed '
+              '(status: ${persisted?.status})',
+            );
+          }
+          _completionCommitted = true;
+          await _appendTerminalEventIfAbsent(
+            taskId: task.id,
+            attemptNumber: attempt,
+            eventType: AgentEventType.taskCompleted,
+            description: 'Task completed.',
+            status: AgentEventStatus.success,
+            completedAt: now,
+          );
+          return AgentRunResult(
+            taskId: task.id,
+            status: AgentTaskStatus.completed,
+            finalAnswer: answer,
+            stepsUsed: step,
+            understanding: approvedUnderstanding,
+          );
+        case ToolCallResponse():
+          final observation = await _executeToolStep(
+            task: task,
+            attempt: attempt,
+            call: parsed,
+            fileSystem: fileSystem,
+            snapshots: snapshots,
+            policy: policy,
+            executor: executor,
+            onPermissionRequest: onPermissionRequest,
+          );
+          observations.add(observation);
+          _throwIfCancelled();
+      }
+    }
+
+    return _failTask(
+      task.id,
+      attempt,
+      'Execution limit reached ($maxSteps steps) without a final answer',
+      stepsUsed: maxSteps,
+      understanding: approvedUnderstanding,
+    );
+  }
+
+  Future<AgentStepObservation> _executeToolStep({
+    required AgentTask task,
+    required int attempt,
+    required ToolCallResponse call,
+    required SandboxFileSystem fileSystem,
+    required FileSnapshotService? snapshots,
+    required ToolPermissionPolicy policy,
+    required ToolExecutor executor,
+    required ToolPermissionHandler? onPermissionRequest,
+  }) async {
+    _throwIfCancelled();
+    final toolCallId = _uuid.v4();
+    final tool = toolRegistry.find(call.toolName);
+    final risk = tool?.risk ?? 'unknown';
+    final startedAt = DateTime.now();
+
+    await toolCallDao.insertToolCall(
+      AgentToolCallsCompanion.insert(
+        id: toolCallId,
+        taskId: task.id,
+        toolName: call.toolName,
+        riskLevel: Value(risk),
+        argumentsJson: jsonEncode(call.arguments),
+        approvalState: const Value(ApprovalState.pending),
+        startedAt: startedAt,
+      ),
+    );
+    await eventRepository.append(
+      taskId: task.id,
+      attemptNumber: attempt,
+      eventType: AgentEventType.toolStarted,
+      description: 'Running ${call.toolName}',
+      status: AgentEventStatus.running,
+      toolCallId: toolCallId,
+      startedAt: startedAt,
+    );
+
+    var approvalState = ApprovalState.notRequired;
+    try {
+      if (tool != null) {
+        final validationErrors = ToolArgumentValidator.validate(
+          call.arguments,
+          tool.parameterSchema,
+        );
+        if (validationErrors.isEmpty) {
+          final decision = policy.evaluate(risk: tool.risk);
+          if (decision.state == ApprovalState.pending) {
+            approvalState = ApprovalState.pending;
+            approvalState = await _requestToolPermission(
+              task: task,
+              attempt: attempt,
+              toolCallId: toolCallId,
+              tool: tool,
+              arguments: call.arguments,
+              reason: decision.reason,
+              onPermissionRequest: onPermissionRequest,
+            );
+          } else {
+            approvalState = decision.state;
+          }
+        }
+      }
+
+      _throwIfCancelled();
+      await toolCallDao.setApprovalState(toolCallId, approvalState);
+      _throwIfCancelled();
+
+      final result = await executor.execute(
+        toolName: call.toolName,
+        arguments: call.arguments,
+        context: ToolContext(
+          fileSystem: fileSystem,
+          snapshots: snapshots,
+          taskId: task.id,
+          workspaceId: task.workspaceId,
+          toolCallId: toolCallId,
+        ),
+        approvalState: approvalState,
+      );
+      final completedAt = DateTime.now();
+      await toolCallDao.complete(
+        toolCallId,
+        resultJson: jsonEncode(result.toJson()),
+        completedAt: completedAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} succeeded',
+        status: AgentEventStatus.success,
+        toolCallId: toolCallId,
+        completedAt: completedAt,
+      );
+      return AgentStepObservation(
+        toolName: call.toolName,
+        arguments: call.arguments,
+        output: result.toJson(),
+        isError: false,
+      );
+    } on _TaskCancelledSignal {
+      final cancelledAt = DateTime.now();
+      final resolvedApprovalState = approvalState == ApprovalState.pending
+          ? ApprovalState.denied
+          : approvalState;
+      await toolCallDao.setApprovalState(toolCallId, resolvedApprovalState);
+      await toolCallDao.complete(
+        toolCallId,
+        errorDetails: 'Cancelled before tool execution',
+        completedAt: cancelledAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} cancelled',
+        status: AgentEventStatus.cancelled,
+        toolCallId: toolCallId,
+        completedAt: cancelledAt,
+      );
+      rethrow;
+    } on _PermissionRequestFailure catch (error) {
+      final failedAt = DateTime.now();
+      await toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
+      await toolCallDao.complete(
+        toolCallId,
+        errorDetails: error.toString(),
+        completedAt: failedAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} failed: permission request error',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: failedAt,
+      );
+      rethrow;
+    } on ToolException catch (error) {
+      final completedAt = DateTime.now();
+      await toolCallDao.complete(
+        toolCallId,
+        errorDetails: error.message,
+        completedAt: completedAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '${call.toolName} failed: ${error.message}',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: completedAt,
+      );
+      return AgentStepObservation(
+        toolName: call.toolName,
+        arguments: call.arguments,
+        output: {'error': error.message},
+        isError: true,
+      );
+    }
+  }
+
+  Future<String> _requestToolPermission({
+    required AgentTask task,
+    required int attempt,
+    required String toolCallId,
+    required AgentTool tool,
+    required Map<String, Object?> arguments,
+    required String reason,
+    required ToolPermissionHandler? onPermissionRequest,
+  }) async {
+    await taskRepository.markWaitingPermission(task.id, onlyIfActive: true);
+    await eventRepository.append(
+      taskId: task.id,
+      attemptNumber: attempt,
+      eventType: AgentEventType.permissionRequested,
+      description: 'Permission requested for ${tool.name} (${tool.risk})',
+      status: AgentEventStatus.running,
+      toolCallId: toolCallId,
+    );
+
+    final bool granted;
+    try {
+      granted = onPermissionRequest == null
+          ? false
+          : await _raceWithCancel(
+              onPermissionRequest(
+                ToolPermissionRequest(
+                  taskId: task.id,
+                  toolCallId: toolCallId,
+                  toolName: tool.name,
+                  risk: tool.risk,
+                  arguments: arguments,
+                  reason: reason,
+                ),
+              ),
+            );
+    } on _TaskCancelledSignal {
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.permissionResolved,
+        description: '${tool.name} permission cancelled',
+        status: AgentEventStatus.cancelled,
+        toolCallId: toolCallId,
+        completedAt: DateTime.now(),
+      );
+      rethrow;
+    } catch (error) {
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.permissionResolved,
+        description: '${tool.name} permission could not be resolved',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: DateTime.now(),
+      );
+      throw _PermissionRequestFailure(error);
+    }
+
+    final resolved = granted ? ApprovalState.approved : ApprovalState.denied;
+    await eventRepository.append(
+      taskId: task.id,
+      attemptNumber: attempt,
+      eventType: AgentEventType.permissionResolved,
+      description: '${tool.name} permission $resolved',
+      status: granted ? AgentEventStatus.success : AgentEventStatus.failed,
+      toolCallId: toolCallId,
+      completedAt: DateTime.now(),
+    );
+    await taskRepository.markRunning(task.id, onlyIfActive: true);
+    _throwIfCancelled();
+    return resolved;
+  }
+
+  /// Temporary C1 safety policy: until structured, enforceable task-scope
+  /// grants can be derived from the approved understanding without relying on
+  /// prompt instructions alone, both `require_permission` and `autonomous`
+  /// modes keep `destructive`, `sensitive`, and `external` tools behind
+  /// explicit user approval.
+  ToolPermissionPolicy _policyForMode(String mode) {
+    return const ToolPermissionPolicy(
+      autoApproveRiskLevels: {ToolRisk.safe},
+    );
+  }
+
+  Future<T> _raceWithCancel<T>(Future<T> future) async {
+    _throwIfCancelled();
+    final cancelCompleter = _cancelCompleter;
+    if (cancelCompleter == null) {
+      return future;
+    }
+    final outcome = await Future.any<Object?>([
+      future,
+      cancelCompleter.future.then((_) => const _TaskCancelledSignal()),
+    ]);
+    if (outcome is _TaskCancelledSignal || _cancelRequested) {
+      throw const _TaskCancelledSignal();
+    }
+    return outcome as T;
+  }
+
+  Future<String> _generateText(String prompt) async {
+    _isGenerating = true;
+    final buffer = StringBuffer();
+    try {
+      await for (final chunk in inferenceEngine.generate(prompt)) {
+        if (_cancelRequested) {
+          throw const _TaskCancelledSignal();
+        }
+        buffer.write(chunk);
+      }
+      return buffer.toString();
+    } on InferenceEngineException {
+      if (_cancelRequested) {
+        throw const _TaskCancelledSignal();
+      }
+      rethrow;
+    } finally {
+      _isGenerating = false;
+    }
+  }
+
+  void _throwIfCancelled() {
+    if (_cancelRequested) {
+      throw const _TaskCancelledSignal();
+    }
+  }
+
+  Future<AgentRunResult> _cancelTask(
+    String taskId,
+    int attempt, {
+    int stepsUsed = 0,
+    UnderstandingProposal? understanding,
+  }) async {
+    final now = DateTime.now();
+    final didCancel = await taskRepository.markCancelled(
+      taskId,
+      completedAt: now,
+      onlyIfActive: true,
+    );
+    if (!didCancel) {
+      final persisted = await taskRepository.findById(taskId);
+      if (persisted?.status == AgentTaskStatus.completed) {
+        _completionCommitted = true;
+        await _appendTerminalEventIfAbsent(
+          taskId: taskId,
+          attemptNumber: attempt,
+          eventType: AgentEventType.taskCompleted,
+          description: 'Task completed.',
+          status: AgentEventStatus.success,
+          completedAt: persisted?.completedAt ?? now,
+        );
+        return AgentRunResult(
+          taskId: taskId,
+          status: AgentTaskStatus.completed,
+          finalAnswer: persisted?.resultPayload,
+          stepsUsed: stepsUsed,
+          understanding: understanding,
+        );
+      }
+      if (persisted?.status == AgentTaskStatus.cancelled) {
+        await _appendTerminalEventIfAbsent(
+          taskId: taskId,
+          attemptNumber: attempt,
+          eventType: AgentEventType.taskCancelled,
+          description: 'Task was cancelled.',
+          status: AgentEventStatus.cancelled,
+          completedAt: persisted?.completedAt ?? now,
+        );
+        return AgentRunResult(
+          taskId: taskId,
+          status: AgentTaskStatus.cancelled,
+          stepsUsed: stepsUsed,
+        );
+      }
+      throw StateError(
+        'Failed to mark task $taskId as cancelled '
+        '(status: ${persisted?.status})',
+      );
+    }
+    await _appendTerminalEventIfAbsent(
+      taskId: taskId,
+      attemptNumber: attempt,
+      eventType: AgentEventType.taskCancelled,
+      description: 'Task was cancelled.',
+      status: AgentEventStatus.cancelled,
+      completedAt: now,
+    );
+    return AgentRunResult(
+      taskId: taskId,
+      status: AgentTaskStatus.cancelled,
+      stepsUsed: stepsUsed,
+    );
+  }
+
+  Future<AgentRunResult> _failTask(
+    String taskId,
+    int attempt,
+    String errorDetails, {
+    int stepsUsed = 0,
+    UnderstandingProposal? understanding,
+  }) async {
+    final now = DateTime.now();
+    final didFail = await taskRepository.markFailed(
+      taskId,
+      errorDetails: errorDetails,
+      completedAt: now,
+      onlyIfActive: true,
+    );
+    if (didFail) {
+      await _appendTerminalEventIfAbsent(
+        taskId: taskId,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskFailed,
+        description: errorDetails,
+        status: AgentEventStatus.failed,
+        completedAt: now,
+      );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.failed,
+        errorDetails: errorDetails,
+        stepsUsed: stepsUsed,
+        understanding: understanding,
+      );
+    }
+
+    final persisted = await taskRepository.findById(taskId);
+    if (persisted == null) {
+      throw StateError(
+        'Cannot fail missing task $taskId (original error: $errorDetails)',
+      );
+    }
+    if (persisted.status == AgentTaskStatus.completed) {
+      _completionCommitted = true;
+      await _appendTerminalEventIfAbsent(
+        taskId: taskId,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskCompleted,
+        description: 'Task completed.',
+        status: AgentEventStatus.success,
+        completedAt: persisted.completedAt ?? now,
+      );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.completed,
+        finalAnswer: persisted.resultPayload,
+        stepsUsed: stepsUsed,
+        understanding: understanding,
+      );
+    }
+    if (persisted.status == AgentTaskStatus.cancelled) {
+      await _appendTerminalEventIfAbsent(
+        taskId: taskId,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskCancelled,
+        description: 'Task was cancelled.',
+        status: AgentEventStatus.cancelled,
+        completedAt: persisted.completedAt ?? now,
+      );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.cancelled,
+        stepsUsed: stepsUsed,
+      );
+    }
+    return AgentRunResult(
+      taskId: taskId,
+      status: persisted.status,
+      finalAnswer: persisted.resultPayload,
+      errorDetails: persisted.errorDetails ?? errorDetails,
+      stepsUsed: stepsUsed,
+      understanding: understanding,
+    );
+  }
+
+  Future<void> _appendTerminalEventIfAbsent({
+    required String taskId,
+    required int attemptNumber,
+    required String eventType,
+    required String description,
+    required String status,
+    required DateTime completedAt,
+  }) {
+    return eventRepository.appendIfAbsent(
+      taskId: taskId,
+      attemptNumber: attemptNumber,
+      eventType: eventType,
+      description: description,
+      status: status,
+      completedAt: completedAt,
+    );
+  }
+}
+
+class _TaskCancelledSignal implements Exception {
+  const _TaskCancelledSignal();
+}
+
+/// Wraps an unexpected failure raised while obtaining tool permission so it is
+/// not mistaken for a tool failure or a user cancellation.
+class _PermissionRequestFailure implements Exception {
+  const _PermissionRequestFailure(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Permission request failed: $cause';
+}
