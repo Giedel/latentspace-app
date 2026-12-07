@@ -3,7 +3,7 @@
 > Working document for AI coding agents. It describes the **actual** current state.
 > Always re-verify Git facts before acting: `git status -sb`, `git log --oneline -10`.
 
-Last reviewed: **2026-12-07** (repository inspected by an agent; not committed before this handoff).
+Last reviewed: **2026-12-07** (repository inspected by an agent; HANDOFF.md correction committed as `5076d59dc6d91e4efee76dda33a31c5cce6f8f57`.)
 
 ---
 
@@ -54,7 +54,7 @@ LatentSpace is a general-purpose, local-first AI agent platform built with Flutt
 
 ## B. Current Development Status
 
-**Current phase:** Phase C — Agent Loop, sub-phase **C2 (Tool Execution & Permission Integration)**, implemented, committed (`365f4c6`), and open for review in PR #6.
+**Current phase:** Phase C — Agent Loop, sub-phase **C2 (Tool Execution & Permission Integration)**, implemented, committed (`365f4c6`), and open for review in PR #6. Branch HEAD advanced to `5076d59` (`5076d59dc6d91e4efee76dda33a31c5cce6f8f57`) by the documentation commit `docs: update C2 handoff status`.
 Phase A, Phase B (PR #4, `b3ea857`), and Phase C1 (PR #5, `9b81a72`) are complete and merged to `main`.
 **Later C sub-phases (C3, C4):** not started. Do not begin without separate explicit approval.
 
@@ -96,16 +96,16 @@ Verified on 2026-12-07:
 | Item | Value |
 | :--- | :--- |
 | Branch | `feat/phase-c2-tool-permission-integration` |
-| Published HEAD (local & `origin`) | `365f4c697235a3458c4df0644c2b6c5ea6b50984` (`365f4c6`) |
+| Published HEAD (local & `origin`) | `5076d59dc6d91e4efee76dda33a31c5cce6f8f57` (`5076d59`) |
 | Base commit (`main`) | `9b81a720556ae573113b459ef208d820ff39e14d` (`9b81a72`) — PR #5 merge commit |
-| Working tree | Uncommitted `HANDOFF.md` documentation update only (no pending application code or test changes) |
-| PR #6 status | **OPEN / MERGEABLE / CLEAN** — https://github.com/Giedel/latentspace-app/pull/6 (`feat/phase-c2-tool-permission-integration` @ `365f4c6` → `main` @ `9b81a72`) |
+| Working tree | Clean (no pending application code, test, or documentation changes; `phase-b.patch` remains untracked) |
+| PR #6 status | **OPEN / MERGEABLE / CLEAN** — https://github.com/Giedel/latentspace-app/pull/6 (`feat/phase-c2-tool-permission-integration` @ `5076d59` → `main` @ `9b81a72`) |
 | Remote | `origin` = https://github.com/Giedel/latentspace-app.git |
 | Untracked files | `phase-b.patch` (~286 KB) — **do not delete or overwrite** |
 | Stash | none |
 | Worktrees | single worktree at the repository path |
 
-Verified on 2026-12-07: `origin/main` and local `main` are at `9b81a72`, and `feat/phase-c2-tool-permission-integration` (local and `origin`) is at `365f4c6`. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
+Verified on 2026-12-07: `origin/main` and local `main` are at `9b81a72`, and `feat/phase-c2-tool-permission-integration` (local and `origin`) is at `5076d59` (`5076d59dc6d91e4efee76dda33a31c5cce6f8f57`). Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
 
 ---
 
@@ -135,7 +135,7 @@ Phase A and Phase B details (scope, files, tests) are recorded in `CHANGELOG.md`
 
 Ordered; do not skip authorization boundaries.
 
-1. **Finish PR #6 review** on `feat/phase-c2-tool-permission-integration` (`365f4c6`, https://github.com/Giedel/latentspace-app/pull/6). Confirm `phase-b.patch` remains untouched.
+1. **Finish PR #6 review** on `feat/phase-c2-tool-permission-integration` (`5076d59`, https://github.com/Giedel/latentspace-app/pull/6). Confirm `phase-b.patch` remains untouched.
 2. **Address any PR #6 review findings** on the same branch with small, validated commits (keeping mandatory understanding approval, `require_permission` default, policy-level `sensitive`/`external` per-call enforcement, sandbox/symlink safety, cancellation guarantees, and single-active-task protection intact).
 3. **Await explicit merge approval** before merging PR #6 into `main`.
 4. **Do not start Phase C3 or C4** without separate explicit approval.
@@ -198,15 +198,15 @@ Ordered; do not skip authorization boundaries.
 
 ## G. Validation Status
 
-**Verified on 2026-12-07 (committed Phase C2 `365f4c6` on `feat/phase-c2-tool-permission-integration`, PR #6)**
+**Verified on 2026-12-07 (committed Phase C2 `365f4c6` on `feat/phase-c2-tool-permission-integration`, PR #6; branch HEAD now `5076d59` after documentation commit `5076d59dc6d91e4efee76dda33a31c5cce6f8f57`)**
 
 - `flutter analyze` → **No issues found.**
 - `flutter test` → **241/241 tests passed, 0 failed.** Breakdown: 231 merged Phase C1 baseline + 10 new Phase C2 tests (`agent_response_test.dart` +1, `tool_executor_test.dart` +2, `agent_runner_test.dart` +7).
 - `git diff --check` → clean.
 
-**Not verified for the current HEAD (`365f4c6`)**
+**Not verified for the current HEAD (`5076d59`)**
 
-- `flutter build apk --debug` — not run for the C2 HEAD `365f4c6`. The last verified build was Phase B at `1.2.0+19` (219,076,283 bytes, SHA-256 `9266f57febe49644f6dc85e3f0f032fcbb674e0379564f137365de547fe9d036`). Do not assume that APK represents Phase C2.
+- `flutter build apk --debug` — not run for the C2 HEAD `5076d59`. The last verified build was Phase B at `1.2.0+19` (219,076,283 bytes, SHA-256 `9266f57febe49644f6dc85e3f0f032fcbb674e0379564f137365de547fe9d036`). Do not assume that APK represents Phase C2.
 - Android device/emulator testing — **not performed** (none available). Native Kotlin inference behavior is unverified at runtime.
 - Android SAF workspace backend — not implemented, so not tested.
 
