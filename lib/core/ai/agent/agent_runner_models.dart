@@ -7,10 +7,11 @@ class UnderstandingDecision {
   const UnderstandingDecision._({
     required this.action,
     this.correction,
+    this.grantedTools,
   });
 
-  const UnderstandingDecision.approve()
-      : this._(action: UnderstandingAction.approve);
+  const UnderstandingDecision.approve({List<String>? grantedTools})
+      : this._(action: UnderstandingAction.approve, grantedTools: grantedTools);
 
   const UnderstandingDecision.cancel()
       : this._(action: UnderstandingAction.cancel);
@@ -32,6 +33,25 @@ class UnderstandingDecision {
 
   final UnderstandingAction action;
   final String? correction;
+
+  /// Explicit tool allowlist granted by the user when approving understanding.
+  /// When null or empty, no destructive tools receive scope approval.
+  /// Any tool not proposed in `UnderstandingProposal.allowedTools` is excluded.
+  final List<String>? grantedTools;
+}
+
+/// User decision for an explicit tool permission prompt.
+enum ToolPermissionGrant {
+  /// Approve only this tool invocation.
+  allowOnce,
+
+  /// Approve this tool for the remainder of the current task (applies to
+  /// destructive tools; sensitive and external tools still require per-call
+  /// confirmation).
+  allowForTask,
+
+  /// Deny this tool invocation.
+  deny,
 }
 
 /// Request presented to the user when a tool call requires explicit approval.
@@ -86,5 +106,9 @@ typedef UnderstandingConfirmationHandler = Future<UnderstandingDecision>
     Function(UnderstandingProposal proposal);
 
 typedef ToolPermissionHandler = Future<bool> Function(
+  ToolPermissionRequest request,
+);
+
+typedef ToolPermissionDecisionHandler = Future<ToolPermissionGrant> Function(
   ToolPermissionRequest request,
 );

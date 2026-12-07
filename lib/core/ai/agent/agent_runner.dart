@@ -109,7 +109,13 @@ class AgentRunner {
     FileSnapshotService? snapshots,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     ToolPermissionHandler? onPermissionRequest,
+    ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
+    if (onPermissionRequest != null && onPermissionDecision != null) {
+      throw ArgumentError(
+        'Provide either onPermissionRequest or onPermissionDecision, not both.',
+      );
+    }
     if (_isBusy || _activeTaskId != null) {
       throw AgentRunnerBusyException(
         'Another agent task is already active (${_activeTaskId ?? 'starting'})',
@@ -143,10 +149,11 @@ class AgentRunner {
       attempt = task.attemptCount;
       _activeTaskId = task.id;
 
-      approvedUnderstanding = await _confirmUnderstanding(
+      final confirmed = await _confirmUnderstanding(
         task: task,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
+      approvedUnderstanding = confirmed?.proposal;
       if (_cancelRequested) {
         return await _cancelTask(
           task.id,
@@ -155,7 +162,7 @@ class AgentRunner {
           understanding: approvedUnderstanding,
         );
       }
-      if (approvedUnderstanding == null) {
+      if (confirmed == null || approvedUnderstanding == null) {
         return await _failTask(
           task.id,
           attempt,
@@ -173,18 +180,26 @@ class AgentRunner {
       );
 
       final permissionMode = await settingsRepository.getTaskPermissionMode();
-      final policy = _policyForMode(permissionMode);
+      final taskApprovedTools = <String>{};
+      final policy = _policyForMode(
+        permissionMode,
+        approvedTools: confirmed.grantedTools,
+        taskApprovedTools: taskApprovedTools,
+      );
       final executor = ToolExecutor(registry: toolRegistry, policy: policy);
 
       return await _executeLoop(
         task: task,
         attempt: attempt,
         approvedUnderstanding: approvedUnderstanding,
+        grantedTools: confirmed.grantedTools.toList(growable: false),
         fileSystem: fileSystem,
         snapshots: snapshots,
         policy: policy,
         executor: executor,
+        taskApprovedTools: taskApprovedTools,
         onPermissionRequest: onPermissionRequest,
+        onPermissionDecision: onPermissionDecision,
         onStepStarted: (step) => stepsUsed = step,
       );
     } on _TaskCancelledSignal {
@@ -225,7 +240,7 @@ class AgentRunner {
     }
   }
 
-  Future<UnderstandingProposal?> _confirmUnderstanding({
+  Future<_ConfirmedUnderstanding?> _confirmUnderstanding({
     required AgentTask task,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
@@ -269,7 +284,15 @@ class AgentRunner {
 
       switch (decision.action) {
         case UnderstandingAction.approve:
-          return proposal;
+          final proposed = proposal.allowedTools.toSet();
+          final granted = (decision.grantedTools ?? const <String>[])
+              .map((tool) => tool.trim())
+              .where((tool) => tool.isNotEmpty && proposed.contains(tool))
+              .toSet();
+          return _ConfirmedUnderstanding(
+            proposal: proposal,
+            grantedTools: Set.unmodifiable(granted),
+          );
         case UnderstandingAction.cancel:
           _cancelRequested = true;
           return null;
@@ -285,11 +308,14 @@ class AgentRunner {
     required AgentTask task,
     required int attempt,
     required UnderstandingProposal approvedUnderstanding,
+    required List<String> grantedTools,
     required SandboxFileSystem fileSystem,
     required FileSnapshotService? snapshots,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
+    required Set<String> taskApprovedTools,
     required ToolPermissionHandler? onPermissionRequest,
+    required ToolPermissionDecisionHandler? onPermissionDecision,
     required void Function(int step) onStepStarted,
   }) async {
     final observations = <AgentStepObservation>[];
@@ -301,6 +327,7 @@ class AgentRunner {
       final prompt = promptBuilder.buildExecutionPrompt(
         userRequest: task.userRequest,
         approvedUnderstanding: approvedUnderstanding,
+        grantedTools: grantedTools,
         tools: toolRegistry.all,
         observations: observations,
         parseErrorFeedback: parseErrorFeedback,
@@ -395,7 +422,9 @@ class AgentRunner {
             snapshots: snapshots,
             policy: policy,
             executor: executor,
+            taskApprovedTools: taskApprovedTools,
             onPermissionRequest: onPermissionRequest,
+            onPermissionDecision: onPermissionDecision,
           );
           observations.add(observation);
           _throwIfCancelled();
@@ -419,7 +448,9 @@ class AgentRunner {
     required FileSnapshotService? snapshots,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
+    required Set<String> taskApprovedTools,
     required ToolPermissionHandler? onPermissionRequest,
+    required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
     _throwIfCancelled();
     final toolCallId = _uuid.v4();
@@ -456,7 +487,10 @@ class AgentRunner {
           tool.parameterSchema,
         );
         if (validationErrors.isEmpty) {
-          final decision = policy.evaluate(risk: tool.risk);
+          final decision = policy.evaluate(
+            risk: tool.risk,
+            toolName: tool.name,
+          );
           if (decision.state == ApprovalState.pending) {
             approvalState = ApprovalState.pending;
             approvalState = await _requestToolPermission(
@@ -466,7 +500,9 @@ class AgentRunner {
               tool: tool,
               arguments: call.arguments,
               reason: decision.reason,
+              taskApprovedTools: taskApprovedTools,
               onPermissionRequest: onPermissionRequest,
+              onPermissionDecision: onPermissionDecision,
             );
           } else {
             approvalState = decision.state;
@@ -582,7 +618,9 @@ class AgentRunner {
     required AgentTool tool,
     required Map<String, Object?> arguments,
     required String reason,
+    required Set<String> taskApprovedTools,
     required ToolPermissionHandler? onPermissionRequest,
+    required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
     await taskRepository.markWaitingPermission(task.id, onlyIfActive: true);
     await eventRepository.append(
@@ -594,22 +632,26 @@ class AgentRunner {
       toolCallId: toolCallId,
     );
 
-    final bool granted;
+    final ToolPermissionGrant grant;
     try {
-      granted = onPermissionRequest == null
-          ? false
-          : await _raceWithCancel(
-              onPermissionRequest(
-                ToolPermissionRequest(
-                  taskId: task.id,
-                  toolCallId: toolCallId,
-                  toolName: tool.name,
-                  risk: tool.risk,
-                  arguments: arguments,
-                  reason: reason,
-                ),
-              ),
-            );
+      final request = ToolPermissionRequest(
+        taskId: task.id,
+        toolCallId: toolCallId,
+        toolName: tool.name,
+        risk: tool.risk,
+        arguments: arguments,
+        reason: reason,
+      );
+      if (onPermissionDecision != null) {
+        grant = await _raceWithCancel(onPermissionDecision(request));
+      } else if (onPermissionRequest != null) {
+        final granted = await _raceWithCancel(onPermissionRequest(request));
+        grant = granted
+            ? ToolPermissionGrant.allowOnce
+            : ToolPermissionGrant.deny;
+      } else {
+        grant = ToolPermissionGrant.deny;
+      }
     } on _TaskCancelledSignal {
       await eventRepository.append(
         taskId: task.id,
@@ -634,12 +676,26 @@ class AgentRunner {
       throw _PermissionRequestFailure(error);
     }
 
+    final granted = grant != ToolPermissionGrant.deny;
     final resolved = granted ? ApprovalState.approved : ApprovalState.denied;
+    var resolvedDescription = '${tool.name} permission $resolved';
+    if (grant == ToolPermissionGrant.allowForTask) {
+      final canCacheForTask =
+          tool.risk != ToolRisk.sensitive && tool.risk != ToolRisk.external;
+      if (canCacheForTask) {
+        taskApprovedTools.add(tool.name);
+        resolvedDescription = '${tool.name} permission approved (task scope)';
+      } else {
+        resolvedDescription =
+            '${tool.name} permission approved (single call only; ${tool.risk} tools require per-call confirmation)';
+      }
+    }
+
     await eventRepository.append(
       taskId: task.id,
       attemptNumber: attempt,
       eventType: AgentEventType.permissionResolved,
-      description: '${tool.name} permission $resolved',
+      description: resolvedDescription,
       status: granted ? AgentEventStatus.success : AgentEventStatus.failed,
       toolCallId: toolCallId,
       completedAt: DateTime.now(),
@@ -649,14 +705,32 @@ class AgentRunner {
     return resolved;
   }
 
-  /// Temporary C1 safety policy: until structured, enforceable task-scope
-  /// grants can be derived from the approved understanding without relying on
-  /// prompt instructions alone, both `require_permission` and `autonomous`
-  /// modes keep `destructive`, `sensitive`, and `external` tools behind
-  /// explicit user approval.
-  ToolPermissionPolicy _policyForMode(String mode) {
-    return const ToolPermissionPolicy(
-      autoApproveRiskLevels: {ToolRisk.safe},
+  /// Derives the runtime permission policy from the persisted permission mode,
+  /// the structured tools approved in the understanding step, and any per-task
+  /// approvals granted during execution.
+  ///
+  /// Even in `autonomous` mode, only `safe` tools and `destructive` tools
+  /// explicitly listed in [approvedTools] are auto-approved; `sensitive` and
+  /// `external` tools always require explicit per-call user approval.
+  ToolPermissionPolicy _policyForMode(
+    String mode, {
+    Set<String> approvedTools = const {},
+    Set<String> taskApprovedTools = const {},
+  }) {
+    if (mode == TaskPermissionMode.autonomous) {
+      return ToolPermissionPolicy(
+        autoApproveRiskLevels: const {ToolRisk.safe},
+        scopedAutoApproveTools: approvedTools,
+        scopedAutoApproveRiskLevels: const {
+          ToolRisk.safe,
+          ToolRisk.destructive,
+        },
+        taskApprovedTools: taskApprovedTools,
+      );
+    }
+    return ToolPermissionPolicy(
+      autoApproveRiskLevels: const {ToolRisk.safe},
+      taskApprovedTools: taskApprovedTools,
     );
   }
 
@@ -868,6 +942,16 @@ class AgentRunner {
       completedAt: completedAt,
     );
   }
+}
+
+class _ConfirmedUnderstanding {
+  const _ConfirmedUnderstanding({
+    required this.proposal,
+    required this.grantedTools,
+  });
+
+  final UnderstandingProposal proposal;
+  final Set<String> grantedTools;
 }
 
 class _TaskCancelledSignal implements Exception {

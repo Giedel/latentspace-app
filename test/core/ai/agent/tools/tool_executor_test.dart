@@ -215,6 +215,98 @@ void main() {
       expect(result.toJson(), {'echo': 'x'});
     });
 
+    test('evaluates scoped autonomous and task-approved tool grants safely', () {
+      const policy = ToolPermissionPolicy(
+        scopedAutoApproveTools: {'create_file', 'sensitive_probe'},
+        taskApprovedTools: {'edit_file', 'sensitive_probe'},
+      );
+
+      expect(
+        policy.evaluate(risk: ToolRisk.safe, toolName: 'read_file').allowed,
+        isTrue,
+      );
+      expect(
+        policy
+            .evaluate(risk: ToolRisk.destructive, toolName: 'create_file')
+            .allowed,
+        isTrue,
+      );
+      expect(
+        policy
+            .evaluate(risk: ToolRisk.destructive, toolName: 'edit_file')
+            .allowed,
+        isTrue,
+      );
+      expect(
+        policy
+            .evaluate(risk: ToolRisk.destructive, toolName: 'organize_files')
+            .state,
+        ApprovalState.pending,
+      );
+      expect(
+        policy
+            .evaluate(risk: ToolRisk.sensitive, toolName: 'sensitive_probe')
+            .state,
+        ApprovalState.pending,
+      );
+      expect(
+        policy.evaluate(risk: ToolRisk.external, toolName: 'web_fetch').state,
+        ApprovalState.pending,
+      );
+    });
+
+    test(
+      'never auto-approves sensitive or external tools regardless of policy sets',
+      () {
+        const permissivePolicy = ToolPermissionPolicy(
+          autoApproveRiskLevels: {
+            ToolRisk.safe,
+            ToolRisk.destructive,
+            ToolRisk.sensitive,
+            ToolRisk.external,
+          },
+          scopedAutoApproveTools: {'sensitive_probe', 'external_probe'},
+          scopedAutoApproveRiskLevels: {
+            ToolRisk.safe,
+            ToolRisk.destructive,
+            ToolRisk.sensitive,
+            ToolRisk.external,
+          },
+          taskApprovedTools: {'sensitive_probe', 'external_probe'},
+        );
+
+        final sensitivePending = permissivePolicy.evaluate(
+          risk: ToolRisk.sensitive,
+          toolName: 'sensitive_probe',
+        );
+        expect(sensitivePending.state, ApprovalState.pending);
+        expect(sensitivePending.allowed, isFalse);
+
+        final externalPending = permissivePolicy.evaluate(
+          risk: ToolRisk.external,
+          toolName: 'external_probe',
+        );
+        expect(externalPending.state, ApprovalState.pending);
+        expect(externalPending.allowed, isFalse);
+
+        final sensitiveApproved = permissivePolicy.evaluate(
+          risk: ToolRisk.sensitive,
+          toolName: 'sensitive_probe',
+          requestedState: ApprovalState.approved,
+        );
+        expect(sensitiveApproved.state, ApprovalState.approved);
+        expect(sensitiveApproved.allowed, isTrue);
+
+        final externalApproved = permissivePolicy.evaluate(
+          risk: ToolRisk.external,
+          toolName: 'external_probe',
+          requestedState: ApprovalState.approved,
+        );
+        expect(externalApproved.state, ApprovalState.approved);
+        expect(externalApproved.allowed, isTrue);
+      },
+    );
+
     test('wraps unexpected errors and preserves tool exceptions', () async {
       registry.register(_EchoTool(name: 'crashes', error: StateError('boom')));
       expect(

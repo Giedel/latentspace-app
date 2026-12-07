@@ -113,5 +113,33 @@ Done.''';
         throwsA(isA<AgentResponseParseException>()),
       );
     });
+
+    test('parses optional allowed_tools and rejects malformed allowed_tools', () {
+      final withoutTools = AgentResponseParser.parseUnderstanding(
+        '{"understanding":"Read","proposed_actions":["Read file"]}',
+      );
+      expect(withoutTools.allowedTools, isEmpty);
+
+      final withTools = AgentResponseParser.parseUnderstanding(
+        '{"understanding":"Edit","proposed_actions":["Edit file"],'
+        '"allowed_tools":[" read_file ","edit_file","read_file"]}',
+      );
+      expect(withTools.allowedTools, ['read_file', 'edit_file']);
+
+      expect(
+        () => AgentResponseParser.parseUnderstanding(
+          '{"understanding":"Edit","proposed_actions":["Edit file"],'
+          '"allowed_tools":"edit_file"}',
+        ),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+      expect(
+        () => AgentResponseParser.parseUnderstanding(
+          '{"understanding":"Edit","proposed_actions":["Edit file"],'
+          '"allowed_tools":[""]}',
+        ),
+        throwsA(isA<AgentResponseParseException>()),
+      );
+    });
   });
 }

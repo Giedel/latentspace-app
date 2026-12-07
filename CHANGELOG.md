@@ -2,6 +2,30 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [Unreleased] - Phase C (C2)
+
+### 1. Date
+2026-12-07
+
+### 2. What Changed
+- **Phase C — Tool Execution & Permission Integration (C2):**
+  - Extended `UnderstandingProposal` and `AgentResponseParser.parseUnderstanding()` with optional structured `allowed_tools` task-scope proposals (with validation and deduplication), and updated `AgentPromptBuilder` to request `allowed_tools` in understanding prompts and surface only user-granted tools (`grantedTools`) in execution prompts.
+  - Added optional `grantedTools` to `UnderstandingDecision.approve(...)` so the caller/future UI must explicitly select and approve destructive-tool scope; `grantedTools == null` or empty grants no destructive-tool permissions, and any tool outside the model-proposed `allowed_tools` list is excluded.
+  - Added `ToolPermissionGrant` (`allowOnce`, `allowForTask`, `deny`) and `ToolPermissionDecisionHandler` (`onPermissionDecision` on `AgentRunner.runTask`) while preserving backwards-compatible `ToolPermissionHandler` (`onPermissionRequest`).
+  - Updated `ToolPermissionPolicy` and `ToolExecutor` to evaluate `toolName` against structured `scopedAutoApproveTools` (autonomous mode) and `taskApprovedTools` (per-task cached approvals), enforcing inside `ToolPermissionPolicy.evaluate()` that `sensitive` and `external` tools always require explicit per-call user approval regardless of `autoApproveRiskLevels`, `scopedAutoApproveRiskLevels`, or `taskApprovedTools`.
+  - Replaced the temporary C1 `_policyForMode` stub in `AgentRunner` with user-confirmed task-scope + per-task approval caching and durable `permissionResolved` event descriptions.
+  - Added 10 unit/integration tests covering `allowed_tools` parsing, `grantedTools == null` / empty / unproposed-tool rejection, policy-level `sensitive`/`external` enforcement, scoped autonomous vs `require_permission` policy evaluation, cross-task isolation, denied-execution safety, `allowForTask` caching for `destructive` vs per-call enforcement for `sensitive`/`external` tools, and callback validation (`241/241` total tests passing).
+
+### 3. Why It Changed
+- Ensure model-proposed `allowed_tools` never self-grant destructive-tool permissions when understanding is approved, enforce explicit user selection within proposed bounds in `autonomous` mode, and support per-task approval caching and durable permission audit records without weakening `sensitive`/`external` safety boundaries.
+
+### 4. Files Affected
+- Modified: `lib/core/ai/agent/agent_response.dart`, `lib/core/ai/agent/agent_prompt_builder.dart`, `lib/core/ai/agent/agent_runner_models.dart`, `lib/core/ai/agent/tools/tool_permissions.dart`, `lib/core/ai/agent/tools/tool_executor.dart`, `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_response_test.dart`, `test/core/ai/agent/tools/tool_executor_test.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md`, `HANDOFF.md`
+
+### 5. Testing
+- `flutter analyze` → No issues found.
+- `flutter test` → 241/241 passed, 0 failed.
+
 ## [Unreleased] - Phase C (C1)
 
 ### 1. Date
