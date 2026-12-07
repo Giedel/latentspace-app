@@ -1635,4 +1635,139 @@ void main() {
       expect(persistedCompleted?.resultPayload, 'done');
     },
   );
+
+  test(
+    '_failTask returns cancelled when another operation already cancelled the task',
+    () async {
+      late AgentRunner runner;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer","proposed_actions":["Answer"]}',
+            ),
+        (_) async* {
+          await taskRepo.markCancelled(
+            runner.activeTaskId!,
+            onlyIfActive: true,
+          );
+          throw const InferenceEngineException(
+            code: 'GENERATE_FAILED',
+            message: 'Simulated failure after external cancel',
+          );
+        },
+      ]);
+      runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'External cancel before fail',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      final persisted = await taskRepo.findById(result.taskId);
+      expect(persisted?.status, AgentTaskStatus.cancelled);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskFailed),
+        isEmpty,
+      );
+      expect(events.last.eventType, AgentEventType.taskCancelled);
+    },
+  );
+
+  test(
+    '_failTask returns interrupted when another operation already interrupted '
+    'the task',
+    () async {
+      late AgentRunner runner;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer","proposed_actions":["Answer"]}',
+            ),
+        (_) async* {
+          await taskRepo.markInterrupted(
+            runner.activeTaskId!,
+            errorDetails: 'Recovered externally',
+            onlyIfActive: true,
+          );
+          throw const InferenceEngineException(
+            code: 'GENERATE_FAILED',
+            message: 'Simulated failure after external interrupt',
+          );
+        },
+      ]);
+      runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'External interrupt before fail',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.interrupted);
+      expect(result.errorDetails, 'Recovered externally');
+      final persisted = await taskRepo.findById(result.taskId);
+      expect(persisted?.status, AgentTaskStatus.interrupted);
+      expect(persisted?.errorDetails, 'Recovered externally');
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskFailed),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    '_failTask returns completed when another operation already completed the task',
+    () async {
+      late AgentRunner runner;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+              '{"understanding":"Answer","proposed_actions":["Answer"]}',
+            ),
+        (_) async* {
+          await taskRepo.markCompleted(
+            runner.activeTaskId!,
+            resultPayload: 'Completed externally',
+            onlyIfActive: true,
+          );
+          throw const InferenceEngineException(
+            code: 'GENERATE_FAILED',
+            message: 'Simulated failure after external complete',
+          );
+        },
+      ]);
+      runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'External complete before fail',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Completed externally');
+      final persisted = await taskRepo.findById(result.taskId);
+      expect(persisted?.status, AgentTaskStatus.completed);
+      expect(persisted?.resultPayload, 'Completed externally');
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskFailed),
+        isEmpty,
+      );
+      expect(events.last.eventType, AgentEventType.taskCompleted);
+    },
+  );
 }

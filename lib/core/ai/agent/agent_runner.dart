@@ -793,11 +793,59 @@ class AgentRunner {
         status: AgentEventStatus.failed,
         completedAt: now,
       );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.failed,
+        errorDetails: errorDetails,
+        stepsUsed: stepsUsed,
+        understanding: understanding,
+      );
+    }
+
+    final persisted = await taskRepository.findById(taskId);
+    if (persisted == null) {
+      throw StateError(
+        'Cannot fail missing task $taskId (original error: $errorDetails)',
+      );
+    }
+    if (persisted.status == AgentTaskStatus.completed) {
+      _completionCommitted = true;
+      await _appendTerminalEventIfAbsent(
+        taskId: taskId,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskCompleted,
+        description: 'Task completed.',
+        status: AgentEventStatus.success,
+        completedAt: persisted.completedAt ?? now,
+      );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.completed,
+        finalAnswer: persisted.resultPayload,
+        stepsUsed: stepsUsed,
+        understanding: understanding,
+      );
+    }
+    if (persisted.status == AgentTaskStatus.cancelled) {
+      await _appendTerminalEventIfAbsent(
+        taskId: taskId,
+        attemptNumber: attempt,
+        eventType: AgentEventType.taskCancelled,
+        description: 'Task was cancelled.',
+        status: AgentEventStatus.cancelled,
+        completedAt: persisted.completedAt ?? now,
+      );
+      return AgentRunResult(
+        taskId: taskId,
+        status: AgentTaskStatus.cancelled,
+        stepsUsed: stepsUsed,
+      );
     }
     return AgentRunResult(
       taskId: taskId,
-      status: AgentTaskStatus.failed,
-      errorDetails: errorDetails,
+      status: persisted.status,
+      finalAnswer: persisted.resultPayload,
+      errorDetails: persisted.errorDetails ?? errorDetails,
       stepsUsed: stepsUsed,
       understanding: understanding,
     );
