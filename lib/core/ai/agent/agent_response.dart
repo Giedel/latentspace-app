@@ -13,14 +13,21 @@ class AgentResponseParseException implements Exception {
 
 /// Structured explanation of what the model understood and plans to do, shown
 /// to the user before any task actions begin.
+///
+/// [allowedTools] contains model-proposed tool names only; it does not grant
+/// execution permission until explicitly confirmed by the user.
 class UnderstandingProposal {
   const UnderstandingProposal({
     required this.understanding,
     required this.proposedActions,
+    this.allowedTools = const [],
   });
 
   final String understanding;
   final List<String> proposedActions;
+
+  /// Model-proposed tools for the task (not user-approved on their own).
+  final List<String> allowedTools;
 }
 
 /// Structured response emitted by the model during the execution loop.
@@ -74,10 +81,38 @@ abstract final class AgentResponseParser {
       actions.add(item.trim());
     }
 
+    final allowedTools = _parseAllowedTools(map['allowed_tools']);
+
     return UnderstandingProposal(
       understanding: understanding.trim(),
       proposedActions: List.unmodifiable(actions),
+      allowedTools: allowedTools,
     );
+  }
+
+  static List<String> _parseAllowedTools(Object? rawAllowedTools) {
+    if (rawAllowedTools == null) {
+      return const [];
+    }
+    if (rawAllowedTools is! List) {
+      throw const AgentResponseParseException(
+        '"allowed_tools" must be a list of tool names when provided',
+      );
+    }
+    final seen = <String>{};
+    final result = <String>[];
+    for (final item in rawAllowedTools) {
+      if (item is! String || item.trim().isEmpty) {
+        throw const AgentResponseParseException(
+          'Each item in "allowed_tools" must be a non-empty string',
+        );
+      }
+      final normalized = item.trim();
+      if (seen.add(normalized)) {
+        result.add(normalized);
+      }
+    }
+    return List.unmodifiable(result);
   }
 
   static AgentModelResponse parseStep(String raw) {

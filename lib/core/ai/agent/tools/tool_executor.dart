@@ -36,6 +36,7 @@ class ToolExecutor {
 
     final decision = policy.evaluate(
       risk: tool.risk,
+      toolName: tool.name,
       requestedState: approvalState,
     );
     if (!decision.allowed) {

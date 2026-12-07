@@ -54,23 +54,19 @@ LatentSpace is a general-purpose, local-first AI agent platform built with Flutt
 
 ## B. Current Development Status
 
-**Current phase:** Phase C — Agent Loop, sub-phase **C1**, under review in PR #5.
-Phase A and Phase B are complete and merged to `main` via PR #4.
-**Later C sub-phases (C2+):** not started and not yet specified in-repo. Do not begin without explicit approval.
+**Current phase:** Phase C — Agent Loop, sub-phase **C2 (Tool Execution & Permission Integration)**, approved and in progress on `feat/phase-c2-tool-permission-integration`.
+Phase A, Phase B (PR #4, `b3ea857`), and Phase C1 (PR #5, `9b81a72`) are complete and merged to `main`.
+**Later C sub-phases (C3, C4):** not started. Do not begin without separate explicit approval.
 
 **Completed**
 
 - Phase A foundation: Drift schema v1, DAOs, repositories, Riverpod DI, recovery skeleton (`1.1.0+18`).
 - Phase B filesystem tools and review hardening: sandbox contract, temp backend, symlink safety, snapshots/rollback, schema v2/v3 (`1.2.0+19`), merged in PR #4 (`b3ea857`).
-- Phase C1 implementation (`98b396d`) and review fixes (`972fbff`, `e8a3f63`): understanding approval/correction/cancellation, bounded execution, tool-call persistence, permission modes, cancellation handling, DI wiring.
-- Published C1 review commits (pushed to `origin/feat/phase-c-agent-loop`, head `6e1a0d9`; PR #5 open, not merged):
-  - `cb9f15f`, `ef66e02`, `81ff7c5`, `4e969ba`, `650e063`, `ab08ebf`, `c940abc`, `0bcb208`, and `6e1a0d9` (Race A, Race B, and atomic `AgentEventRepository.appendIfAbsent` E1 fixes).
-- Additional local C1 review fixes (uncommitted on top of `6e1a0d9`):
-  - Fixed M1 (`RecoveryService.recoverInterruptedTasks` conditional `onlyIfStatusIn: AgentTaskStatus.active` inside its transaction + 1 regression test) and M2 (`AgentRunner._failTask` inspects persisted DB state on zero-row `markFailed` and returns matching `AgentRunResult` + 3 regression tests).
+- Phase C1 implementation and review hardening (`98b396d` through `e17d657`: understanding approval/correction/cancellation, bounded execution, tool-call persistence, permission modes, Race A/B/E1/M1/M2 fixes, DI wiring), merged into `main` via PR #5 (`9b81a720556ae573113b459ef208d820ff39e14d`).
 
 **In progress**
 
-- PR #5 is open; published head is `6e1a0d9`. Uncommitted M1/M2 fixes and documentation updates sit in the local working tree. Review/merge is pending.
+- Phase C2 (Tool Execution & Permission Integration) implemented locally on `feat/phase-c2-tool-permission-integration` (branched from `main` at `9b81a72`): model-proposed `allowed_tools` on `UnderstandingProposal`, explicit user-selected `UnderstandingDecision.approve(grantedTools:)` restricted to proposed tools (null/empty grants no destructive scope), `ToolPermissionPolicy` scoped autonomous + per-task approval support (with `evaluate()` enforcing per-call approval for `sensitive`/`external`), `ToolPermissionGrant` / `onPermissionDecision` on `AgentRunner`, and 10 new C2 tests. No permission UI exists yet. Uncommitted locally; awaiting independent review and commit authorization.
 
 **Not started**
 
@@ -78,12 +74,12 @@ Phase A and Phase B are complete and merged to `main` via PR #4.
 - Chat UI, History, Settings, and startup wiring of `RecoveryService`.
 - Background/foreground-service execution and startup recovery invocation.
 - Final-result validation and the full 11-table domain schema from `APPLICATION_ARCHITECTURE.md` / `DATABASE_DESIGN.md`.
-- Phase C2 and later.
+- Phase C3 and Phase C4.
 
 **Known limitations / unresolved issues**
 
 - No Android device or emulator is available; native Kotlin runtime behavior is not verified.
-- C1 temporary safety policy: even in `autonomous` mode, `destructive`, `sensitive`, and `external` tools require explicit approval (only `safe` tools auto-approve). This is intentional until enforceable task-scope grants exist.
+- Autonomous-mode scope boundary: model-proposed `allowed_tools` are proposals only and do not grant permission on their own. `autonomous` mode auto-approves `safe` tools and `destructive` tools only when explicitly selected by the user via `UnderstandingDecision.approve(grantedTools:)` AND present in `allowed_tools`; out-of-scope/unproposed `destructive` tools and all `sensitive` / `external` tools still require explicit per-call user confirmation. Per-task `allowForTask` caching applies to `destructive` tools for that task only (`sensitive` / `external` always require per-call confirmation). No permission UI exists yet.
 - Only the temporary-directory filesystem backend exists; no SAF backend.
 - `RecoveryService` is implemented but not invoked at app startup.
 - Phase B rollback does not remove newly created files/directories; TOCTOU residual documented in `PHASE_B_FILESYSTEM_TOOLS.md`.
@@ -98,19 +94,16 @@ Verified on 2026-12-07:
 
 | Item | Value |
 | :--- | :--- |
-| Branch | `feat/phase-c-agent-loop` |
-| Published remote HEAD | `6e1a0d9` — C1 implementation + Race A/B/E1 fixes pushed; PR #5 open, not merged |
-| Local HEAD | `6e1a0d9` |
-| Uncommitted changes | M1 (`RecoveryService`) & M2 (`AgentRunner._failTask`) fixes + 4 regression tests + `HANDOFF.md` / `CHANGELOG.md` updates |
-| Ahead/behind upstream | 0 ahead / 0 behind |
-| Ahead of `origin/main` | 12 commits (`6e1a0d9` published for PR #5) |
-| PR | #5 — https://github.com/Giedel/latentspace-app/pull/5 |
+| Branch | `feat/phase-c2-tool-permission-integration` |
+| Starting commit (`main`) | `9b81a720556ae573113b459ef208d820ff39e14d` (`9b81a72`) — PR #5 merge commit |
+| Working tree | Uncommitted Phase C2 implementation, tests, `CHANGELOG.md`, and `HANDOFF.md` |
+| PR #5 status | **CLOSED / MERGED** — https://github.com/Giedel/latentspace-app/pull/5 (`feat/phase-c-agent-loop` @ `e17d657ba63b79cf1b76e7f351948f308827f401` → `main` @ `9b81a72`) |
 | Remote | `origin` = https://github.com/Giedel/latentspace-app.git |
 | Untracked files | `phase-b.patch` (~286 KB) — **do not delete or overwrite** |
 | Stash | none |
 | Worktrees | single worktree at the repository path |
 
-Verified on 2026-12-07: `origin/feat/phase-c-agent-loop` and local HEAD are both `6e1a0d9`, and `origin/main` is at `b3ea857`. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
+Verified on 2026-12-07: `origin/main` and local `main` are at `9b81a72`, and `feat/phase-c2-tool-permission-integration` was branched from `main` at `9b81a72`. Re-confirm with `git log -1`, `git status -sb`, and `git rev-list --count` before acting.
 
 ---
 
@@ -118,7 +111,9 @@ Verified on 2026-12-07: `origin/feat/phase-c-agent-loop` and local HEAD are both
 
 | Commit | What changed | Why | Key files / notes |
 | :--- | :--- | :--- | :--- |
-| `ab08ebf` | Re-check cancellation after a tool finishes so final-step cancellation is `cancelled`; wrap unexpected permission-callback errors so records finalize as denied/failed and the task fails (distinct from cancellation). Regression tests added. | Correct task outcome and record consistency at the step limit and on callback failure. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
+| `9b81a72` | Merge PR #5 (`feat/phase-c-agent-loop` @ `e17d657`). | Land Phase C1 agent loop and review fixes on `main`. | Merge commit |
+| `e17d657` | Guard `RecoveryService` updates with `onlyIfStatusIn: active` (M1) and align `AgentRunner._failTask` with persisted DB state (M2). | Prevent recovery from overwriting completed tasks and keep failed-task return values consistent with DB. | `recovery_service.dart`, `agent_runner.dart`, tests |
+| `6e1a0d9` | Close final-answer completion/cancellation and terminal-event concurrency races (Race A, Race B, E1). | Single atomic `markCompleted`, preserve committed completion on event error, atomic `AgentEventRepository.appendIfAbsent`. | `agent_task_dao.dart`, `agent_task_repository.dart`, `agent_event_repository.dart`, `agent_runner.dart`, tests |
 | `4e969ba` | Treat a cancellation-induced `InferenceEngineException` from the inference stream as cancellation (`_TaskCancelledSignal`) instead of letting `runTask` mark the task failed; regression test injects the error after `cancelActiveTask()`. | A user cancel could be recorded as a task failure. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
 | `81ff7c5` | Add root `AGENTS.md` and `HANDOFF.md`. | Establish project-wide agent operating and handoff rules. | `AGENTS.md`, `HANDOFF.md` |
 | `ef66e02` | Initialize tool-call approval state to `not_required`; set `pending` only when permission is actually requested; invalid-argument calls complete non-pending. Regression test added. | Prevent a schema-invalid tool call from finishing with `approval_state = pending`. | `lib/core/ai/agent/agent_runner.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md` |
@@ -137,17 +132,13 @@ Phase A and Phase B details (scope, files, tests) are recorded in `CHANGELOG.md`
 
 Ordered; do not skip authorization boundaries.
 
-1. **Verify state** with `git status -sb`, `git log --oneline -8`, and `git rev-list --count` — published head is `c940abc`; local adds the final-answer cancellation race fix commit. Confirm `phase-b.patch` is untouched.
-2. **With explicit authorization**, push the new local commits (no force-push) so PR #5 reflects them. Do not push, merge, or create PRs otherwise.
-3. **Review PR #5 end-to-end** (full diff, not just the latest commit). Focus on:
-   - cancellation windows and that no tool runs after cancellation before execution;
-   - approval-state consistency (no `pending` after completion/cancellation);
-   - permission boundaries and the temporary C1 policy;
-   - task/event/tool-call record consistency and `stepsUsed`;
-   - Phase A/B behavior remaining intact.
-4. **Address review findings** on the same branch with small local commits. Re-run validation after each logical change. Do not amend published commits; do not force-push.
-5. **Do not start C2+** until explicitly approved and scoped.
-6. **Update this handoff** after each milestone, validation run, commit, or when stopping.
+1. **Phase C1 complete:** PR #5 is `CLOSED / MERGED` (`9b81a72` on `main`). Confirm `phase-b.patch` remains untouched.
+2. **Implement Phase C2 (approved)** on `feat/phase-c2-tool-permission-integration`:
+   - tool execution and permission integration (task-scoped permission grants/policy, per-task approval reuse or structured scope enforcement, permission-request/decision integration, and tests);
+   - keep mandatory understanding approval before any execution, `require_permission` as default, sandbox/symlink safety, cancellation guarantees, and single-active-task enforcement intact.
+3. **Do not start Phase C3 or C4** without separate explicit approval.
+4. **Do not push, create PRs, or merge** without explicit authorization.
+5. **Update this handoff** after each milestone, validation run, commit, or when stopping.
 
 **Files/areas to inspect for C1 work**
 
@@ -176,7 +167,7 @@ Ordered; do not skip authorization boundaries.
 
 - No Android device/emulator for native/runtime verification.
 - No SAF backend and no permission-review UI yet.
-- No approved scope for C2+.
+- No approved scope for C3+.
 
 **Must not change without explicit approval**
 
@@ -205,10 +196,10 @@ Ordered; do not skip authorization boundaries.
 
 ## G. Validation Status
 
-**Verified on 2026-12-07 (uncommitted M1/M2 fixes on top of `6e1a0d9`)**
+**Verified on 2026-12-07 (uncommitted Phase C2 on `feat/phase-c2-tool-permission-integration`)**
 
 - `flutter analyze` → **No issues found.**
-- `flutter test` → **231/231 tests passed, 0 failed.** Breakdown: 187 pre-C1 + 41 C1 agent tests (`agent_response_test.dart` 7, `agent_runner_test.dart` 34) + 2 `AgentEventRepository.appendIfAbsent` tests + 1 `RecoveryService` conditional-update test.
+- `flutter test` → **241/241 tests passed, 0 failed.** Breakdown: 231 merged Phase C1 baseline + 10 new Phase C2 tests (`agent_response_test.dart` +1, `tool_executor_test.dart` +2, `agent_runner_test.dart` +7).
 - `git diff --check` → clean.
 
 **Not verified for the current HEAD**
