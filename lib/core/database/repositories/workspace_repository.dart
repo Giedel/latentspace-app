@@ -1,7 +1,11 @@
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 import 'package:uuid/uuid.dart';
 
 import '../app_database.dart';
 import '../daos/workspace_dao.dart';
+
+/// SQLite extended result code for a `UNIQUE` constraint violation.
+const int _sqliteConstraintUnique = 2067;
 
 /// Thrown when a workspace is added with a root URI that already exists.
 class WorkspaceAlreadyExistsException implements Exception {
@@ -16,7 +20,9 @@ class WorkspaceAlreadyExistsException implements Exception {
 
 /// Coordinates validation and CRUD for approved agent workspaces.
 class WorkspaceRepository {
-  WorkspaceRepository(this._dao, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  WorkspaceRepository(WorkspaceDao dao, {Uuid? uuid})
+    : _dao = dao,
+      _uuid = uuid ?? const Uuid();
 
   final WorkspaceDao _dao;
   final Uuid _uuid;
@@ -27,6 +33,9 @@ class WorkspaceRepository {
 
   Future<Workspace?> findById(String id) => _dao.findById(id);
 
+  Future<Workspace?> findByRootUri(String rootUri) =>
+      _dao.findByRootUri(rootUri);
+
   /// Adds a user-approved workspace.
   ///
   /// Throws [ArgumentError] for empty inputs and
@@ -35,7 +44,11 @@ class WorkspaceRepository {
     final trimmedName = name.trim();
     final trimmedUri = rootUri.trim();
     if (trimmedName.isEmpty) {
-      throw ArgumentError.value(name, 'name', 'Workspace name must not be empty');
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Workspace name must not be empty',
+      );
     }
     if (trimmedUri.isEmpty) {
       throw ArgumentError.value(
@@ -56,15 +69,25 @@ class WorkspaceRepository {
       createdAt: now,
       updatedAt: now,
     );
-    await _dao.insertWorkspace(
-      WorkspacesCompanion.insert(
-        id: workspace.id,
-        name: workspace.name,
-        rootUri: workspace.rootUri,
-        createdAt: workspace.createdAt,
-        updatedAt: workspace.updatedAt,
-      ),
-    );
+    try {
+      await _dao.insertWorkspace(
+        WorkspacesCompanion.insert(
+          id: workspace.id,
+          name: workspace.name,
+          rootUri: workspace.rootUri,
+          createdAt: workspace.createdAt,
+          updatedAt: workspace.updatedAt,
+        ),
+      );
+    } on SqliteException catch (error) {
+      // A concurrent caller may insert the same root URI between our pre-check
+      // and this insert. Surface it as the domain error so callers can reuse
+      // the existing workspace instead of failing with a raw database error.
+      if (error.extendedResultCode == _sqliteConstraintUnique) {
+        throw WorkspaceAlreadyExistsException(trimmedUri);
+      }
+      rethrow;
+    }
     return workspace;
   }
 
@@ -72,7 +95,11 @@ class WorkspaceRepository {
   Future<bool> rename(String id, String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
-      throw ArgumentError.value(name, 'name', 'Workspace name must not be empty');
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Workspace name must not be empty',
+      );
     }
     return _dao.rename(id, trimmed);
   }

@@ -1,18 +1,21 @@
-# LatentSpace — Agent Operating Rules
+# LatentSpace — Shared Agent & Team Operating Rules
 
-This repository is worked on by AI coding agents across sessions. Every agent must be able to stop at any point and leave enough information for the next agent to continue safely. These rules apply to the whole repository unless a more specific local instruction says otherwise.
+This repository is shared by the project lead and collaborators, including AI coding
+agents. Every contributor must be able to stop safely and leave enough information for
+the next contributor. These rules apply to the whole repository unless a more specific
+local instruction says otherwise.
 
 ## 1. Read First
 
 At the start of significant work, read in this order:
 
 1. `AGENTS.md` (this file).
-2. `HANDOFF.md` — current phase, Git state, unfinished work, and next steps.
-3. `CHANGELOG.md` — what changed and why.
-4. The relevant `docs/architecture/*.md`.
-5. The live Git state (`git status -sb`, `git log --oneline -10`).
+2. `CHANGELOG.md` — what changed and why (append-only; see Rule 1).
+3. The relevant `docs/architecture/*.md`.
+4. The live Git state (`git status -sb`, `git log --oneline -10`).
 
-Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or the code, trust the code and Git, and update the handoff.
+Always trust the live code and Git state over stale notes. Do not rely on outdated
+summaries; re-check the repository before acting.
 
 ## 2. Project Commands
 
@@ -24,29 +27,99 @@ Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or
 
 Only report a command as passing when its actual result was observed.
 
-## Rule 1 — Maintain HANDOFF.md
+## 3. Team Ownership
 
-- Read `HANDOFF.md` before starting significant work.
-- Update it when important progress is made.
-- Update it before stopping, handing over, or reaching a context/usage/time limit.
-- Record unfinished work and exact next steps.
-- Record the latest verified Git status and commit.
-- Do not leave another agent guessing.
+### Project Lead
 
-Update it at these triggers:
+Owns:
 
-1. When starting a significant task (record goal and scope).
-2. After completing an important milestone.
-3. After an important architecture or implementation decision.
-4. After a successful or failed validation run.
-5. After creating a commit.
-6. Before handing work to another agent.
-7. Before stopping due to a context/token/usage/time limit.
-8. When a blocker prevents further progress.
+- Root `AGENTS.md`.
+- Main `CHANGELOG.md`.
+- Shared architecture decisions.
+- Shared development rules.
+- Official development version assignment.
+- Integration and final approval.
 
-The handoff must describe the actual current state, not the intended state.
+### UI & Experience Developer
 
-## Rule 2 — Save Progress Safely
+Owns assigned UI and experience implementation.
+
+### Data & Platform Developer
+
+Owns assigned data and platform implementation.
+
+Collaborators may update documentation directly related to their assigned work.
+Collaborators must not independently modify shared project rules, the main changelog, or
+architecture decisions.
+
+## Rule 1 — Keep CHANGELOG.md Append-Only
+
+The main `CHANGELOG.md` is append-only. Mandatory rules:
+
+- New entries go at the top.
+- Every meaningful entry includes its development version and date.
+- Include what changed, why, affected areas, and actual test results.
+- Keep entries concise.
+- Do not create entries for insignificant edits.
+- Never rewrite previous entries.
+- Never replace previous entries.
+- Never summarize old entries.
+- Never reorganize historical entries.
+- Never remove old entries.
+- Never silently correct historical information.
+- Ask the project lead before correcting an old entry.
+- Preserve existing formatting and history.
+
+Updating the changelog does not give permission to rewrite its previous entries.
+
+### Documentation Policy
+
+- `CHANGELOG.md` records meaningful changes only, with date, what/why, affected files,
+  and actual test results.
+- Live Git state (branch, HEAD, tracking, PR status) belongs in the final report to the
+  user and must always be re-checked from Git when needed.
+- Never claim a test or build passed unless the command was actually run and its output
+  observed.
+
+## Rule 2 — PR-Based Changelog Workflow
+
+### Contributor Responsibilities
+
+Every meaningful PR must contain a section titled:
+
+`Proposed Changelog Entry`
+
+Include:
+
+- Short description.
+- Reason for the change.
+- Important affected areas.
+- Tests performed and results.
+
+Contributors must not:
+
+- Edit the main `CHANGELOG.md`.
+- Assign official development versions.
+- Rewrite existing changelog entries.
+
+### Project Lead Responsibilities
+
+Before merging an approved PR:
+
+1. Review and approve the PR.
+2. Check the latest development version.
+3. Decide whether the change requires a changelog entry.
+4. Assign the next development version.
+5. Add the approved entry at the top of `CHANGELOG.md` on the PR branch.
+6. Review the complete PR diff, including the changelog update.
+7. Merge through the approved workflow.
+
+The changelog entry must be included in the merged PR. Do not merge a meaningful change
+before its changelog entry is ready. For changes that do not require a changelog entry,
+the project lead may approve the PR without one. Only the project lead may assign
+official development versions and update the main changelog.
+
+## Rule 3 — Save Progress Safely
 
 - Work in small, reviewable steps.
 - Preserve working code and validated builds.
@@ -54,7 +127,11 @@ The handoff must describe the actual current state, not the intended state.
 - Run relevant tests before committing.
 - Commit completed, validated work in logical units.
 - Use clear commit messages.
+- Work on an approved development branch; do not commit directly to `main`.
+- Stage only files related to the current task.
+- Review the staged diff before committing.
 - Do not amend published commits or rewrite shared history without explicit approval.
+- Do not force-push or rebase shared history.
 - Do not push, merge, or create PRs unless authorized.
 - Never delete or overwrite unrelated user work.
 
@@ -62,12 +139,15 @@ If a task cannot be completed:
 
 - Preserve the current changes.
 - Do not make a misleading commit just to appear finished.
-- Record modified files, uncommitted changes, and the exact remaining work in `HANDOFF.md`.
-- Make a safe local checkpoint commit only when the changes are coherent and their state is clearly documented.
+- Report modified files, uncommitted changes, and the exact remaining work to the user
+  in the final report.
+- Make a safe local checkpoint commit only when the changes are coherent and their state
+  is clearly documented.
 
-## Rule 3 — Review Before Declaring Completion
+## Rule 4 — Review Before Declaring Completion
 
-Do not rely only on your own implementation or test results. Before declaring a task complete:
+Do not rely only on your own implementation or test results. Before declaring a task
+complete:
 
 1. Review the full Git diff.
 2. Check for bugs and incorrect behavior.
@@ -80,9 +160,10 @@ Do not rely only on your own implementation or test results. Before declaring a 
 9. Run the required analysis, tests, and builds.
 10. Report anything that remains unverified.
 
-When possible, perform a separate review pass after implementation. Do not automatically trust a passing test — check whether it would fail if the original bug were present.
+When possible, perform a separate review pass after implementation. Do not automatically
+trust a passing test — check whether it would fail if the original bug were present.
 
-## Rule 4 — Keep Architecture Consistent
+## Rule 5 — Keep Architecture Consistent
 
 - Follow the existing project architecture.
 - Use object-oriented and modular design.
@@ -92,7 +173,7 @@ When possible, perform a separate review pass after implementation. Do not autom
 - Do not introduce dependencies without a clear reason.
 - Update relevant tests and documentation when behavior changes.
 
-## Rule 5 — Be Honest About Progress
+## Rule 6 — Be Honest About Progress
 
 - Never invent progress or test results.
 - Never claim a build works if it was not verified.
@@ -100,7 +181,7 @@ When possible, perform a separate review pass after implementation. Do not autom
 - Report important limitations.
 - Do not hide failures.
 
-## Rule 6 — Respect Project Boundaries
+## Rule 7 — Respect Project Boundaries
 
 - Follow the current approved phase and task scope.
 - Do not start a later phase without explicit approval.
@@ -108,20 +189,79 @@ When possible, perform a separate review pass after implementation. Do not autom
 - Follow existing safety and permission rules.
 - Never weaken security controls just to make tests pass.
 
+## Development Versioning
+
+LatentSpace uses:
+
+`MAJOR.MINOR.PATCH-dev.NUMBER`
+
+Examples:
+
+- `0.3.0-dev.1`
+- `0.3.0-dev.2`
+- `0.3.0-dev.3`
+- `0.3.0-dev.4`
+
+Rules:
+
+1. Each meaningful change receives a unique development version.
+2. Multiple changes on the same date must have different numbers.
+3. Increase the development number sequentially.
+4. Never reuse a version.
+5. Check the latest changelog entry before assigning the next number.
+6. Reset the development number to `.1` only when the project lead establishes a new
+   development release target.
+7. Actual releases use standard Semantic Versioning without the development suffix.
+8. Development changelog versions do not automatically require updating `pubspec.yaml`.
+9. Do not increase the application version for every commit.
+10. Only the project lead assigns official development versions.
+
+## Documentation Ownership and Conflict Prevention
+
+- Root `AGENTS.md` and main `CHANGELOG.md` remain under project lead ownership.
+- Each contributor owns documentation related to their assigned feature.
+- Architecture documents require coordination when multiple features depend on them.
+- Do not edit shared documentation concurrently without coordination.
+- If two PRs require changes to the same document, coordinate with the project lead.
+- Prefer feature-specific documentation when it avoids unnecessary conflicts.
+- Do not create duplicate documents just to avoid coordination.
+- Resolve conflicts by reviewing both changes and preserving valid information.
+- Never blindly choose one side of a documentation conflict.
+
 ## Project-Specific Safety
 
-- **Preserve `phase-b.patch`** (untracked). Do not delete, move, or overwrite it without explicit approval.
-- Do not weaken cancellation guarantees, permission checks, path-safety rules, or snapshot integrity to make tests pass.
+- **Preserve `phase-b.patch`** (untracked). Do not delete, move, or overwrite it without
+  explicit approval.
+- Do not weaken cancellation guarantees, permission checks, path-safety rules, or
+  snapshot integrity to make tests pass.
 - Keep Phase A and Phase B behavior intact unless the task explicitly changes it.
-- The current phase is Phase C1 (PR #5). Do not start Phase C2/C3/C4 or other later phases without explicit approval.
-- Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or handoff notes.
+- The current implementation scope is Phase C3 (user approval interface). Do not start
+  Phase C4 or other later phases without explicit approval.
+- Never put passwords, API keys, access tokens, or other secrets in code, docs, commits,
+  or reports.
 
-## Handoff Quality Standard
+## Preserve Product Decisions
 
-Another agent should be able to continue using only:
+Do not change these established product decisions:
 
-- `HANDOFF.md`
+- Local AI models only for the initial version.
+- Local-first storage.
+- Offline support for core features.
+- User ownership and control of data.
+- Optional account-based sync and backup.
+- User approval before consequential actions.
+- Flutter and Dart.
+- Existing agent and tool permission architecture.
+
+Do not introduce new architecture or features as part of documentation work.
+
+## Continuity Standard
+
+Another contributor should be able to continue safely using only:
+
 - This `AGENTS.md`
+- `CHANGELOG.md` and `docs/architecture/*.md`
 - The repository and its current Git state
 
-Include exact file paths, commit hashes, test results, known issues, and next actions where available.
+Include exact file paths, commit hashes, test results, known issues, and next actions in
+the final report where available.
