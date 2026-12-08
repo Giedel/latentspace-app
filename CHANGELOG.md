@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.1] - Team Instructions & Role-Based Agent Rules
+
+### 1. Date
+2026-12-08
+
+### 2. What Changed
+- Established three private role-based global instruction files outside the repository (project lead & AI systems; UI & experience; data & platform) that share identical general development rules and differ only in role-specific scope and restrictions.
+- Expanded the shared root `AGENTS.md` with team ownership, development versioning (`MAJOR.MINOR.PATCH-dev.NUMBER`), mandatory append-only changelog rules, the PR-based changelog workflow, and documentation ownership/conflict-prevention rules.
+- Updated `README.md` versioning and Git contribution guidance to match the new development versioning and PR changelog workflow.
+- Confirmed no active `HANDOFF.md` references remain; historical changelog content was preserved unchanged.
+
+### 3. Why It Changed
+- Establish a clear two-level instruction system: private global role rules for each contributor and one shared project rule set for LatentSpace.
+- Prevent overlapping edits to shared documentation and accidental rewriting of changelog history.
+
+### 4. Files Affected
+- Modified: `AGENTS.md`, `CHANGELOG.md`, `README.md`
+- External only (not committed): `AGENTS.project-lead.md`, `AGENTS.ui-experience.md`, `AGENTS.data-platform.md`
+
+### 5. Testing
+- Documentation-only change. `git diff --check` → clean. Verified the three global files share byte-identical general rules and differ only in role-specific sections. No application tests run.
+
 ## [Unreleased] - Documentation
 
 ### 1. Date

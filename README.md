@@ -521,12 +521,22 @@ LatentSpace follows **Semantic Versioning** (`MAJOR.MINOR.PATCH`):
 
 Versioning guidelines:
 
-- Keep the app version in `pubspec.yaml` consistent with the release version and
+- Keep the app version in `pubspec.yaml` consistent with the last release version and
   preserve build-number management (`+N`).
 - Do not increment the release version for every commit; documentation-only changes,
   internal refactoring, and routine maintenance do not require a version bump.
 - Use Git tags for actual releases in `vMAJOR.MINOR.PATCH` format (e.g., `v1.0.0`)
   only when the corresponding version is ready for release.
+
+### Development Versions
+
+Development changes tracked in `CHANGELOG.md` use
+`MAJOR.MINOR.PATCH-dev.NUMBER` (e.g., `1.3.0-dev.1`). The project lead assigns a unique,
+sequential development version to each meaningful change; numbers are never reused, and
+multiple changes on the same date receive different numbers. Development changelog
+versions do not require a `pubspec.yaml` bump. Actual releases use plain
+`MAJOR.MINOR.PATCH` without the development suffix. See root `AGENTS.md` for the full
+versioning rules.
 
 ## Git Contribution Workflow
 
@@ -545,3 +555,10 @@ Versioning guidelines:
 
 For substantial work, use a feature branch and open a pull request rather than pushing
 directly to `main`.
+
+Root `AGENTS.md` defines shared team ownership and the pull-request changelog workflow.
+In short, every meaningful pull request includes a `Proposed Changelog Entry` section
+with what changed, why, affected areas, and test results. Contributors must not edit the
+main `CHANGELOG.md`, assign official development versions, or rewrite existing entries.
+The project lead assigns the next development version and adds the approved entry before
+merging.
