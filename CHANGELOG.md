@@ -18,6 +18,7 @@ All notable changes to the LatentSpace project will be documented in this file.
   - Safety preserved: no auto-approval, `ToolPermissionPolicy` remains the authority, `sensitive`/`external` tools always prompt per call, and no token streams or model reasoning are persisted.
   - Applied the C3 review fixes: terminal `AgentRunResult.status` now sets `taskStatus`; terminal results resolve/clear pending understanding and permission completers without approving; task/event/tool-call subscriptions are cancelled on terminal completion (late responses cannot mutate a finished task); history providers are auto-disposed; the session provider stays non-auto-disposed so navigation never cancels a run; and concurrent workspace provisioning converts the `rootUri` unique-constraint race into `WorkspaceAlreadyExistsException` and reuses the existing workspace.
   - Applied the F3 fix: all three task-progress callbacks now verify the incoming task identity against the current session, so a stale callback from a previous task cannot overwrite the new task's status, events, or tool calls.
+  - Applied the history privacy fix: history list and detail views show a neutral `Agent Task` label when a task has no title and never fall back to the raw user request.
 
 ### 3. Why It Changed
 - Give users explicit control over the agent: review understanding, choose tool scope, approve or deny individual tool calls, watch only real persisted progress, and review finished tasks.
@@ -30,7 +31,7 @@ All notable changes to the LatentSpace project will be documented in this file.
 
 ### 5. Testing
 - `flutter analyze` → No issues found.
-- `flutter test` → 282/282 passed, 0 failed (added a deterministic stale-update regression test covering task status, events, and tool calls, including that legitimate updates for the current task are still applied).
+- `flutter test` → 284/284 passed, 0 failed (added a deterministic stale-update regression test covering task status, events, and tool calls, including that legitimate updates for the current task are still applied; added history privacy tests confirming titled tasks show their title, untitled or whitespace-only tasks show `Agent Task`, and the raw user request is never displayed).
 - Confirmed the regression test fails when the task-identity guards are removed.
 - `git diff --check` → clean.
 

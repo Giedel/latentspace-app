@@ -106,12 +106,73 @@ void main() {
 
     expect(find.text('Completed Task'), findsOneWidget);
     expect(find.text('Failed Task'), findsOneWidget);
+    expect(find.text('Create a note'), findsNothing);
+    expect(find.text('Do something risky'), findsNothing);
 
     await tester.tap(find.text('Completed Task'));
     await tester.pumpAndSettle();
 
     expect(find.text('Task Details'), findsOneWidget);
+    expect(find.text('Completed Task'), findsOneWidget);
+    expect(find.text('Create a note'), findsNothing);
     expect(find.text('Finished the note'), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('history uses a neutral title instead of the raw request', (
+    tester,
+  ) async {
+    await database.agentTaskDao.insertTask(
+      AgentTasksCompanion.insert(
+        id: 'untitled-task',
+        userRequest: 'TOP SECRET PROMPT',
+        status: const Value(AgentTaskStatus.completed),
+        createdAt: DateTime(2026, 1, 1, 11, 0, 0),
+        completedAt: Value(DateTime(2026, 1, 1, 11, 1, 0)),
+      ),
+    );
+
+    await tester.pumpWidget(buildApp(const TaskHistoryPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Agent Task'), findsOneWidget);
+    expect(find.text('TOP SECRET PROMPT'), findsNothing);
+
+    await tester.tap(find.text('Agent Task'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Task Details'), findsOneWidget);
+    expect(find.text('Agent Task'), findsOneWidget);
+    expect(find.text('TOP SECRET PROMPT'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('history treats a whitespace-only title as missing', (
+    tester,
+  ) async {
+    await database.agentTaskDao.insertTask(
+      AgentTasksCompanion.insert(
+        id: 'blank-title-task',
+        title: const Value('   '),
+        userRequest: 'BLANK TITLE SECRET',
+        status: const Value(AgentTaskStatus.completed),
+        createdAt: DateTime(2026, 1, 1, 12, 0, 0),
+        completedAt: Value(DateTime(2026, 1, 1, 12, 1, 0)),
+      ),
+    );
+
+    await tester.pumpWidget(buildApp(const TaskHistoryPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Agent Task'), findsOneWidget);
+    expect(find.text('BLANK TITLE SECRET'), findsNothing);
+
+    await tester.tap(find.text('Agent Task'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Task Details'), findsOneWidget);
+    expect(find.text('Agent Task'), findsOneWidget);
+    expect(find.text('BLANK TITLE SECRET'), findsNothing);
     await disposeApp(tester);
   });
 
@@ -123,6 +184,8 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Completed Task'), findsOneWidget);
+    expect(find.text('Create a note'), findsNothing);
     expect(find.text('Activity'), findsOneWidget);
     expect(find.text('Task execution started'), findsOneWidget);
     expect(find.text('create_file'), findsOneWidget);

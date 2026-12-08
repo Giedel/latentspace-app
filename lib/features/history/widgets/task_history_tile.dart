@@ -19,9 +19,7 @@ class TaskHistoryTile extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         title: Text(
-          task.title?.trim().isNotEmpty == true
-              ? task.title!
-              : task.userRequest,
+          task.title?.trim().isNotEmpty == true ? task.title! : 'Agent Task',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),

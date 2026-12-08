@@ -58,7 +58,7 @@ class _TaskDetails extends ConsumerWidget {
                 Text(
                   task.title?.trim().isNotEmpty == true
                       ? task.title!
-                      : task.userRequest,
+                      : 'Agent Task',
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
