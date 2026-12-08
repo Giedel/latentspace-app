@@ -9,7 +9,12 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/daos/agent_event_dao.dart';
+import 'package:latentspace/core/database/daos/agent_task_dao.dart';
+import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/database/repositories/agent_event_repository.dart';
+import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:latentspace/core/filesystem/file_snapshot_service.dart';
@@ -93,6 +98,102 @@ Future<void> _waitFor(
   fail('Timed out waiting for session state (phase: ${state.phase}).');
 }
 
+/// Waits until [predicate] holds for the session state without polling.
+///
+/// Completion is driven by Riverpod listener notifications; the timeout only
+/// guards against a hung run.
+Future<void> _awaitState(
+  ProviderContainer container,
+  bool Function(AgentTaskSessionState state) predicate,
+) {
+  if (predicate(container.read(agentTaskSessionProvider))) {
+    return Future<void>.value();
+  }
+  final completer = Completer<void>();
+  final subscription = container.listen(agentTaskSessionProvider, (_, next) {
+    if (!completer.isCompleted && predicate(next)) {
+      completer.complete();
+    }
+  });
+  return completer.future
+      .timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          final state = container.read(agentTaskSessionProvider);
+          throw TestFailure(
+            'Timed out waiting for session state (phase: ${state.phase}).',
+          );
+        },
+      )
+      .whenComplete(subscription.close);
+}
+
+class _ControlledTaskRepository extends AgentTaskRepository {
+  // ignore: use_super_parameters
+  _ControlledTaskRepository(AgentTaskDao dao, this.controller) : super(dao);
+
+  final StreamController<AgentTask?> controller;
+
+  @override
+  Stream<AgentTask?> watchById(String id) => controller.stream;
+}
+
+class _ControlledEventRepository extends AgentEventRepository {
+  // ignore: use_super_parameters
+  _ControlledEventRepository(AgentEventDao dao, this.controller) : super(dao);
+
+  final StreamController<List<AgentEvent>> controller;
+
+  @override
+  Stream<List<AgentEvent>> watchForTask(String taskId, {int? attemptNumber}) =>
+      controller.stream;
+}
+
+class _ControlledToolCallDao extends AgentToolCallDao {
+  _ControlledToolCallDao(super.db, this.controller);
+
+  final StreamController<List<AgentToolCall>> controller;
+
+  @override
+  Stream<List<AgentToolCall>> watchForTask(String taskId) => controller.stream;
+}
+
+/// Test-only seams that let a test deliver task/event/tool-call updates on
+/// demand, so stale callbacks can be replayed deterministically.
+class _ControlledStreams {
+  _ControlledStreams(AppDatabase database)
+    : taskRepository = _ControlledTaskRepository(
+        database.agentTaskDao,
+        StreamController<AgentTask?>.broadcast(sync: true),
+      ),
+      eventRepository = _ControlledEventRepository(
+        database.agentEventDao,
+        StreamController<List<AgentEvent>>.broadcast(sync: true),
+      ),
+      toolCallDao = _ControlledToolCallDao(
+        database,
+        StreamController<List<AgentToolCall>>.broadcast(sync: true),
+      );
+
+  final _ControlledTaskRepository taskRepository;
+  final _ControlledEventRepository eventRepository;
+  final _ControlledToolCallDao toolCallDao;
+
+  void emitTask(AgentTask? task) => taskRepository.controller.add(task);
+
+  void emitEvents(List<AgentEvent> events) =>
+      eventRepository.controller.add(events);
+
+  void emitToolCalls(List<AgentToolCall> calls) =>
+      toolCallDao.controller.add(calls);
+
+  Future<void> close() async {
+    await taskRepository.controller.close();
+    await eventRepository.controller.close();
+    await toolCallDao.controller.close();
+  }
+}
+
 void main() {
   late AppDatabase database;
   late Directory tempRoot;
@@ -149,6 +250,34 @@ void main() {
     return (
       container: container,
       notifier: container.read(agentTaskSessionProvider.notifier),
+    );
+  }
+
+  ({
+    ProviderContainer container,
+    AgentTaskSession notifier,
+    _ControlledStreams streams,
+  })
+  buildControlledSession(_ScriptedEngine engine) {
+    final streams = _ControlledStreams(database);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        inferenceEngineProvider.overrideWithValue(engine),
+        agentWorkspaceProvider.overrideWith((ref) async => workspace),
+        agentTaskRepositoryProvider.overrideWithValue(streams.taskRepository),
+        agentEventRepositoryProvider.overrideWithValue(streams.eventRepository),
+        agentToolCallDaoProvider.overrideWithValue(streams.toolCallDao),
+      ],
+    );
+    final subscription = container.listen(agentTaskSessionProvider, (_, _) {});
+    addTearDown(streams.close);
+    addTearDown(subscription.close);
+    addTearDown(container.dispose);
+    return (
+      container: container,
+      notifier: container.read(agentTaskSessionProvider.notifier),
+      streams: streams,
     );
   }
 
@@ -807,6 +936,133 @@ void main() {
     expect(state.taskId, isNot(firstTaskId));
     expect(state.events, isNotEmpty);
     expect(state.taskStatus, AgentTaskStatus.completed);
+  });
+
+  test('stale updates from a previous task are ignored', () async {
+    final engine = _ScriptedEngine([
+      (_) => _emit(_understanding(text: 'Task A')),
+      (_) => _emit(_finalAnswer),
+      (_) => _emit(_understanding(text: 'Task B')),
+    ]);
+    final session = buildControlledSession(engine);
+    final notifier = session.notifier;
+
+    final firstFuture = notifier.submit('First task');
+    await _awaitState(
+      session.container,
+      (s) => s.phase == AgentSessionPhase.awaitingUnderstanding,
+    );
+    notifier.approveUnderstanding();
+    await firstFuture;
+    final firstTaskId = session.container.read(agentTaskSessionProvider).taskId;
+    expect(firstTaskId, isNotNull);
+
+    await database.agentToolCallDao.insertToolCall(
+      AgentToolCallsCompanion.insert(
+        id: 'stale-call',
+        taskId: firstTaskId!,
+        toolName: 'read_file',
+        argumentsJson: '{}',
+        startedAt: DateTime.now(),
+      ),
+    );
+
+    final secondFuture = notifier.submit('Second task');
+    await _awaitState(
+      session.container,
+      (s) =>
+          s.phase == AgentSessionPhase.awaitingUnderstanding &&
+          s.taskId != firstTaskId,
+    );
+    final secondTaskId = session.container
+        .read(agentTaskSessionProvider)
+        .taskId!;
+
+    // Sync the controlled streams with Task B's real persisted state.
+    session.streams.emitTask(
+      await database.agentTaskDao.findById(secondTaskId),
+    );
+    session.streams.emitEvents(
+      await database.agentEventDao.getForTask(secondTaskId),
+    );
+    session.streams.emitToolCalls(
+      await database.agentToolCallDao.getForTask(secondTaskId),
+    );
+
+    final baseline = session.container.read(agentTaskSessionProvider);
+    expect(baseline.taskStatus, AgentTaskStatus.queued);
+
+    // Deliver Task A's data through Task B's still-open subscriptions.
+    session.streams.emitTask(await database.agentTaskDao.findById(firstTaskId));
+    session.streams.emitEvents(
+      await database.agentEventDao.getForTask(firstTaskId),
+    );
+    session.streams.emitToolCalls(
+      await database.agentToolCallDao.getForTask(firstTaskId),
+    );
+
+    final afterStale = session.container.read(agentTaskSessionProvider);
+    expect(afterStale.taskStatus, AgentTaskStatus.queued);
+    expect(
+      afterStale.events.map((event) => event.id),
+      baseline.events.map((event) => event.id),
+    );
+    expect(afterStale.toolCalls, isEmpty);
+
+    // Legitimate Task B updates must still be accepted.
+    final marked = await session.streams.taskRepository.markWaitingPermission(
+      secondTaskId,
+      onlyIfActive: true,
+    );
+    expect(marked, isTrue);
+    session.streams.emitTask(
+      await database.agentTaskDao.findById(secondTaskId),
+    );
+
+    await database.agentEventDao.insertEvent(
+      AgentEventsCompanion.insert(
+        id: 'b-event-accepted',
+        taskId: secondTaskId,
+        sequence: 999,
+        eventType: AgentEventType.toolStarted,
+        description: 'Task B event',
+        startedAt: DateTime.now(),
+      ),
+    );
+    session.streams.emitEvents(
+      await database.agentEventDao.getForTask(secondTaskId),
+    );
+
+    await database.agentToolCallDao.insertToolCall(
+      AgentToolCallsCompanion.insert(
+        id: 'b-call-accepted',
+        taskId: secondTaskId,
+        toolName: 'read_file',
+        argumentsJson: '{}',
+        startedAt: DateTime.now(),
+      ),
+    );
+    session.streams.emitToolCalls(
+      await database.agentToolCallDao.getForTask(secondTaskId),
+    );
+
+    final afterLegit = session.container.read(agentTaskSessionProvider);
+    expect(afterLegit.taskStatus, AgentTaskStatus.waitingPermission);
+    expect(
+      afterLegit.events.map((event) => event.id),
+      contains('b-event-accepted'),
+    );
+    expect(
+      afterLegit.toolCalls.map((call) => call.id),
+      contains('b-call-accepted'),
+    );
+
+    await notifier.cancel();
+    await secondFuture;
+    expect(
+      session.container.read(agentTaskSessionProvider).phase,
+      AgentSessionPhase.cancelled,
+    );
   });
 
   testWidgets('navigating away from the task page does not cancel the task', (

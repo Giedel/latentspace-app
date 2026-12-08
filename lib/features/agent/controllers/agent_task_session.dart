@@ -165,26 +165,32 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
 
     final tasks = ref.read(agentTaskRepositoryProvider);
     _taskSubscription = tasks.watchById(taskId).listen((task) {
-      if (_disposed || task == null) return;
-      // Ignore late emissions so a stale status cannot overwrite the result.
-      if (!state.phase.isActive) return;
+      if (task == null || !_isCurrentActiveTask(taskId)) return;
+      // A queued update from a previous task must not overwrite the session.
+      if (task.id != state.taskId) return;
       state = state.copyWith(taskStatus: () => task.status);
     });
     _eventSubscription = ref
         .read(agentEventRepositoryProvider)
         .watchForTask(taskId)
         .listen((events) {
-          if (_disposed || !state.phase.isActive) return;
+          if (!_isCurrentActiveTask(taskId)) return;
+          if (events.any((event) => event.taskId != state.taskId)) return;
           state = state.copyWith(events: events);
         });
     _toolCallSubscription = ref
         .read(agentToolCallDaoProvider)
         .watchForTask(taskId)
         .listen((calls) {
-          if (_disposed || !state.phase.isActive) return;
+          if (!_isCurrentActiveTask(taskId)) return;
+          if (calls.any((call) => call.taskId != state.taskId)) return;
           state = state.copyWith(toolCalls: calls);
         });
   }
+
+  /// True when a stream update still belongs to the active session task.
+  bool _isCurrentActiveTask(String taskId) =>
+      !_disposed && state.phase.isActive && state.taskId == taskId;
 
   Future<UnderstandingDecision> _handleUnderstanding(
     UnderstandingProposal proposal,
