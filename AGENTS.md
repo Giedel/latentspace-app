@@ -7,12 +7,11 @@ This repository is worked on by AI coding agents across sessions. Every agent mu
 At the start of significant work, read in this order:
 
 1. `AGENTS.md` (this file).
-2. `HANDOFF.md` — current phase, Git state, unfinished work, and next steps.
-3. `CHANGELOG.md` — what changed and why.
-4. The relevant `docs/architecture/*.md`.
-5. The live Git state (`git status -sb`, `git log --oneline -10`).
+2. `CHANGELOG.md` — what changed and why (append-only; see Rule 1).
+3. The relevant `docs/architecture/*.md`.
+4. The live Git state (`git status -sb`, `git log --oneline -10`).
 
-Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or the code, trust the code and Git, and update the handoff.
+Always trust the live code and Git state over stale notes. Do not rely on outdated summaries; re-check the repository before acting.
 
 ## 2. Project Commands
 
@@ -24,33 +23,25 @@ Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or
 
 Only report a command as passing when its actual result was observed.
 
-## Rule 1 — Maintain HANDOFF.md
+## Rule 1 — Keep CHANGELOG.md Append-Only
 
-- Read `HANDOFF.md` before starting significant work.
-- Update it when important progress is made.
-- Update it before stopping, handing over, or reaching a context/usage/time limit.
-- Record unfinished work and exact next steps.
-- Record the latest verified Git status and commit.
-- Do not leave another agent guessing.
+`CHANGELOG.md` is an append-only historical record. This rule applies to every contributor and AI coding agent.
 
-Update it at these triggers:
+1. Always add changes as new entries.
+2. Place new entries at the top, following the existing format and versioning style.
+3. Never rewrite previous entries to match newer implementations.
+4. Never replace, summarize, reorganize, or remove historical entries.
+5. Never modify old changelog descriptions just because the code or architecture has changed.
+6. If an earlier entry contains an error, ask the project owner before correcting it.
+7. When documenting a new change, describe only the changes introduced by that work.
+8. Preserve all existing historical content.
 
-1. When starting a significant task (record goal and scope).
-2. After completing an important milestone.
-3. After an important architecture or implementation decision.
-4. After a successful or failed validation run.
-5. After creating a commit.
-6. Before handing work to another agent.
-7. Before stopping due to a context/token/usage/time limit.
-8. When a blocker prevents further progress.
-
-The handoff must describe the actual current state, not the intended state.
+Updating the changelog does not give permission to rewrite its previous entries.
 
 ### Documentation Policy
 
-- `HANDOFF.md` records stable project knowledge, current phase scope, and next steps. Do **not** write transient branch names, per-branch HEAD SHAs, or PR numbers into it.
-- Live Git state (branch, HEAD, tracking, PR status) belongs in the final report to the user and must always be re-checked from Git when needed.
 - `CHANGELOG.md` records meaningful changes only, with date, what/why, affected files, and actual test results.
+- Live Git state (branch, HEAD, tracking, PR status) belongs in the final report to the user and must always be re-checked from Git when needed.
 - Never claim a test or build passed unless the command was actually run and its output observed.
 
 ## Rule 2 — Save Progress Safely
@@ -69,7 +60,7 @@ If a task cannot be completed:
 
 - Preserve the current changes.
 - Do not make a misleading commit just to appear finished.
-- Record modified files, uncommitted changes, and the exact remaining work in `HANDOFF.md`.
+- Report modified files, uncommitted changes, and the exact remaining work to the user in the final report.
 - Make a safe local checkpoint commit only when the changes are coherent and their state is clearly documented.
 
 ## Rule 3 — Review Before Declaring Completion
@@ -121,14 +112,14 @@ When possible, perform a separate review pass after implementation. Do not autom
 - Do not weaken cancellation guarantees, permission checks, path-safety rules, or snapshot integrity to make tests pass.
 - Keep Phase A and Phase B behavior intact unless the task explicitly changes it.
 - The current implementation scope is Phase C3 (user approval interface). Do not start Phase C4 or other later phases without explicit approval.
-- Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or handoff notes.
+- Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or reports.
 
-## Handoff Quality Standard
+## Continuity Standard
 
-Another agent should be able to continue using only:
+Another agent should be able to continue safely using only:
 
-- `HANDOFF.md`
 - This `AGENTS.md`
+- `CHANGELOG.md` and `docs/architecture/*.md`
 - The repository and its current Git state
 
-Include exact file paths, commit hashes, test results, known issues, and next actions where available.
+Include exact file paths, commit hashes, test results, known issues, and next actions in the final report where available.

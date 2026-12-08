@@ -2,6 +2,26 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [Unreleased] - Documentation
+
+### 1. Date
+2026-12-08
+
+### 2. What Changed
+- Removed `HANDOFF.md` and every workflow instruction that required reading, updating, or maintaining it. Continuity now relies on `AGENTS.md`, `CHANGELOG.md`, the architecture docs, and live Git state.
+- Added a mandatory append-only rule for `CHANGELOG.md` to the root `AGENTS.md`: new entries are added at the top and previous entries are never rewritten, replaced, reorganized, or removed.
+
+### 3. Why It Changed
+- Maintaining a separate handoff report consumed unnecessary development and AI time; the repository, changelog, architecture docs, and Git history already provide continuity.
+- Prevent accidental loss or rewriting of historical changelog records.
+
+### 4. Files Affected
+- Deleted: `HANDOFF.md`
+- Modified: `AGENTS.md`, `CHANGELOG.md`
+
+### 5. Testing
+- Documentation-only change. `git diff --check` → clean. No application tests run.
+
 ## [Unreleased] - Phase C (C3)
 
 ### 1. Date
