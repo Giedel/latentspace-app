@@ -1,7 +1,7 @@
 # LatentSpace AI Runtime Technical Architecture & Implementation Plan
 
 **Version:** 1.3.1 (Integration Refinement & Installation Protocol)  
-**Status:** Architectural Design & Evaluation (Pre-Implementation)  
+**Status:** Implementation & Evaluation (Post-Design Review)
 **Target Platform:** Android (ARM64-v8a)  
 **Primary Hardware:** Xiaomi Pad 8 (Snapdragon 8s Gen 4)  
 **Minimum Baseline Hardware:** Realme RMX3085 (MediaTek Helio G95)  
@@ -10,14 +10,13 @@
 
 ## 1. Executive Summary & Objective
 
-The **LatentSpace AI Runtime** is an on-device, fully offline inference subsystem for the LatentSpace Flutter application. Its primary objective is to execute Google's **Gemma 4 E2B IT** foundation model and its companion **Gemma 4 E2B IT Assistant** Multi-Token Prediction (MTP) draft model on consumer Android devices.
+The **LatentSpace AI Runtime** is an on-device, fully offline inference subsystem for the LatentSpace Flutter application. Its primary objective is to execute Google's **Gemma 4 E2B IT** foundation model on consumer Android devices.
 
 The architecture prioritizes:
 1. **Completely Offline Operation:** Zero network calls or external cloud dependencies during execution.
-2. **Dual-Runtime Evaluation:** Equal, rigorous evaluation of **LiteRT-LM** (Google AI Edge) and **llama.cpp** (ggml-org) before locking native implementations.
-3. **Decoupled Architecture:** Strict separation between Flutter domain logic, AI Agent workflows, and the underlying inference runtime.
-4. **Resilient Speculative Execution:** Multi-Token Prediction is treated as an optional acceleration layer with seamless fallback to standard autoregressive decoding.
-5. **Measurement-Driven Memory Management:** Rejection of hardcoded limits in favor of runtime inspection of actual physical RAM and Android system memory pressure signals.
+2. **Decoupled Architecture:** Strict separation between Flutter domain logic, AI Agent workflows, and the underlying inference runtime.
+3. **Resilient Speculative Execution:** Multi-Token Prediction is treated as an optional acceleration layer with seamless fallback to standard autoregressive decoding.
+4. **Measurement-Driven Memory Management:** Rejection of hardcoded limits in favor of runtime inspection of actual physical RAM and Android system memory pressure signals.
 
 ---
 
@@ -85,7 +84,83 @@ Model file size on disk does **not** equal RAM consumption:
 
 ---
 
-## 4. Multi-Token Prediction (MTP) & Task-Specific Behavior
+## 4. Current Implementation (Source-of-Truth)
+
+This section documents the actual implementation present in the repository. It builds on the existing `ModelDescriptor` and model database components.
+
+### 4.1 Inference Engine Abstraction
+
+- **Dart `InferenceEngine` interface** — defines the contract for model loading, generation, cancellation, and engine disposal. The only concrete implementation is `LiteRtEngine`.
+
+### 4.2 LiteRtEngine
+
+- Dart wrapper around the native Android inference runtime.
+- Handles model loading via Android SAF or app-private file paths.
+- Exposes a clean Dart API for generation requests.
+
+### 4.3 Native Kotlin InferenceChannelHandler
+
+- Implements the `MethodChannel` and `EventChannel` bridge between Dart and Android.
+- **MethodChannel** (`com.latentspace/inference`): `getDefaultModelDir`, `loadModel`, `generate`, `cancel`, `closeEngine`.
+- **EventChannel** (`com.latentspace/token_stream`): Streams token chunks; closes on the `endOfStream` sentinel.
+- **MethodChannel** (`com.latentspace/model_import`): `pickAndImportModel`, `listImportedModels`, `deleteModel`.
+- **EventChannel** (`com.latentspace/import_progress`): Import progress events (`status`, `progress`, `message`).
+
+### 4.4 Token Streaming
+
+- Native runtime streams token chunks via the `EventChannel`.
+- Dart side consumes the stream until the `endOfStream` sentinel is received.
+- UI updates are delivered asynchronously without blocking the UI thread.
+
+### 4.5 Generation Cancellation
+
+- Coroutine `Job.cancel()` sent via `MethodChannel` to the native runtime.
+- Native side checks an atomic flag in the generation loop to stop processing.
+- UI remains responsive during cancellation.
+
+### 4.6 Native Resource Cleanup
+
+- Engine disposal via `LlmEngine.close()` dispatched through the MethodChannel.
+- Ensures native memory (KV cache, weight buffers) is released.
+- Dart-side `InferenceEngine` interface guarantees cleanup even if the native operation fails.
+
+### 4.7 Android SAF Model Import
+
+- Model import handled by `ModelImportChannelHandler.kt`.
+- Uses the Android Storage Access Framework (`SAF`) to let the user select a `.litertlm` file from external storage.
+- Dart model-file manager copies the selected model into the app-private directory `files/models/litert/`.
+- Model files are never committed to Git.
+
+### 4.8 App-Private Model Storage
+
+- Models stored in `files/models/litert/` (app-private internal storage).
+- Loaded via `mmap()` for zero-copy access when possible.
+- Only `.litertlm` format is currently supported and verified in the app integration.
+
+### 4.9 Current Model File Format Support
+
+- `.litertlm` (FlatBuffer container bundling weights, tokenizer, metadata, and optional drafter).
+- Verified with LiteRT-LM version `0.19.1` — the current stable release as of November 2026.
+- Integration tested on both `arm64-v8a` devices (Xiaomi Pad 8 and Realme RMX3085).
+
+## 5. Current Limitations
+
+Clearly document what is not implemented or verified in the current app runtime:
+
+- **No llama.cpp engine implementation.** The app currently integrates only with LiteRT-LM. A separate NDK CMake build would be required for llama.cpp support.
+- **No confirmed dual-runtime support.** The app does not switch between LiteRT-LM and llama.cpp at runtime. Both backends are evaluated independently (see the historical design material in §12), but only LiteRT-LM is the production engine.
+- **No verified MTP implementation in the app's current runtime integration.** Multi-Token Prediction is supported in the LiteRT-LM model format (.litertlm bundles from `litert-community`), but the app's Dart-side Context Builder does not yet request or route MTP drafts. MTP activation requires backend-specific configuration that has not been integrated into the Flutter bridge.
+- **No verified production model-selection and lifecycle system beyond the existing implementation.** The app supports loading a single active model at a time. Multi-model selection, hot-swapping, and runtime unloading/loading cycles are handled through the basic model manager but are not yet verified at scale.
+- **No verified real-device performance results.** Benchmark data (TTFT, tokens/sec, memory usage) exists in the architecture design documents (§9, §11) as proposed evaluation plans, but no actual device benchmarks have been run from within the app's current release.
+- **No confirmed real-device runtime behavior.** The native runtime resets its conversation after each generation (see §7). All conversational history and context management must be handled by the Dart/domain layer; the native runtime does not persist conversation state between generations.
+
+## 6. Conversation Handling
+
+### Important behavior:
+
+The native LiteRT-LM runtime **resets its conversation after each generation**.
+
+Therefore, future conversational history and context management **must be handled by the Dart/domain layer** rather than relying on native conversation state. The `Context Builder` prepares the complete prompt from recent conversation messages, user-approved memory, and approved task information before each generation call. This keeps the agent and chat systems independent of a specific inference runtime.
 
 ### 4.1 MTP Drafter Characteristics
 
@@ -130,7 +205,7 @@ Speculative decoding introduces computational trade-offs:
 
 ---
 
-## 5. In-Depth Runtime Comparison: LiteRT-LM vs. llama.cpp
+## 8. In-Depth Runtime Comparison: LiteRT-LM vs. llama.cpp
 
 Both candidates are evaluated on equal footing:
 
@@ -190,7 +265,7 @@ Official repository:
 
 ---
 
-## 6. Native Integration & Thread Safety
+## 9. Native Integration & Thread Safety
 
 ### 6.1 Flutter to Native Communication
 
@@ -207,7 +282,7 @@ Official repository:
 
 ---
 
-## 7. Dynamic Memory Management & OOM Defense
+## 10. Dynamic Memory Management & OOM Defense
 
 ### 7.1 Principles
 1. **No Hardcoded Universal Memory Limits:** Memory thresholds must adapt dynamically to available device RAM, background load, context length, and quantization.
@@ -269,7 +344,7 @@ The following eviction sequence applies when memory pressure is detected through
 
 ---
 
-## 8. Model Storage Strategy
+## 11. Model Storage Strategy
 
 The two runtimes use distinct, non-interchangeable model artifacts:
 
@@ -319,7 +394,7 @@ Before initiating model loading, the runtime must:
 
 ---
 
-## 9. Comprehensive Benchmark & Evaluation Plan
+## 12. Comprehensive Benchmark & Evaluation Plan
 
 ### 9.1 Test Hardware Profiles
 
@@ -358,7 +433,7 @@ For every benchmark iteration, record:
 
 ---
 
-## 10. Android Project Integration Check
+## 13. Android Project Integration Check
 
 The current Android project configuration in `latentspace/android` was inspected:
 - **Android Gradle Plugin (AGP):** `9.3.1` (Compatible with modern LiteRT-LM AAR packaging).
@@ -372,7 +447,7 @@ The current Android project configuration in `latentspace/android` was inspected
 
 ---
 
-## 11. Confirmed Facts, Estimates, and Items Needing Hardware Testing
+## 14. Confirmed Facts, Estimates, and Items Needing Hardware Testing
 
 | Statement / Claim | Classification | Evidence / Verification Method |
 | :--- | :--- | :--- |
@@ -394,7 +469,9 @@ The current Android project configuration in `latentspace/android` was inspected
 
 ---
 
-## 12. Recommended Implementation Order
+## 15. Recommended Implementation Order (Historical)
+
+This section documents the original recommended order for engine evaluation. It is **historical design material** — the current app uses LiteRT-LM as the sole runtime.
 
 ### Phase 1: Prototype and Benchmark LiteRT-LM First
 **Recommendation:** Implement and benchmark **LiteRT-LM** first.
@@ -411,3 +488,5 @@ The current Android project configuration in `latentspace/android` was inspected
 
 ### Phase 3: Final Production Engine Selection
 Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
+
+**Current status:** Phase 1 has been completed and LiteRT-LM is the production engine. Phase 2 (llama.cpp benchmarking) is historical material not yet executed in the app.

@@ -27,7 +27,29 @@ LatentSpace is an on-device AI Agent application designed to provide privacy-fir
 
 ## Current Implementation Status
 
-The repository contains the Flutter shell, the local inference prototype, the Phase A database foundation, and the Phase B filesystem tool layer. It does **not** yet contain the agent loop, Android SAF workspace backend, chat, history, settings, or background-execution features described in `docs/architecture/`.
+This repository is currently at **Phase C3** (user approval interface). The development order is:
+
+**Merged into `main`:**
+- **Phase A:** Database foundation (Drift/SQLite with agent-centric schema, DAOs, repositories, Riverpod DI, recovery service skeleton).
+- **Phase B:** Filesystem tools layer (sandboxed tool contract, temporary-directory backend, five tools with argument validation, risk-based permissions, snapshots, and rollback).
+- **Phase C1:** Agent loop (`AgentRunner`, prompt builder, response parser, understanding approval with correction/cancellation, bounded execution, single active task, persistence of task/event/tool-call records).
+- **Phase C2:** Task-scoped tool permissions (`allowed_tools`, explicit user-granted tool scope, per-task approval caching, mandatory per-call approval for `sensitive` and `external` tools).
+- **Phase C3:** User approval interface (agent task screen with request input, understanding review card, blocking tool-permission dialog, live progress timeline, cancel control; finished-task history list and detail views; app-private development workspace bootstrap).
+
+**Not yet merged / not started:**
+- Phase C4 and later development phases have not yet been approved.
+- Personal scheduling and reminders interface and domain tables.
+- Notes and information management.
+- Personal finance management.
+- Full conversational chat interface with attachment support (a basic text-based agent task screen exists; this is not the full chat experience).
+- Voice conversations and voice commands.
+- Android SAF workspace backend and workspace permission-review UI.
+- Background/foreground-service execution and startup invocation of `RecoveryService`.
+- The full 11-table domain schema described in the architecture documents. The current implemented schema is an 8-table agent-centric foundation.
+- AI memory system (`user_context_memory`, `memory_embeddings`) and semantic search.
+- Cloud synchronization, encrypted cloud backup/recovery, account management, and cross-device synchronization.
+- Encryption of all personal data (local database encryption is a design goal).
+- Final-result validation and atomic multi-record domain commits (long-term target).
 
 Implemented:
 
@@ -36,13 +58,10 @@ Implemented:
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource cleanup.
 - Android Storage Access Framework (SAF) model importer and Dart model-file manager.
 - Temporary AI Runtime Test screen for importing, loading, and prompting a local `.litertlm` model.
-- **Phase A foundation:** Drift/SQLite database with an agent-centric schema, DAOs, repositories, Riverpod dependency injection, and an interrupted-task recovery service skeleton.
-- **Phase B filesystem tools:** sandboxed `SandboxFileSystem` contract, temporary-directory backend, `read_file`, `create_file`, `edit_file`, `organize_files`, and `search_files`, with argument validation, risk-based permissions, snapshots, and rollback.
 - Unit, widget, platform-channel, database, repository, recovery, filesystem, snapshot, and tool tests.
 
 Planned (not yet implemented):
 
-- Agent engine and model/tool execution loop.
 - Android SAF workspace backend and permission-review UI.
 - Chat interface with real-time agent activity, History, and Settings UI.
 - Final-result validation and Android foreground-service background execution.
