@@ -259,7 +259,7 @@ project is currently an **agent and tooling foundation**, not the complete perso
 assistant.
 
 > The current development phase is **Phase C3 (user approval interface)**, implemented
-> on `main`. Phases A, B, C1, and C2 are merged into `main`.
+> on `main`. Phases A, B, C1, C2, and C3 are merged into `main`.
 
 ### Implemented
 
