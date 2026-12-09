@@ -91,7 +91,7 @@ Users should be able to:
 - Search memory
 - Edit memory
 - Soft-delete individual memories or clear all memories (soft delete)
-- Restore soft-deleted memories, where supported
+- Restore soft-deleted memories before their retention period expires.
 - Turn memory features on or off
 - Control which memory categories may be used
 
