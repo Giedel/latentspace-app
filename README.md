@@ -259,8 +259,7 @@ project is currently an **agent and tooling foundation**, not the complete perso
 assistant.
 
 > The current development phase is **Phase C3 (user approval interface)**, implemented
-> on a feature branch. Phases A, B, C1, and C2 are merged into `main`. Re-verify the
-> live Git state before relying on this summary.
+> on `main`. Phases A, B, C1, C2, and C3 are merged into `main`.
 
 ### Implemented
 
@@ -286,14 +285,11 @@ assistant.
 - **Phase C2 task-scoped tool permissions:** model-proposed `allowed_tools`, explicit
   user-granted tool scope, per-task approval caching, and mandatory per-call approval
   for `sensitive` and `external` tools.
-
-### In Progress
-
 - **Phase C3 user approval interface:** agent task screen with request input,
   understanding review card, blocking tool-permission dialog, live progress timeline,
   and cancel control; finished-task history list and detail views; and an idempotent
   app-private **development workspace** bootstrap (temporary-directory backend, no
-  Android SAF). Implemented on a feature branch and not yet merged.
+  Android SAF).
 
 ### Planned / Not Yet Started
 

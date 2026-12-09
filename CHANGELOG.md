@@ -2,6 +2,27 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.2] - README Documentation Correction
+
+### 1. Date
+2026-12-09
+
+### 2. What Changed
+- Corrected the "Current development phase" header in `README.md` to list Phases A, B, C1, C2, and C3 as merged into `main`.
+- Updated the implementation status line to reflect that C3 is implemented on `main`.
+
+### 3. Why It Changed
+- Ensure the README accurately represents the current implementation state per the live Git base.
+- Follow-up documentation correction after PR #8 reconciled `AI_RUNTIME_DESIGN.md`.
+
+### 4. Files Affected
+- Modified: `README.md`
+
+### 5. Testing
+- `git diff --check` → clean.
+- Reviewed README phase status for accuracy against `origin/main`.
+- No application source code or database schema changes.
+
 ## [1.3.0-dev.1] - Team Instructions & Role-Based Agent Rules
 
 ### 1. Date

@@ -189,6 +189,23 @@ trust a passing test — check whether it would fail if the original bug were pr
 - Follow existing safety and permission rules.
 - Never weaken security controls just to make tests pass.
 
+## Rule 8 — Branch Synchronization and Lifecycle
+
+1. Use one working branch for one task.
+2. Do not create a replacement branch simply because `main` has advanced.
+3. Never require the original branch parent SHA to equal the latest `main` SHA.
+4. When synchronization is needed, merge origin/main into the existing published branch using a normal merge commit by default.
+5. Do not rebase or force-push published/shared branches.
+6. Check whether the latest `main` is included in the working branch when synchronization is required.
+7. Review the actual three-dot diff between `origin/main` and the working branch.
+8. Do not repeatedly update the branch just to chase every new commit on `main`.
+9. Update again only when conflicts, relevant changes, required checks, or repository merge rules make it necessary.
+10. Create a new branch only when the existing branch cannot be safely continued, contains unrelated work that cannot be separated, or the project lead explicitly requests it.
+11. Delete duplicate or obsolete branches only after verifying that all useful changes are preserved elsewhere.
+12. Keep the branch focused and the PR reviewable.
+
+A branch can contain the latest main history through a merge commit even though its original parent SHA is older. The purpose of synchronization is to integrate changes, not to achieve permanent commit-hash equality.
+
 ## Development Versioning
 
 LatentSpace uses:
