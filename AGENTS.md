@@ -7,12 +7,11 @@ This repository is worked on by AI coding agents across sessions. Every agent mu
 At the start of significant work, read in this order:
 
 1. `AGENTS.md` (this file).
-2. `HANDOFF.md` — current phase, Git state, unfinished work, and next steps.
-3. `CHANGELOG.md` — what changed and why.
-4. The relevant `docs/architecture/*.md`.
-5. The live Git state (`git status -sb`, `git log --oneline -10`).
+2. `CHANGELOG.md` — what changed and why.
+3. The relevant `docs/architecture/*.md`.
+4. The live Git state (`git status -sb`, `git log --oneline -10`).
 
-Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or the code, trust the code and Git, and update the handoff.
+Never rely on an old handoff report alone. The project no longer uses a handoff file; trust the code, Git state, and `CHANGELOG.md`.
 
 ## 2. Project Commands
 
@@ -23,30 +22,6 @@ Never rely on an old handoff report alone. If `HANDOFF.md` disagrees with Git or
 - Debug APK: `flutter build apk --debug`
 
 Only report a command as passing when its actual result was observed.
-
-## Rule 1 — Maintain HANDOFF.md
-
-- Read `HANDOFF.md` before starting significant work.
-- Update it when important progress is made.
-- Update it before stopping, handing over, or reaching a context/usage/time limit.
-- Record unfinished work and exact next steps.
-- Record the latest verified Git status and commit.
-- Do not leave another agent guessing.
-
-Update it at these triggers:
-
-1. When starting a significant task (record goal and scope).
-2. After completing an important milestone.
-3. After an important architecture or implementation decision.
-4. After a successful or failed validation run.
-5. After creating a commit.
-6. Before handing work to another agent.
-7. Before stopping due to a context/token/usage/time limit.
-8. When a blocker prevents further progress.
-
-The handoff must describe the actual current state, not the intended state.
-
-## Rule 2 — Save Progress Safely
 
 - Work in small, reviewable steps.
 - Preserve working code and validated builds.
@@ -62,7 +37,7 @@ If a task cannot be completed:
 
 - Preserve the current changes.
 - Do not make a misleading commit just to appear finished.
-- Record modified files, uncommitted changes, and the exact remaining work in `HANDOFF.md`.
+- Record modified files, uncommitted changes, and the exact remaining work in the Git state (checked live via `git status`).
 - Make a safe local checkpoint commit only when the changes are coherent and their state is clearly documented.
 
 ## Rule 3 — Review Before Declaring Completion
@@ -116,12 +91,24 @@ When possible, perform a separate review pass after implementation. Do not autom
 - The current phase is Phase C1 (PR #5). Do not start Phase C2/C3/C4 or other later phases without explicit approval.
 - Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or handoff notes.
 
-## Handoff Quality Standard
+## Continuity Standard
 
-Another agent should be able to continue using only:
+Every agent should be able to continue using only:
 
-- `HANDOFF.md`
 - This `AGENTS.md`
 - The repository and its current Git state
+- `CHANGELOG.md` for meaningful development history
 
-Include exact file paths, commit hashes, test results, known issues, and next actions where available.
+Include exact file paths, commit hashes, test results, known issues, and next actions where available. Verify the working tree state with `git status -sb` and `git log --oneline -5` before beginning work.
+
+## Continuity Rules
+
+Every agent must follow these continuity rules:
+
+1. Read root `AGENTS.md` first.
+2. Read `CHANGELOG.md` and relevant architecture documents.
+3. Inspect the live Git state before working.
+4. Put meaningful development history in `CHANGELOG.md` through the established changelog workflow.
+5. Update architecture documents only when permanent architecture or decisions change.
+6. Report current branch, commit, working tree, validation, and PR status in the final report.
+7. Never create a handoff file or another document that duplicates this information.
