@@ -35,7 +35,7 @@ The runtime is designed to operate stably across two distinct hardware tiers:
 | **GPU / Acceleration** | Qualcomm Adreno 825 / 830 (OpenCL 3.0, Vulkan 1.3/1.4) | ARM Mali-G76 MC4 (OpenCL 2.0, Vulkan 1.1) |
 | **Physical RAM** | 12 GB LPDDR5X | 8 GB LPDDR4X |
 | **Theoretical Memory Bandwidth** | ~64 GB/s | ~17 GB/s |
-| **Memory Extension** | 12 GB (Virtual Swap / ZRAM on flash) | N/A |
+| **Memory Extension** | Not treated as physical RAM. See §2.2 for architectural policy. | N/A |
 | **Android Version** | Android 15 / 16 | Android 11 / 12 |
 
 ### 2.2 Physical RAM vs. Virtual Memory Extension
@@ -408,6 +408,12 @@ The current Android project configuration in `latentspace/android` was inspected
 1. Build `llama.cpp` using the Android NDK and CMake.
 2. Validate Gemma 4 E2B GGUF loading and test whether the assistant GGUF correctly activates `--spec-type draft-mtp`.
 3. Measure head-to-head performance against the LiteRT-LM baseline on identical prompts.
-
 ### Phase 3: Final Production Engine Selection
+
 Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
+
+---
+
+## Current status
+
+**Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
