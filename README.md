@@ -248,9 +248,10 @@ The intended development order is:
 4. Implement voice commands.
 
 These are planned stages unless the repository proves otherwise. Today the project has
-a basic home screen, a text-based agent task screen, and a task history view. Full
-conversational chat, attachment support, voice conversations, and voice commands are
-**not implemented**.
+a responsive application shell (phone bottom navigation and tablet navigation rail), a
+Home dashboard, a Settings screen with theme and text-size preferences, a text-based
+agent task screen, and a task history view. Full conversational chat, attachment
+support, voice conversations, and voice commands are **not implemented**.
 
 ## Current Implementation Status
 
@@ -263,7 +264,15 @@ assistant.
 
 ### Implemented
 
-- Flutter application shell, Material 3 light/dark theme, and home screen.
+- **Responsive application shell:** phone layout with bottom navigation (Home, History,
+  Settings) and a center Assistant action; tablet layout with a `NavigationRail`. Home
+  and Settings are embedded tabs, while History and the Assistant action open the
+  existing full-screen pages as routes. Material 3 light and dark theming.
+- **Home dashboard:** greeting, Start Agent Task action, local AI runtime shortcut, and
+  a recent finished-tasks list built from existing agent task data.
+- **Settings:** System, Light, and Dark theme selection; a persistent text-size
+  preference applied on top of platform (including non-linear) text scaling; and
+  shortcuts to task history and the AI runtime test screen.
 - On-device inference bridge: `InferenceEngine` contract and `LiteRtEngine` over
   Android platform channels.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
@@ -354,8 +363,9 @@ data flow:
 ```text
 latentspace/
 ├── lib/
-│   ├── main.dart                              # Bootstrap & ProviderScope
-│   ├── app.dart                               # MaterialApp, theme, home route
+│   ├── main.dart                              # Bootstrap: database, preferences,
+│   │                                          #   ProviderScope overrides
+│   ├── app.dart                               # MaterialApp, theme, text scaling, shell
 │   │
 │   ├── core/
 │   │   ├── ai/
@@ -367,6 +377,8 @@ latentspace/
 │   │   │       ├── interfaces/inference_engine.dart
 │   │   │       ├── engines/litert/litert_engine.dart
 │   │   │       └── model_manager/
+│   │   ├── constants/                         # App constants, strings, preference keys,
+│   │   │                                      #   text-scale limits
 │   │   ├── database/                          # Drift database, migrations, pragmas
 │   │   │   ├── app_database.dart
 │   │   │   ├── database_providers.dart
@@ -376,13 +388,20 @@ latentspace/
 │   │   │   └── repositories/                  # Workspace, task, event, model, settings
 │   │   ├── filesystem/                        # Sandbox contract, temp backend,
 │   │   │   │                                  #   path safety, snapshots, rollback
+│   │   ├── preferences/app_preferences.dart   # Startup preference loading
 │   │   ├── services/                          # RecoveryService, agent workspace
 │   │   │   │                                  #   bootstrap, service DI
-│   │   ├── constants/app_constants.dart
-│   │   └── theme/app_theme.dart
+│   │   └── theme/
+│   │       ├── app_theme.dart                 # Material 3 light/dark theme
+│   │       ├── app_tokens.dart                # Spacing, size, radius, breakpoint tokens
+│   │       └── multiplier_text_scaler.dart    # User text scale over platform scaling
 │   │
 │   ├── features/
-│   │   ├── home/pages/home_page.dart          # Landing screen + navigation
+│   │   ├── home/pages/home_page.dart          # Home dashboard
+│   │   ├── shell/                             # Responsive shell, navigation bar/rail,
+│   │   │                                      #   center assistant action
+│   │   ├── settings/                          # Settings page and theme/text-size
+│   │   │                                      #   controllers
 │   │   ├── agent/                             # C3 approval UI: task session,
 │   │   │   │                                  #   review card, permission dialog,
 │   │   │   │                                  #   progress timeline, cancel
@@ -390,7 +409,7 @@ latentspace/
 │   │   └── testing/                           # AI runtime test screen
 │   │
 │   └── shared/                                # Shared status/risk/approval helpers
-│                                              #   and widgets
+│       └── widgets/                           # SectionHeader, EmptyState, StatusChip
 │
 ├── android/app/src/main/kotlin/com/example/latentspace/
 │   ├── MainActivity.kt                        # Registers platform channels

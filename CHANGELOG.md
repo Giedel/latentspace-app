@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.3] - Main Application Shell and Documentation Reconciliation
+
+### 1. Date
+2026-12-09
+
+### 2. What Changed
+- Merged PR #10: added a responsive application shell with phone bottom navigation and a tablet `NavigationRail`, a center Assistant action, a redesigned Home dashboard, and a Settings screen for System, Light, and Dark themes and a persistent text-size preference. Existing Agent and History pages remain available as full-screen routes, and C3 behavior is unchanged.
+- Follow-up improvements from the shell review: platform non-linear text scaling is preserved and the user text-size multiplier is applied on top; text-size changes preview live while persistence now occurs when slider interaction ends; reusable design values were centralized; and the About description wording was corrected.
+- Reconciled project documentation after PR #10: updated `README.md` implementation status and architecture tree, and added pull request review and approval rules to `AGENTS.md`.
+- Recorded a documentation-history clarification for PR #9: its changes included both `README.md` and `AGENTS.md` (branch synchronization rules), although the earlier changelog entry listed only `README.md`. The earlier entry is preserved unchanged.
+
+### 3. Why It Changed
+- Bring README implementation claims and project rules in line with the merged application shell, dashboard, and settings work.
+- Clarify PR review and approval expectations, and preserve an accurate record of the PR #9 documentation follow-up without rewriting historical entries.
+
+### 4. Files Affected
+- Modified: `README.md`, `AGENTS.md`, `CHANGELOG.md`
+
+### 5. Testing
+- As reported in the merged PR #10 description: 308 tests passed before the final wording-only change; 16 focused settings, shell, and widget tests passed after that change; `flutter analyze` reported no issues; and `git diff --check` was clean.
+- This documentation-only change: `git diff --check` → clean. No application tests were run for this task.
+
 ## [1.3.0-dev.2] - README Documentation Correction
 
 ### 1. Date

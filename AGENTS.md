@@ -119,6 +119,21 @@ before its changelog entry is ready. For changes that do not require a changelog
 the project lead may approve the PR without one. Only the project lead may assign
 official development versions and update the main changelog.
 
+## Pull Request Review and Approval
+
+Agreed review rules for every pull request:
+
+1. Check the repository's approval requirements before opening a PR.
+2. A PR author cannot count their own approval toward the required reviews.
+3. Confirm that an eligible reviewer is available before relying on review.
+4. If no eligible reviewer is available, plan another review method with the project lead instead of proceeding unreviewed.
+5. Never bypass branch protection, dismiss required reviews, or create fake approvals.
+6. Merge only after the required reviews and checks are satisfied.
+7. Never merge without explicit Project Lead approval.
+8. Report review blockers early so they can be resolved before merge.
+
+These rules apply alongside the changelog, branch synchronization, and phase-boundary rules above.
+
 ## Rule 3 — Save Progress Safely
 
 - Work in small, reviewable steps.
