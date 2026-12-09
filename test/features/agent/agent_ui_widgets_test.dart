@@ -4,11 +4,14 @@ import 'package:latentspace/core/ai/agent/agent_response.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/agent/widgets/task_progress_timeline.dart';
 import 'package:latentspace/features/agent/widgets/tool_permission_dialog.dart';
 import 'package:latentspace/features/agent/widgets/understanding_review_card.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/test_database.dart';
 
 class _DialogHost extends StatefulWidget {
   const _DialogHost({required this.request});
@@ -196,14 +199,24 @@ void main() {
   });
 
   testWidgets('home opens the agent task page', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: HomePage())),
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        child: const MaterialApp(home: Scaffold(body: HomePage())),
+      ),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Start Agent Task'));
     await tester.pumpAndSettle();
 
     expect(find.text('Agent Task'), findsOneWidget);
     expect(find.text('What should the agent do?'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 10));
   });
 }

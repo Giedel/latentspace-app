@@ -1,104 +1,210 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/section_header.dart';
 import '../../agent/pages/agent_task_page.dart';
+import '../../history/pages/task_detail_page.dart';
 import '../../history/pages/task_history_page.dart';
+import '../../history/providers/history_providers.dart';
+import '../../history/widgets/task_history_tile.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
 
-/// The initial landing screen for LatentSpace.
+/// Home dashboard for the application shell.
+///
+/// Renders only data that already exists: the recent finished tasks from the
+/// agent task repository. It intentionally omits future domain features.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final recentTasks = ref.watch(terminalTasksProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConstants.appTitle),
-        centerTitle: true,
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.hub_outlined,
-                size: 72,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                AppConstants.appTitle,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
+    void openAssistant() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()),
+      );
+    }
+
+    void openHistory() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()),
+      );
+    }
+
+    void openAiRuntimeTest() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AiRuntimeTestPage()),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        _WelcomeHeader(greeting: _greetingForHour(DateTime.now().hour)),
+        const SizedBox(height: AppSpacing.lg),
+        FilledButton.icon(
+          onPressed: openAssistant,
+          icon: const Icon(Icons.play_circle_outline),
+          label: const Text(AppStrings.startAgentTask),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        _AiRuntimeCard(onOpen: openAiRuntimeTest),
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(
+          title: AppStrings.recentTasksTitle,
+          actionLabel: AppStrings.viewAllHistory,
+          onAction: openHistory,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        recentTasks.when(
+          data: (tasks) {
+            final shown = tasks.take(AppSizes.recentTaskLimit).toList();
+            if (shown.isEmpty) {
+              return const Card(
+                child: EmptyState(
+                  icon: Icons.check_circle_outline,
+                  title: AppStrings.recentTasksEmptyTitle,
+                  message: AppStrings.recentTasksEmptyMessage,
                 ),
-              ),
-              const SizedBox(height: 8),
+              );
+            }
+            return Column(
+              children: [
+                for (final task in shown)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: TaskHistoryTile(
+                      task: task,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => TaskDetailPage(taskId: task.id),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, _) => const Card(
+            child: EmptyState(
+              icon: Icons.cloud_off,
+              title: AppStrings.recentTasksUnavailable,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Text(
+          AppConstants.appTagline,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _greetingForHour(int hour) {
+    if (hour < 12) return AppStrings.greetingMorning;
+    if (hour < 17) return AppStrings.greetingAfternoon;
+    return AppStrings.greetingEvening;
+  }
+}
+
+class _WelcomeHeader extends StatelessWidget {
+  const _WelcomeHeader({required this.greeting});
+
+  final String greeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.hub_outlined, color: theme.colorScheme.primary),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(greeting, style: theme.textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
               Text(
-                AppConstants.appTagline,
-                style: theme.textTheme.bodyLarge?.copyWith(
+                AppStrings.dashboardWelcome,
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              Card(
-                elevation: 0,
-                color: theme.colorScheme.surfaceContainerHighest,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_outline, color: Colors.green),
-                      SizedBox(width: 8),
-                      Text('System Ready'),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                icon: const Icon(Icons.play_circle_outline),
-                label: const Text('Start Agent Task'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => const AgentTaskPage(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.history),
-                label: const Text('Task History'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => const TaskHistoryPage(),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                icon: const Icon(Icons.science_outlined),
-                label: const Text('Open AI Runtime Test Screen'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => const AiRuntimeTestPage(),
-                    ),
-                  );
-                },
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AiRuntimeCard extends StatelessWidget {
+  const _AiRuntimeCard({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.memory, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    AppStrings.aiRuntimeTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              AppStrings.aiRuntimeDescription,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Icons.science_outlined),
+                label: const Text(AppStrings.openAiRuntimeTest),
+              ),
+            ),
+          ],
         ),
       ),
     );

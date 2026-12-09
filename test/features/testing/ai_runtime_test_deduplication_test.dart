@@ -4,8 +4,13 @@ import 'package:latentspace/app.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/ai/runtime/model_manager/model_descriptor.dart';
 import 'package:latentspace/core/ai/runtime/model_manager/model_file_manager.dart';
+import 'package:latentspace/core/constants/app_strings.dart';
+import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/testing/controllers/ai_runtime_test_controller.dart';
 import 'package:latentspace/features/testing/pages/ai_runtime_test_page.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/test_database.dart';
 
 class MockInferenceEngine implements InferenceEngine {
   @override
@@ -117,8 +122,12 @@ void main() {
 
       final fileManager = ConfigurableModelFileManager(returnedModels: [model]);
 
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(database),
           aiRuntimeTestControllerProvider.overrideWith(
             () => AiRuntimeTestNotifier(
               engine: MockInferenceEngine(),
@@ -127,6 +136,7 @@ void main() {
           ),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -136,7 +146,7 @@ void main() {
       );
 
       // 1st open
-      await tester.tap(find.text('Open AI Runtime Test Screen'));
+      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
       await tester.pumpAndSettle();
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
@@ -146,12 +156,15 @@ void main() {
       expect(find.byType(AiRuntimeTestPage), findsNothing);
 
       // 2nd open
-      await tester.tap(find.text('Open AI Runtime Test Screen'));
+      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
       await tester.pumpAndSettle();
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
       final state = container.read(aiRuntimeTestControllerProvider);
       expect(state.availableModels.length, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
     });
 
     testWidgets('4. Two different files with the same display filename are handled safely', (tester) async {
@@ -168,8 +181,12 @@ void main() {
 
       final fileManager = ConfigurableModelFileManager(returnedModels: [modelA, modelB]);
 
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(database),
           aiRuntimeTestControllerProvider.overrideWith(
             () => AiRuntimeTestNotifier(
               engine: MockInferenceEngine(),
@@ -178,6 +195,7 @@ void main() {
           ),
         ],
       );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -186,7 +204,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Open AI Runtime Test Screen'));
+      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
       await tester.pumpAndSettle();
 
       // Ensure page rendered without any DropdownButton duplicate value crash
@@ -196,6 +214,9 @@ void main() {
 
       // Verify disambiguated titles appear in the dropdown
       expect(find.textContaining('/dirA/'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
     });
 
     test('5. The selected model remains valid after refreshing the list', () async {
