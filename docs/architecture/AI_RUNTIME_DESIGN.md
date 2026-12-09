@@ -1,7 +1,7 @@
 # LatentSpace AI Runtime Technical Architecture & Implementation Plan
 
 **Version:** 1.3.1 (Integration Refinement & Installation Protocol)  
-**Status:** Implementation & Evaluation (Post-Design Review)
+**Status:** Implementation & Evaluation (Post-Design Review — LiteRT-LM is the currently implemented runtime; production readiness not yet established)
 **Target Platform:** Android (ARM64-v8a)  
 **Primary Hardware:** Xiaomi Pad 8 (Snapdragon 8s Gen 4)  
 **Minimum Baseline Hardware:** Realme RMX3085 (MediaTek Helio G95)  
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary & Objective
 
-The **LatentSpace AI Runtime** is an on-device, fully offline inference subsystem for the LatentSpace Flutter application. Its primary objective is to execute Google's **Gemma 4 E2B IT** foundation model on consumer Android devices.
+The **LatentSpace AI Runtime** is an on-device, fully offline inference subsystem for the LatentSpace Flutter application. Its primary objective is to execute Google's **Gemma 4 E2B IT** foundation model on consumer Android devices. LiteRT-LM is the currently implemented inference runtime; real-device behavior and production readiness have not been fully verified.
 
 The architecture prioritizes:
 1. **Completely Offline Operation:** Zero network calls or external cloud dependencies during execution.
@@ -141,14 +141,14 @@ This section documents the actual implementation present in the repository. It b
 
 - `.litertlm` (FlatBuffer container bundling weights, tokenizer, metadata, and optional drafter).
 - Verified with LiteRT-LM version `0.19.1` — the current stable release as of November 2026.
-- Integration tested on both `arm64-v8a` devices (Xiaomi Pad 8 and Realme RMX3085).
+- Source-level integration verified; runtime behavior on target devices has not been fully benchmarked.
 
 ## 5. Current Limitations
 
 Clearly document what is not implemented or verified in the current app runtime:
 
 - **No llama.cpp engine implementation.** The app currently integrates only with LiteRT-LM. A separate NDK CMake build would be required for llama.cpp support.
-- **No confirmed dual-runtime support.** The app does not switch between LiteRT-LM and llama.cpp at runtime. Both backends are evaluated independently (see the historical design material in §12), but only LiteRT-LM is the production engine.
+- **No confirmed dual-runtime support.** The app does not switch between LiteRT-LM and llama.cpp at runtime. Both backends are evaluated independently (see the historical design material in §12), but only LiteRT-LM is the currently implemented runtime.
 - **No verified MTP implementation in the app's current runtime integration.** Multi-Token Prediction is supported in the LiteRT-LM model format (.litertlm bundles from `litert-community`), but the app's Dart-side Context Builder does not yet request or route MTP drafts. MTP activation requires backend-specific configuration that has not been integrated into the Flutter bridge.
 - **No verified production model-selection and lifecycle system beyond the existing implementation.** The app supports loading a single active model at a time. Multi-model selection, hot-swapping, and runtime unloading/loading cycles are handled through the basic model manager but are not yet verified at scale.
 - **No verified real-device performance results.** Benchmark data (TTFT, tokens/sec, memory usage) exists in the architecture design documents (§9, §11) as proposed evaluation plans, but no actual device benchmarks have been run from within the app's current release.
@@ -489,4 +489,4 @@ This section documents the original recommended order for engine evaluation. It 
 ### Phase 3: Final Production Engine Selection
 Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
 
-**Current status:** Phase 1 has been completed and LiteRT-LM is the production engine. Phase 2 (llama.cpp benchmarking) is historical material not yet executed in the app.
+**Current status:** Phase 1 has been completed and LiteRT-LM is the currently implemented runtime. Phase 2 (llama.cpp benchmarking) is historical material not yet executed in the app.
