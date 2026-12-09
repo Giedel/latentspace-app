@@ -194,7 +194,7 @@ trust a passing test — check whether it would fail if the original bug were pr
 1. Use one working branch for one task.
 2. Do not create a replacement branch simply because `main` has advanced.
 3. Never require the original branch parent SHA to equal the latest `main` SHA.
-4. For existing published branches, update from `origin/main` using a normal merge commit by default.
+4. When synchronization is needed, merge origin/main into the existing published branch using a normal merge commit by default.
 5. Do not rebase or force-push published/shared branches.
 6. Check whether the latest `main` is included in the working branch when synchronization is required.
 7. Review the actual three-dot diff between `origin/main` and the working branch.
