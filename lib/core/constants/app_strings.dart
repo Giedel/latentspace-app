@@ -39,8 +39,8 @@ abstract final class AppStrings {
   static const String taskHistory = 'Task History';
   static const String aiRuntimeTest = 'AI Runtime Test';
   static const String aboutDescription =
-      'LatentSpace runs its AI model locally on your device. Your data stays on '
-      'this device and is never sent to a cloud service.';
+      'LatentSpace runs its AI models locally on your device. Core features are '
+      'designed to work offline, with your data under your control.';
 
   // Assistant action.
   static const String assistantTooltip = 'Open assistant';
