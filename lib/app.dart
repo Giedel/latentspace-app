@@ -1,21 +1,38 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
-import 'features/home/pages/home_page.dart';
+import 'core/theme/multiplier_text_scaler.dart';
+import 'features/settings/controllers/text_scale_controller.dart';
+import 'features/settings/controllers/theme_controller.dart';
+import 'features/shell/pages/app_shell.dart';
 
 /// Root widget for the LatentSpace application.
-class LatentSpaceApp extends StatelessWidget {
+class LatentSpaceApp extends ConsumerWidget {
   const LatentSpaceApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeControllerProvider);
+    final textScale = ref.watch(textScaleControllerProvider);
+
     return MaterialApp(
       title: AppConstants.appTitle,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      home: const HomePage(),
+      themeMode: themeMode,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: applyUserTextScale(media.textScaler, textScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: const AppShell(),
     );
   }
 }

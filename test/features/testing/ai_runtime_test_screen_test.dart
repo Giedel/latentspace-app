@@ -6,8 +6,12 @@ import 'package:latentspace/app.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/ai/runtime/model_manager/model_descriptor.dart';
 import 'package:latentspace/core/ai/runtime/model_manager/model_file_manager.dart';
+import 'package:latentspace/core/constants/app_strings.dart';
+import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/testing/controllers/ai_runtime_test_controller.dart';
 import 'package:latentspace/features/testing/pages/ai_runtime_test_page.dart';
+
+import '../../helpers/test_database.dart';
 
 class FakeInferenceEngine implements InferenceEngine {
   bool isLoaded = false;
@@ -69,15 +73,20 @@ class FakeModelFileManager extends ModelFileManager {
 void main() {
   group('AiRuntimeTestPage Widget Tests', () {
     testWidgets('navigates from HomePage to AiRuntimeTestPage', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
       await tester.pumpWidget(
-        const ProviderScope(
-          child: LatentSpaceApp(),
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(database)],
+          child: const LatentSpaceApp(),
         ),
       );
+      await tester.pumpAndSettle();
 
-      expect(find.text('Open AI Runtime Test Screen'), findsOneWidget);
+      expect(find.text(AppStrings.openAiRuntimeTest), findsOneWidget);
 
-      await tester.tap(find.text('Open AI Runtime Test Screen'));
+      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
       await tester.pumpAndSettle();
 
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
@@ -91,6 +100,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Response Output'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
     });
   });
 
