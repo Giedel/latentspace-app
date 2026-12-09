@@ -16,7 +16,7 @@ The AI must not silently save every conversation as permanent memory.
 - Memory is stored locally.
 - Users can view saved memory.
 - Users can edit saved memory.
-- Users can delete saved memory.
+- Users can soft-delete saved memory.
 - Users control what the AI remembers.
 - Sensitive information must receive extra care.
 - Memory must not bypass feature permissions.
@@ -90,7 +90,7 @@ Users should be able to:
 - View all saved memory
 - Search memory
 - Edit memory
-- Soft-delete individual memories or clear all memories
+- Soft-delete individual memories or clear all memories (soft delete)
 - Restore soft-deleted memories, where supported
 - Turn memory features on or off
 - Control which memory categories may be used
@@ -113,7 +113,7 @@ Users must retain full control over their stored memories.
 - Memory must not be sent to cloud AI services.
 - Memory access must follow app security rules.
 - Sensitive information must not be saved without the required approval.
-- Deleting memory must also address related stored copies and references where applicable.
+- Soft-deleting memory marks records as deleted and hides them, preserving them according to the systemwide retention policy. Hard deletion occurs only after the retention period expires.
 
 ## 9. Relationship with other systems
 

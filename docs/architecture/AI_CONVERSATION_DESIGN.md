@@ -111,6 +111,5 @@ Agent task cancellation remains under the Agent Coordinator.
 - How much conversation history to include
 - How to handle context limits for different models
 - Whether conversation summaries should be stored
-- How conversation deletion affects linked agent task records
 
 The Data and UI audit reports must be reviewed before finalizing storage and UI contracts. 

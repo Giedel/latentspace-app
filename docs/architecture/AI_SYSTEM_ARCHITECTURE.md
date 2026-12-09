@@ -27,16 +27,20 @@ The system must work without cloud AI services in the initial release.
 LatentSpace uses soft deletion by default across the entire application. Hard deletion is allowed only after the applicable data retention period expires.
 
 This policy applies to:
-- Conversations and messages
-- Agent tasks and task history
-- AI memories
-- Other user-created data
+- Conversations and messages.
+- Agent tasks and task history.
+- Notes.
+- Schedules and reminders.
+- Finance records.
+- AI memories.
+- Files and attachments.
+- Other user-created data.
 
 Required behavior:
 - Normal deletion marks records as deleted instead of immediately removing them.
 - Soft-deleted records are hidden from normal screens and searches.
 - Data remains stored locally during its retention period.
-- Users should be able to review and restore soft-deleted records before permanent deletion, where supported.
+- Users must be able to review and restore soft-deleted records before permanent deletion.
 - Related records and audit history must be handled safely.
 - Deleting one record must not accidentally delete unrelated or required audit records.
 - Permanent cleanup must account for related files and attachments.
@@ -89,7 +93,7 @@ Contains:
 - Agent task history
 - Memory records
 
-## 4. Main component responsibilities
+## 5. Main component responsibilities
 
 ### Conversation Manager
 Owns chat sessions, messages, message order, and conversation context.
@@ -133,7 +137,7 @@ Provides controlled access to app features.
 
 Tools must use approved feature services or application interfaces. They must not access database tables or DAOs directly.
 
-## 5. Important boundaries
+## 6. Important boundaries
 
 - The Conversation Manager must not own agent execution.
 - The Agent Coordinator must not own chat history.
@@ -142,7 +146,7 @@ Tools must use approved feature services or application interfaces. They must no
 - Tools must not bypass permission checks.
 - Memory retrieval must respect user controls and privacy rules.
 
-## 6. Existing implementation
+## 7. Existing implementation
 
 The current implementation already includes:
 - `InferenceEngine` abstraction
@@ -156,7 +160,7 @@ The current implementation already includes:
 
 These existing parts should be extended where possible, not replaced without a clear reason.
 
-## 7. Open design questions
+## 8. Open design questions
 
 The following must be reviewed before implementation:
 - Exact Conversation Manager interfaces
