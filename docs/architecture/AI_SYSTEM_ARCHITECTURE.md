@@ -14,13 +14,41 @@ The system must work without cloud AI services in the initial release.
 - Keep AI features modular.
 - Keep the inference engine separate from the agent.
 - Keep chat conversations separate from agent tasks.
-- Require user approval before an agent starts a task.
-- Keep tool permissions under user control.
-- Store user data locally.
-- Never allow AI tools to access the database directly.
-- Keep model and memory controls visible to the user.
+- Every agent task requires user approval of the task understanding before execution.
+- The existing tool permission system must remain in control of tool execution.
+- AI-generated responses cannot grant themselves tool permissions.
+- The AI Response Handler cannot approve actions or grant permissions.
+- Autonomous mode must not bypass mandatory understanding approval or safety rules.
+- Sensitive and external tools must continue to require explicit per-call approval.
+- Normal chat responses must not execute tools directly.
 
-## 3. Main architecture
+## 3. Soft-deletion policy
+
+LatentSpace uses soft deletion by default across the entire application. Hard deletion is allowed only after the applicable data retention period expires.
+
+This policy applies to:
+- Conversations and messages
+- Agent tasks and task history
+- AI memories
+- Other user-created data
+
+Required behavior:
+- Normal deletion marks records as deleted instead of immediately removing them.
+- Soft-deleted records are hidden from normal screens and searches.
+- Data remains stored locally during its retention period.
+- Users should be able to review and restore soft-deleted records before permanent deletion, where supported.
+- Related records and audit history must be handled safely.
+- Deleting one record must not accidentally delete unrelated or required audit records.
+- Permanent cleanup must account for related files and attachments.
+
+Important distinctions:
+- Conversation deletion must not automatically delete agent task audit history.
+- Disabling AI memory must not delete existing memories.
+- Soft deletion and permanent deletion must be clearly distinguished.
+
+Retention durations, cleanup mechanics, and detailed relationship rules require further agreement with the Data & Platform Developer and the project lead.
+
+## 4. Main architecture
 
 ### Presentation Layer
 Responsible for displaying:
@@ -78,17 +106,17 @@ It must preserve:
 - Cancellation
 - Task and event persistence
 
-### Model Manager
-Owns model availability and runtime management.
+### Model Manager (Planned)
+The Model Manager will extend existing `ModelDescriptor` and model database components to build a unified model management interface.
 
 It should support:
-- Listing imported models
-- Selecting the active model
-- Loading and unloading models
-- Reporting loading and generation status
-- Reporting errors
-- Checking model compatibility
-- Managing runtime settings
+- Model discovery and registration.
+- Model import and storage.
+- Selected model management.
+- Model loading and unloading.
+- Runtime status and error reporting.
+- Model compatibility checks.
+- Model-related settings.
 
 ### Context Builder
 Prepares model input from:

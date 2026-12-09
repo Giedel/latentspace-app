@@ -84,18 +84,28 @@ The future design should consider:
 
 The AI must not present uncertain memory as a confirmed fact.
 
-## 7. User controls
+## 7. User controls and disabling memory
 
 Users should be able to:
 - View all saved memory
 - Search memory
 - Edit memory
-- Delete individual memory
-- Clear all memory
+- Soft-delete individual memories or clear all memories
+- Restore soft-deleted memories, where supported
 - Turn memory features on or off
 - Control which memory categories may be used
 
-The system should explain when memory is unavailable or disabled.
+### Important distinction: Disabling memory vs. deleting memory
+
+Disabling AI memory is not the same as deleting existing memories.
+
+When memory is disabled:
+- Stop using stored AI memories for context.
+- Stop creating or updating AI memories.
+- Preserve existing memories according to the systemwide retention policy.
+- Do not silently delete existing memory records.
+
+Users must retain full control over their stored memories.
 
 ## 8. Privacy and security
 

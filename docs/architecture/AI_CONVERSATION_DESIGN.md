@@ -19,9 +19,9 @@ The Conversation Manager is responsible for:
 - Keeping messages in the correct order
 - Managing conversation titles
 - Preparing conversation context
-- Deleting conversations when requested
+- Deleting conversations (soft deletion)
 
-It must not execute tools or manage agent permissions.
+It must not execute tools or manage agent permissions. Normal chat responses must not execute tools directly; only the Agent Coordinator manages agent task execution.
 
 ## 3. Message types
 
@@ -50,6 +50,8 @@ The agent task keeps its own:
 - Cancellation state
 
 The conversation keeps its own messages and chat state.
+
+Deleting a conversation must not automatically delete its related agent task audit history. Conversation and task records have separate retention requirements.
 
 The existing History feature remains an audit view for agent tasks. It is not a replacement for chat history.
 
