@@ -29,7 +29,7 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
           color: colorScheme.onSurface,
-          fontSize: 20,
+          fontSize: AppTextSizes.appBarTitle,
           fontWeight: FontWeight.w600,
         ),
       ),

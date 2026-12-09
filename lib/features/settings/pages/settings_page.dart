@@ -96,7 +96,8 @@ class SettingsPage extends ConsumerWidget {
                   max: TextScaleLimits.max,
                   divisions: TextScaleLimits.divisions,
                   label: '${(textScale * 100).round()}%',
-                  onChanged: textScaleController.setScale,
+                  onChanged: textScaleController.previewScale,
+                  onChangeEnd: (_) => textScaleController.commitScale(),
                 ),
               ],
             ),
@@ -114,7 +115,7 @@ class SettingsPage extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: openHistory,
               ),
-              const Divider(height: 1),
+              const Divider(height: AppSizes.hairline),
               ListTile(
                 leading: const Icon(Icons.science_outlined),
                 title: const Text(AppStrings.aiRuntimeTest),

@@ -36,9 +36,16 @@ abstract final class AppSizes {
 
   /// Number of recent tasks shown on the dashboard.
   static const int recentTaskLimit = 3;
+
+  /// Icon size for the reusable [EmptyState] illustration.
+  static const double emptyStateIconSize = 40;
+
+  /// Thickness of hairline dividers and separators.
+  static const double hairline = 1;
 }
 
 abstract final class AppTextSizes {
   static const double caption = 12;
   static const double body = 14;
+  static const double appBarTitle = 20;
 }

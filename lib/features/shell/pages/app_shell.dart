@@ -65,7 +65,7 @@ class AppShell extends ConsumerWidget {
               onSelected: onSelected,
               onAssistant: openAssistant,
             ),
-            const VerticalDivider(width: 1),
+            const VerticalDivider(width: AppSizes.hairline),
             Expanded(
               child: Center(
                 child: ConstrainedBox(

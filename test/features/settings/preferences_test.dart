@@ -8,6 +8,7 @@ import 'package:latentspace/features/settings/controllers/text_scale_controller.
 import 'package:latentspace/features/settings/controllers/theme_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/counting_settings_repository.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -36,26 +37,137 @@ void main() {
   });
 
   group('TextScaleController', () {
-    test('clamps, snaps, and persists the text scale', () async {
+    test('preview updates state immediately without writing to storage', () {
       final database = createTestDatabase();
       addTearDown(database.close);
+      final repository = CountingSettingsRepository(database.settingsDao);
       final container = ProviderContainer(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+        ],
       );
       addTearDown(container.dispose);
 
       expect(container.read(textScaleControllerProvider), 1.0);
 
-      await container
-          .read(textScaleControllerProvider.notifier)
-          .setScale(1.21);
+      final controller = container.read(textScaleControllerProvider.notifier);
+      controller.previewScale(1.21);
+      controller.previewScale(1.37);
 
-      expect(container.read(textScaleControllerProvider), 1.2);
-      final repository = container.read(settingsRepositoryProvider);
+      expect(container.read(textScaleControllerProvider), 1.35);
+      expect(repository.writes, 0);
+    });
+
+    test('commit persists only the final value once', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final repository = CountingSettingsRepository(database.settingsDao);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(textScaleControllerProvider.notifier);
+      controller.previewScale(1.1);
+      controller.previewScale(1.2);
+      controller.previewScale(1.3);
+      expect(repository.writes, 0);
+
+      await controller.commitScale();
+
+      expect(repository.writes, 1);
+      expect(
+        await repository.getString(PreferenceKeys.textScale),
+        '1.30',
+      );
+
+      await controller.commitScale();
+      expect(repository.writes, 1);
+    });
+
+    test('commit without changes does not write', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final repository = CountingSettingsRepository(database.settingsDao);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(textScaleControllerProvider.notifier).commitScale();
+
+      expect(repository.writes, 0);
+    });
+
+    test('reopening loads the persisted value', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final repository = CountingSettingsRepository(database.settingsDao);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(textScaleControllerProvider.notifier);
+      controller.previewScale(1.3);
+      await controller.commitScale();
+
+      final preferences = await AppPreferences.load(repository);
+      expect(preferences.textScale, 1.3);
+
+      final reopened = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+          textScaleControllerProvider.overrideWith(
+            () => TextScaleController(initial: preferences.textScale),
+          ),
+        ],
+      );
+      addTearDown(reopened.dispose);
+
+      expect(reopened.read(textScaleControllerProvider), 1.3);
+    });
+
+    test('theme and text scale persist independently', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final repository = CountingSettingsRepository(database.settingsDao);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container
+          .read(themeModeControllerProvider.notifier)
+          .setMode(ThemeMode.light);
+      final textController = container.read(textScaleControllerProvider.notifier);
+      textController.previewScale(1.2);
+      await textController.commitScale();
+
+      expect(
+        await repository.getString(PreferenceKeys.themeMode),
+        ThemeMode.light.name,
+      );
       expect(
         await repository.getString(PreferenceKeys.textScale),
         '1.20',
       );
+      expect(container.read(themeModeControllerProvider), ThemeMode.light);
+      expect(container.read(textScaleControllerProvider), 1.2);
     });
   });
 

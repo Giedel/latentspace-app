@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/multiplier_text_scaler.dart';
 import 'features/settings/controllers/text_scale_controller.dart';
 import 'features/settings/controllers/theme_controller.dart';
 import 'features/shell/pages/app_shell.dart';
@@ -24,10 +25,9 @@ class LatentSpaceApp extends ConsumerWidget {
       themeMode: themeMode,
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        final platformFactor = media.textScaler.scale(1.0);
         return MediaQuery(
           data: media.copyWith(
-            textScaler: TextScaler.linear(platformFactor * textScale),
+            textScaler: applyUserTextScale(media.textScaler, textScale),
           ),
           child: child ?? const SizedBox.shrink(),
         );
