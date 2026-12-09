@@ -54,28 +54,22 @@ LatentSpace is a general-purpose, local-first AI agent platform built with Flutt
 
 ## B. Current Development Status
 
-**Current phase:** Phase C — Agent Loop, sub-phase **C2 (Tool Execution & Permission Integration)**, implemented, committed (`365f4c6`), and open for review in PR #6. Branch HEAD advanced to `5076d59` (`5076d59dc6d91e4efee76dda33a31c5cce6f8f57`) by the documentation commit `docs: update C2 handoff status`.
-Phase A, Phase B (PR #4, `b3ea857`), and Phase C1 (PR #5, `9b81a72`) are complete and merged to `main`.
-**Later C sub-phases (C3, C4):** not started. Do not begin without separate explicit approval.
+**Current phase:** Phase C — Agent Loop, sub-phase **C3 (User Approval Interface)**, implemented. Reconciled documentation with actual implementation status on `main`.
 
 **Completed**
 
-- Phase A foundation: Drift schema v1, DAOs, repositories, Riverpod DI, recovery skeleton (`1.1.0+18`).
-- Phase B filesystem tools and review hardening: sandbox contract, temp backend, symlink safety, snapshots/rollback, schema v2/v3 (`1.2.0+19`), merged in PR #4 (`b3ea857`).
-- Phase C1 implementation and review hardening (`98b396d` through `e17d657`: understanding approval/correction/cancellation, bounded execution, tool-call persistence, permission modes, Race A/B/E1/M1/M2 fixes, DI wiring), merged into `main` via PR #5 (`9b81a720556ae573113b459ef208d820ff39e14d`).
-- Phase C2 implementation (`365f4c697235a3458c4df0644c2b6c5ea6b50984`, pushed to `origin/feat/phase-c2-tool-permission-integration`, PR #6 open): model-proposed `allowed_tools` on `UnderstandingProposal`, explicit user-selected `UnderstandingDecision.approve(grantedTools:)` restricted to proposed tools (null/empty grants no destructive scope), `ToolPermissionPolicy` scoped autonomous + per-task approval support (with `evaluate()` enforcing per-call approval for `sensitive`/`external`), `ToolPermissionGrant` / `onPermissionDecision` on `AgentRunner`, and 10 new C2 tests. No permission UI exists yet.
+- Reconciled `README.md` and `docs/architecture/AI_RUNTIME_DESIGN.md` to reflect actual Phase C3 implementation status.
+- Delineated historical/proposed technical design material from actual implemented code in `AI_RUNTIME_DESIGN.md`.
+- Updated `HANDOFF.md` to reflect reconciled status.
 
-**In progress**
-
-- PR #6 (`feat: integrate Phase C2 task-scoped tool permissions`) is open on `feat/phase-c2-tool-permission-integration` and awaiting independent review and merge approval.
+**Active**
+- (none)
 
 **Not started**
+- Phase C4.
 
-- Android SAF workspace backend and permission-review UI.
-- Chat UI, History, Settings, and startup wiring of `RecoveryService`.
-- Background/foreground-service execution and startup recovery invocation.
-- Final-result validation and the full 11-table domain schema from `APPLICATION_ARCHITECTURE.md` / `DATABASE_DESIGN.md`.
-- Phase C3 and Phase C4.
+**Next steps**
+- Proceed to Phase C4 when approved.
 
 **Known limitations / unresolved issues**
 
