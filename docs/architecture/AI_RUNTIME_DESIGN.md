@@ -489,4 +489,4 @@ This section documents the original recommended order for engine evaluation. It 
 ### Phase 3: Final Production Engine Selection
 Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
 
-**Current status:** Phase 1 has been completed and LiteRT-LM is the currently implemented runtime. Phase 2 (llama.cpp benchmarking) is historical material not yet executed in the app.
+**Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime. Phase 2 (llama.cpp benchmarking) is historical material not yet executed in the app.
