@@ -88,7 +88,7 @@ When possible, perform a separate review pass after implementation. Do not autom
 - **Preserve `phase-b.patch`** (untracked). Do not delete, move, or overwrite it without explicit approval.
 - Do not weaken cancellation guarantees, permission checks, path-safety rules, or snapshot integrity to make tests pass.
 - Keep Phase A and Phase B behavior intact unless the task explicitly changes it.
-- The current phase is Phase C1 (PR #5). Do not start Phase C2/C3/C4 or other later phases without explicit approval.
+- The current phase is Phase C3. Do not start Phase C4 or other later phases without explicit approval.
 - Never put passwords, API keys, access tokens, or other secrets in code, docs, commits, or handoff notes.
 
 ## Continuity Standard
