@@ -3,7 +3,7 @@
 **Version:** 2.4.1
 **Status:** Approved Architectural Specification (Reconciled with implemented schemaVersion 3 and the Phase C4.1 target; review corrections applied)
 **Target Engine:** SQLite 3.x (via Drift or typed sqflite on Android)  
-**Storage Architecture:** Local-First, Encrypted Embedded SQLite with WAL Mode  
+**Storage Architecture:** Local-first embedded SQLite with WAL mode (current design); database encryption is planned but not implemented
 
 ---
 

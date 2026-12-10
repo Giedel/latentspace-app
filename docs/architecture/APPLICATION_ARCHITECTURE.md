@@ -631,7 +631,11 @@ changes are **not implemented**.
 
 - AI-proposed actions require understanding approval and permission checks.
 - Safe actions run automatically.
-- Existing `sensitive` and `external` tools use per-call approval.
+- Destructive tools can also run automatically when they are within the explicitly
+  user-approved task scope and autonomous task execution is active.
+- Actions outside the approved task scope must not run automatically.
+- Existing `sensitive` and `external` tools still require per-call approval.
+- Explicit denial always blocks the action.
 - The agent cannot grant itself permission.
 - Tool arguments, task scope, and existing safety checks remain enforced.
 

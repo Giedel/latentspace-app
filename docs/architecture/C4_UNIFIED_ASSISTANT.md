@@ -178,7 +178,11 @@ All three settings must respect these rules:
 **Current implementation (C2/C3):**
 
 - Safe actions run automatically.
-- Existing `sensitive` and `external` tools use per-call approval.
+- Destructive tools can also run automatically when they are within the explicitly
+  user-approved task scope and autonomous task execution is active.
+- Actions outside the approved task scope must not run automatically.
+- Existing `sensitive` and `external` tools still require per-call approval.
+- Explicit denial always blocks the action.
 - Existing permission checks remain accurately documented and must not be weakened.
 
 **Approved C4.1 direction (not implemented):**
