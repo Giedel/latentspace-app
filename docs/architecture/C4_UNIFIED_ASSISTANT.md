@@ -208,10 +208,11 @@ The relationship connects a task to the conversation that started it. Task audit
 history remains separate from conversation messages. **Deleting a conversation must not
 automatically delete its Agent Tasks or audit records.**
 
-The concrete field and index baseline is recorded in
-[`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.2. It should be confirmed before
-implementation if a stricter prior field-level specification exists outside this
-repository.
+The approved fields and required indexes are recorded in
+[`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.2, including the unique composite index on
+`(conversation_id, sequence)`. Optional proposed extensions, such as message
+`error_details` or `updated_at`, are explicitly labeled there and require separate
+approval before implementation.
 
 ---
 
@@ -287,24 +288,24 @@ code is changed by this document.
 ### Included in the first Chat release
 
 - Unified Chat interface.
-- Create, rename, list, open, and delete/restore conversations.
-- Text messages.
-- Local AI streaming.
-- Stop and continue generation.
-- Model error states.
-- Human-readable agent activity.
-- Task understanding approval.
+- Text conversations and messages.
+- Local message persistence.
+- Streaming responses.
+- Stop and continue behavior.
+- Generation error states.
+- Human-readable task activity.
+- Understanding approval.
 - Permission requests.
-- Starting Agent Tasks from Chat through explicit user intent.
+- Explicitly starting Agent Tasks from Chat.
 
 ### Excluded from the first Chat release
 
 - Attachments.
-- Voice conversations.
+- Voice input and output.
 - Voice commands.
 - AI memory implementation.
 - Cloud AI inference.
-- Direct tool execution by normal Chat without the Agent Coordinator.
+- Direct Chat tool execution outside the Agent Coordinator.
 
 AI memory remains an important long-term LatentSpace capability, not an abandoned
 feature.
@@ -326,7 +327,7 @@ feature.
 | Conversation tables and `conversation_id` | Approved, not implemented | Migration 3 → 4. |
 | Human-readable activity in Chat | Approved, not implemented | Structured events already exist. |
 | Systemwide soft delete and retention | Approved policy, not implemented | Retention durations undecided. |
-| Attachments, voice, AI memory, cloud inference | Future / excluded | Not in first C4.1 Chat release. |
+| Attachments, voice input/output, voice commands, AI memory, cloud inference | Future / excluded | Not in first C4.1 Chat release. |
 
 ---
 
@@ -335,9 +336,10 @@ feature.
 These items require project-owner confirmation before or during implementation. They are
 recorded here instead of being silently assumed:
 
-1. **Conversation field/index baseline.** The repository does not contain the original
-   field-level C4.1 specification. `DATABASE_DESIGN.md` §1.2 records the approved
-   baseline derived from the stated requirements; confirm it before coding.
+1. **Optional conversation extensions.** `DATABASE_DESIGN.md` §1.2 labels
+   `conversation_messages.error_details`, `conversation_messages.updated_at`, and
+   additional indexes as optional proposed extensions. They require separate approval
+   before implementation.
 2. **Retention durations** for soft-deleted records are undecided.
 3. **Workspace-level permission memory** requires a separate future review; do not add
    it to C4.1 scope.

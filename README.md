@@ -252,23 +252,24 @@ information. This is intended product behavior, not necessarily an existing feat
 The intended development order is:
 
 1. Build the application's main interfaces and navigation structure.
-2. Implement text-based chat with attachment support.
-3. Implement voice conversations.
-4. Implement voice commands.
+2. Implement the first Chat release: text conversations and messages without attachments.
+3. Add attachments in Chat.
+4. Implement voice input and output.
+5. Implement voice commands.
 
 These are planned stages unless the repository proves otherwise. Today the project has
 a responsive application shell (phone bottom navigation and tablet navigation rail), a
 Home dashboard, a Settings screen with theme and text-size preferences, a text-based
 agent task screen, and a task history view. Full conversational chat, attachment
-support, voice conversations, and voice commands are **not implemented**.
+support, voice input and output, and voice commands are **not implemented**.
 
 Phase **C4.1** defines the first Chat release as an approved design: a unified Chat
-interface; creating, renaming, listing, opening, and deleting/restoring conversations;
-text messages; local AI streaming; stop and continue generation; model error states;
-human-readable agent activity; task-understanding approval; permission requests; and
-starting Agent Tasks from Chat through explicit user intent. Attachments, voice, AI
-memory implementation, cloud AI inference, and direct tool execution by normal Chat
-without the Agent Coordinator are excluded from that first release. See
+interface; text conversations and messages; local message persistence; streaming
+responses; stop and continue behavior; generation error states; human-readable task
+activity; understanding approval; permission requests; and explicitly starting Agent
+Tasks from Chat. Attachments, voice input and output, voice commands, AI memory
+implementation, cloud AI inference, and direct Chat tool execution outside the Agent
+Coordinator are excluded from that first release. See
 [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
 None of the C4.1 Chat functionality is implemented yet.
 
@@ -338,7 +339,8 @@ assistant.
 - **Systemwide soft delete and retention policy** (design only; retention durations are
   undecided).
 - Attachments in Chat.
-- Voice conversations and voice commands.
+- Voice input and output.
+- Voice commands.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
 - The full 11-table domain schema described in the architecture documents. The current
@@ -354,7 +356,7 @@ assistant.
 The following must **not** be assumed from this repository: a unified Chat interface,
 conversation storage, a shared inference coordinator, systemwide soft delete/retention,
 complete personal scheduling, notes management, personal finance management, attachment
-support, voice conversations, voice commands, cloud synchronization, cloud backup and
+support, voice input and output, voice commands, cloud synchronization, cloud backup and
 recovery, account management, cross-device synchronization, encryption of all personal
 data, a complete AI memory system, and semantic search.
 
