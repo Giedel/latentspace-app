@@ -1,22 +1,24 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../chat/pages/chat_page.dart';
-import '../../history/pages/task_history_page.dart';
 import '../../home/pages/home_page.dart';
+import '../../planner/pages/planner_page.dart';
+import '../../library/pages/library_page.dart';
+import '../../finances/pages/finances_page.dart';
 import '../../settings/pages/settings_page.dart';
+import '../../agent/pages/agent_task_page.dart';
 import '../controllers/shell_navigation_controller.dart';
 import '../models/shell_destination.dart';
-import '../widgets/app_navigation_bar.dart';
+import '../widgets/floating_navigation_bar.dart';
 import '../widgets/app_navigation_rail.dart';
-import '../widgets/assistant_action_button.dart';
+import '../widgets/assistant_trigger.dart';
 
-/// Responsive application shell: bottom bar on phones, rail on tablets.
+/// Responsive application shell: bottom navigation bar with floating assistant.
 ///
-/// Home and Settings are embedded tabs preserved by an [IndexedStack]. History
-/// keeps its full-screen page. The Assistant action opens unified Chat, where
-/// Agent Tasks are started explicitly inside a conversation.
+/// Home, Planner, Library, and Finances are embedded tabs preserved by an
+/// [IndexedStack]. The Assistant opens as a global floating overlay above the
+/// current page. Settings is accessible through the app bar menu.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
@@ -26,69 +28,92 @@ class AppShell extends ConsumerWidget {
     final controller = ref.read(shellNavigationControllerProvider.notifier);
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
-    void openAssistant() {
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const ChatPage()));
-    }
-
-    void openHistory() {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
-    }
-
     void onSelected(ShellDestination destination) {
-      switch (destination) {
-        case ShellDestination.history:
-          openHistory();
-        case ShellDestination.assistant:
-          openAssistant();
-        case ShellDestination.home:
-        case ShellDestination.settings:
-          controller.selectTab(destination);
-      }
+      controller.selectTab(destination);
+    }
+
+    void openSettings() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+      );
     }
 
     final content = IndexedStack(
       index: current.embeddedIndex,
-      children: const [HomePage(), SettingsPage()],
+      children: const [
+        HomePage(),
+        PlannerPage(),
+        LibraryPage(),
+        FinancesPage(),
+      ],
     );
 
-    if (isWide) {
-      return Scaffold(
-        appBar: AppBar(title: Text(current.appBarTitle)),
-        body: Row(
-          children: [
-            AppNavigationRail(
-              current: current,
-              onSelected: onSelected,
-              onAssistant: openAssistant,
-            ),
-            const VerticalDivider(width: AppSizes.hairline),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSizes.maxContentWidth,
-                  ),
-                  child: content,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return Scaffold(
-      appBar: AppBar(title: Text(current.appBarTitle)),
-      body: content,
-      floatingActionButton: AssistantActionButton(onPressed: openAssistant),
+      appBar: _AppBar(
+        title: current.appBarTitle,
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: openSettings,
+            icon: const Icon(Icons.settings),
+          ),
+        ],
+      ),
+      body: isWide
+          ? Row(
+              children: [
+                AppNavigationRail(
+                  current: current,
+                  onSelected: onSelected,
+                  onAssistant: () => onSelected(ShellDestination.assistant),
+                ),
+                const VerticalDivider(width: AppSizes.hairline),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppSizes.maxContentWidth,
+                      ),
+                      child: content,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : content,
+      floatingActionButton: AssistantTrigger(
+        onTap: () => onSelected(ShellDestination.assistant),
+        collapsed: true, // TODO: bind to overlay state
+        onExpanded: () {},
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: AppNavigationBar(
+      bottomNavigationBar: FloatingNavigationBar(
         current: current,
         onSelected: onSelected,
+        onAssistant: () => onSelected(ShellDestination.assistant),
       ),
+    );
+  }
+}
+
+class _AppBar extends StatelessWidget implements PreferredSizeWidget {
+  _AppBar({
+    required this.title,
+    required this.actions,
+    super.key,
+  });
+
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      title: Text(title),
+      actions: actions,
     );
   }
 }

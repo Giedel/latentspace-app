@@ -3,17 +3,35 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
 
-/// The four top-level destinations reachable from the application shell.
+/// The four primary navigation destinations reachable from the application shell.
 ///
-/// Assistant is presented as the center action rather than a bar item, while
-/// History opens its existing full-screen page. Home and Settings are the
-/// embedded tabs preserved by the shell's [IndexedStack].
+/// Assistant is presented as the center floating action in the navigation bar,
+/// while History, Planner, Library, and Finances are reachable as embedded tabs
+/// or full-screen pages.
 enum ShellDestination {
   home(
     label: AppStrings.navHome,
     appBarTitle: AppConstants.appTitle,
     icon: Icons.home_outlined,
     selectedIcon: Icons.home,
+  ),
+  planner(
+    label: AppStrings.navPlanner,
+    appBarTitle: AppStrings.navPlanner,
+    icon: Icons.calendar_today_outlined,
+    selectedIcon: Icons.calendar_today,
+  ),
+  library(
+    label: AppStrings.navLibrary,
+    appBarTitle: AppStrings.navLibrary,
+    icon: Icons.folder_outlined,
+    selectedIcon: Icons.folder,
+  ),
+  finances(
+    label: AppStrings.navFinances,
+    appBarTitle: AppStrings.navFinances,
+    icon: Icons.account_balance_outlined,
+    selectedIcon: Icons.account_balance,
   ),
   history(
     label: AppStrings.navHistory,
@@ -47,12 +65,14 @@ enum ShellDestination {
   final IconData selectedIcon;
 
   /// Whether this destination is an embedded tab in the shell [IndexedStack].
-  bool get isEmbeddedTab => this == home || this == settings;
+  bool get isEmbeddedTab => this == home || this == planner || this == library || this == finances;
 
   /// Index within the shell [IndexedStack]. Only valid for [isEmbeddedTab].
   int get embeddedIndex => switch (this) {
         ShellDestination.home => 0,
-        ShellDestination.settings => 1,
+        ShellDestination.planner => 1,
+        ShellDestination.library => 2,
+        ShellDestination.finances => 3,
         _ => 0,
       };
 }

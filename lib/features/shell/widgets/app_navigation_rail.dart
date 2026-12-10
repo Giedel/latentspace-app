@@ -2,9 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../models/shell_destination.dart';
-import 'assistant_action_button.dart';
 
-/// Wide-layout navigation rail with the assistant action at the top.
+/// Wide-layout navigation rail with the assistant FAB at the top.
 class AppNavigationRail extends StatelessWidget {
   const AppNavigationRail({
     super.key,
@@ -13,18 +12,22 @@ class AppNavigationRail extends StatelessWidget {
     required this.onAssistant,
   });
 
-  static const List<ShellDestination> _destinations = [
-    ShellDestination.home,
-    ShellDestination.history,
-    ShellDestination.settings,
-  ];
-
   final ShellDestination current;
   final ValueChanged<ShellDestination> onSelected;
   final VoidCallback onAssistant;
 
+  static const List<ShellDestination> _destinations = [
+    ShellDestination.home,
+    ShellDestination.planner,
+    ShellDestination.library,
+    ShellDestination.finances,
+  ];
+
   int get _selectedIndex => switch (current) {
-        ShellDestination.settings => 2,
+        ShellDestination.home => 0,
+        ShellDestination.planner => 1,
+        ShellDestination.library => 2,
+        ShellDestination.finances => 3,
         _ => 0,
       };
 
@@ -34,10 +37,6 @@ class AppNavigationRail extends StatelessWidget {
       selectedIndex: _selectedIndex,
       onDestinationSelected: (index) => onSelected(_destinations[index]),
       labelType: NavigationRailLabelType.all,
-      leading: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.lg),
-        child: AssistantActionButton(onPressed: onAssistant),
-      ),
       destinations: [
         for (final destination in _destinations)
           NavigationRailDestination(

@@ -2,18 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/shell_destination.dart';
 
-/// Holds the currently selected embedded shell tab.
+/// Holds the currently selected primary navigation destination.
 ///
-/// Only Home and Settings are stored here because History and Assistant open as
-/// pushed routes. Selecting a non-embedded destination is ignored.
+/// The assistant opens as a global overlay and is not stored here as a bar item.
+/// History keeps its full-screen page and is not an embedded tab.
 class ShellNavigationController extends Notifier<ShellDestination> {
   @override
   ShellDestination build() => ShellDestination.home;
 
   void selectTab(ShellDestination destination) {
-    if (!destination.isEmbeddedTab) return;
-    if (destination == state) return;
-    state = destination;
+    if (destination.isEmbeddedTab) {
+      state = destination;
+    }
   }
 }
 

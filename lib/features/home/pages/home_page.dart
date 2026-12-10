@@ -38,8 +38,7 @@ class HomePage extends ConsumerWidget {
     }
 
     void openAssistant() {
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()));
+      // Assistant opens as a global overlay, not a new page.
     }
 
     void openHistory() {

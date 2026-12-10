@@ -5,6 +5,9 @@
 abstract final class AppStrings {
   // Navigation destinations.
   static const String navHome = 'Home';
+  static const String navPlanner = 'Planner';
+  static const String navLibrary = 'Library';
+  static const String navFinances = 'Finances';
   static const String navHistory = 'History';
   static const String navAssistant = 'Assistant';
   static const String navSettings = 'Settings';
