@@ -1,6 +1,6 @@
 # LatentSpace
 
-A cross-platform, local-first personal AI assistant built with Flutter.
+A general-purpose, local-first personal AI assistant built with Flutter.
 
 > **Read this first:** LatentSpace is an early-stage project. This README describes
 > both the long-term product vision and the current implementation. Anything marked
@@ -10,17 +10,26 @@ A cross-platform, local-first personal AI assistant built with Flutter.
 
 ## Product Overview
 
-LatentSpace is a personal AI assistant that helps general users manage different
-parts of their everyday lives through one intelligent assistant instead of many
-separate applications.
+LatentSpace is a general-purpose, local-first personal AI assistant that helps people
+manage different parts of everyday life through one intelligent assistant instead of
+many separate applications.
 
 It is built to understand a user's request, organize and retrieve relevant
 information, prepare actions, use available tools, and carry out actions the user
 approves. The goal is to become one central assistant for everyday life.
 
-LatentSpace is not only an AI agent platform or a chatbot. The agent and tooling
-foundation in this repository is the mechanism; the product is a personal assistant
-spanning scheduling, notes, everyday research, and personal finance.
+LatentSpace is **not**:
+
+- Just a chatbot.
+- Just an AI agent platform.
+- A coding-agent application.
+
+The agent and tools are **internal mechanisms** that let the assistant perform tasks.
+The product itself is a personal assistant for everyday life, not a developer tool. Its
+capability areas are scheduling and reminders, notes and information management,
+internet research and daily assistance, and personal finance management. These areas
+are intended to share relevant information and work together rather than operate as
+isolated modules.
 
 ## The Problem LatentSpace Aims to Solve
 
@@ -93,95 +102,95 @@ These are intended capabilities, not claims that they are already implemented.
 
 ## Core Product Principles
 
-### A. Local-first and Offline-capable
+### A. One Central Assistant
 
-- Local AI models are the priority for the initial version.
-- The initial version does not depend on cloud AI models for inference.
-- Core application functionality should remain useful without internet access.
-- User data should remain accessible locally.
-- Local AI inference should support offline assistance.
-- Internet-dependent services should become unavailable gracefully when offline.
-- Users should be able to keep using LatentSpace offline for extended periods,
-  including weeks.
+Users interact with one assistant through one unified interface. Conversations, task
+understanding and approval, agent activity, permission requests, results, errors, and
+cancellation states belong in that same experience. Agent Tasks are an internal
+execution and audit mechanism, not a separate user-facing product.
 
-### B. Hybrid Data Management (Intended)
+### B. Reduce Application Fragmentation
 
-The long-term design uses both local and cloud storage:
+LatentSpace helps users manage different everyday needs without constantly switching
+between separate applications. It aims to reduce application, information, and action
+fragmentation by keeping relevant work in one place.
 
-- Store user data locally.
-- Synchronize data with an online service when connectivity is available.
-- Support encrypted cloud backup and recovery.
-- Keep local data accessible without cloud connectivity.
-- Do not make cloud storage necessary for basic application functionality.
+### C. Connected Capabilities
 
-Cloud synchronization and backup are intended to be **optional and account-based**.
-No cloud provider or backend service is implemented or selected in this repository
-today; the current implementation stores data locally only.
+Different capability areas should share relevant information when appropriate. For
+example, a financial question may draw on recorded expenses, available funds, and
+budgets, while a grocery request may consider budget and later record the confirmed
+expense. Scheduling, notes, research, and finance are not meant to be isolated modules.
 
-### C. Automatic Synchronization (Intended)
+### D. Natural Interaction
 
-Synchronization is intended to happen automatically when connectivity is available.
-The intended conflict-handling behavior is:
+Users should describe what they need in normal language. They should not need to
+understand technical tools, internal task types, or orchestration details.
 
-1. Automatically combine changes when it is safe.
-2. Preserve both versions when necessary to prevent data loss.
-3. Ask the user to decide when a conflict cannot be safely resolved.
-4. Never silently discard important user information.
+### E. Context-Aware Assistance
 
-This is a design goal, not an implemented feature.
+The assistant should use relevant conversations and stored information to provide
+useful answers and assistance. AI memory is an important long-term capability; the
+layered memory design described later in this document is proposed, not implemented.
 
-### D. User Data Ownership and Control (Intended)
+### F. User Approval and Control
 
-Users should have full ownership and control of their personal data. Intended
-capabilities include:
+The assistant can prepare and perform actions, but actions requiring approval must be
+approved by the user. The implemented agent already enforces understanding approval and
+permission checks before sensitive or consequential work is carried out.
 
-- Accessing their information.
-- Viewing and managing stored information.
-- Editing and deleting information.
-- Exporting their data.
-- Managing their cloud backups.
-- Restoring their data on another device.
+### G. Transparent Answers
 
-These capabilities are not yet implemented.
+Important answers should explain where their information comes from, so users can
+understand and verify the basis for an answer. Providing source-aware answers is
+intended behavior; it is not fully implemented today.
 
-### E. Privacy and Security
+### H. Local-First and Offline-Capable
+
+Local AI models are the priority for the initial version. The initial version does not
+depend on cloud AI models for inference. Core application functionality should remain
+useful without internet access, user data should remain accessible locally, and users
+should be able to keep using LatentSpace offline for extended periods, including weeks.
+
+### I. User Data Ownership
+
+Users should control, manage, export, restore, and delete their information. Intended
+capabilities include accessing, viewing, editing, deleting, exporting, backing up, and
+restoring data. These ownership capabilities are not yet implemented.
+
+### J. Privacy and Security
 
 Personal information must be protected, including notes, financial records,
-appointments, conversations, AI memory, and other personal information. The intended
+appointments, conversations, AI memory, and other personal information. The assistant
+should limit access to the information and services needed for a task. The intended
 design requires encryption for locally stored data and for data transferred to cloud
-services. Specific encryption algorithms and security implementations are not yet
-finalized or implemented; do not treat them as shipped.
+services; specific encryption and security implementations are not yet finalized or
+implemented.
 
-### F. User Accounts (Intended)
+### K. Optional Cloud Services
 
-- Basic application use should not require an account.
-- Users who want cloud synchronization and backup must use an account.
-- Users should be able to restore their backed-up information on a new device.
-- The supported device limit per account is undecided.
+Cloud synchronization and backup should remain optional and account-based. Basic
+application functionality must not depend on a cloud account. The long-term design
+stores data locally, synchronizes when connectivity is available, and supports
+encrypted cloud backup and recovery. Automatic synchronization is intended to combine
+safe changes, preserve both versions when necessary, ask the user when a conflict
+cannot be resolved safely, and never silently discard important information. No cloud
+provider, backend service, or account system is implemented or selected today.
 
-No account system is implemented today.
+### L. Graceful Offline Behavior
 
-### G. User Approval and Control
+Internet-dependent capabilities, such as web research, should handle unavailable
+connectivity clearly. They should report that a capability is unavailable rather than
+silently failing or inventing results. Local-first operation and graceful offline
+behavior are separate concerns: local AI inference should keep working while
+internet-dependent tools may be unavailable.
 
-LatentSpace is designed to prepare actions rather than silently modify important
-user information. For example, it can prepare schedules, tasks, expenses, and budgets,
-present the proposed changes, and save approved changes.
+### M. Cross-Platform Direction
 
-The implemented agent keeps this rule: AI-proposed actions require the appropriate
-user approval and permission checks before they are carried out.
-
-### H. Connected Capabilities
-
-Different capability areas should communicate through shared information and
-services. For example, scheduling, notes, research, and finance should be able to work
-together when relevant.
-
-### I. Cross-platform
-
-Flutter is the primary application framework. The product vision includes multiple
-platforms, but only the currently implemented and verified platform should be treated
-as supported. Today the Android target is the implemented one; the other platform
-folders are standard Flutter scaffolding and are not verified.
+The product is designed toward multiple platforms, but only platforms that are actually
+implemented and verified should be claimed as supported. Flutter is the primary
+application framework. Today the Android target is the implemented one; the other
+platform folders are standard Flutter scaffolding and are not verified.
 
 ## AI Memory System
 
@@ -253,14 +262,26 @@ Home dashboard, a Settings screen with theme and text-size preferences, a text-b
 agent task screen, and a task history view. Full conversational chat, attachment
 support, voice conversations, and voice commands are **not implemented**.
 
+Phase **C4.1** defines the first Chat release as an approved design: a unified Chat
+interface; creating, renaming, listing, opening, and deleting/restoring conversations;
+text messages; local AI streaming; stop and continue generation; model error states;
+human-readable agent activity; task-understanding approval; permission requests; and
+starting Agent Tasks from Chat through explicit user intent. Attachments, voice, AI
+memory implementation, cloud AI inference, and direct tool execution by normal Chat
+without the Agent Coordinator are excluded from that first release. See
+[`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
+None of the C4.1 Chat functionality is implemented yet.
+
 ## Current Implementation Status
 
 This section reflects the actual repository state, not the full product vision. The
 project is currently an **agent and tooling foundation**, not the complete personal
 assistant.
 
-> The current development phase is **Phase C3 (user approval interface)**, implemented
-> on `main`. Phases A, B, C1, C2, and C3 are merged into `main`.
+> Phases A, B, C1, C2, and C3 are merged into `main`. Phase **C4.1** (unified assistant
+> and conversations) is an **approved architecture direction, not implemented**. The
+> application still uses a separate Agent Task screen; the unified Chat interface
+> described in C4.1 is planned.
 
 ### Implemented
 
@@ -305,8 +326,18 @@ assistant.
 - Personal scheduling and reminders interface and domain tables.
 - Notes and information management.
 - Personal finance management.
-- Full conversational chat interface with attachment support. (A basic text-based
-  agent task screen exists; this is not the full chat experience.)
+- **Phase C4.1 unified Chat interface:** one conversation surface that shows messages,
+  task understanding and approval, agent activity, permission requests, results,
+  errors, and cancellation states. (A basic text-based agent task screen exists; it is
+  not the unified Chat experience.)
+- **Phase C4.1 conversation storage:** `conversations`, `conversation_messages`, and a
+  nullable `agent_tasks.conversation_id`, with the database migration from schema
+  version 3 to 4. Not implemented.
+- **Shared application-level Inference Coordinator** for Chat and the agent runner. The
+  current runtime is used directly through `InferenceEngine`. Not implemented.
+- **Systemwide soft delete and retention policy** (design only; retention durations are
+  undecided).
+- Attachments in Chat.
 - Voice conversations and voice commands.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
@@ -320,8 +351,9 @@ assistant.
 
 ### Explicitly Not Implemented
 
-The following must **not** be assumed from this repository: complete personal
-scheduling, notes management, personal finance management, chat interface, attachment
+The following must **not** be assumed from this repository: a unified Chat interface,
+conversation storage, a shared inference coordinator, systemwide soft delete/retention,
+complete personal scheduling, notes management, personal finance management, attachment
 support, voice conversations, voice commands, cloud synchronization, cloud backup and
 recovery, account management, cross-device synchronization, encryption of all personal
 data, a complete AI memory system, and semantic search.
@@ -359,6 +391,11 @@ data flow:
   `SandboxFileSystem` contract rather than a concrete backend.
 - **Inference** (`core/ai/runtime/`) is accessed through the `InferenceEngine`
   interface; the only concrete engine is `LiteRtEngine` over Android platform channels.
+- **Planned for Phase C4.1 (not implemented):** a Conversation Manager, an Agent
+  Coordinator, a Shared Inference Coordinator, and a unified Chat interface. The
+  existing `AgentRunner` and `InferenceEngine` remain the starting points and must not
+  be duplicated. See
+  [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
 
 ```text
 latentspace/
@@ -475,6 +512,7 @@ Detailed technical specifications live in `docs/architecture/`:
 - [`docs/architecture/APPLICATION_ARCHITECTURE.md`](docs/architecture/APPLICATION_ARCHITECTURE.md)
 - [`docs/architecture/AI_RUNTIME_DESIGN.md`](docs/architecture/AI_RUNTIME_DESIGN.md)
 - [`docs/architecture/DATABASE_DESIGN.md`](docs/architecture/DATABASE_DESIGN.md)
+- [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md)
 - [`docs/architecture/PHASE_A_FOUNDATION.md`](docs/architecture/PHASE_A_FOUNDATION.md)
 - [`docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`](docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md)
 

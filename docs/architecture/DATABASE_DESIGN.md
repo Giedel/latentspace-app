@@ -1,7 +1,7 @@
 # LatentSpace Database Architecture & Specification
 
-**Version:** 2.3.0  
-**Status:** Approved Architectural Specification (Final Review & Recovery Corrections)  
+**Version:** 2.4.0
+**Status:** Approved Architectural Specification (Reconciled with implemented schemaVersion 3 and the Phase C4.1 target)
 **Target Engine:** SQLite 3.x (via Drift or typed sqflite on Android)  
 **Storage Architecture:** Local-First, Encrypted Embedded SQLite with WAL Mode  
 
@@ -20,6 +20,102 @@ The database serves as the single source of truth for:
 6. **Context Memory & Optional Embeddings:** Semantic personalization storage (`user_context_memory`, `memory_embeddings`) resilient to model changes.
 7. **Task Dependencies & Intent Registry:** Workflows (`action_dependencies`) and system intent schemas (`intent_registry`).
 8. **Task History:** An administrative activity inspection feature accessible via the Profile screen (distinct from conversational chat history).
+
+### 1.1 Implementation Status (Verified)
+
+This document describes the approved long-term relational target. It is **not** a claim
+that every table below is implemented.
+
+- **Implemented schema:** Drift/SQLite schema version **3** with 8 agent-centric tables:
+  `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
+  `file_snapshots`, `local_models`, and `app_settings`.
+- The 11-table domain model described later in this document (finance ledger, admin
+  tasks, schedule events, reminders, validation staging, memory, intent registry, and so
+  on) is **proposed and not implemented**.
+- Foreign keys are enabled (`PRAGMA foreign_keys = ON`) with WAL mode,
+  `synchronous = NORMAL`, and `busy_timeout = 5000`.
+- The existing agent tables use hard-delete cascades (for example, `agent_events`,
+  `agent_tool_calls`, `task_artifacts`, and `file_snapshots` cascade when an Agent Task
+  is deleted). There is no soft-delete or retention mechanism yet.
+
+### 1.2 Phase C4.1 Conversation Schema (Approved Baseline)
+
+This section is the C4.1 baseline for migration **schemaVersion 3 → 4**. It records the
+approved direction and a concrete field/index baseline derived from the approved
+requirements. Confirm it before implementation if a stricter prior specification exists.
+
+#### `conversations`
+
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `TEXT` | Primary key (UUID). |
+| `title` | `TEXT` | Nullable; user-editable. |
+| `created_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `updated_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `deleted_at` | `INTEGER` | Nullable; soft-delete marker. |
+
+Indexes:
+
+- `idx_conversations_updated_at` on `(updated_at DESC)`.
+- `idx_conversations_deleted_at` on `(deleted_at, updated_at)`.
+
+#### `conversation_messages`
+
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `TEXT` | Primary key (UUID). |
+| `conversation_id` | `TEXT` | Not null; references `conversations(id)`. |
+| `sequence` | `INTEGER` | Not null; ordering within a conversation. |
+| `role` | `TEXT` | Not null; `user` or `assistant` (additional internal roles only if later approved). |
+| `content` | `TEXT` | Not null; partial content preserved for cancelled/failed assistant messages. |
+| `status` | `TEXT` | Not null; `generating`, `completed`, `cancelled`, or `failed`. |
+| `error_details` | `TEXT` | Nullable; model/runtime error information for failed messages. |
+| `created_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `updated_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `deleted_at` | `INTEGER` | Nullable; soft-delete marker. |
+
+Indexes:
+
+- `idx_conversation_messages_conversation_sequence` on `(conversation_id, sequence)`.
+- `idx_conversation_messages_conversation_status` on `(conversation_id, status)`.
+- `idx_conversation_messages_deleted_at` on `(deleted_at)`.
+
+#### Agent Task link
+
+- Add nullable `conversation_id TEXT` to `agent_tasks`, referencing `conversations(id)`
+  with `ON DELETE SET NULL`.
+- Deleting a conversation must not delete Agent Tasks or their audit records.
+
+#### Message lifecycle
+
+- User messages are saved as `completed`.
+- Assistant messages are created as `generating` before inference.
+- Partial assistant content is preserved when generation fails or is cancelled; the
+  message becomes `failed` or `cancelled`.
+- Only `completed` messages are included in normal AI context.
+- Streaming updates are buffered or throttled rather than written per token.
+
+#### Migration
+
+- Add `conversations` and `conversation_messages`.
+- Add nullable `agent_tasks.conversation_id`.
+- Preserve all existing Agent Tasks.
+- Do not rewrite or discard existing audit history.
+
+### 1.3 Systemwide Soft Delete and Retention (Approved Policy)
+
+- Soft delete is the default for user-created records.
+- Deleted records remain recoverable during the retention period.
+- Hard delete happens only after the retention period expires.
+- Related records must remain consistent during retention.
+- Users can restore records before permanent deletion.
+- Retention durations are not yet decided.
+
+This policy applies to conversations, messages, Agent Tasks, audit records, notes,
+schedules, finance records, AI memories, files, and other user-created information. The
+existing hard-delete cascades listed in §1.1 conflict with this policy and must be
+reconciled in a later approved implementation phase. No source code is changed by this
+document.
 
 ---
 
