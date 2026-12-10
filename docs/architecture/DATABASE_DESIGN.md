@@ -1,15 +1,18 @@
 # LatentSpace Database Architecture & Specification
 
-**Version:** 2.3.0  
-**Status:** Approved Architectural Specification (Final Review & Recovery Corrections)  
+**Version:** 2.4.1
+**Status:** Approved Architectural Specification (Reconciled with implemented schemaVersion 3 and the Phase C4.1 target; review corrections applied)
 **Target Engine:** SQLite 3.x (via Drift or typed sqflite on Android)  
-**Storage Architecture:** Local-First, Encrypted Embedded SQLite with WAL Mode  
+**Storage Architecture:** Local-first embedded SQLite with WAL mode (current design); database encryption is planned but not implemented
 
 ---
 
 ## 1. Purpose and Scope
 
-This document specifies the complete, production-grade relational database design for **LatentSpace**, an offline-first mobile personal and financial assistant.
+This document specifies the long-term relational target for **LatentSpace**, an
+offline-first, general-purpose personal AI assistant. The approved C4.1 product direction
+is one central assistant with one unified Chat interface; the extraction, review, and
+domain tables below are proposed long-term design and are not implemented.
 
 The database serves as the single source of truth for:
 1. **Asynchronous AI Task Execution (`core_ai_actions`):** Decoupled execution of AI extraction workflows that run independently of the chat UI and survive navigation or transient background pauses.
@@ -21,9 +24,118 @@ The database serves as the single source of truth for:
 7. **Task Dependencies & Intent Registry:** Workflows (`action_dependencies`) and system intent schemas (`intent_registry`).
 8. **Task History:** An administrative activity inspection feature accessible via the Profile screen (distinct from conversational chat history).
 
+### 1.1 Implementation Status (Verified)
+
+This document describes the approved long-term relational target. It is **not** a claim
+that every table below is implemented.
+
+- **Implemented schema:** Drift/SQLite schema version **3** with 8 agent-centric tables:
+  `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
+  `file_snapshots`, `local_models`, and `app_settings`.
+- The 11-table domain model described later in this document (finance ledger, admin
+  tasks, schedule events, reminders, validation staging, memory, intent registry, and so
+  on) is **proposed and not implemented**.
+- Foreign keys are enabled (`PRAGMA foreign_keys = ON`) with WAL mode,
+  `synchronous = NORMAL`, and `busy_timeout = 5000`.
+- The existing agent tables use hard-delete cascades (for example, `agent_events`,
+  `agent_tool_calls`, `task_artifacts`, and `file_snapshots` cascade when an Agent Task
+  is deleted). There is no soft-delete or retention mechanism yet.
+
+### 1.2 Phase C4.1 Conversation Schema (Approved Baseline)
+
+This section records the approved C4.1 conversation schema for migration
+**schemaVersion 3 → 4**.
+
+#### `conversations`
+
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `TEXT` | Primary key (UUID). |
+| `title` | `TEXT` | Nullable; user-editable. |
+| `created_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `updated_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `deleted_at` | `INTEGER` | Nullable; soft-delete marker. |
+
+#### `conversation_messages`
+
+| Column | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `TEXT` | Primary key (UUID). |
+| `conversation_id` | `TEXT` | Required foreign key; references `conversations(id)`. |
+| `sequence` | `INTEGER` | Not null; ordering within a conversation. |
+| `role` | `TEXT` | Not null; `user` or `assistant`. |
+| `content` | `TEXT` | Not null; partial content preserved for cancelled/failed assistant messages. |
+| `status` | `TEXT` | Not null; `generating`, `completed`, `cancelled`, or `failed`. |
+| `created_at` | `INTEGER` | UTC epoch milliseconds, not null. |
+| `completed_at` | `INTEGER` | Nullable; completion timestamp. |
+| `deleted_at` | `INTEGER` | Nullable; soft-delete marker. |
+
+Required indexes:
+
+- `idx_conversation_messages_conversation_id` on `(conversation_id)`.
+- `idx_conversation_messages_conversation_sequence` — **unique composite index** on
+  `(conversation_id, sequence)`.
+- `idx_conversation_messages_created_at` on `(created_at)`.
+
+The unique composite index on `(conversation_id, sequence)` enforces message ordering and
+prevents duplicate sequence numbers within the same conversation.
+
+#### Optional Proposed Extensions
+
+The following items are useful but are **not** part of the approved C4.1 schema. They
+require separate approval before implementation:
+
+- `conversation_messages.error_details` (`TEXT`, nullable) for model/runtime error
+  information on failed messages.
+- `conversation_messages.updated_at` (`INTEGER`, not null) for modification tracking
+  beyond `created_at` and `completed_at`.
+- Additional non-required indexes, such as `(conversation_id, status)` or `(deleted_at)`
+  on `conversation_messages`, and `(updated_at DESC)` or `(deleted_at, updated_at)` on
+  `conversations`.
+
+#### Agent Task link
+
+- Add nullable `conversation_id TEXT` to `agent_tasks`, referencing `conversations(id)`
+  with `ON DELETE SET NULL`.
+- Deleting a conversation must not delete Agent Tasks or their audit records.
+
+#### Message lifecycle
+
+- User messages are saved as `completed`.
+- Assistant messages are created as `generating` before inference.
+- Partial assistant content is preserved when generation fails or is cancelled; the
+  message becomes `failed` or `cancelled`.
+- Only `completed` messages are included in normal AI context.
+- Streaming updates are buffered or throttled rather than written per token.
+
+#### Migration
+
+- Add `conversations` and `conversation_messages`.
+- Add nullable `agent_tasks.conversation_id`.
+- Preserve all existing Agent Tasks.
+- Do not rewrite or discard existing audit history.
+
+### 1.3 Systemwide Soft Delete and Retention (Approved Policy)
+
+- Soft delete is the default for user-created records.
+- Deleted records remain recoverable during the retention period.
+- Hard delete happens only after the retention period expires.
+- Related records must remain consistent during retention.
+- Users can restore records before permanent deletion.
+- Retention durations are not yet decided.
+
+This policy applies to conversations, messages, Agent Tasks, audit records, notes,
+schedules, finance records, AI memories, files, and other user-created information. The
+existing hard-delete cascades listed in §1.1 conflict with this policy and must be
+reconciled in a later approved implementation phase. No source code is changed by this
+document.
+
 ---
 
 ## 2. Database Design Principles
+
+> **Status note:** Principles 3–5 describe the proposed extraction, review-report, and
+> staging workflow. They are not implemented and are not the C4.1 unified Chat design.
 
 1. **Strict Offline Autonomy:** The database requires zero remote database servers, network coordination, or cloud APIs.
 2. **Decoupled AI Execution from Chat UI:** AI tasks are tracked via explicit persistent entities in SQLite. A user may dispatch a task, navigate to Finance or another app, and return later; the task state and activity log remain intact.

@@ -1,69 +1,80 @@
 # LatentSpace Application Architecture & Technical Specification
 
-**Version:** 1.3.0  
-**Status:** Approved Architectural Specification (Reconciled with Database Design v2.3.0)  
+**Version:** 1.4.1
+**Status:** Approved Architectural Specification (Reconciled with Database Design v2.4.1 and the Phase C4.1 direction; review corrections applied)
 **Target Platform:** Android (ARM64-v8a) — Primary: Xiaomi Pad 8 (Snapdragon 8s Gen 4), Baseline: Realme RMX3085 (Helio G95)  
 **Framework:** Flutter (Dart 3.x) with Riverpod (3.x) State Management  
 **Inference Engine:** On-device LiteRT-LM (Gemma 4 E2B IT) via Android Platform Channels  
-**Local Database:** Embedded SQLite 3.x with WAL Mode (11 Normalized Tables)  
+**Local Database:** Embedded SQLite 3.x with WAL mode (implemented: schemaVersion 3, 8 agent-centric tables; C4.1 target: version 4 adds conversation tables)
 
 ---
 
 ## 1. Executive Overview & System Goals
 
-**LatentSpace** is an offline-first mobile personal and financial assistant designed to run entirely on-device without external cloud dependencies. Its primary purpose is to simplify daily personal administration by allowing users to manage tasks, schedules, reminders, and expenses through natural language.
+**LatentSpace** is a general-purpose, local-first personal AI assistant designed to run entirely on-device without external cloud dependencies. It provides one central assistant through one unified Chat interface. It is not a coding-agent application, a collection of disconnected AI tools, or an extraction-only system; users do not need to understand internal tools or Agent Tasks.
 
-The application integrates on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) to interpret multimodal inputs—typed text, speech-to-text audio, and receipt camera images—and extract structured operational records.
+The application uses on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) as the language model behind the unified assistant. The current repository is an agent and tooling foundation; the extraction-oriented workflows described later in this document are legacy or proposed design, not the product identity. Attachments, voice, and OCR are planned and not implemented.
 
 ### Core Architectural Tenets
 
-1. **Strictly Offline-First & Private:** All inference, natural language processing, database transactions, and OCR operate locally. User financial and personal data never leaves the device.
-2. **AI Result Review and Approval:** The AI assistant is an *extractor and drafter*, never an autonomous mutator. Instead of presenting raw database records, the AI prepares a comprehensive **AI Review Report** explaining what it understood, its detected values, intended actions, and warnings. The user reviews the complete report, can modify any detail, and decides whether to approve or reject the entire result. **Approval applies to the complete AI task result as an all-or-nothing unit.** Nothing is committed to operational domain tables prior to approval.
-3. **Atomic Multi-Record Database Commits:** When the user approves an AI Review Report containing multiple records, all domain insertions, foreign-key associations, and validation status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`).
-4. **Decoupled Task Execution from Chat UI:** AI tasks execute independently of the conversation screen. A user may dispatch a task, navigate to Finance or another app, and return later; the task state in `core_ai_actions` and activity logs in `ai_action_events` remain intact.
+1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3 model: safe actions may run automatically, while `sensitive` or `external` actions require per-call approval. The approved C4.1 Permission Prompt Mode is a separate setting and is not implemented. Agent Tasks remain internal execution and audit records.
+3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
+4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. (Current code uses the separate agent tables described in §2; the unified surface is the approved C4.1 direction.)
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
 6. **Feature-Based Modular Architecture:** Strict decoupling between UI components, Riverpod business logic, domain repositories, and the underlying native inference engine.
 7. **Predictable Resource Footprint:** Adherence to physical hardware boundaries (Snapdragon 8s Gen 4 and Helio G95), dynamic RAM inspection, and zero memory leaks.
 
 ---
 
-## 2. Current Implementation Status vs. Proposed Architecture
+## 2. Current Implementation Status vs. Approved Direction
 
-To preserve working functionality and prevent duplicate or conflicting implementations, the architecture explicitly distinguishes what is currently implemented in code from what is proposed:
+The actual implementation on `main` is the source of truth for current behavior. This
+document keeps implemented functionality separate from approved future direction.
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          CURRENT IMPLEMENTATION                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ • Base Flutter App (LatentSpaceApp, ProviderScope, AppTheme, AppConstants)   │
-│ • LiteRT-LM Native Runtime Bridge (InferenceEngine, LiteRtEngine)           │
-│ • Android Native Kotlin Handler (InferenceChannelHandler, background worker)│
-│ • Android Storage Access Framework Importer (ModelImportChannelHandler)      │
-│ • Dart Model Management (ModelFileManager, ModelDescriptor with canonical ID│
-│   and value equality)                                                       │
-│ • Temporary AI Runtime Test Screen (AiRuntimeTestPage, Controller, State)   │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                      │
-                                      ▼ (To be integrated into)
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           PROPOSED ARCHITECTURE                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ • Feature-Based Modules: Dashboard, Tasks, Schedule, Reminders, Finance    │
-│ • Assistant Feature: Conversational UI, Token Streaming, Review Cards       │
-│ • Profile & History Feature: Dedicated task activity audit ledger           │
-│ • Extraction Pipeline: Generative Information Extraction (GIE) Engine       │
-│ • Multimodal Inputs: On-device Speech-to-Text (STT) & Receipt OCR Engine   │
-│ • AI Result Review and Approval Engine (`pending_validation_records`)       │
-│ • Local SQLite Database: 11 Normalized Tables with Foreign Key Constraints  │
-│ • Floating Navigation Bar, Center Assistant Action, Expandable Chat Sheet   │
-│ • Two-Way Device Calendar Synchronization Engine                            │
-│ • Biometric Security & Encrypted Local Storage (SQLCipher)                  │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+**Implemented today**
+
+- Responsive application shell (phone bottom navigation and tablet navigation rail),
+  Home dashboard, and Settings (theme and text size).
+- Separate Agent Task approval screen and task history/detail views (Phase C3).
+- Agent execution loop (`AgentRunner`) with understanding approval, bounded tool
+  execution, cancellation, and persisted task/event/tool-call audit records (Phase C1).
+- Task-scoped tool permissions with model-proposed `allowed_tools`, per-task scope, and
+  per-call approval for `sensitive`/`external` tools (Phase C2).
+- Sandboxed filesystem tools with path safety, snapshots, and rollback (Phase B).
+- On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM).
+- Drift/SQLite schema **version 3** with 8 agent-centric tables (Phases A/C).
+- Idempotent app-private development workspace bootstrap (temporary-directory backend).
+
+**Approved Phase C4.1 direction (not implemented)**
+
+- One unified Chat interface replacing the separate Agent Task surface.
+- Conversation Manager, Agent Coordinator, Shared Inference Coordinator, and Tool
+  Execution System working behind the unified assistant.
+- `conversations`, `conversation_messages`, and nullable `agent_tasks.conversation_id`
+  (migration schemaVersion 3 → 4).
+- Human-readable agent activity inside Chat.
+- Configurable **Permission Prompt Mode** setting (default: **Ask Only for Destructive Actions**).
+- Systemwide soft delete and retention.
+
+**Long-term proposed**
+
+- Personal scheduling/reminders, notes, finance, and research domain tables.
+- AI memory and semantic search.
+- Optional cloud sync/backup and an account system.
+- Attachments, voice, encryption, and background scheduling.
+
+See [`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md) for the approved C4.1 decisions
+and open questions.
 
 ---
 
 ## 3. High-Level System Architecture & Layering
+
+> **Status note:** The diagrams and module names in sections 3–11 describe the
+> long-term target design. Implemented behavior is listed in §2 and in `README.md`.
+> Several depicted pages, tables, and services (including the 11-table domain schema,
+> GIE/OCR/STT, cloud sync, and encryption) are **not implemented**.
 
 The application follows a 4-layer architecture with unidirectional data flow:
 
@@ -107,7 +118,12 @@ The application follows a 4-layer architecture with unidirectional data flow:
 
 ## 4. Feature-Based Architecture & Module Responsibilities
 
-The codebase is organized by business feature rather than technical type:
+The codebase is organized by business feature rather than technical type.
+
+> **Note:** The tree below is the long-term target layout. The implemented layout today
+> is described in `README.md` §Architecture and uses
+> `lib/features/{shell,home,settings,agent,history}` plus `lib/core/ai/agent`,
+> `lib/core/ai/runtime`, and `lib/core/database`.
 
 ```
 lib/
@@ -149,15 +165,19 @@ lib/
 
 ---
 
-## 6. On-Device AI Assistant & Generative Information Extraction (GIE)
+## 6. On-Device AI Assistant
 
-### 6.1 The Role of Gemma 4 E2B IT
+### 6.1 Approved Model Role
 
-LatentSpace uses Google's **Gemma 4 E2B IT** model (executed via LiteRT-LM on Android) as a **structured data parser and classifier**, not an open-ended chatbot. The model's primary duty is Generative Information Extraction (GIE).
+LatentSpace uses Google's **Gemma 4 E2B IT** model (executed via LiteRT-LM on Android) as the on-device language model for a **general-purpose, local-first personal assistant**. The model is not limited to structured extraction and is not positioned as an open-ended chatbot product; it serves the unified Chat assistant.
 
-### 6.2 Multi-Domain Extraction & Review Report Generation
+**Status:** The general-purpose assistant is approved C4.1 direction and is not implemented. The current repository contains a separate text-based Agent Task screen and the agent execution foundation described in §2. The extraction-oriented prompts and review workflow in §6.2 and §8 are legacy or proposed design, not the current Chat behavior.
 
-Every user input is classified into one or more operational intents, allowing a single prompt to generate multiple domain records. If essential information is missing, the AI asks for clarification before presenting a result. When information is sufficient, it generates the structured payload:
+### 6.2 Legacy Generative Information Extraction (GIE) Design (Not Implemented)
+
+An earlier extraction-oriented design classified user input into one or more operational intents and produced a review report plus staged domain records. This design is retained for reference and is **not implemented** (see §2 and §3). It is not the approved product identity and not the normal unified Chat behavior.
+
+In that design, missing essential information triggered a clarification request. When information was sufficient, the model generated the structured payload:
 
 ```json
 {
@@ -206,15 +226,22 @@ Every user input is classified into one or more operational intents, allowing a 
 ```
 
 ### 6.3 Action Event Logging Guidelines
-- Observable milestones are inserted into `ai_action_events` (`sequence_number`, `attempt_number`, `event_type`, `description`, timestamps).
+- Observable milestones are persisted as structured events. The current agent uses `agent_events`; the older target design named `ai_action_events` (see §10.1).
 - **No Per-Token Logging:** Tokens emitted over the Flutter `EventChannel` are streamed directly into UI state; they are **never written to disk per token**.
-- **No Hidden Chain-of-Thought:** Internal model reasoning is omitted. Only observable progress and final JSON outputs are logged.
+- **No Hidden Chain-of-Thought:** Internal model reasoning is omitted. Only observable progress and final output are logged.
 
 ---
 
-## 7. Multimodal Input Processing Pipeline
+## 7. Multimodal Input Processing Pipeline (Planned)
 
-LatentSpace supports three input channels that converge into a unified GIE extraction stream:
+The long-term design describes three input channels that converge into the unified
+assistant. **Only text is part of the first Chat release.** Voice input and output, voice
+commands, and receipt-image attachments are planned and **not implemented**; the current
+repository has no STT or OCR dependencies.
+
+The earlier pipeline is retained as a reference for the planned multimodal path. The
+normalization layer remains useful; the final stage is reconciled to the unified
+assistant services rather than the legacy validation store.
 
 ```
 ┌──────────────────┐     ┌──────────────────────┐     ┌───────────────────────┐
@@ -233,23 +260,30 @@ LatentSpace supports three input channels that converge into a unified GIE extra
                                        │
                                        ▼ Standardized Prompt Context
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                       GIE EXTRACTION ENGINE (LiteRT-LM)                     │
+│                     ASSISTANT INFERENCE (LiteRT-LM)                         │
 │                        Gemma 4 E2B IT Local Inference                       │
 └──────────────────────────────────────┬──────────────────────────────────────┘
                                        │
-                                       ▼ Review Report & Staged Proposals
+                                       ▼ Assistant response / task activity
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│             PENDING VALIDATION STORE (`pending_validation_records`)          │
+│        CONVERSATION MANAGER / AGENT COORDINATOR (PLANNED)                   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 8. AI Result Review and Approval Process & Atomic Transactions
+## 8. AI Result Review and Approval Process & Atomic Transactions (Legacy Proposed Workflow)
+
+> **Status note:** This section documents the earlier extraction-oriented review-report
+> and atomic-commit design. It is **not implemented** (the 11-table domain schema and
+> `pending_validation_records` are proposed), and it is **not** the central unified Chat
+> design. C4.1 Chat uses understanding approval and permission requests, with the Agent
+> Coordinator handling task execution. The workflow below is retained as legacy/proposed
+> reference and must not be presented as current behavior.
 
 ### 8.1 The Review Report Contents
 
-The AI prepares a clear review report explaining what it understood and what it intends to do. It includes:
+In this legacy/proposed workflow, the AI prepares a clear review report explaining what it understood and what it intends to do. It includes:
 1. **User's Original Request:** The exact input text, voice transcription, or receipt summary.
 2. **Identified Intents:** Goals recognized (e.g. `LOG_EXPENSE`, `CREATE_TASK`).
 3. **Detected Values & Information:** Amounts, entities, dates, times, categories.
@@ -261,7 +295,7 @@ The AI prepares a clear review report explaining what it understood and what it 
 
 > **Missing Information Policy:** If essential information is missing, the AI **must not silently make important assumptions**. It asks the user for clarification before presenting the report for approval.
 
-### 8.2 Unified 8-Step Workflow
+### 8.2 Legacy Proposed 8-Step Workflow
 
 ```
 1. AI receives user request (text, voice, receipt)
@@ -292,7 +326,7 @@ The AI prepares a clear review report explaining what it understood and what it 
 8. All approved records saved together in a single atomic SQLite transaction
 ```
 
-### Inviolable Rules:
+### Inviolable Rules (Legacy Proposed Workflow):
 - **Approval applies to the complete AI task result, not individual records:** Individual proposed records can be edited or removed from the report, but cannot be independently committed.
 - **Preservation of Original Report & Edits:** The original request (`raw_user_prompt`), AI review report (`review_report`), original proposed values (`proposed_payload`), and user-modified values (`edited_payload`) are all persisted in SQLite during the approval transaction so History always reflects both what the AI proposed and what the user changed.
 - **Atomic Database Commit & Pre-Commit Verification:** Before committing, the transaction verifies the task is awaiting approval (`execution_status = 'completed' AND validation_status = 'pending'`), all proposals belong to the latest attempt and have valid final dispositions (`'approved'`, `'edited_and_approved'`, or `'rejected'` if removed), domain data passes validation, and no proposal has been committed previously. All approved records, user edits, foreign keys, and status updates execute within a single `BEGIN IMMEDIATE TRANSACTION` ... `COMMIT` block.
@@ -302,33 +336,40 @@ The AI prepares a clear review report explaining what it understood and what it 
 
 ## 9. Core Features & Domain Boundaries
 
-### 9.1 Dashboard
+> **Status note:** Sections 9.1–9.5 describe the proposed long-term domain design (the
+> 11-table schema). They are **not implemented** and are not the central assistant
+> surface. Section 9.6 is the approved C4.1 unified Chat direction, also not implemented.
+> Section 9.7 describes the currently implemented audit views.
+
+### 9.1 Dashboard (Shell Implemented; Widgets Proposed)
 - **Responsibility:** Aggregates top-level operational health and daily schedules.
+- **Status:** The application shell and Home dashboard exist. The specific operational widgets below are proposed and not implemented.
 - **Components:** Next 3 scheduled events, urgent tasks, today's spend vs. budget, and the pending validation drawer.
 
-### 9.2 Tasks (`domain_admin_tasks`)
+### 9.2 Tasks (`domain_admin_tasks`) (Proposed)
 - **Responsibility:** Task tracking, priority ordering, checklist workflows.
 - **Fields:** Title, description, due date, completion timestamp (`completed_at`), priority (`low`, `medium`, `high`, `urgent`), status (`todo`, `in_progress`, `completed`, `cancelled`), recurrence rule (RRULE).
 
-### 9.3 Scheduling (`schedule_events`)
+### 9.3 Scheduling (`schedule_events`) (Proposed)
 - **Responsibility:** Time-blocked calendar events, meetings, and appointments.
 - **Fields:** Title, location, start time, end time, is_all_day, recurrence rule, device calendar sync mapping.
 
-### 9.4 Reminders (`reminders`)
+### 9.4 Reminders (`reminders`) (Proposed)
 - **Responsibility:** Actionable alerts that trigger native Android notifications at a specific time.
 - **Fields:** Title, trigger time, notification status, enabled toggle, notification ID, foreign keys to linked tasks or schedule events.
 
-### 9.5 Finance Ledger (`domain_finance_ledger`)
+### 9.5 Finance Ledger (`domain_finance_ledger`) (Proposed)
 - **Responsibility:** Tracking personal expenses, income, payment accounts, and monthly category budgets.
 - **Fields:** Transaction type (`EXPENSE`, `INCOME`, `TRANSFER`), amount stored in integer minor units (`amount_minor`), currency (`PHP`), category, merchant, payment method, receipt image path, notes.
 
-### 9.6 Conversational AI Interface
-- **Responsibility:** Chat interface, streamed token rendering, embedded validation cards, audio/camera capture controls.
-- **Architecture Note:** Renders `core_ai_actions` as conversational user prompts and their corresponding `pending_validation_records` as interactive confirmation cards.
+### 9.6 Conversational AI Interface (Unified Chat — Approved C4.1)
+- **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, task understanding and approval, human-readable agent activity, permission requests governed by the selected Permission Prompt Mode, results, errors, and cancellation states in one conversation.
+- **Architecture Note:** Chat and Agent Tasks are not separate products. Agent Tasks remain internal execution and audit records. The Conversation Manager owns conversation/message state, the Agent Coordinator owns task execution, and the Shared Inference Coordinator owns runtime access. This is approved C4.1 direction and is **not implemented**; the current application still uses the separate Agent Task screen.
 
 ### 9.7 Profile & Task History
-- **Responsibility:** Dedicated administrative audit view accessible via the Profile screen.
-- **Features:** Lists all past AI tasks from `core_ai_actions`, detailed chronological timeline of `ai_action_events`, inspection of approved/rejected records, and retry triggers for interrupted tasks.
+- **Responsibility:** Administrative audit view for past agent tasks.
+- **Features:** Lists finished tasks, chronological event timelines, tool risk/approval details, and final results. Task history is separate from conversation messages.
+- **Deletion rule:** Deleting a conversation must not delete linked Agent Tasks or their audit records (C4.1). Current code hard-deletes task-related records when a task is deleted; this must be reconciled during the soft-delete implementation.
 
 ---
 
@@ -336,7 +377,12 @@ The AI prepares a clear review report explaining what it understood and what it 
 
 LatentSpace uses a local **SQLite** database managed via **Drift** (type-safe Dart ORM) or `sqflite`. The database runs fully offline with foreign key constraints enabled.
 
-### 10.1 Complete 11-Table Inventory
+### 10.1 Proposed 11-Table Target Inventory
+
+> **Implementation status:** the implemented schema is **version 3** with 8 agent-centric
+> tables. The 11 tables below are the proposed long-term target, not implemented. C4.1
+> adds `conversations` and `conversation_messages` at version 4 (see
+> [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.2).
 
 | # | Table Name | Category | Primary Responsibility |
 | :--- | :--- | :--- | :--- |
@@ -566,23 +612,112 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 
 ## 12. User Interface Architecture & Navigation
 
-- **Floating Navigation Bar:** 4 primary destinations (Home, Tasks, Schedule, Finance) with an elevated circular center button to expand the Assistant.
-- **Profile Screen:** Accessible via the top AppBar on the Dashboard; hosts the **History** inspection view (all AI tasks, timelines, and audit logs).
+**Implemented today:** a responsive shell with phone bottom navigation (Home, History,
+Settings) and a center Assistant action; tablet uses a `NavigationRail`. Home and
+Settings are embedded tabs; History and the Agent Task screen open as routes.
+
+**Approved C4.1 direction:** the central Assistant action opens the unified Chat
+experience for text conversations and messages. Task understanding, human-readable
+activity, permissions, results, generation errors, and cancellation appear in the same
+conversation. Agent Tasks are started explicitly from Chat. The separate Agent Task
+screen becomes an internal audit view rather than the primary surface. These navigation
+changes are **not implemented**.
 
 ---
 
 ## 13. Security, Privacy & Permission Handling
 
-- **Database Encryption:** Transparent local encryption via SQLCipher using keys secured in the Android Keystore.
-- **Biometric Gate:** Optional fingerprint/face unlock required before viewing the `Finance` tab.
-- **Zero Remote Telemetry:** All inference, audio, and receipt images reside exclusively inside the private application sandbox (`/data/user/0/com.example.latentspace/files/`).
+### 13.1 Current Implementation (C2/C3)
+
+- AI-proposed actions require understanding approval and permission checks.
+- Safe actions run automatically.
+- Destructive tools can also run automatically when they are within the explicitly
+  user-approved task scope and autonomous task execution is active.
+- Actions outside the approved task scope must not run automatically.
+- Existing `sensitive` and `external` tools still require per-call approval.
+- Explicit denial always blocks the action.
+- The agent cannot grant itself permission.
+- Tool arguments, task scope, and existing safety checks remain enforced.
+
+### 13.2 Approved C4.1 Direction (Not Implemented)
+
+Add a **Permission Prompt Mode** dropdown to Settings:
+
+1. **Ask Every Time**
+   - Ask the user before every tool action, including safe actions.
+   - Each action requires its own approval.
+
+2. **Ask Only for Destructive Actions** (default)
+   - Safe and normal actions run automatically within the approved task.
+   - Ask before destructive actions, such as deleting or overwriting user data.
+
+3. **Never Ask**
+   - Do not show action permission prompts.
+   - Actions may run automatically only when they pass all validation, authorization,
+     task-scope, and safety checks.
+   - If an action cannot proceed without a user decision, block it and explain why.
+   - Never silently expand the approved task scope.
+
+When a permission prompt appears, the decisions remain **Allow once**, **Allow for this
+task**, and **Deny**. A task-level permission must not become a permanent or
+workspace-wide permission.
+
+All three settings must respect these rules:
+
+- The agent cannot change its own permission settings.
+- The agent cannot grant itself permission.
+- Tool arguments must still be validated.
+- Actions must remain within the approved task scope.
+- Operating-system permissions must still be respected.
+- Actions blocked by system safety rules must never execute.
+- Disabling permission prompts must not disable security checks.
+- The model must not decide its own action risk classification. Use trusted tool metadata
+  and policy.
+
+The setting is **not implemented**. Settings currently exposes theme, text-size, and
+shortcut controls; it does not expose Permission Prompt Mode.
+
+### 13.3 Other Security Controls
+
+- **Database Encryption (planned, not implemented):** intended transparent local encryption via SQLCipher with keys secured in the Android Keystore.
+- **Biometric Gate (planned, not implemented):** intended optional fingerprint/face unlock before viewing sensitive areas such as Finance.
+- **Zero Remote Telemetry (implemented direction):** no cloud inference or telemetry is implemented; local inference and user data stay in the private application sandbox (`/data/user/0/com.example.latentspace/files/`).
 
 ---
 
 ## 14. Architectural Decisions & Rationale
 
-1. **Exact 11-Table Normalized SQLite Schema:** Fully unifies the Application Architecture and Database Design specifications, preventing entity collisions or divergent nomenclature.
-2. **Dedicated Staging Table (`pending_validation_records`):** Enables domain-specific filtering, partial approvals across multi-intent queries, and explicit per-record editing prior to domain commits.
-3. **Unified AI Result Review and Approval:** User approves the complete task result as an all-or-nothing unit, ensuring consistent atomic commits across all proposed records.
-4. **In-Place Retry Architecture with Attempt Counting:** Retaining task identity across retries prevents duplicate task entries in the History view while maintaining the full historical failure timeline in `ai_action_events`.
-5. **Standardized Integer Minor Currency Units:** Stores monetary figures in minor units (`amount_minor`) alongside ISO 4217 currency codes, preventing precision drift in accounting ledgers.
+> **Status note:** Decisions 1–5 describe the legacy/proposed extraction and domain
+> design. They are not implemented and do not represent the approved product identity.
+> Decision 6 is the approved C4.1 direction.
+
+1. **Exact 11-Table Normalized SQLite Schema (Legacy Proposed):** Fully unifies the Application Architecture and Database Design specifications, preventing entity collisions or divergent nomenclature.
+2. **Dedicated Staging Table (`pending_validation_records`) (Legacy Proposed):** Enables domain-specific filtering, partial approvals across multi-intent queries, and explicit per-record editing prior to domain commits.
+3. **Unified AI Result Review and Approval (Legacy Proposed):** User approves the complete task result as an all-or-nothing unit, ensuring consistent atomic commits across all proposed records.
+4. **In-Place Retry Architecture with Attempt Counting (Legacy Proposed):** Retaining task identity across retries prevents duplicate task entries in the History view while maintaining the full historical failure timeline in `ai_action_events`.
+5. **Standardized Integer Minor Currency Units (Legacy Proposed):** Stores monetary figures in minor units (`amount_minor`) alongside ISO 4217 currency codes, preventing precision drift in accounting ledgers.
+6. **Unified Assistant with Internal Agent Tasks (C4.1):** Chat and task execution share one user-facing conversation; Agent Tasks remain internal execution and audit records.
+
+---
+
+## 15. Phase C4.1 Unified Assistant (Approved Direction)
+
+The approved C4.1 direction is documented in detail in
+[`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md). In summary:
+
+- One unified Chat interface; Chat and Agent Tasks are not separate products.
+- Agent Tasks remain internal execution and audit records.
+- General-purpose assistant agent; no coding-workspace requirement in the target.
+- Separate Conversation Manager, Agent Coordinator, Shared Inference Coordinator, and
+  Tool Execution System.
+- Approval-oriented tool permissions and human-readable activity derived from structured
+  events.
+- Configurable Permission Prompt Mode (default: **Ask Only for Destructive Actions**),
+  with non-bypassable validation, task-scope, authorization, and safety rules.
+- Conversation tables and a nullable Agent Task link (migration 3 → 4).
+- Systemwide soft delete and retention policy.
+- The first Chat release excludes attachments, voice input and output, voice commands,
+  AI memory implementation, cloud AI inference, and direct Chat tool execution outside
+  the Agent Coordinator.
+
+No C4.1 application code is implemented by this documentation change.

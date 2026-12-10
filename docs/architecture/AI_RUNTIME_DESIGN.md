@@ -1,7 +1,7 @@
 # LatentSpace AI Runtime Technical Architecture & Implementation Plan
 
-**Version:** 1.3.1 (Integration Refinement & Installation Protocol)  
-**Status:** Architectural Design & Evaluation (Pre-Implementation)  
+**Version:** 1.4.0 (Reconciled with the Phase C4.1 shared inference direction)
+**Status:** Runtime implemented; real-device benchmarking pending (see Current status)
 **Target Platform:** Android (ARM64-v8a)  
 **Primary Hardware:** Xiaomi Pad 8 (Snapdragon 8s Gen 4)  
 **Minimum Baseline Hardware:** Realme RMX3085 (MediaTek Helio G95)  
@@ -411,6 +411,44 @@ The current Android project configuration in `latentspace/android` was inspected
 ### Phase 3: Final Production Engine Selection
 
 Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
+
+---
+
+## 13. Shared Inference Coordinator (Phase C4.1 Approved Direction)
+
+Chat and `AgentRunner` must share one **application-level Inference Coordinator**. The
+coordinator sits above the existing `InferenceEngine`; it does not replace or duplicate
+the low-level runtime contract.
+
+### 13.1 Responsibilities
+
+- Provide shared access to the single local inference runtime for Chat and Agent Tasks.
+- Allow **one active generation at a time initially**. Additional requests must wait,
+  queue in an explicit order, or be rejected with a clear busy state; the policy must be
+  deterministic and user-visible.
+- Track **operation ownership** (which conversation or agent task owns the current
+  generation).
+- Scope **cancellation** to the owning operation only; cancelling one conversation must
+  not cancel an unrelated agent task, and vice versa.
+- Coordinate **safe model loading and unloading** so Chat and Agent Tasks do not race to
+  load, unload, or replace the model.
+- **Prevent runtime disposal during active generation.**
+- Surface **runtime errors** (model not loaded, out-of-memory, native failure) as
+  explicit failures to the owning operation, preserving partial output where allowed.
+
+### 13.2 Boundaries
+
+- `InferenceEngine` remains the low-level interface (`loadModel`, `generate`, `cancel`,
+  `dispose`).
+- The coordinator must not implement prompt building, tool execution, permission
+  policy, or conversation storage; those belong to their respective services.
+- The first C4.1 release does not add cloud inference. Inference remains on-device.
+
+### 13.3 Current state
+
+No shared coordinator is implemented. `AgentRunner` currently calls `InferenceEngine`
+directly for generation and cancellation. The C4.1 coordinator is planned work; the
+existing engine and agent loop must be reused rather than duplicated.
 
 ---
 
