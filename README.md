@@ -139,6 +139,13 @@ The assistant can prepare and perform actions, but actions requiring approval mu
 approved by the user. The implemented agent already enforces understanding approval and
 permission checks before sensitive or consequential work is carried out.
 
+The approved C4.1 direction adds a **Permission Prompt Mode** setting with three options:
+**Ask Every Time**, **Ask Only for Destructive Actions** (default), and **Never Ask**.
+The selected mode controls when action approval prompts appear, but validation,
+authorization, task scope, and system safety checks always remain in force. When a prompt
+appears, the user can choose **Allow once**, **Allow for this task**, or **Deny**. This
+setting is not implemented yet.
+
 ### G. Transparent Answers
 
 Important answers should explain where their information comes from, so users can
@@ -266,8 +273,9 @@ support, voice input and output, and voice commands are **not implemented**.
 Phase **C4.1** defines the first Chat release as an approved design: a unified Chat
 interface; text conversations and messages; local message persistence; streaming
 responses; stop and continue behavior; generation error states; human-readable task
-activity; understanding approval; permission requests; and explicitly starting Agent
-Tasks from Chat. Attachments, voice input and output, voice commands, AI memory
+activity; understanding approval; permission requests; a configurable Permission Prompt
+Mode setting (default: **Ask Only for Destructive Actions**); and explicitly starting
+Agent Tasks from Chat. Attachments, voice input and output, voice commands, AI memory
 implementation, cloud AI inference, and direct Chat tool execution outside the Agent
 Coordinator are excluded from that first release. See
 [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
@@ -334,6 +342,8 @@ assistant.
 - **Phase C4.1 conversation storage:** `conversations`, `conversation_messages`, and a
   nullable `agent_tasks.conversation_id`, with the database migration from schema
   version 3 to 4. Not implemented.
+- **Phase C4.1 Permission Prompt Mode setting:** a Settings dropdown with **Ask Every Time**,
+  **Ask Only for Destructive Actions** (default), and **Never Ask**. Not implemented.
 - **Shared application-level Inference Coordinator** for Chat and the agent runner. The
   current runtime is used directly through `InferenceEngine`. Not implemented.
 - **Systemwide soft delete and retention policy** (design only; retention durations are
@@ -354,7 +364,8 @@ assistant.
 ### Explicitly Not Implemented
 
 The following must **not** be assumed from this repository: a unified Chat interface,
-conversation storage, a shared inference coordinator, systemwide soft delete/retention,
+conversation storage, the configurable Permission Prompt Mode setting, a shared inference
+coordinator, systemwide soft delete/retention,
 complete personal scheduling, notes management, personal finance management, attachment
 support, voice input and output, voice commands, cloud synchronization, cloud backup and
 recovery, account management, cross-device synchronization, encryption of all personal
@@ -499,8 +510,10 @@ dart run build_runner build
 - `read_file` and `search_files` are classified safe; `create_file`, `edit_file`, and
   `organize_files` are classified destructive.
 - The `ToolExecutor` validates arguments against each tool schema, then applies the
-  permission policy: safe tools run automatically, destructive tools require an
-  explicit approval decision, and an explicit denial always blocks.
+  current C2/C3 permission policy: safe tools run automatically, destructive tools
+  require an explicit approval decision, and an explicit denial always blocks. The
+  approved C4.1 Permission Prompt Mode will control when prompts appear; it is not
+  implemented and does not remove validation, task-scope, or safety checks.
 - Files are snapshotted before overwrite, edit, move, rename, or delete, and can be
   restored deterministically (newest first). Rollback restores captured content but
   does not remove newly created files or directories.

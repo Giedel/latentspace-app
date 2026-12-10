@@ -123,33 +123,77 @@ authorization foundation.
 
 ## 6. Tool Permission Model (Approved)
 
-The approved permission direction is:
+The user approves the assistant's understanding of the requested task. The agent can then
+use available tools without requiring the user to manually select every tool.
 
-1. The user approves the assistant's understanding of the requested task.
-2. The agent can use available tools without requiring the user to manually select
-   every tool.
-3. Safe actions run automatically.
-4. Destructive actions require permission.
-5. Sensitive actions require permission.
-6. External actions require permission where appropriate.
-7. Actions outside the approved task scope require permission.
-8. The agent cannot grant itself permission.
+The approved direction adds a **Permission Prompt Mode** dropdown to the Settings screen.
+The selected mode controls when action approval prompts appear. It does not disable
+validation, authorization, task-scope enforcement, or system safety rules.
 
-Supported permission decisions:
+### 6.1 Permission Prompt Modes
+
+1. **Ask Every Time**
+   - Ask the user before every tool action, including safe actions.
+   - Each action requires its own approval.
+
+2. **Ask Only for Destructive Actions** (default)
+   - Safe and normal actions run automatically within the approved task.
+   - Ask before destructive actions, such as deleting or overwriting user data.
+
+3. **Never Ask**
+   - Do not show action permission prompts.
+   - Actions may run automatically only when they pass all validation, authorization,
+     task-scope, and safety checks.
+   - If an action cannot proceed without a user decision, block it and explain why.
+   - Never silently expand the approved task scope.
+
+### 6.2 Permission Decisions
+
+When a permission prompt appears, keep the existing decisions:
 
 - **Allow once.**
 - **Allow for this task.**
 - **Deny.**
 
-Workspace-level permission memory is a possible future capability. It is **not** part of
-C4.1 implementation scope without further approval.
+A task-level permission must not become a permanent or workspace-wide permission.
+Workspace-level permission memory remains a possible future capability. It is **not** part
+of C4.1 implementation scope without further approval.
 
-Existing permission checks must not be weakened.
+### 6.3 Non-Bypassable Security Rules
 
-**Current mapping:** Steps 1, 3, 4, 5, 6, 7, and 8 are substantially present in the
-implemented C2/C3 permission model. The remaining gap is presentation: permission
-requests currently appear in the separate Agent Task screen and must be integrated into
-the unified Chat experience.
+All three settings must respect these rules:
+
+- The agent cannot change its own permission settings.
+- The agent cannot grant itself permission.
+- Tool arguments must still be validated.
+- Actions must remain within the approved task scope.
+- Operating-system permissions must still be respected.
+- Actions blocked by system safety rules must never execute.
+- Disabling permission prompts must not disable security checks.
+- The model must not decide its own action risk classification. Use trusted tool metadata
+  and policy.
+
+### 6.4 Current Implementation vs Approved Direction
+
+**Current implementation (C2/C3):**
+
+- Safe actions run automatically.
+- Existing `sensitive` and `external` tools use per-call approval.
+- Existing permission checks remain accurately documented and must not be weakened.
+
+**Approved C4.1 direction (not implemented):**
+
+- Add the Permission Prompt Mode dropdown to Settings.
+- The selected mode controls when action approval prompts appear.
+- Risk classifications, task scope, validation, and non-bypassable safety rules remain in
+  force in every mode.
+
+The new Settings dropdown is not implemented. Permission requests currently appear in the
+separate Agent Task screen and must be integrated into the unified Chat experience.
+
+**Implementation note:** how the existing `sensitive` and `external` classifications map
+to the three prompt modes must be defined during implementation using trusted tool
+metadata and policy. The mapping must not weaken validation, task scope, or safety checks.
 
 ---
 
@@ -296,6 +340,7 @@ code is changed by this document.
 - Human-readable task activity.
 - Understanding approval.
 - Permission requests.
+- Configurable Permission Prompt Mode setting (default: **Ask Only for Destructive Actions**).
 - Explicitly starting Agent Tasks from Chat.
 
 ### Excluded from the first Chat release
@@ -318,6 +363,7 @@ feature.
 | :--- | :--- | :--- |
 | Agent execution loop and audit records | Implemented | `AgentRunner`, task/event/tool-call persistence. |
 | Task-scoped tool permissions | Implemented | C2/C3 policy; `sensitive`/`external` per-call. |
+| Configurable Permission Prompt Mode | Approved, not implemented | Settings dropdown; default **Ask Only for Destructive Actions**. |
 | Separate Agent Task approval UI | Implemented | To be integrated into unified Chat. |
 | Task history and detail views | Implemented | Remains an audit view. |
 | Unified Chat interface | Approved, not implemented | Primary C4.1 UI goal. |
@@ -352,3 +398,7 @@ recorded here instead of being silently assumed:
 7. **Long-conversation context policy** (window limits, summarization) is not specified.
 8. **Partial-save throttling interval** for streaming assistant messages is not
    specified.
+9. **Permission Prompt Mode mapping and persistence.** Persisting the selected mode is an
+   implementation detail. The mapping of existing `sensitive`/`external` classifications
+   to the three modes must be defined during implementation without weakening the
+   security rules. Per-task or workspace-wide overrides are not approved.

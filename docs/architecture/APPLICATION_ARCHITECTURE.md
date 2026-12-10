@@ -18,7 +18,7 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3 model: safe actions may run automatically, while `sensitive` or `external` actions require per-call approval. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3 model: safe actions may run automatically, while `sensitive` or `external` actions require per-call approval. The approved C4.1 Permission Prompt Mode is a separate setting and is not implemented. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
 4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. (Current code uses the separate agent tables described in §2; the unified surface is the approved C4.1 direction.)
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
@@ -54,6 +54,7 @@ document keeps implemented functionality separate from approved future direction
 - `conversations`, `conversation_messages`, and nullable `agent_tasks.conversation_id`
   (migration schemaVersion 3 → 4).
 - Human-readable agent activity inside Chat.
+- Configurable **Permission Prompt Mode** setting (default: **Ask Only for Destructive Actions**).
 - Systemwide soft delete and retention.
 
 **Long-term proposed**
@@ -362,7 +363,7 @@ In this legacy/proposed workflow, the AI prepares a clear review report explaini
 - **Fields:** Transaction type (`EXPENSE`, `INCOME`, `TRANSFER`), amount stored in integer minor units (`amount_minor`), currency (`PHP`), category, merchant, payment method, receipt image path, notes.
 
 ### 9.6 Conversational AI Interface (Unified Chat — Approved C4.1)
-- **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, task understanding and approval, human-readable agent activity, permission requests, results, errors, and cancellation states in one conversation.
+- **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, task understanding and approval, human-readable agent activity, permission requests governed by the selected Permission Prompt Mode, results, errors, and cancellation states in one conversation.
 - **Architecture Note:** Chat and Agent Tasks are not separate products. Agent Tasks remain internal execution and audit records. The Conversation Manager owns conversation/message state, the Agent Coordinator owns task execution, and the Shared Inference Coordinator owns runtime access. This is approved C4.1 direction and is **not implemented**; the current application still uses the separate Agent Task screen.
 
 ### 9.7 Profile & Task History
@@ -626,7 +627,54 @@ changes are **not implemented**.
 
 ## 13. Security, Privacy & Permission Handling
 
-- **Tool approval and permissions (implemented):** AI-proposed actions require understanding approval and permission checks. `sensitive` and `external` tools require per-call approval, and the agent cannot grant itself permission.
+### 13.1 Current Implementation (C2/C3)
+
+- AI-proposed actions require understanding approval and permission checks.
+- Safe actions run automatically.
+- Existing `sensitive` and `external` tools use per-call approval.
+- The agent cannot grant itself permission.
+- Tool arguments, task scope, and existing safety checks remain enforced.
+
+### 13.2 Approved C4.1 Direction (Not Implemented)
+
+Add a **Permission Prompt Mode** dropdown to Settings:
+
+1. **Ask Every Time**
+   - Ask the user before every tool action, including safe actions.
+   - Each action requires its own approval.
+
+2. **Ask Only for Destructive Actions** (default)
+   - Safe and normal actions run automatically within the approved task.
+   - Ask before destructive actions, such as deleting or overwriting user data.
+
+3. **Never Ask**
+   - Do not show action permission prompts.
+   - Actions may run automatically only when they pass all validation, authorization,
+     task-scope, and safety checks.
+   - If an action cannot proceed without a user decision, block it and explain why.
+   - Never silently expand the approved task scope.
+
+When a permission prompt appears, the decisions remain **Allow once**, **Allow for this
+task**, and **Deny**. A task-level permission must not become a permanent or
+workspace-wide permission.
+
+All three settings must respect these rules:
+
+- The agent cannot change its own permission settings.
+- The agent cannot grant itself permission.
+- Tool arguments must still be validated.
+- Actions must remain within the approved task scope.
+- Operating-system permissions must still be respected.
+- Actions blocked by system safety rules must never execute.
+- Disabling permission prompts must not disable security checks.
+- The model must not decide its own action risk classification. Use trusted tool metadata
+  and policy.
+
+The setting is **not implemented**. Settings currently exposes theme, text-size, and
+shortcut controls; it does not expose Permission Prompt Mode.
+
+### 13.3 Other Security Controls
+
 - **Database Encryption (planned, not implemented):** intended transparent local encryption via SQLCipher with keys secured in the Android Keystore.
 - **Biometric Gate (planned, not implemented):** intended optional fingerprint/face unlock before viewing sensitive areas such as Finance.
 - **Zero Remote Telemetry (implemented direction):** no cloud inference or telemetry is implemented; local inference and user data stay in the private application sandbox (`/data/user/0/com.example.latentspace/files/`).
@@ -660,6 +708,8 @@ The approved C4.1 direction is documented in detail in
   Tool Execution System.
 - Approval-oriented tool permissions and human-readable activity derived from structured
   events.
+- Configurable Permission Prompt Mode (default: **Ask Only for Destructive Actions**),
+  with non-bypassable validation, task-scope, authorization, and safety rules.
 - Conversation tables and a nullable Agent Task link (migration 3 → 4).
 - Systemwide soft delete and retention policy.
 - The first Chat release excludes attachments, voice input and output, voice commands,
