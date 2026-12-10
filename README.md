@@ -510,8 +510,11 @@ dart run build_runner build
 - `read_file` and `search_files` are classified safe; `create_file`, `edit_file`, and
   `organize_files` are classified destructive.
 - The `ToolExecutor` validates arguments against each tool schema, then applies the
-  current C2/C3 permission policy: safe tools run automatically, destructive tools
-  require an explicit approval decision, and an explicit denial always blocks. The
+  current C2/C3 permission policy: safe tools run automatically; destructive tools can
+  run automatically when they are within the explicitly user-approved task scope and
+  autonomous task execution is active; actions outside the approved scope must not run
+  automatically; existing `sensitive` and `external` tools retain their mandatory
+  per-call approval checks; and an explicit denial always blocks the action. The
   approved C4.1 Permission Prompt Mode will control when prompts appear; it is not
   implemented and does not remove validation, task-scope, or safety checks.
 - Files are snapshotted before overwrite, edit, move, rename, or delete, and can be
