@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
+import 'daos/conversation_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/settings_dao.dart';
@@ -16,6 +17,8 @@ import 'tables/agent_events_table.dart';
 import 'tables/agent_tasks_table.dart';
 import 'tables/agent_tool_calls_table.dart';
 import 'tables/app_settings_table.dart';
+import 'tables/conversation_messages_table.dart';
+import 'tables/conversations_table.dart';
 import 'tables/file_snapshots_table.dart';
 import 'tables/local_models_table.dart';
 import 'tables/task_artifacts_table.dart';
@@ -38,6 +41,8 @@ part 'app_database.g.dart';
     FileSnapshots,
     LocalModels,
     AppSettings,
+    Conversations,
+    ConversationMessages,
   ],
   daos: [
     WorkspaceDao,
@@ -47,6 +52,7 @@ part 'app_database.g.dart';
     FileSnapshotDao,
     ModelDao,
     SettingsDao,
+    ConversationDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -56,7 +62,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration {
@@ -64,6 +70,7 @@ class AppDatabase extends _$AppDatabase {
       onCreate: (m) async {
         await m.createAll();
         await _createSnapshotOrderTrigger();
+        await _createConversationIndexes();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
@@ -80,6 +87,12 @@ class AppDatabase extends _$AppDatabase {
             )
           ''');
           await _createSnapshotOrderTrigger();
+        }
+        if (from < 4) {
+          await m.createTable(conversations);
+          await m.createTable(conversationMessages);
+          await m.addColumn(agentTasks, agentTasks.conversationId);
+          await _createConversationIndexes();
         }
       },
       beforeOpen: (details) async {
@@ -104,6 +117,23 @@ class AppDatabase extends _$AppDatabase {
         WHERE id = NEW.id;
       END
     ''');
+  }
+
+  Future<void> _createConversationIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS '
+      'idx_conversation_messages_conversation_id '
+      'ON conversation_messages (conversation_id)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS '
+      'idx_conversation_messages_conversation_sequence '
+      'ON conversation_messages (conversation_id, sequence)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_conversation_messages_created_at '
+      'ON conversation_messages (created_at)',
+    );
   }
 
   static QueryExecutor _openConnection() {

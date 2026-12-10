@@ -23,20 +23,17 @@ class EditFileTool implements AgentTool {
 
   @override
   Map<String, Object?> get parameterSchema => {
-        'type': 'object',
-        'properties': {
-          'path': {'type': 'string', 'minLength': 1},
-          'old_text': {'type': 'string', 'minLength': 1},
-          'new_text': {'type': 'string'},
-          'replace_all': {'type': 'boolean'},
-          'expected_replacements': {
-            'type': 'integer',
-            'minimum': 1,
-          },
-        },
-        'required': ['path', 'old_text', 'new_text'],
-        'additionalProperties': false,
-      };
+    'type': 'object',
+    'properties': {
+      'path': {'type': 'string', 'minLength': 1},
+      'old_text': {'type': 'string', 'minLength': 1},
+      'new_text': {'type': 'string'},
+      'replace_all': {'type': 'boolean'},
+      'expected_replacements': {'type': 'integer', 'minimum': 1},
+    },
+    'required': ['path', 'old_text', 'new_text'],
+    'additionalProperties': false,
+  };
 
   @override
   Future<ToolResult> execute(
@@ -47,18 +44,22 @@ class EditFileTool implements AgentTool {
     final oldText = ToolArguments.requireString(arguments, 'old_text');
     final newText = ToolArguments.requireString(arguments, 'new_text');
     final replaceAll = ToolArguments.optionalBool(arguments, 'replace_all');
-    final expected =
-        ToolArguments.optionalInt(arguments, 'expected_replacements');
+    final expected = ToolArguments.optionalInt(
+      arguments,
+      'expected_replacements',
+    );
 
     return runSandbox(() async {
+      final fileSystem = context.requireFileSystem();
       final normalized = WorkspacePath.normalize(path);
       await rejectSymlink(
-        context.fileSystem,
+        fileSystem,
         normalized,
-        message: 'Cannot edit "$normalized" because the path is a symbolic '
+        message:
+            'Cannot edit "$normalized" because the path is a symbolic '
             'link',
       );
-      final original = await context.fileSystem.readText(
+      final original = await fileSystem.readText(
         normalized,
         maxBytes: maxFileBytes,
       );
@@ -84,7 +85,7 @@ class EditFileTool implements AgentTool {
       final updated = replaceAll
           ? original.replaceAll(oldText, newText)
           : original.replaceFirst(oldText, newText);
-      await context.fileSystem.writeText(normalized, updated);
+      await fileSystem.writeText(normalized, updated);
 
       return ToolResult({
         'path': normalized,

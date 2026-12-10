@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
@@ -27,6 +28,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
   StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
   bool _disposed = false;
   bool _cancelRequested = false;
+  Set<String> _internalSelectedTools = {};
 
   @override
   AgentTaskSessionState build() {
@@ -41,8 +43,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     final trimmed = userRequest.trim();
     if (trimmed.isEmpty || isActive) return;
 
-    final runner = ref.read(agentRunnerProvider);
-    if (runner.isRunning) {
+    final coordinator = ref.read(agentCoordinatorProvider);
+    if (coordinator.isRunning) {
       state = state.copyWith(
         errorMessage: () => 'Another task is already running.',
       );
@@ -57,26 +59,24 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     );
 
     try {
-      final workspace = await ref.read(agentWorkspaceProvider.future);
-      if (_disposed) return;
-      // Cancellation may arrive while the workspace is still provisioning,
-      // before the runner has anything to cancel.
-      if (_cancelRequested) {
-        state = state.copyWith(phase: AgentSessionPhase.cancelled);
-        return;
-      }
-      final result = await runner.runTask(
+      // The legacy Agent Task page remains workspace-backed. Chat uses the
+      // same coordinator with workspace access disabled by default.
+      final result = await coordinator.runTask(
         userRequest: trimmed,
-        workspaceId: workspace.workspaceId,
-        workspaceLabel: workspace.label,
-        fileSystem: workspace.fileSystem,
-        snapshots: workspace.snapshots,
+        enableFilesystem: true,
         onTaskCreated: _handleTaskCreated,
         onUnderstandingConfirmation: _handleUnderstanding,
         onPermissionDecision: _handlePermissionDecision,
       );
       if (_disposed) return;
+      if (_cancelRequested) {
+        state = state.copyWith(phase: AgentSessionPhase.cancelled);
+        return;
+      }
       _applyResult(result);
+    } on AgentTaskStartCancelledException {
+      if (_disposed) return;
+      state = state.copyWith(phase: AgentSessionPhase.cancelled);
     } on AgentRunnerBusyException catch (error) {
       if (_disposed) return;
       _applyFailure(error.message);
@@ -100,7 +100,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.running,
       proposal: () => null,
-      selectedTools: const {},
+      // selectedTools tracked for display only; does not gate tool availability.
+
     );
     completer.complete(UnderstandingDecision.approve(grantedTools: granted));
   }
@@ -114,7 +115,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.submitting,
       proposal: () => null,
-      selectedTools: const {},
+      // selectedTools tracked for display only; does not gate tool availability.
+
     );
     completer.complete(UnderstandingDecision.correct(trimmed));
   }
@@ -145,14 +147,14 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
 
   /// Requests cooperative cancellation and unblocks any pending prompt.
   Future<void> cancel() async {
-    final runner = ref.read(agentRunnerProvider);
-    if (!isActive && !runner.isRunning) return;
+    final coordinator = ref.read(agentCoordinatorProvider);
+    if (!isActive && !coordinator.isRunning) return;
     _cancelRequested = true;
     if (!_disposed) {
       state = state.copyWith(phase: AgentSessionPhase.cancelling);
     }
     _resolvePendingPromptsAsCancelled();
-    await runner.cancelActiveTask();
+    await coordinator.cancelActiveTask();
   }
 
   void _handleTaskCreated(String taskId) {
@@ -206,7 +208,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.awaitingUnderstanding,
       proposal: () => proposal,
-      selectedTools: const {},
+      selectedTools: _internalSelectedTools,
       errorMessage: () => null,
     );
     return completer.future;
@@ -249,7 +251,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
           : null,
       proposal: () => null,
       permissionRequest: () => null,
-      selectedTools: const {},
+      // selectedTools tracked for display only; does not gate tool availability.
+
     );
     // Unblock any open prompt without approving, then stop watching progress.
     _resolvePendingPromptsAsCancelled();
@@ -262,7 +265,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
       errorMessage: () => message,
       proposal: () => null,
       permissionRequest: () => null,
-      selectedTools: const {},
+      // selectedTools tracked for display only; does not gate tool availability.
+
     );
     _resolvePendingPromptsAsCancelled();
     _resetSubscriptions();

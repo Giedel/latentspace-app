@@ -1,0 +1,584 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/ai/agent/agent_coordinator.dart';
+import '../../../core/ai/agent/agent_response.dart';
+import '../../../core/ai/agent/agent_runner_models.dart';
+import '../../../core/ai/agent/agent_status.dart';
+import '../../../core/ai/runtime/inference_coordinator.dart';
+import '../../../core/conversations/conversation_manager.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/database_providers.dart';
+import '../../../core/services/service_providers.dart';
+import '../../agent/models/agent_task_session_state.dart';
+import '../services/chat_prompt_builder.dart';
+import '../models/chat_state.dart';
+
+/// Owns unified Chat state: normal local-model messages and Agent Task runs.
+///
+/// The notifier is not auto-disposed so an in-flight task or response survives
+/// navigating away from Chat.
+class ChatController extends Notifier<ChatState> {
+  StreamSubscription<Conversation?>? _conversationSubscription;
+  StreamSubscription<List<ConversationMessage>>? _messageSubscription;
+  StreamSubscription<AgentTask?>? _taskSubscription;
+  StreamSubscription<List<AgentEvent>>? _eventSubscription;
+  StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
+  StreamSubscription<String>? _generationSubscription;
+
+  StreamingMessageBuffer? _assistantBuffer;
+  InferenceOperation? _chatOperation;
+  Completer<UnderstandingDecision>? _understandingCompleter;
+  Completer<ToolPermissionGrant>? _permissionCompleter;
+  String? _agentAssistantMessageId;
+  bool _disposed = false;
+  bool _cancelChatRequested = false;
+  int _runSerial = 0;
+
+  ConversationManager get _manager => ref.read(conversationManagerProvider);
+
+  @override
+  ChatState build() {
+    ref.onDispose(_dispose);
+    return const ChatState();
+  }
+
+  bool openConversation(String conversationId) {
+    if (state.hasActiveAgent || state.isGenerating) {
+      _setError('Finish the current response before switching chats.');
+      return false;
+    }
+    if (state.conversationId == conversationId) return true;
+    _resetConversation();
+    state = ChatState(
+      conversationId: conversationId,
+      isLoadingConversation: true,
+    );
+    _subscribeToConversation(conversationId);
+    return true;
+  }
+
+  bool startNewConversation() {
+    if (state.hasActiveAgent || state.isGenerating) {
+      _setError('Finish the current response before starting a new chat.');
+      return false;
+    }
+    _resetConversation();
+    state = const ChatState();
+    return true;
+  }
+
+  Future<void> sendMessage(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || state.isBusy) return;
+
+    final conversationId = await _ensureConversation(trimmed);
+    if (conversationId == null) return;
+
+    final assistantMessage = await _manager.startAssistantMessage(
+      conversationId,
+    );
+    final buffer = StreamingMessageBuffer(
+      manager: _manager,
+      messageId: assistantMessage.id,
+    );
+    _assistantBuffer = buffer;
+    _cancelChatRequested = false;
+    _setBusyChat(assistantMessage.id);
+
+    try {
+      final context = await _manager.getContextMessages(conversationId);
+      final prompt = const ChatPromptBuilder().build(
+        context: context,
+        userMessage: trimmed,
+      );
+      final operation = InferenceOperation(
+        id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
+        kind: InferenceOperationKind.chat,
+      );
+      _chatOperation = operation;
+      _generationSubscription = ref
+          .read(inferenceCoordinatorProvider)
+          .generate(operation: operation, prompt: prompt)
+          .listen(
+            (token) {
+              if (_disposed || _cancelChatRequested) return;
+              buffer.append(token);
+              state = state.copyWith(streamingContent: () => buffer.content);
+            },
+            onError: (Object error, StackTrace stackTrace) async {
+              if (_disposed) return;
+              await buffer.fail();
+              if (_disposed) return;
+              state = state.copyWith(
+                isGenerating: false,
+                streamingMessageId: () => null,
+                streamingContent: () => null,
+                errorMessage: () => 'Response failed: $error',
+              );
+              _assistantBuffer = null;
+              _chatOperation = null;
+            },
+            onDone: () async {
+              if (_disposed) return;
+              if (_cancelChatRequested) return;
+              await buffer.complete();
+              if (_disposed) return;
+              state = state.copyWith(
+                isGenerating: false,
+                streamingMessageId: () => null,
+                streamingContent: () => null,
+              );
+              _assistantBuffer = null;
+              _chatOperation = null;
+            },
+            cancelOnError: true,
+          );
+    } catch (error) {
+      await buffer.fail();
+      if (_disposed) return;
+      state = state.copyWith(
+        isGenerating: false,
+        streamingMessageId: () => null,
+        streamingContent: () => null,
+        errorMessage: () => 'Could not start the response: $error',
+      );
+      _assistantBuffer = null;
+      _chatOperation = null;
+    }
+  }
+
+  Future<void> cancelChat() async {
+    if (!state.isGenerating) return;
+    _cancelChatRequested = true;
+    final operation = _chatOperation;
+    _chatOperation = null;
+    if (operation != null) {
+      await ref.read(inferenceCoordinatorProvider).cancel(operation);
+    }
+    await _generationSubscription?.cancel();
+    _generationSubscription = null;
+    final buffer = _assistantBuffer;
+    _assistantBuffer = null;
+    if (buffer != null) {
+      await buffer.cancel();
+    }
+    if (_disposed) return;
+    state = state.copyWith(
+      isGenerating: false,
+      streamingMessageId: () => null,
+      streamingContent: () => null,
+    );
+  }
+
+  Future<void> startAgentTask(
+    String text, {
+    bool enableFilesystem = false,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || state.isBusy) return;
+
+    final conversationId = await _ensureConversation(trimmed);
+    if (conversationId == null) return;
+
+    final assistantMessage = await _manager.startAssistantMessage(
+      conversationId,
+    );
+    _agentAssistantMessageId = assistantMessage.id;
+    final run = ++_runSerial;
+    _resetAgentState();
+    state = state.copyWith(
+      isStartingAgent: true,
+      errorMessage: () => null,
+      agent: AgentTaskSessionState(
+        phase: AgentSessionPhase.submitting,
+        userRequest: trimmed,
+      ),
+    );
+
+    try {
+      final result = await ref
+          .read(agentCoordinatorProvider)
+          .runTask(
+            userRequest: trimmed,
+            conversationId: conversationId,
+            enableFilesystem: enableFilesystem,
+            onTaskCreated: _handleTaskCreated,
+            onUnderstandingConfirmation: _handleUnderstanding,
+            onPermissionDecision: _handlePermissionDecision,
+          );
+      if (_disposed || run != _runSerial) return;
+      await _finishAgentRun(result);
+    } on AgentTaskStartCancelledException {
+      await _finishAgentRun(
+        const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
+      );
+    } on AgentRunnerBusyException catch (error) {
+      await _finishAgentRun(
+        AgentRunResult(
+          taskId: '',
+          status: AgentTaskStatus.failed,
+          errorDetails: error.message,
+        ),
+      );
+    } catch (error) {
+      await _finishAgentRun(
+        AgentRunResult(
+          taskId: state.agent.taskId ?? '',
+          status: AgentTaskStatus.failed,
+          errorDetails: 'Failed to start task: $error',
+        ),
+      );
+    }
+  }
+
+  Future<void> cancelAgentTask() async {
+    if (!state.hasActiveAgent) return;
+    state = state.copyWith(
+      agent: state.agent.copyWith(phase: AgentSessionPhase.cancelling),
+    );
+    _resolvePendingPromptsAsCancelled();
+    await ref.read(agentCoordinatorProvider).cancelActiveTask();
+  }
+
+  void approveUnderstanding() {
+    final completer = _understandingCompleter;
+    if (completer == null || completer.isCompleted) return;
+    final granted = state.agent.selectedTools.toList(growable: false);
+    _understandingCompleter = null;
+    state = state.copyWith(
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.running,
+        proposal: () => null,
+        selectedTools: const {},
+      ),
+    );
+    completer.complete(UnderstandingDecision.approve(grantedTools: granted));
+  }
+
+  void correctUnderstanding(String correction) {
+    final trimmed = correction.trim();
+    final completer = _understandingCompleter;
+    if (trimmed.isEmpty || completer == null || completer.isCompleted) return;
+    _understandingCompleter = null;
+    state = state.copyWith(
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.submitting,
+        proposal: () => null,
+        selectedTools: const {},
+      ),
+    );
+    completer.complete(UnderstandingDecision.correct(trimmed));
+  }
+
+  void toggleToolSelection(String toolName, bool selected) {
+    final tools = {...state.agent.selectedTools};
+    if (selected) {
+      if (state.agent.proposal?.allowedTools.contains(toolName) ?? false) {
+        tools.add(toolName);
+      }
+    } else {
+      tools.remove(toolName);
+    }
+    state = state.copyWith(agent: state.agent.copyWith(selectedTools: tools));
+  }
+
+  void resolvePermission(ToolPermissionGrant grant) {
+    final completer = _permissionCompleter;
+    if (completer == null || completer.isCompleted) return;
+    _permissionCompleter = null;
+    state = state.copyWith(
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.running,
+        permissionRequest: () => null,
+      ),
+    );
+    completer.complete(grant);
+  }
+
+  void clearError() {
+    state = state.copyWith(errorMessage: () => null);
+  }
+
+  Future<void> renameConversation(String title) async {
+    final id = state.conversationId;
+    if (id == null) return;
+    await _manager.renameConversation(id, title);
+  }
+
+  Future<void> deleteConversation() async {
+    final id = state.conversationId;
+    if (id == null || state.hasActiveAgent || state.isGenerating) return;
+    await _manager.deleteConversation(id);
+    startNewConversation();
+  }
+
+  Future<String?> _ensureConversation(String text) async {
+    final existing = state.conversationId;
+    if (existing != null) {
+      try {
+        await _manager.saveUserMessage(existing, text);
+        return existing;
+      } catch (error) {
+        _setError('Could not save the message: $error');
+        return null;
+      }
+    }
+
+    Conversation? conversation;
+    try {
+      conversation = await _manager.createConversation();
+      await _manager.saveUserMessage(conversation.id, text);
+    } catch (error) {
+      if (conversation != null) {
+        try {
+          await _manager.deleteConversation(conversation.id);
+        } catch (_) {
+          // The draft is already unusable; deleting is best-effort.
+        }
+      }
+      _setError('Could not create the chat: $error');
+      return null;
+    }
+
+    state = state.copyWith(conversationId: () => conversation!.id);
+    _subscribeToConversation(conversation.id);
+    return conversation.id;
+  }
+
+  void _subscribeToConversation(String conversationId) {
+    _conversationSubscription = _manager.watchById(conversationId).listen((
+      conversation,
+    ) {
+      if (state.conversationId != null &&
+          state.conversationId != conversationId)
+        return;
+      state = state.copyWith(title: () => conversation?.title);
+    });
+    _messageSubscription = _manager
+        .watchMessages(conversationId)
+        .listen(
+          (messages) {
+            if (_disposed || state.conversationId != conversationId) return;
+            state = state.copyWith(
+              messages: messages,
+              isLoadingConversation: false,
+            );
+          },
+          onError: (Object error) {
+            if (_disposed) return;
+            state = state.copyWith(
+              isLoadingConversation: false,
+              errorMessage: () => 'Could not load messages: $error',
+            );
+          },
+        );
+  }
+
+  void _setBusyChat(String messageId) {
+    state = state.copyWith(
+      isGenerating: true,
+      streamingMessageId: () => messageId,
+      streamingContent: () => '',
+      errorMessage: () => null,
+    );
+  }
+
+  void _setError(String message) {
+    state = state.copyWith(errorMessage: () => message);
+  }
+
+  void _handleTaskCreated(String taskId) {
+    if (_disposed) return;
+    _resetAgentSubscriptions();
+    state = state.copyWith(
+      isStartingAgent: false,
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.running,
+        taskId: () => taskId,
+      ),
+    );
+
+    final tasks = ref.read(agentTaskRepositoryProvider);
+    _taskSubscription = tasks.watchById(taskId).listen((task) {
+      if (!_isCurrentActiveTask(taskId)) return;
+      if (task == null || task.id != state.agent.taskId) return;
+      state = state.copyWith(
+        agent: state.agent.copyWith(taskStatus: () => task.status),
+      );
+    });
+    _eventSubscription = ref
+        .read(agentEventRepositoryProvider)
+        .watchForTask(taskId)
+        .listen((events) {
+          if (!_isCurrentActiveTask(taskId)) return;
+          if (events.any((event) => event.taskId != state.agent.taskId)) return;
+          state = state.copyWith(agent: state.agent.copyWith(events: events));
+        });
+    _toolCallSubscription = ref
+        .read(agentToolCallDaoProvider)
+        .watchForTask(taskId)
+        .listen((calls) {
+          if (!_isCurrentActiveTask(taskId)) return;
+          if (calls.any((call) => call.taskId != state.agent.taskId)) return;
+          state = state.copyWith(agent: state.agent.copyWith(toolCalls: calls));
+        });
+  }
+
+  bool _isCurrentActiveTask(String taskId) =>
+      !_disposed && state.agent.phase.isActive && state.agent.taskId == taskId;
+
+  Future<UnderstandingDecision> _handleUnderstanding(
+    UnderstandingProposal proposal,
+  ) {
+    if (_disposed) return Future.value(const UnderstandingDecision.cancel());
+    if (_understandingCompleter?.isCompleted ?? false) {
+      _understandingCompleter = null;
+    }
+    final completer = Completer<UnderstandingDecision>();
+    _understandingCompleter = completer;
+    state = state.copyWith(
+      isStartingAgent: false,
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.awaitingUnderstanding,
+        proposal: () => proposal,
+        selectedTools: const {},
+        errorMessage: () => null,
+      ),
+    );
+    return completer.future;
+  }
+
+  Future<ToolPermissionGrant> _handlePermissionDecision(
+    ToolPermissionRequest request,
+  ) {
+    if (_disposed) return Future.value(ToolPermissionGrant.deny);
+    if (_permissionCompleter?.isCompleted ?? false) {
+      _permissionCompleter = null;
+    }
+    final completer = Completer<ToolPermissionGrant>();
+    _permissionCompleter = completer;
+    state = state.copyWith(
+      agent: state.agent.copyWith(
+        phase: AgentSessionPhase.awaitingPermission,
+        permissionRequest: () => request,
+      ),
+    );
+    return completer.future;
+  }
+
+  Future<void> _finishAgentRun(AgentRunResult result) async {
+    final phase = switch (result.status) {
+      AgentTaskStatus.completed => AgentSessionPhase.completed,
+      AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
+      _ => AgentSessionPhase.failed,
+    };
+    state = state.copyWith(
+      isStartingAgent: false,
+      agent: state.agent.copyWith(
+        phase: phase,
+        taskId: () => result.taskId.isEmpty ? null : result.taskId,
+        taskStatus: () => result.status,
+        finalAnswer: () => result.finalAnswer,
+        errorMessage: () => phase == AgentSessionPhase.failed
+            ? (result.errorDetails ??
+                  'Task ended with status "${result.status}".')
+            : null,
+        proposal: () => null,
+        permissionRequest: () => null,
+        selectedTools: const {},
+      ),
+    );
+    _resolvePendingPromptsAsCancelled();
+    _resetAgentSubscriptions();
+
+    final messageId = _agentAssistantMessageId;
+    _agentAssistantMessageId = null;
+    if (messageId == null) return;
+
+    final content = result.finalAnswer?.trim();
+    if (phase == AgentSessionPhase.completed) {
+      await _manager.completeAssistantMessage(
+        messageId,
+        content: (content == null || content.isEmpty)
+            ? 'Agent task completed.'
+            : content,
+      );
+    } else if (phase == AgentSessionPhase.cancelled) {
+      await _manager.cancelAssistantMessage(
+        messageId,
+        content: (content == null || content.isEmpty)
+            ? 'Agent task cancelled.'
+            : content,
+      );
+    } else {
+      await _manager.failAssistantMessage(
+        messageId,
+        content: (content == null || content.isEmpty)
+            ? state.agent.errorMessage ?? 'Agent task failed.'
+            : content,
+      );
+    }
+  }
+
+  void _resolvePendingPromptsAsCancelled() {
+    final understanding = _understandingCompleter;
+    _understandingCompleter = null;
+    if (understanding != null && !understanding.isCompleted) {
+      understanding.complete(const UnderstandingDecision.cancel());
+    }
+    final permission = _permissionCompleter;
+    _permissionCompleter = null;
+    if (permission != null && !permission.isCompleted) {
+      permission.complete(ToolPermissionGrant.deny);
+    }
+  }
+
+  void _resetAgentState() {
+    _resetAgentSubscriptions();
+    _resolvePendingPromptsAsCancelled();
+    _understandingCompleter = null;
+    _permissionCompleter = null;
+    _agentAssistantMessageId = null;
+  }
+
+  void _resetAgentSubscriptions() {
+    _taskSubscription?.cancel();
+    _eventSubscription?.cancel();
+    _toolCallSubscription?.cancel();
+    _taskSubscription = null;
+    _eventSubscription = null;
+    _toolCallSubscription = null;
+  }
+
+  void _resetConversation() {
+    _generationSubscription?.cancel();
+    _generationSubscription = null;
+    _chatOperation = null;
+    _conversationSubscription?.cancel();
+    _messageSubscription?.cancel();
+    _conversationSubscription = null;
+    _messageSubscription = null;
+    _resetAgentSubscriptions();
+  }
+
+  void _dispose() {
+    _disposed = true;
+    _generationSubscription?.cancel();
+    _conversationSubscription?.cancel();
+    _messageSubscription?.cancel();
+    _resetAgentSubscriptions();
+    _resolvePendingPromptsAsCancelled();
+  }
+}
+
+final chatControllerProvider = NotifierProvider<ChatController, ChatState>(
+  ChatController.new,
+);
+
+final conversationListProvider = StreamProvider.autoDispose<List<Conversation>>(
+  (ref) {
+    return ref.watch(conversationManagerProvider).watchConversations();
+  },
+);

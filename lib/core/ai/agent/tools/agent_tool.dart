@@ -1,5 +1,5 @@
-import '../../../filesystem/file_snapshot_service.dart';
 import '../../../filesystem/sandbox_file_system.dart';
+import '../../../filesystem/file_snapshot_service.dart';
 import 'tool_exceptions.dart';
 
 /// Per-call dependencies handed to a tool by the agent engine.
@@ -20,6 +20,8 @@ class ToolContext {
   final String? taskId;
   final String? workspaceId;
   final String? toolCallId;
+
+  SandboxFileSystem requireFileSystem() => fileSystem;
 
   String requireTaskId() {
     final id = taskId;

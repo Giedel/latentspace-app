@@ -1,6 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/ai/runtime/engines/litert/litert_engine.dart';
+import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/interfaces/inference_engine.dart';
 import '../../../core/ai/runtime/model_manager/model_descriptor.dart';
 import '../../../core/ai/runtime/model_manager/model_file_manager.dart';
@@ -8,16 +11,27 @@ import '../models/ai_runtime_test_state.dart';
 
 /// Controller coordinating LiteRT-LM runtime testing actions and model file imports.
 class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
-  final InferenceEngine _engine;
+  static const _operation = InferenceOperation(
+    id: 'ai_runtime_test',
+    kind: InferenceOperationKind.runtimeTest,
+  );
+
+  final InferenceCoordinator _coordinator;
   final ModelFileManager _fileManager;
   StreamSubscription<ModelImportProgress>? _progressSub;
   StreamSubscription<String>? _generationSub;
 
   AiRuntimeTestNotifier({
+    InferenceCoordinator? coordinator,
     InferenceEngine? engine,
     ModelFileManager? fileManager,
-  })  : _engine = engine ?? LiteRtEngine(),
-        _fileManager = fileManager ?? ModelFileManager();
+  }) : assert(
+         coordinator == null || engine == null,
+         'Provide either coordinator or engine, not both',
+       ),
+       _coordinator =
+           coordinator ?? InferenceCoordinator(engine ?? LiteRtEngine()),
+       _fileManager = fileManager ?? ModelFileManager();
 
   @override
   AiRuntimeTestState build() {
@@ -44,7 +58,8 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
       final rawModels = await _fileManager.listImportedModels();
       final distinctModels = _deduplicateModels(rawModels);
       final currentSelected = state.selectedModel;
-      final nextSelected = distinctModels
+      final nextSelected =
+          distinctModels
               .where((m) => m.modelPath == currentSelected?.modelPath)
               .firstOrNull ??
           distinctModels.firstOrNull;
@@ -60,7 +75,9 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
 
   /// Selects a model by its canonical path.
   void selectModelByPath(String path) {
-    final match = state.availableModels.where((m) => m.modelPath == path).firstOrNull;
+    final match = state.availableModels
+        .where((m) => m.modelPath == path)
+        .firstOrNull;
     if (match != null) {
       state = state.copyWith(selectedModel: () => match);
     }
@@ -110,7 +127,8 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
       if (imported != null) {
         final rawModels = await _fileManager.listImportedModels();
         final distinctModels = _deduplicateModels([...rawModels, imported]);
-        final selected = distinctModels
+        final selected =
+            distinctModels
                 .where((m) => m.modelPath == imported.modelPath)
                 .firstOrNull ??
             imported;
@@ -145,7 +163,10 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
   Future<void> loadModel() async {
     final model = state.selectedModel;
     if (model == null) {
-      state = state.copyWith(errorMessage: () => 'No model selected. Please import or select a model first.');
+      state = state.copyWith(
+        errorMessage: () =>
+            'No model selected. Please import or select a model first.',
+      );
       return;
     }
 
@@ -156,7 +177,7 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
     );
 
     try {
-      await _engine.loadModel(model.modelPath);
+      await _coordinator.loadModel(model.modelPath);
       state = state.copyWith(
         isLoadingModel: false,
         isModelLoaded: true,
@@ -183,7 +204,7 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
   Future<void> unloadModel() async {
     state = state.copyWith(statusMessage: 'Unloading model...');
     try {
-      await _engine.dispose();
+      await _coordinator.unloadModel();
       state = state.copyWith(
         isModelLoaded: false,
         statusMessage: 'Model unloaded. Resources released.',
@@ -199,7 +220,9 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
   /// Starts asynchronous generation and streams tokens live into state.
   Future<void> generate(String prompt) async {
     if (!state.isModelLoaded) {
-      state = state.copyWith(errorMessage: () => 'Model is not loaded. Click Load Model first.');
+      state = state.copyWith(
+        errorMessage: () => 'Model is not loaded. Click Load Model first.',
+      );
       return;
     }
     if (state.isGenerating) {
@@ -222,7 +245,10 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
     final buffer = StringBuffer();
 
     try {
-      final stream = _engine.generate(prompt);
+      final stream = _coordinator.generate(
+        operation: _operation,
+        prompt: prompt,
+      );
       _generationSub = stream.listen(
         (token) {
           buffer.write(token);
@@ -267,7 +293,7 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
 
     state = state.copyWith(statusMessage: 'Cancelling generation...');
     try {
-      await _engine.cancel();
+      await _coordinator.cancel(_operation);
       _generationSub?.cancel();
       state = state.copyWith(
         isGenerating: false,
@@ -295,5 +321,5 @@ class AiRuntimeTestNotifier extends Notifier<AiRuntimeTestState> {
 /// Riverpod provider exposing the AI Runtime Test controller.
 final aiRuntimeTestControllerProvider =
     NotifierProvider<AiRuntimeTestNotifier, AiRuntimeTestState>(
-  AiRuntimeTestNotifier.new,
-);
+      AiRuntimeTestNotifier.new,
+    );

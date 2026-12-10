@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../agent/pages/agent_task_page.dart';
+import '../../chat/pages/chat_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../../home/pages/home_page.dart';
 import '../../settings/pages/settings_page.dart';
@@ -15,8 +15,8 @@ import '../widgets/assistant_action_button.dart';
 /// Responsive application shell: bottom bar on phones, rail on tablets.
 ///
 /// Home and Settings are embedded tabs preserved by an [IndexedStack]. History
-/// and the Assistant open their existing full-screen pages as pushed routes so
-/// their Scaffolds and the Phase C3 session lifecycle stay unchanged.
+/// keeps its full-screen page. The Assistant action opens unified Chat, where
+/// Agent Tasks are started explicitly inside a conversation.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
@@ -27,15 +27,14 @@ class AppShell extends ConsumerWidget {
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
     void openAssistant() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()),
-      );
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const ChatPage()));
     }
 
     void openHistory() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
     }
 
     void onSelected(ShellDestination destination) {

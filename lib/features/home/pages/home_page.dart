@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../agent/pages/agent_task_page.dart';
+import '../../chat/controllers/chat_controller.dart';
+import '../../chat/pages/chat_page.dart';
 import '../../history/pages/task_detail_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
@@ -24,17 +27,25 @@ class HomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final recentTasks = ref.watch(terminalTasksProvider);
+    final recentConversations = ref.watch(conversationListProvider);
 
-    void openAssistant() {
+    void openChat([String? conversationId]) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()),
+        MaterialPageRoute<void>(
+          builder: (_) => ChatPage(conversationId: conversationId),
+        ),
       );
     }
 
+    void openAssistant() {
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()));
+    }
+
     void openHistory() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
     }
 
     void openAiRuntimeTest() {
@@ -49,9 +60,61 @@ class HomePage extends ConsumerWidget {
         _WelcomeHeader(greeting: _greetingForHour(DateTime.now().hour)),
         const SizedBox(height: AppSpacing.lg),
         FilledButton.icon(
+          onPressed: () => openChat(),
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text(AppStrings.newChat),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
           onPressed: openAssistant,
           icon: const Icon(Icons.play_circle_outline),
           label: const Text(AppStrings.startAgentTask),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const SectionHeader(title: AppStrings.recentChatsTitle),
+        const SizedBox(height: AppSpacing.sm),
+        recentConversations.when(
+          data: (conversations) {
+            final shown = conversations.take(3).toList();
+            if (shown.isEmpty) {
+              return const Card(
+                child: EmptyState(
+                  icon: Icons.forum_outlined,
+                  title: AppStrings.recentChatsEmptyTitle,
+                  message: AppStrings.recentChatsEmptyMessage,
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final conversation in shown)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.chat_bubble_outline),
+                      title: Text(
+                        conversation.title?.trim().isNotEmpty == true
+                            ? conversation.title!.trim()
+                            : AppStrings.newChat,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(formatDateTime(conversation.updatedAt)),
+                      onTap: () => openChat(conversation.id),
+                    ),
+                  ),
+              ],
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, _) => const Card(
+            child: EmptyState(
+              icon: Icons.cloud_off,
+              title: AppStrings.recentTasksUnavailable,
+            ),
+          ),
         ),
         const SizedBox(height: AppSpacing.xl),
         _AiRuntimeCard(onOpen: openAiRuntimeTest),

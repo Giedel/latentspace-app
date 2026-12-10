@@ -13,8 +13,14 @@ abstract final class AppStrings {
   static const String greetingMorning = 'Good morning';
   static const String greetingAfternoon = 'Good afternoon';
   static const String greetingEvening = 'Good evening';
-  static const String dashboardWelcome = 'Your on-device agent is ready to help.';
+  static const String dashboardWelcome =
+      'Your on-device agent is ready to help.';
   static const String startAgentTask = 'Start Agent Task';
+  static const String newChat = 'New chat';
+  static const String openChat = 'Open chat';
+  static const String recentChatsTitle = 'Recent chats';
+  static const String recentChatsEmptyTitle = 'No chats yet';
+  static const String recentChatsEmptyMessage = 'Start a chat to see it here.';
   static const String aiRuntimeTitle = 'Local AI runtime';
   static const String aiRuntimeDescription =
       'Manage local models and test on-device inference.';
@@ -30,6 +36,19 @@ abstract final class AppStrings {
   // Settings.
   static const String appearanceSection = 'Appearance';
   static const String toolsSection = 'Tools';
+  static const String permissionsSection = 'Permissions';
+  static const String permissionPromptModeLabel = 'Tool permission prompts';
+  static const String permissionAskEveryTime = 'Ask every time';
+  static const String permissionAskDestructive =
+      'Ask only for destructive actions';
+  static const String permissionNeverAsk = 'Never ask';
+  static const String permissionAskEveryTimeDescription =
+      'Every tool action asks for approval.';
+  static const String permissionAskDestructiveDescription =
+      'Safe actions run automatically; destructive actions ask first.';
+  static const String permissionNeverAskDescription =
+      'Safe actions run automatically. Sensitive or external actions are '
+      'blocked, not prompted.';
   static const String aboutSection = 'About';
   static const String themeModeLabel = 'Theme mode';
   static const String themeSystem = 'System';
@@ -43,5 +62,5 @@ abstract final class AppStrings {
       'designed to work offline, with your data under your control.';
 
   // Assistant action.
-  static const String assistantTooltip = 'Open assistant';
+  static const String assistantTooltip = 'Open chat';
 }

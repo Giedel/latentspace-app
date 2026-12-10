@@ -22,29 +22,25 @@ class SearchFilesTool implements AgentTool {
 
   @override
   Map<String, Object?> get parameterSchema => {
-        'type': 'object',
-        'properties': {
-          'query': {'type': 'string', 'minLength': 1},
-          'path': {'type': 'string', 'minLength': 1},
-          'mode': {
-            'type': 'string',
-            'enum': ['name', 'content', 'both'],
-          },
-          'case_sensitive': {'type': 'boolean'},
-          'max_results': {
-            'type': 'integer',
-            'minimum': 1,
-            'maximum': 200,
-          },
-          'max_file_bytes': {
-            'type': 'integer',
-            'minimum': 1,
-            'maximum': 2 * 1024 * 1024,
-          },
-        },
-        'required': ['query'],
-        'additionalProperties': false,
-      };
+    'type': 'object',
+    'properties': {
+      'query': {'type': 'string', 'minLength': 1},
+      'path': {'type': 'string', 'minLength': 1},
+      'mode': {
+        'type': 'string',
+        'enum': ['name', 'content', 'both'],
+      },
+      'case_sensitive': {'type': 'boolean'},
+      'max_results': {'type': 'integer', 'minimum': 1, 'maximum': 200},
+      'max_file_bytes': {
+        'type': 'integer',
+        'minimum': 1,
+        'maximum': 2 * 1024 * 1024,
+      },
+    },
+    'required': ['query'],
+    'additionalProperties': false,
+  };
 
   @override
   Future<ToolResult> execute(
@@ -55,18 +51,22 @@ class SearchFilesTool implements AgentTool {
     final rawPath =
         ToolArguments.optionalString(arguments, 'path') ?? WorkspacePath.root;
     final mode = ToolArguments.optionalString(arguments, 'mode') ?? 'both';
-    final caseSensitive =
-        ToolArguments.optionalBool(arguments, 'case_sensitive');
-    final maxResults = ToolArguments.optionalInt(arguments, 'max_results') ?? 50;
+    final caseSensitive = ToolArguments.optionalBool(
+      arguments,
+      'case_sensitive',
+    );
+    final maxResults =
+        ToolArguments.optionalInt(arguments, 'max_results') ?? 50;
     final maxFileBytes =
         ToolArguments.optionalInt(arguments, 'max_file_bytes') ?? 200 * 1024;
 
     return runSandbox(() async {
+      final fileSystem = context.requireFileSystem();
       final normalizedPath = WorkspacePath.normalize(rawPath);
-      final rootEntry = await context.fileSystem.stat(normalizedPath);
+      final rootEntry = await fileSystem.stat(normalizedPath);
       final entries = rootEntry.isFile
           ? [rootEntry]
-          : await context.fileSystem.list(normalizedPath, recursive: true);
+          : await fileSystem.list(normalizedPath, recursive: true);
 
       final query = caseSensitive ? rawQuery : rawQuery.toLowerCase();
       final results = <Map<String, Object?>>[];
@@ -76,14 +76,10 @@ class SearchFilesTool implements AgentTool {
         if (!entry.isFile) {
           continue;
         }
-        final nameMatch = _contains(
-          entry.name,
-          query,
-          caseSensitive,
-        );
+        final nameMatch = _contains(entry.name, query, caseSensitive);
         final contentMatches = _wantsContent(mode)
             ? await _contentMatches(
-                context.fileSystem,
+                fileSystem,
                 entry.relativePath,
                 entry.sizeBytes,
                 query,
@@ -95,8 +91,8 @@ class SearchFilesTool implements AgentTool {
         final matches = mode == 'name'
             ? nameMatch
             : mode == 'content'
-                ? contentMatches.isNotEmpty
-                : nameMatch || contentMatches.isNotEmpty;
+            ? contentMatches.isNotEmpty
+            : nameMatch || contentMatches.isNotEmpty;
         if (!matches) {
           continue;
         }

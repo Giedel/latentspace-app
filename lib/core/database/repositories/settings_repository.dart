@@ -24,7 +24,31 @@ class SettingsRepository {
     return value == 'true';
   }
 
-  /// Returns the persisted `task_permission_mode`, defaulting to
+  /// Returns the persisted C4.1 permission prompt mode.
+  ///
+  /// Legacy `task_permission_mode` values are not treated as the new setting;
+  /// both legacy modes safely fall back to the approved default.
+  Future<String> getPermissionPromptMode() async {
+    final value = await getString(PermissionPromptMode.settingKey);
+    if (value != null && PermissionPromptMode.all.contains(value)) {
+      return value;
+    }
+    return PermissionPromptMode.defaultMode;
+  }
+
+  /// Persists the C4.1 permission prompt mode.
+  Future<void> setPermissionPromptMode(String mode) {
+    if (!PermissionPromptMode.all.contains(mode)) {
+      throw ArgumentError.value(
+        mode,
+        'mode',
+        'Unsupported permission_prompt_mode',
+      );
+    }
+    return setString(PermissionPromptMode.settingKey, mode);
+  }
+
+  /// Returns the persisted legacy `task_permission_mode`, defaulting to
   /// [TaskPermissionMode.requirePermission] when unset or invalid.
   Future<String> getTaskPermissionMode() async {
     final value = await getString(TaskPermissionMode.settingKey);

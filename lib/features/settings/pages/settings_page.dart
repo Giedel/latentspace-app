@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/constants/ui_limits.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../history/pages/task_history_page.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
+import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
 
@@ -21,12 +23,16 @@ class SettingsPage extends ConsumerWidget {
     final textScale = ref.watch(textScaleControllerProvider);
     final themeController = ref.read(themeModeControllerProvider.notifier);
     final textScaleController = ref.read(textScaleControllerProvider.notifier);
+    final permissionMode = ref.watch(permissionModeControllerProvider);
+    final permissionController = ref.read(
+      permissionModeControllerProvider.notifier,
+    );
     final theme = Theme.of(context);
 
     void openHistory() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
     }
 
     void openAiRuntimeTest() {
@@ -48,7 +54,10 @@ class SettingsPage extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.palette_outlined, color: theme.colorScheme.primary),
+                    Icon(
+                      Icons.palette_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       AppStrings.themeModeLabel,
@@ -126,6 +135,65 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
+        const SectionHeader(title: AppStrings.permissionsSection),
+        const SizedBox(height: AppSpacing.sm),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: permissionMode.when(
+              data: (mode) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: mode,
+                    decoration: const InputDecoration(
+                      labelText: AppStrings.permissionPromptModeLabel,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: PermissionPromptMode.askEveryTime,
+                        child: Text(AppStrings.permissionAskEveryTime),
+                      ),
+                      DropdownMenuItem(
+                        value: PermissionPromptMode.askDestructive,
+                        child: Text(AppStrings.permissionAskDestructive),
+                      ),
+                      DropdownMenuItem(
+                        value: PermissionPromptMode.neverAsk,
+                        child: Text(AppStrings.permissionNeverAsk),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) permissionController.setMode(value);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    switch (mode) {
+                      PermissionPromptMode.askEveryTime =>
+                        AppStrings.permissionAskEveryTimeDescription,
+                      PermissionPromptMode.neverAsk =>
+                        AppStrings.permissionNeverAskDescription,
+                      _ => AppStrings.permissionAskDestructiveDescription,
+                    },
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+              error: (error, _) => Text('$error'),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
         const SectionHeader(title: AppStrings.aboutSection),
         const SizedBox(height: AppSpacing.sm),
         Card(
@@ -134,10 +202,7 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  AppConstants.appTitle,
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text(AppConstants.appTitle, style: theme.textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   AppConstants.appTagline,
