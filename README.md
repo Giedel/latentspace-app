@@ -144,7 +144,7 @@ The approved C4.1 direction adds a **Permission Prompt Mode** setting with three
 The selected mode controls when action approval prompts appear, but validation,
 authorization, task scope, and system safety checks always remain in force. When a prompt
 appears, the user can choose **Allow once**, **Allow for this task**, or **Deny**. This
-setting is not implemented yet.
+setting is available in Settings.
 
 ### G. Transparent Answers
 
@@ -265,12 +265,13 @@ The intended development order is:
 5. Implement voice commands.
 
 These are planned stages unless the repository proves otherwise. Today the project has
-a responsive application shell (phone bottom navigation and tablet navigation rail), a
-Home dashboard, a Settings screen with theme and text-size preferences, a text-based
-agent task screen, and a task history view. Full conversational chat, attachment
-support, voice input and output, and voice commands are **not implemented**.
+a responsive application shell with four primary destinations (Home, Planner, Library,
+Finances), a global Assistant overlay backed by the unified Chat experience, a Home
+dashboard, a Settings screen with theme, text-size, and permission-prompt preferences,
+and a task history view. Attachments, voice input and output, and voice commands are
+**not implemented**.
 
-Phase **C4.1** defines the first Chat release as an approved design: a unified Chat
+Phase **C4.1** defines the first Chat release: a unified Chat
 interface; text conversations and messages; local message persistence; streaming
 responses; stop and continue behavior; generation error states; human-readable task
 activity; understanding approval; permission requests; a configurable Permission Prompt
@@ -279,7 +280,7 @@ Agent Tasks from Chat. Attachments, voice input and output, voice commands, AI m
 implementation, cloud AI inference, and direct Chat tool execution outside the Agent
 Coordinator are excluded from that first release. See
 [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
-None of the C4.1 Chat functionality is implemented yet.
+The first Chat release is implemented in the repository.
 
 ## Current Implementation Status
 
@@ -287,22 +288,28 @@ This section reflects the actual repository state, not the full product vision. 
 project is currently an **agent and tooling foundation**, not the complete personal
 assistant.
 
-> Phases A, B, C1, C2, and C3 are merged into `main`. Phase **C4.1** (unified assistant
-> and conversations) is an **approved architecture direction, not implemented**. The
-> application still uses a separate Agent Task screen; the unified Chat interface
-> described in C4.1 is planned.
+> Phases A, B, C1, C2, C3, and **C4.1** (unified assistant and conversations) are
+> implemented. The unified Assistant is the primary product surface; the legacy Agent
+> Task and history screens remain available as audit views.
 
 ### Implemented
 
-- **Responsive application shell:** phone layout with bottom navigation (Home, History,
-  Settings) and a center Assistant action; tablet layout with a `NavigationRail`. Home
-  and Settings are embedded tabs, while History and the Assistant action open the
-  existing full-screen pages as routes. Material 3 light and dark theming.
-- **Home dashboard:** greeting, Start Agent Task action, local AI runtime shortcut, and
-  a recent finished-tasks list built from existing agent task data.
+- **Responsive application shell:** compact layouts use a floating pill bottom bar with
+  four primary destinations (Home, Planner, Library, Finances) and a center Assistant
+  action; wide layouts use a `NavigationRail` instead, so navigation is never
+  duplicated. Settings opens from the account action. Material 3 light and dark
+  theming.
+- **Global Assistant overlay:** a draggable sheet available from every primary page,
+  backed by the unified Chat experience. It shows messages, streaming responses,
+  understanding review, agent activity, errors, permission prompts, and cancellation,
+  and preserves the conversation when collapsed or closed.
+- **Home dashboard:** greeting, a single Assistant entry point, recent conversations,
+  a local AI runtime shortcut, and a recent finished-tasks list built from existing
+  agent task data.
 - **Settings:** System, Light, and Dark theme selection; a persistent text-size
-  preference applied on top of platform (including non-linear) text scaling; and
-  shortcuts to task history and the AI runtime test screen.
+  preference applied on top of platform (including non-linear) text scaling; the
+  Permission Prompt Mode setting; and shortcuts to task history and the AI runtime
+  test screen.
 - On-device inference bridge: `InferenceEngine` contract and `LiteRtEngine` over
   Android platform channels.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
@@ -329,23 +336,18 @@ assistant.
   and cancel control; finished-task history list and detail views; and an idempotent
   app-private **development workspace** bootstrap (temporary-directory backend, no
   Android SAF).
+- **Phase C4.1 unified assistant:** unified Chat interface and conversation storage
+  (`conversations`, `conversation_messages`, and a nullable `agent_tasks.conversation_id`
+  with database schema version 4), a Conversation Manager, an Agent Coordinator, a
+  shared application-level Inference Coordinator, per-conversation streaming and
+  cancellation, the configurable Permission Prompt Mode setting, and permission
+  requests shown inside Chat.
 
 ### Planned / Not Yet Started
 
 - Personal scheduling and reminders interface and domain tables.
 - Notes and information management.
 - Personal finance management.
-- **Phase C4.1 unified Chat interface:** one conversation surface that shows messages,
-  task understanding and approval, agent activity, permission requests, results,
-  errors, and cancellation states. (A basic text-based agent task screen exists; it is
-  not the unified Chat experience.)
-- **Phase C4.1 conversation storage:** `conversations`, `conversation_messages`, and a
-  nullable `agent_tasks.conversation_id`, with the database migration from schema
-  version 3 to 4. Not implemented.
-- **Phase C4.1 Permission Prompt Mode setting:** a Settings dropdown with **Ask Every Time**,
-  **Ask Only for Destructive Actions** (default), and **Never Ask**. Not implemented.
-- **Shared application-level Inference Coordinator** for Chat and the agent runner. The
-  current runtime is used directly through `InferenceEngine`. Not implemented.
 - **Systemwide soft delete and retention policy** (design only; retention durations are
   undecided).
 - Attachments in Chat.
@@ -354,7 +356,8 @@ assistant.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
 - The full 11-table domain schema described in the architecture documents. The current
-  implemented schema is an 8-table agent-centric foundation.
+  implemented schema is a 10-table foundation (8 agent-centric tables plus the two
+  conversation tables).
 - AI memory system (`user_context_memory`, `memory_embeddings`) and semantic search.
 - Cloud synchronization, encrypted cloud backup/recovery, account management, and
   cross-device synchronization.
@@ -363,9 +366,8 @@ assistant.
 
 ### Explicitly Not Implemented
 
-The following must **not** be assumed from this repository: a unified Chat interface,
-conversation storage, the configurable Permission Prompt Mode setting, a shared inference
-coordinator, systemwide soft delete/retention,
+The following must **not** be assumed from this repository: systemwide soft
+delete/retention,
 complete personal scheduling, notes management, personal finance management, attachment
 support, voice input and output, voice commands, cloud synchronization, cloud backup and
 recovery, account management, cross-device synchronization, encryption of all personal
@@ -404,10 +406,12 @@ data flow:
   `SandboxFileSystem` contract rather than a concrete backend.
 - **Inference** (`core/ai/runtime/`) is accessed through the `InferenceEngine`
   interface; the only concrete engine is `LiteRtEngine` over Android platform channels.
-- **Planned for Phase C4.1 (not implemented):** a Conversation Manager, an Agent
-  Coordinator, a Shared Inference Coordinator, and a unified Chat interface. The
-  existing `AgentRunner` and `InferenceEngine` remain the starting points and must not
-  be duplicated. See
+  The shared `InferenceCoordinator` serializes generation for Chat, Agent Tasks, and the
+  runtime test screen.
+- **Unified assistant (C4.1):** a Conversation Manager owns conversation/message
+  lifecycle, an Agent Coordinator wraps `AgentRunner`, and `ChatController` composes
+  them into one conversation surface used by both the Chat page and the global
+  Assistant overlay. See
   [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md).
 
 ```text
@@ -429,12 +433,15 @@ latentspace/
 │   │   │       └── model_manager/
 │   │   ├── constants/                         # App constants, strings, preference keys,
 │   │   │                                      #   text-scale limits
+│   │   ├── conversations/                     # Conversation Manager and message
+│   │   │                                      #   lifecycle rules
 │   │   ├── database/                          # Drift database, migrations, pragmas
 │   │   │   ├── app_database.dart
 │   │   │   ├── database_providers.dart
 │   │   │   ├── daos/                          # Workspace, task, event, tool call,
-│   │   │   │                                  #   snapshot, model, settings
-│   │   │   ├── tables/                        # Agent-centric Drift table definitions
+│   │   │   │                                  #   snapshot, model, settings,
+│   │   │   │                                  #   conversation
+│   │   │   ├── tables/                        # Drift table definitions
 │   │   │   └── repositories/                  # Workspace, task, event, model, settings
 │   │   ├── filesystem/                        # Sandbox contract, temp backend,
 │   │   │   │                                  #   path safety, snapshots, rollback
@@ -448,11 +455,17 @@ latentspace/
 │   │
 │   ├── features/
 │   │   ├── home/pages/home_page.dart          # Home dashboard
-│   │   ├── shell/                             # Responsive shell, navigation bar/rail,
-│   │   │                                      #   center assistant action
-│   │   ├── settings/                          # Settings page and theme/text-size
-│   │   │                                      #   controllers
-│   │   ├── agent/                             # C3 approval UI: task session,
+│   │   ├── shell/                             # Responsive shell, floating nav bar,
+│   │   │                                      #   navigation rail, assistant overlay
+│   │   ├── chat/                              # Unified Chat: controller, page,
+│   │   │                                      #   message/activity widgets
+│   │   ├── planner/                           # Planner destination (stub)
+│   │   ├── library/                           # Library destination (stub)
+│   │   ├── finances/                          # Finances destination (stub)
+│   │   ├── overlay/                           # Permission prompt overlay helpers
+│   │   ├── settings/                          # Settings page and theme/text-size/
+│   │   │                                      #   permission-mode controllers
+│   │   ├── agent/                             # Agent approval UI: task session,
 │   │   │   │                                  #   review card, permission dialog,
 │   │   │   │                                  #   progress timeline, cancel
 │   │   ├── history/                           # Finished-task list and detail views
@@ -489,10 +502,11 @@ committed to Git.
 
 ### Database Foundation Notes
 
-- The **implemented** schema is an agent-centric Drift/SQLite database with 8 tables:
+- The **implemented** schema is a Drift/SQLite database with 10 tables:
   `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
-  `file_snapshots`, `local_models`, and `app_settings`.
-- Schema version `3`, with foreign keys enabled, WAL journal mode,
+  `file_snapshots`, `local_models`, `app_settings`, `conversations`, and
+  `conversation_messages`.
+- Schema version `4`, with foreign keys enabled, WAL journal mode,
   `synchronous = NORMAL`, and `busy_timeout = 5000`.
 - The **11-table domain schema** in the architecture documents (finance ledger, admin
   tasks, schedule events, reminders, validation staging, memory, and so on) is a
@@ -510,13 +524,12 @@ dart run build_runner build
 - `read_file` and `search_files` are classified safe; `create_file`, `edit_file`, and
   `organize_files` are classified destructive.
 - The `ToolExecutor` validates arguments against each tool schema, then applies the
-  current C2/C3 permission policy: safe tools run automatically; destructive tools can
-  run automatically when they are within the explicitly user-approved task scope and
-  autonomous task execution is active; actions outside the approved scope must not run
-  automatically; existing `sensitive` and `external` tools retain their mandatory
-  per-call approval checks; and an explicit denial always blocks the action. The
-  approved C4.1 Permission Prompt Mode will control when prompts appear; it is not
-  implemented and does not remove validation, task-scope, or safety checks.
+  permission policy: safe tools run automatically; destructive tools follow the
+  selected Permission Prompt Mode; actions outside the approved scope must not run
+  automatically; `sensitive` and `external` tools retain their per-call approval
+  checks; and an explicit denial always blocks the action. The Permission Prompt Mode
+  controls when prompts appear and does not remove validation, task-scope, or safety
+  checks.
 - Files are snapshotted before overwrite, edit, move, rename, or delete, and can be
   restored deterministically (newest first). Rollback restores captured content but
   does not remove newly created files or directories.
