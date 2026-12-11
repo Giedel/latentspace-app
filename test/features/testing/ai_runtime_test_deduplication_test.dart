@@ -146,7 +146,7 @@ void main() {
       );
 
       // 1st open
-      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
+      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
       await tester.pumpAndSettle();
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
@@ -156,7 +156,7 @@ void main() {
       expect(find.byType(AiRuntimeTestPage), findsNothing);
 
       // 2nd open
-      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
+      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
       await tester.pumpAndSettle();
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
@@ -204,7 +204,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
+      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
       await tester.pumpAndSettle();
 
       // Ensure page rendered without any DropdownButton duplicate value crash

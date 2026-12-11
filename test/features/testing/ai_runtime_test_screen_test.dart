@@ -95,9 +95,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.openAiRuntimeTest), findsOneWidget);
+      expect(find.text(AppStrings.aiRuntimeTitle), findsOneWidget);
 
-      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
+      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
       await tester.pumpAndSettle();
 
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);

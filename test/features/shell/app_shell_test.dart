@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/chat/widgets/chat_message_bubble.dart';
 import 'package:latentspace/features/history/pages/task_history_page.dart';
 import 'package:latentspace/features/settings/pages/settings_page.dart';
+import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
 import 'package:latentspace/features/shell/widgets/assistant_overlay.dart';
 import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
@@ -23,20 +24,35 @@ void _useSurface(WidgetTester tester, Size size) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Future<void> _pumpApp(
+late ProviderContainer _appContainer;
+late AppDatabase _appDatabase;
+
+Future<ProviderContainer> _pumpApp(
   WidgetTester tester, {
   Future<void> Function(AppDatabase database)? seed,
 }) async {
-  final database = createTestDatabase();
-  addTearDown(database.close);
-  if (seed != null) await seed(database);
+  _appDatabase = createTestDatabase();
+  _appContainer = ProviderContainer(
+    overrides: [appDatabaseProvider.overrideWithValue(_appDatabase)],
+  );
+  if (seed != null) await seed(_appDatabase);
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: [appDatabaseProvider.overrideWithValue(database)],
+    UncontrolledProviderScope(
+      container: _appContainer,
       child: const LatentSpaceApp(),
     ),
   );
   await tester.pumpAndSettle();
+  return _appContainer;
+}
+
+/// Tears the app down in the order the fake-async test clock requires: the
+/// widget tree first, then the container, one pump, and finally the database.
+Future<void> _closeApp(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  _appContainer.dispose();
+  await tester.pump(const Duration(milliseconds: 10));
+  await _appDatabase.close();
 }
 
 Finder _bottomNavItem(String label) => find.descendant(
@@ -56,8 +72,7 @@ void main() {
     expect(find.byType(FloatingNavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('wide layout uses only the navigation rail', (tester) async {
@@ -67,8 +82,7 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(FloatingNavigationBar), findsNothing);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('selecting Settings from the account action shows settings',
@@ -83,43 +97,69 @@ void main() {
     expect(find.text(AppStrings.themeModeLabel), findsOneWidget);
     expect(find.text(AppStrings.textSizeLabel), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('assistant action opens the global overlay', (tester) async {
     _useSurface(tester, const Size(420, 900));
-    await _pumpApp(tester);
+    final container = await _pumpApp(tester);
 
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.closed,
+    );
     expect(find.byType(AssistantTrigger), findsOneWidget);
 
     await tester.tap(find.byType(AssistantTrigger));
     await tester.pumpAndSettle();
 
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.expanded,
+    );
     expect(find.byType(DraggableAssistantSheet), findsOneWidget);
     expect(find.byType(AssistantOverlay), findsOneWidget);
     expect(find.text('How can I help?'), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
-  testWidgets('assistant overlay can collapse and stays mounted',
+  testWidgets('dragging the sheet handle collapses the assistant',
       (tester) async {
     _useSurface(tester, const Size(420, 900));
-    await _pumpApp(tester);
+    final container = await _pumpApp(tester);
 
     await tester.tap(find.byType(AssistantTrigger));
     await tester.pumpAndSettle();
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.expanded,
+    );
 
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.drag(
+      find.byKey(const Key('assistant-sheet-handle')),
+      const Offset(0, 120),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.byType(DraggableAssistantSheet), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.collapsed,
+    );
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    // Dragging down again from the collapsed state closes the sheet.
+    await tester.drag(
+      find.byKey(const Key('assistant-sheet-handle')),
+      const Offset(0, 120),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.closed,
+    );
+
+    await _closeApp(tester);
   });
 
   testWidgets('Planner destination switches the embedded page',
@@ -132,8 +172,7 @@ void main() {
 
     expect(_selectedTab(tester), 1);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('Library destination switches the embedded page',
@@ -146,8 +185,7 @@ void main() {
 
     expect(_selectedTab(tester), 2);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('Finances destination switches the embedded page',
@@ -160,8 +198,7 @@ void main() {
 
     expect(_selectedTab(tester), 3);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('History is reachable from the Home dashboard',
@@ -177,8 +214,7 @@ void main() {
 
     expect(find.byType(TaskHistoryPage), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('wide layout assistant action opens the overlay',
@@ -191,15 +227,14 @@ void main() {
 
     expect(find.byType(AssistantOverlay), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 
   testWidgets('recent conversation reopens in the assistant overlay',
       (tester) async {
     _useSurface(tester, const Size(420, 900));
     final now = DateTime(2026, 1, 1, 9);
-    await _pumpApp(
+    final container = await _pumpApp(
       tester,
       seed: (database) async {
         await database.conversationDao.insertConversation(
@@ -227,7 +262,10 @@ void main() {
     await tester.tap(find.text('Seeded chat'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AssistantOverlay), findsOneWidget);
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.expanded,
+    );
     expect(
       find.descendant(
         of: find.byType(AssistantOverlay),
@@ -236,7 +274,6 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 10));
+    await _closeApp(tester);
   });
 }
