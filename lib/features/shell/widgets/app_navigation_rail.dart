@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../models/shell_destination.dart';
+import 'assistant_trigger.dart';
 
-/// Wide-layout navigation rail with the assistant FAB at the top.
+/// Wide-layout navigation rail with the assistant action at the top.
 class AppNavigationRail extends StatelessWidget {
   const AppNavigationRail({
     super.key,
@@ -37,6 +38,10 @@ class AppNavigationRail extends StatelessWidget {
       selectedIndex: _selectedIndex,
       onDestinationSelected: (index) => onSelected(_destinations[index]),
       labelType: NavigationRailLabelType.all,
+      leading: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: AssistantTrigger(onTap: onAssistant),
+      ),
       destinations: [
         for (final destination in _destinations)
           NavigationRailDestination(

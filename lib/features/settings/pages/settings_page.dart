@@ -41,10 +41,12 @@ class SettingsPage extends ConsumerWidget {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        const SectionHeader(title: AppStrings.appearanceSection),
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppStrings.navSettings)),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          const SectionHeader(title: AppStrings.appearanceSection),
         const SizedBox(height: AppSpacing.sm),
         Card(
           child: Padding(
@@ -66,24 +68,27 @@ class SettingsPage extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
-                SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text(AppStrings.themeSystem),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.light,
-                      label: Text(AppStrings.themeLight),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.dark,
-                      label: Text(AppStrings.themeDark),
-                    ),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (selection) =>
-                      themeController.setMode(selection.first),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text(AppStrings.themeSystem),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text(AppStrings.themeLight),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text(AppStrings.themeDark),
+                      ),
+                    ],
+                    selected: {themeMode},
+                    onSelectionChanged: (selection) =>
+                        themeController.setMode(selection.first),
+                  ),
                 ),
                 const Divider(height: AppSpacing.xxl),
                 Row(
@@ -146,6 +151,7 @@ class SettingsPage extends ConsumerWidget {
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: mode,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: AppStrings.permissionPromptModeLabel,
                       border: OutlineInputBorder(),
@@ -221,7 +227,8 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 }

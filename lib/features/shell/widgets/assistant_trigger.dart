@@ -1,37 +1,40 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_tokens.dart';
-
-/// Floating circular trigger button for the assistant, positioned centrally
-/// overlapping the pill navigation bar.
-class AssistantTrigger extends ConsumerWidget {
+/// Circular assistant action used by the bottom bar and the navigation rail.
+class AssistantTrigger extends StatelessWidget {
   const AssistantTrigger({
     super.key,
-    required this.onExpanded,
-    required this.collapsed,
     required this.onTap,
+    this.size = 52,
   });
 
-  final bool collapsed;
-  final VoidCallback onExpanded;
   final VoidCallback onTap;
+  final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final isLight = theme.brightness == Brightness.light;
-    final bgColor = isLight ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
 
-    return FloatingActionButton(
-      onPressed: onTap,
-      backgroundColor: bgColor,
-      elevation: 4,
-      shape: const CircleBorder(),
-      child: const Icon(
-        Icons.auto_awesome,
-        color: Colors.white,
-        size: 26,
+    return Semantics(
+      button: true,
+      label: 'Open assistant',
+      child: Material(
+        color: colorScheme.primary,
+        shape: const CircleBorder(),
+        elevation: 4,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              Icons.auto_awesome,
+              color: colorScheme.onPrimary,
+              size: size * 0.5,
+            ),
+          ),
+        ),
       ),
     );
   }

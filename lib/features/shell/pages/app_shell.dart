@@ -1,24 +1,24 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../home/pages/home_page.dart';
-import '../../planner/pages/planner_page.dart';
-import '../../library/pages/library_page.dart';
 import '../../finances/pages/finances_page.dart';
+import '../../home/pages/home_page.dart';
+import '../../library/pages/library_page.dart';
+import '../../planner/pages/planner_page.dart';
 import '../../settings/pages/settings_page.dart';
-import '../../agent/pages/agent_task_page.dart';
+import '../controllers/assistant_overlay_controller.dart';
 import '../controllers/shell_navigation_controller.dart';
 import '../models/shell_destination.dart';
-import '../widgets/floating_navigation_bar.dart';
 import '../widgets/app_navigation_rail.dart';
-import '../widgets/assistant_trigger.dart';
+import '../widgets/draggable_chat_sheet.dart';
+import '../widgets/floating_navigation_bar.dart';
 
-/// Responsive application shell: bottom navigation bar with floating assistant.
+/// Responsive application shell.
 ///
-/// Home, Planner, Library, and Finances are embedded tabs preserved by an
-/// [IndexedStack]. The Assistant opens as a global floating overlay above the
-/// current page. Settings is accessible through the app bar menu.
+/// Compact layouts use a floating bottom navigation bar; wide layouts use a
+/// navigation rail. Only one navigation is ever visible. The assistant is a
+/// global overlay mounted above the shell, not a navigation destination.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
@@ -26,6 +26,8 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(shellNavigationControllerProvider);
     final controller = ref.read(shellNavigationControllerProvider.notifier);
+    final overlayState = ref.watch(assistantOverlayControllerProvider);
+    final overlay = ref.read(assistantOverlayControllerProvider.notifier);
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
     void onSelected(ShellDestination destination) {
@@ -48,59 +50,60 @@ class AppShell extends ConsumerWidget {
       ],
     );
 
-    return Scaffold(
-      appBar: _AppBar(
-        title: current.appBarTitle,
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: openSettings,
-            icon: const Icon(Icons.settings),
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: _AppBar(
+            title: current.appBarTitle,
+            actions: [
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: openSettings,
+                icon: const Icon(Icons.account_circle_outlined),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: isWide
-          ? Row(
-              children: [
-                AppNavigationRail(
+          body: isWide
+              ? Row(
+                  children: [
+                    AppNavigationRail(
+                      current: current,
+                      onSelected: onSelected,
+                      onAssistant: overlay.toggle,
+                    ),
+                    const VerticalDivider(width: AppSizes.hairline),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppSizes.maxContentWidth,
+                          ),
+                          child: content,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : content,
+          bottomNavigationBar: isWide
+              ? null
+              : FloatingNavigationBar(
                   current: current,
                   onSelected: onSelected,
-                  onAssistant: () => onSelected(ShellDestination.assistant),
+                  onAssistant: overlay.toggle,
                 ),
-                const VerticalDivider(width: AppSizes.hairline),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSizes.maxContentWidth,
-                      ),
-                      child: content,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : content,
-      floatingActionButton: AssistantTrigger(
-        onTap: () => onSelected(ShellDestination.assistant),
-        collapsed: true, // TODO: bind to overlay state
-        onExpanded: () {},
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: FloatingNavigationBar(
-        current: current,
-        onSelected: onSelected,
-        onAssistant: () => onSelected(ShellDestination.assistant),
-      ),
+        ),
+        if (overlayState.isOpen)
+          const Positioned.fill(child: DraggableAssistantSheet()),
+      ],
     );
   }
 }
 
 class _AppBar extends StatelessWidget implements PreferredSizeWidget {
-  _AppBar({
+  const _AppBar({
     required this.title,
     required this.actions,
-    super.key,
   });
 
   final String title;

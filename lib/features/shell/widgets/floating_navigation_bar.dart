@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../models/shell_destination.dart';
+import 'assistant_trigger.dart';
 
 /// Sleek, pill-shaped floating bottom navigation bar.
-class FloatingNavigationBar extends ConsumerWidget {
+///
+/// Shows the four primary destinations with the assistant action in the
+/// center. Only used on compact layouts; wide layouts use a navigation rail.
+class FloatingNavigationBar extends StatelessWidget {
   const FloatingNavigationBar({
     super.key,
     required this.current,
@@ -18,19 +21,19 @@ class FloatingNavigationBar extends ConsumerWidget {
   final VoidCallback onAssistant;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
     final pillColor = isLight ? const Color(0xFF1E293B) : const Color(0xFF0F172A);
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Container(
-          height: 64,
+          height: AppSizes.navigationBarHeight + 8,
           decoration: BoxDecoration(
             color: pillColor,
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(36),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.15),
@@ -40,29 +43,38 @@ class FloatingNavigationBar extends ConsumerWidget {
             ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _NavBarItem(
-                destination: ShellDestination.home,
-                selected: current == ShellDestination.home,
-                onTap: () => onSelected(ShellDestination.home),
+              Expanded(
+                child: _NavBarItem(
+                  destination: ShellDestination.home,
+                  selected: current == ShellDestination.home,
+                  onTap: () => onSelected(ShellDestination.home),
+                ),
               ),
-              _NavBarItem(
-                destination: ShellDestination.planner,
-                selected: current == ShellDestination.planner,
-                onTap: () => onSelected(ShellDestination.planner),
+              Expanded(
+                child: _NavBarItem(
+                  destination: ShellDestination.planner,
+                  selected: current == ShellDestination.planner,
+                  onTap: () => onSelected(ShellDestination.planner),
+                ),
               ),
-              // Center gap for Assistant Trigger
-              const SizedBox(width: 48),
-              _NavBarItem(
-                destination: ShellDestination.library,
-                selected: current == ShellDestination.library,
-                onTap: () => onSelected(ShellDestination.library),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: AssistantTrigger(onTap: onAssistant),
               ),
-              _NavBarItem(
-                destination: ShellDestination.finances,
-                selected: current == ShellDestination.finances,
-                onTap: () => onSelected(ShellDestination.finances),
+              Expanded(
+                child: _NavBarItem(
+                  destination: ShellDestination.library,
+                  selected: current == ShellDestination.library,
+                  onTap: () => onSelected(ShellDestination.library),
+                ),
+              ),
+              Expanded(
+                child: _NavBarItem(
+                  destination: ShellDestination.finances,
+                  selected: current == ShellDestination.finances,
+                  onTap: () => onSelected(ShellDestination.finances),
+                ),
               ),
             ],
           ),
@@ -85,15 +97,13 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedColor = Colors.white;
-    final unselectedColor = Colors.white54;
-    final color = selected ? selectedColor : unselectedColor;
+    final color = selected ? Colors.white : Colors.white54;
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(24),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,

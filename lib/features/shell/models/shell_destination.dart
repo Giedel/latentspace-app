@@ -38,18 +38,6 @@ enum ShellDestination {
     appBarTitle: AppStrings.navHistory,
     icon: Icons.history_outlined,
     selectedIcon: Icons.history,
-  ),
-  assistant(
-    label: AppStrings.navAssistant,
-    appBarTitle: AppStrings.navAssistant,
-    icon: Icons.auto_awesome_outlined,
-    selectedIcon: Icons.auto_awesome,
-  ),
-  settings(
-    label: AppStrings.navSettings,
-    appBarTitle: AppStrings.navSettings,
-    icon: Icons.settings_outlined,
-    selectedIcon: Icons.settings,
   );
 
   const ShellDestination({
