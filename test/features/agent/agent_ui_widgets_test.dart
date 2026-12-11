@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_response.dart';
-import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/agent/widgets/task_progress_timeline.dart';
-import 'package:latentspace/features/agent/widgets/tool_permission_dialog.dart';
 import 'package:latentspace/features/agent/widgets/understanding_review_card.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
@@ -14,51 +12,6 @@ import 'package:latentspace/features/shell/controllers/assistant_overlay_control
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_database.dart';
-
-class _DialogHost extends StatefulWidget {
-  const _DialogHost({required this.request});
-
-  final ToolPermissionRequest request;
-
-  @override
-  State<_DialogHost> createState() => _DialogHostState();
-}
-
-class _DialogHostState extends State<_DialogHost> {
-  ToolPermissionGrant? result;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          ElevatedButton(
-            onPressed: () async {
-              final grant = await showToolPermissionDialog(
-                context,
-                widget.request,
-              );
-              setState(() => result = grant);
-            },
-            child: const Text('Open'),
-          ),
-          if (result != null) Text('result:${result!.name}'),
-        ],
-      ),
-    );
-  }
-}
-
-ToolPermissionRequest _request(String risk) {
-  return ToolPermissionRequest(
-    taskId: 'task-1',
-    toolCallId: 'call-1',
-    toolName: 'create_file',
-    risk: risk,
-    arguments: const {'path': 'a.txt'},
-    reason: 'This tool changes files.',
-  );
-}
 
 void main() {
   testWidgets('understanding card approves or submits a correction', (
@@ -98,53 +51,6 @@ void main() {
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(approved, isTrue);
-  });
-
-  testWidgets('destructive permission offers allow for task', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: _DialogHost(request: _request(ToolRisk.destructive))),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Tool permission required'), findsOneWidget);
-    expect(find.text('Allow for task'), findsOneWidget);
-
-    await tester.tap(find.text('Allow for task'));
-    await tester.pumpAndSettle();
-    expect(find.text('result:allowForTask'), findsOneWidget);
-  });
-
-  testWidgets('sensitive permission hides allow for task and warns', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: _DialogHost(request: _request(ToolRisk.sensitive))),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Allow for task'), findsNothing);
-    expect(
-      find.textContaining('always requires a per-call decision'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Allow once'));
-    await tester.pumpAndSettle();
-    expect(find.text('result:allowOnce'), findsOneWidget);
-  });
-
-  testWidgets('deny returns deny', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: _DialogHost(request: _request(ToolRisk.destructive))),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Deny'));
-    await tester.pumpAndSettle();
-    expect(find.text('result:deny'), findsOneWidget);
   });
 
   testWidgets('timeline renders persisted events only', (tester) async {
@@ -192,8 +98,9 @@ void main() {
     expect(find.text('Waiting for progress…'), findsOneWidget);
   });
 
-  testWidgets('home opens the assistant instead of a separate agent page',
-      (tester) async {
+  testWidgets('home opens the assistant instead of a separate agent page', (
+    tester,
+  ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
     final container = ProviderContainer(

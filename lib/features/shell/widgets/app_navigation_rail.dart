@@ -29,7 +29,6 @@ class AppNavigationRail extends StatelessWidget {
         ShellDestination.planner => 1,
         ShellDestination.library => 2,
         ShellDestination.finances => 3,
-        _ => 0,
       };
 
   @override

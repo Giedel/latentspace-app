@@ -32,12 +32,6 @@ enum ShellDestination {
     appBarTitle: AppStrings.navFinances,
     icon: Icons.account_balance_outlined,
     selectedIcon: Icons.account_balance,
-  ),
-  history(
-    label: AppStrings.navHistory,
-    appBarTitle: AppStrings.navHistory,
-    icon: Icons.history_outlined,
-    selectedIcon: Icons.history,
   );
 
   const ShellDestination({
@@ -52,15 +46,11 @@ enum ShellDestination {
   final IconData icon;
   final IconData selectedIcon;
 
-  /// Whether this destination is an embedded tab in the shell [IndexedStack].
-  bool get isEmbeddedTab => this == home || this == planner || this == library || this == finances;
-
-  /// Index within the shell [IndexedStack]. Only valid for [isEmbeddedTab].
+  /// Index within the shell [IndexedStack].
   int get embeddedIndex => switch (this) {
         ShellDestination.home => 0,
         ShellDestination.planner => 1,
         ShellDestination.library => 2,
         ShellDestination.finances => 3,
-        _ => 0,
       };
 }

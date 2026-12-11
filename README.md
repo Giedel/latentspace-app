@@ -331,11 +331,11 @@ assistant.
 - **Phase C2 task-scoped tool permissions:** model-proposed `allowed_tools`, explicit
   user-granted tool scope, per-task approval caching, and mandatory per-call approval
   for `sensitive` and `external` tools.
-- **Phase C3 user approval interface:** agent task screen with request input,
-  understanding review card, blocking tool-permission dialog, live progress timeline,
-  and cancel control; finished-task history list and detail views; and an idempotent
-  app-private **development workspace** bootstrap (temporary-directory backend, no
-  Android SAF).
+- **Phase C3 agent workflow:** understanding review with correction/cancellation,
+  permission decisions, live progress timeline, and cancel control - now integrated
+  into the unified Assistant instead of a separate Agent Task screen; finished-task
+  history list and detail views; and an idempotent app-private **development
+  workspace** bootstrap (temporary-directory backend, no Android SAF).
 - **Phase C4.1 unified assistant:** unified Chat interface and conversation storage
   (`conversations`, `conversation_messages`, and a nullable `agent_tasks.conversation_id`
   with database schema version 4), a Conversation Manager, an Agent Coordinator, a
@@ -465,9 +465,8 @@ latentspace/
 │   │   ├── overlay/                           # Permission prompt overlay helpers
 │   │   ├── settings/                          # Settings page and theme/text-size/
 │   │   │                                      #   permission-mode controllers
-│   │   ├── agent/                             # Agent approval UI: task session,
-│   │   │   │                                  #   review card, permission dialog,
-│   │   │   │                                  #   progress timeline, cancel
+│   │   ├── agent/                             # Agent widgets: understanding review,
+│   │   │   │                                  #   progress timeline, session state
 │   │   ├── history/                           # Finished-task list and detail views
 │   │   └── testing/                           # AI runtime test screen
 │   │

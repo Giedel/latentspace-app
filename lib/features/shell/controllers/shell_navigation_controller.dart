@@ -4,16 +4,14 @@ import '../models/shell_destination.dart';
 
 /// Holds the currently selected primary navigation destination.
 ///
-/// The assistant opens as a global overlay and is not stored here as a bar item.
-/// History keeps its full-screen page and is not an embedded tab.
+/// The assistant opens as a global overlay and is not stored here as a bar
+/// item.
 class ShellNavigationController extends Notifier<ShellDestination> {
   @override
   ShellDestination build() => ShellDestination.home;
 
   void selectTab(ShellDestination destination) {
-    if (destination.isEmbeddedTab) {
-      state = destination;
-    }
+    state = destination;
   }
 }
 
