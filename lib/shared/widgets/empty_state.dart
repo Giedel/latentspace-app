@@ -9,11 +9,13 @@ class EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     this.message,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String? message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +26,10 @@ class EmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
+              color: theme.colorScheme.primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Icon(
               icon,
@@ -39,7 +41,7 @@ class EmptyState extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleSmall,
           ),
           if (message != null) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -50,6 +52,10 @@ class EmptyState extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            action!,
           ],
         ],
       ),
