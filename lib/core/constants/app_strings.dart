@@ -66,4 +66,5 @@ abstract final class AppStrings {
 
   // Assistant action.
   static const String assistantTooltip = 'Open chat';
+  static const String assistantEntryHint = 'Ask LatentSpace anything…';
 }

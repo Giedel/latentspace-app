@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
-import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/constants/ui_limits.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -13,7 +13,10 @@ import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
 
-/// Settings tab: appearance (theme + text size), tool shortcuts, and about.
+/// Settings: appearance, tools, permissions, and about.
+///
+/// Opened from the account action in the shell app bar; it is not a primary
+/// navigation destination.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -44,189 +47,187 @@ class SettingsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.navSettings)),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
         children: [
           const SectionHeader(title: AppStrings.appearanceSection),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.palette_outlined,
-                      color: theme.colorScheme.primary,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.themeModeLabel,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: Text(AppStrings.themeSystem),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text(AppStrings.themeLight),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text(AppStrings.themeDark),
+                        ),
+                      ],
+                      selected: {themeMode},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) =>
+                          themeController.setMode(selection.first),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      AppStrings.themeModeLabel,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text(AppStrings.themeSystem),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppStrings.textSizeLabel,
+                          style: theme.textTheme.titleSmall,
+                        ),
                       ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text(AppStrings.themeLight),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text(AppStrings.themeDark),
+                      Text(
+                        '${(textScale * 100).round()}%',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
-                    selected: {themeMode},
-                    onSelectionChanged: (selection) =>
-                        themeController.setMode(selection.first),
                   ),
+                  Slider(
+                    value: textScale,
+                    min: TextScaleLimits.min,
+                    max: TextScaleLimits.max,
+                    divisions: TextScaleLimits.divisions,
+                    label: '${(textScale * 100).round()}%',
+                    onChanged: textScaleController.previewScale,
+                    onChangeEnd: (_) => textScaleController.commitScale(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(title: AppStrings.toolsSection),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text(AppStrings.taskHistory),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: openHistory,
                 ),
-                const Divider(height: AppSpacing.xxl),
-                Row(
-                  children: [
-                    Icon(Icons.format_size, color: theme.colorScheme.primary),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        AppStrings.textSizeLabel,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    Text('${(textScale * 100).round()}%'),
-                  ],
-                ),
-                Slider(
-                  value: textScale,
-                  min: TextScaleLimits.min,
-                  max: TextScaleLimits.max,
-                  divisions: TextScaleLimits.divisions,
-                  label: '${(textScale * 100).round()}%',
-                  onChanged: textScaleController.previewScale,
-                  onChangeEnd: (_) => textScaleController.commitScale(),
+                const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg),
+                ListTile(
+                  leading: const Icon(Icons.science_outlined),
+                  title: const Text(AppStrings.aiRuntimeTest),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: openAiRuntimeTest,
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader(title: AppStrings.toolsSection),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.history),
-                title: const Text(AppStrings.taskHistory),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: openHistory,
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(title: AppStrings.permissionsSection),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: permissionMode.when(
+                data: (mode) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: mode,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: AppStrings.permissionPromptModeLabel,
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: PermissionPromptMode.askEveryTime,
+                          child: Text(AppStrings.permissionAskEveryTime),
+                        ),
+                        DropdownMenuItem(
+                          value: PermissionPromptMode.askDestructive,
+                          child: Text(AppStrings.permissionAskDestructive),
+                        ),
+                        DropdownMenuItem(
+                          value: PermissionPromptMode.neverAsk,
+                          child: Text(AppStrings.permissionNeverAsk),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) permissionController.setMode(value);
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      switch (mode) {
+                        PermissionPromptMode.askEveryTime =>
+                          AppStrings.permissionAskEveryTimeDescription,
+                        PermissionPromptMode.neverAsk =>
+                          AppStrings.permissionNeverAskDescription,
+                        _ => AppStrings.permissionAskDestructiveDescription,
+                      },
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                loading: () => const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.md),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+                error: (error, _) => Text('$error'),
               ),
-              const Divider(height: AppSizes.hairline),
-              ListTile(
-                leading: const Icon(Icons.science_outlined),
-                title: const Text(AppStrings.aiRuntimeTest),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: openAiRuntimeTest,
-              ),
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader(title: AppStrings.permissionsSection),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: permissionMode.when(
-              data: (mode) => Column(
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(title: AppStrings.aboutSection),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: mode,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: AppStrings.permissionPromptModeLabel,
-                      border: OutlineInputBorder(),
+                  Text(
+                    AppConstants.appTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    AppConstants.appTagline,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: PermissionPromptMode.askEveryTime,
-                        child: Text(AppStrings.permissionAskEveryTime),
-                      ),
-                      DropdownMenuItem(
-                        value: PermissionPromptMode.askDestructive,
-                        child: Text(AppStrings.permissionAskDestructive),
-                      ),
-                      DropdownMenuItem(
-                        value: PermissionPromptMode.neverAsk,
-                        child: Text(AppStrings.permissionNeverAsk),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) permissionController.setMode(value);
-                    },
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    switch (mode) {
-                      PermissionPromptMode.askEveryTime =>
-                        AppStrings.permissionAskEveryTimeDescription,
-                      PermissionPromptMode.neverAsk =>
-                        AppStrings.permissionNeverAskDescription,
-                      _ => AppStrings.permissionAskDestructiveDescription,
-                    },
+                    AppStrings.aboutDescription,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.md),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-              error: (error, _) => Text('$error'),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader(title: AppStrings.aboutSection),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(AppConstants.appTitle, style: theme.textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  AppConstants.appTagline,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  AppStrings.aboutDescription,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
         ],
       ),
     );

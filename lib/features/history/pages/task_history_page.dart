@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/empty_state.dart';
 import '../providers/history_providers.dart';
 import '../widgets/task_history_tile.dart';
 import 'task_detail_page.dart';
@@ -11,7 +12,6 @@ class TaskHistoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final tasks = ref.watch(terminalTasksProvider);
 
     return Scaffold(
@@ -27,22 +27,12 @@ class TaskHistoryPage extends ConsumerWidget {
         data: (items) {
           if (items.isEmpty) {
             return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.history,
-                      size: 56,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No finished tasks yet.',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: const EmptyState(
+                  icon: Icons.history,
+                  title: 'No finished tasks yet',
+                  message: 'Completed agent work will appear here.',
                 ),
               ),
             );
@@ -52,15 +42,18 @@ class TaskHistoryPage extends ConsumerWidget {
             itemCount: items.length,
             itemBuilder: (context, index) {
               final task = items[index];
-              return TaskHistoryTile(
-                task: task,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => TaskDetailPage(taskId: task.id),
-                    ),
-                  );
-                },
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TaskHistoryTile(
+                  task: task,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => TaskDetailPage(taskId: task.id),
+                      ),
+                    );
+                  },
+                ),
               );
             },
           );

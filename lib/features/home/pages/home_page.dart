@@ -17,8 +17,8 @@ import '../../testing/pages/ai_runtime_test_page.dart';
 
 /// Home dashboard for the application shell.
 ///
-/// Renders only data that already exists: the recent finished tasks from the
-/// agent task repository. It intentionally omits future domain features.
+/// Renders only data that already exists: recent conversations and the recent
+/// finished tasks from the agent task repository.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -51,15 +51,16 @@ class HomePage extends ConsumerWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xxl,
+      ),
       children: [
         _WelcomeHeader(greeting: _greetingForHour(DateTime.now().hour)),
-        const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
-          onPressed: () => openAssistant(),
-          icon: const Icon(Icons.auto_awesome),
-          label: const Text(AppStrings.navAssistant),
-        ),
+        const SizedBox(height: AppSpacing.xl),
+        _AssistantEntry(onTap: () => openAssistant()),
         const SizedBox(height: AppSpacing.xl),
         const SectionHeader(title: AppStrings.recentChatsTitle),
         const SizedBox(height: AppSpacing.sm),
@@ -67,7 +68,7 @@ class HomePage extends ConsumerWidget {
           data: (conversations) {
             final shown = conversations.take(3).toList();
             if (shown.isEmpty) {
-              return const Card(
+              return Card(
                 child: EmptyState(
                   icon: Icons.forum_outlined,
                   title: AppStrings.recentChatsEmptyTitle,
@@ -75,30 +76,24 @@ class HomePage extends ConsumerWidget {
                 ),
               );
             }
-            return Column(
-              children: [
-                for (final conversation in shown)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.chat_bubble_outline),
-                      title: Text(
-                        conversation.title?.trim().isNotEmpty == true
-                            ? conversation.title!.trim()
-                            : AppStrings.newChat,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(formatDateTime(conversation.updatedAt)),
-                      onTap: () => openAssistant(conversation.id),
+            return Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < shown.length; i++) ...[
+                    if (i > 0) const Divider(indent: AppSpacing.md),
+                    _ConversationRow(
+                      title: shown[i].title?.trim().isNotEmpty == true
+                          ? shown[i].title!.trim()
+                          : AppStrings.newChat,
+                      subtitle: formatDateTime(shown[i].updatedAt),
+                      onTap: () => openAssistant(shown[i].id),
                     ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          loading: () => const _LoadingBlock(),
           error: (_, _) => const Card(
             child: EmptyState(
               icon: Icons.cloud_off,
@@ -107,7 +102,15 @@ class HomePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        _AiRuntimeCard(onOpen: openAiRuntimeTest),
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.memory, color: theme.colorScheme.primary),
+            title: const Text(AppStrings.aiRuntimeTitle),
+            subtitle: const Text(AppStrings.aiRuntimeDescription),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: openAiRuntimeTest,
+          ),
+        ),
         const SizedBox(height: AppSpacing.xl),
         SectionHeader(
           title: AppStrings.recentTasksTitle,
@@ -146,10 +149,7 @@ class HomePage extends ConsumerWidget {
               ],
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          loading: () => const _LoadingBlock(),
           error: (_, _) => const Card(
             child: EmptyState(
               icon: Icons.cloud_off,
@@ -162,7 +162,7 @@ class HomePage extends ConsumerWidget {
           AppConstants.appTagline,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
         ),
       ],
@@ -184,30 +184,15 @@ class _WelcomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.hub_outlined, color: theme.colorScheme.primary),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(greeting, style: theme.textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                AppStrings.dashboardWelcome,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+        Text(greeting, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          AppStrings.dashboardWelcome,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -215,51 +200,92 @@ class _WelcomeHeader extends StatelessWidget {
   }
 }
 
-class _AiRuntimeCard extends StatelessWidget {
-  const _AiRuntimeCard({required this.onOpen});
+/// Single assistant entry point: looks like a command bar rather than a button.
+class _AssistantEntry extends StatelessWidget {
+  const _AssistantEntry({required this.onTap});
 
-  final VoidCallback onOpen;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.memory, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    AppStrings.aiRuntimeTitle,
-                    style: theme.textTheme.titleMedium,
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.auto_awesome,
+                size: AppSizes.iconMd,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  AppStrings.assistantEntryHint,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              AppStrings.aiRuntimeDescription,
-              style: theme.textTheme.bodySmall?.copyWith(
+              ),
+              Icon(
+                Icons.arrow_outward,
+                size: AppSizes.iconSm,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onOpen,
-                icon: const Icon(Icons.science_outlined),
-                label: const Text(AppStrings.openAiRuntimeTest),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTile(
+      leading: Icon(
+        Icons.chat_bubble_outline,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      onTap: onTap,
+    );
+  }
+}
+
+class _LoadingBlock extends StatelessWidget {
+  const _LoadingBlock();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.all(AppSpacing.xl),
+      child: Center(child: CircularProgressIndicator()),
     );
   }
 }
