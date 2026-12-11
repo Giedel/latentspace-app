@@ -107,8 +107,9 @@ class _DraggableAssistantSheetState
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = math.max(0.0, constraints.maxHeight - bottomInset);
-        _sheetHeight = available;
-        final maxWidth = AppSizes.assistantSheetMaxWidth;
+        final sheetHeight = available * 0.75;
+        _sheetHeight = sheetHeight;
+        const maxWidth = AppSizes.assistantSheetMaxWidth;
 
         return AnimatedBuilder(
           animation: _position,
@@ -142,39 +143,48 @@ class _DraggableAssistantSheetState
                               end: const Offset(0, 1),
                             ),
                           ),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: maxWidth),
-                              child: SizedBox(
-                                height: available,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surface,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(AppRadius.xxl),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
+                              0,
+                              AppSpacing.lg,
+                              bottomInset + AppSpacing.md,
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: maxWidth),
+                                child: SizedBox(
+                                  height: sheetHeight,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.xxl,
+                                      ),
+                                      boxShadow: AppElevation.floating,
                                     ),
-                                    boxShadow: AppElevation.floating,
-                                  ),
-                                  child: Material(
-                                    type: MaterialType.transparency,
-                                    child: SafeArea(
-                                      top: false,
-                                      child: Column(
-                                        children: [
-                                          GestureDetector(
-                                            key: handleKey,
-                                            behavior: HitTestBehavior.opaque,
-                                            onVerticalDragStart: _onDragStart,
-                                            onVerticalDragUpdate: _onDragUpdate,
-                                            onVerticalDragEnd: _onDragEnd,
-                                            child: const _SheetHandle(),
-                                          ),
-                                          Expanded(
-                                            child: AssistantOverlay(
-                                              onClose: _dismiss,
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      child: SafeArea(
+                                        top: false,
+                                        child: Column(
+                                          children: [
+                                            GestureDetector(
+                                              key: handleKey,
+                                              behavior: HitTestBehavior.opaque,
+                                              onVerticalDragStart: _onDragStart,
+                                              onVerticalDragUpdate:
+                                                  _onDragUpdate,
+                                              onVerticalDragEnd: _onDragEnd,
+                                              child: const _SheetHandle(),
                                             ),
-                                          ),
-                                        ],
+                                            Expanded(
+                                              child: AssistantOverlay(
+                                                onClose: _dismiss,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),

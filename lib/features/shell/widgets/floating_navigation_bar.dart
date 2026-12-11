@@ -1,3 +1,4 @@
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -109,7 +110,12 @@ class _NavBarItem extends StatelessWidget {
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
-                child: Icon(destination.icon, color: color, size: 22),
+                child: HugeIcon(
+                  icon: destination.icon,
+                  color: color,
+                  size: 26,
+                  strokeWidth: 1.8,
+                ),
               ),
             ),
           ),

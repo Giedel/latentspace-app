@@ -1,3 +1,4 @@
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -32,10 +33,11 @@ class AssistantTrigger extends StatelessWidget {
               child: SizedBox(
                 width: size,
                 height: size,
-                child: Icon(
-                  Icons.auto_awesome_rounded,
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSparkles,
                   color: colorScheme.onPrimary,
-                  size: size * 0.44,
+                  size: size * 0.5,
+                  strokeWidth: 1.8,
                 ),
               ),
             ),
