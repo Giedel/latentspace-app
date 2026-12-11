@@ -52,6 +52,17 @@ class FakeInferenceEngine implements InferenceEngine {
   }
 }
 
+/// Engine whose generation stream stays open until the test closes it.
+class ControllableInferenceEngine extends FakeInferenceEngine {
+  final StreamController<String> controller = StreamController<String>();
+
+  @override
+  Stream<String> generate(String prompt) {
+    wasCancelled = false;
+    return controller.stream;
+  }
+}
+
 class FakeModelFileManager extends ModelFileManager {
   final List<ModelDescriptor> models;
 
@@ -189,7 +200,7 @@ void main() {
     });
 
     test('cancelGeneration halts active generation', () async {
-      final fakeEngine = FakeInferenceEngine();
+      final fakeEngine = ControllableInferenceEngine();
       final container = ProviderContainer(
         overrides: [
           aiRuntimeTestControllerProvider.overrideWith(
@@ -200,16 +211,23 @@ void main() {
           ),
         ],
       );
+      addTearDown(container.dispose);
 
       final notifier = container.read(aiRuntimeTestControllerProvider.notifier);
-      // Simulate state where generating is active
-      notifier.state = notifier.state.copyWith(isGenerating: true);
+      notifier.state = notifier.state.copyWith(isModelLoaded: true);
+      await notifier.generate('Write something');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(aiRuntimeTestControllerProvider).isGenerating,
+        isTrue,
+      );
 
       await notifier.cancelGeneration();
 
       final state = container.read(aiRuntimeTestControllerProvider);
       expect(state.isGenerating, isFalse);
       expect(fakeEngine.wasCancelled, isTrue);
+      await fakeEngine.controller.close();
     });
   });
 }

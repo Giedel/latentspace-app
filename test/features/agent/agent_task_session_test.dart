@@ -543,8 +543,8 @@ void main() {
   test(
     'autonomous mode uses selected tools without a per-call prompt',
     () async {
-      await settingsRepository.setTaskPermissionMode(
-        TaskPermissionMode.autonomous,
+      await settingsRepository.setPermissionPromptMode(
+        PermissionPromptMode.neverAsk,
       );
       final engine = _ScriptedEngine([
         (_) => _emit(_understanding(tools: ['create_file'])),

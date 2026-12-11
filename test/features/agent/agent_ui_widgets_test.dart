@@ -9,6 +9,7 @@ import 'package:latentspace/features/agent/widgets/task_progress_timeline.dart';
 import 'package:latentspace/features/agent/widgets/tool_permission_dialog.dart';
 import 'package:latentspace/features/agent/widgets/understanding_review_card.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
+import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_database.dart';
@@ -198,23 +199,32 @@ void main() {
     expect(find.text('Waiting for progress…'), findsOneWidget);
   });
 
-  testWidgets('home opens the agent task page', (tester) async {
+  testWidgets('home opens the assistant instead of a separate agent page',
+      (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(database)],
+    );
+    addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+      UncontrolledProviderScope(
+        container: container,
         child: const MaterialApp(home: Scaffold(body: HomePage())),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Start Agent Task'));
+    expect(find.text('Start Agent Task'), findsNothing);
+    await tester.tap(find.text('Assistant'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Agent Task'), findsOneWidget);
-    expect(find.text('What should the agent do?'), findsOneWidget);
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.expanded,
+    );
+    expect(find.text('What should the agent do?'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));

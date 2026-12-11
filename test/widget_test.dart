@@ -23,7 +23,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppConstants.appTitle), findsWidgets);
-    expect(find.text(AppStrings.startAgentTask), findsOneWidget);
+    expect(find.text(AppStrings.navAssistant), findsOneWidget);
     expect(find.text(AppStrings.navHome), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());

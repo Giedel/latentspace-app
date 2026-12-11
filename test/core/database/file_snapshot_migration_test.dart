@@ -24,6 +24,33 @@ void main() {
     databases.remove(database);
   }
 
+  /// Rebuilds an older schema shape on a database created at the current
+  /// version, so reopening exercises the real upgrade path. This removes the
+  /// schema v4 additions as well as the columns introduced after [version].
+  Future<void> downgradeTo(AppDatabase database, int version) async {
+    await database.customStatement('PRAGMA foreign_keys = OFF');
+    await database.customStatement('DROP TABLE IF EXISTS conversation_messages');
+    await database.customStatement('DROP TABLE IF EXISTS conversations');
+    await database.customStatement(
+      'ALTER TABLE agent_tasks DROP COLUMN conversation_id',
+    );
+    if (version < 3) {
+      await database.customStatement(
+        'DROP TRIGGER IF EXISTS trg_file_snapshots_creation_order',
+      );
+      await database.customStatement(
+        'ALTER TABLE file_snapshots DROP COLUMN creation_order',
+      );
+    }
+    if (version < 2) {
+      await database.customStatement(
+        'ALTER TABLE file_snapshots DROP COLUMN kind',
+      );
+    }
+    await database.customStatement('PRAGMA user_version = $version');
+    await database.customStatement('PRAGMA foreign_keys = ON');
+  }
+
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('latentspace_migration_');
     databaseFile = File(p.join(directory.path, 'latentspace.sqlite'));
@@ -40,7 +67,7 @@ void main() {
     }
   });
 
-  test('upgrades a schema version 1 database to version 2', () async {
+  test('upgrades a schema version 1 database to the current schema', () async {
     final versionOne = openDatabase();
     final workspace = await WorkspaceRepository(versionOne.workspaceDao).add(
       name: 'Workspace',
@@ -60,19 +87,11 @@ void main() {
       ),
     );
 
-    // Rebuild the exact schema version 1 shape: file_snapshots without kind
-    // or creation_order.
-    await versionOne.customStatement(
-      'DROP TRIGGER IF EXISTS trg_file_snapshots_creation_order',
-    );
-    await versionOne.customStatement(
-      'ALTER TABLE file_snapshots DROP COLUMN creation_order',
-    );
-    await versionOne.customStatement('ALTER TABLE file_snapshots DROP COLUMN kind');
-    await versionOne.customStatement('PRAGMA user_version = 1');
+    // Rebuild the exact schema version 1 shape.
+    await downgradeTo(versionOne, 1);
     await closeDatabase(versionOne);
 
-    // Reopening runs the registered version 1 to version 3 migration.
+    // Reopening runs the registered version 1 to version 4 migration.
     final upgraded = openDatabase();
 
     final migrated = await upgraded.fileSnapshotDao.findById('legacy-snapshot');
@@ -105,10 +124,10 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 3);
+    expect(userVersion.data['user_version'], 4);
   });
 
-  test('upgrades a schema version 2 database to version 3 and preserves '
+  test('upgrades a schema version 2 database to the current schema and preserves '
       'creation order across VACUUM', () async {
     final versionTwo = openDatabase();
     final workspace = await WorkspaceRepository(versionTwo.workspaceDao).add(
@@ -138,14 +157,8 @@ void main() {
       );
     }
 
-    // Rebuild the exact schema version 2 shape: without creation_order.
-    await versionTwo.customStatement(
-      'DROP TRIGGER IF EXISTS trg_file_snapshots_creation_order',
-    );
-    await versionTwo.customStatement(
-      'ALTER TABLE file_snapshots DROP COLUMN creation_order',
-    );
-    await versionTwo.customStatement('PRAGMA user_version = 2');
+    // Rebuild the exact schema version 2 shape.
+    await downgradeTo(versionTwo, 2);
     await closeDatabase(versionTwo);
 
     final upgraded = openDatabase();
@@ -176,6 +189,6 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 3);
+    expect(userVersion.data['user_version'], 4);
   });
 }

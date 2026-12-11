@@ -1840,11 +1840,12 @@ void main() {
   );
 
   test(
-    'autonomous mode auto-approves explicitly granted proposed destructive '
-    'tools while prompting for out-of-scope, unproposed, sensitive, and '
-    'external tools',
+    'never-ask mode runs granted proposed destructive tools without a prompt '
+    'and blocks unproposed, sensitive, and external tools',
     () async {
-      await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
+      await settingsRepo.setPermissionPromptMode(
+        PermissionPromptMode.neverAsk,
+      );
       await fileSystem.writeText('note.txt', 'v1');
       final registry = createFilesystemToolRegistry()
         ..register(_SensitiveTool())
@@ -1894,12 +1895,11 @@ void main() {
       );
 
       expect(result.status, AgentTaskStatus.completed);
-      expect(
-        promptedTools,
-        ['edit_file', 'sensitive_probe', 'external_probe'],
-      );
+      // Prompts are disabled in this mode; sensitive and external tools are
+      // blocked rather than silently approved.
+      expect(promptedTools, isEmpty);
       expect(await fileSystem.readText('auto.txt'), 'ok');
-      expect(await fileSystem.readText('note.txt'), 'v2');
+      expect(await fileSystem.readText('note.txt'), 'v1');
     },
   );
 
