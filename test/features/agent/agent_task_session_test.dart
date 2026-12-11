@@ -506,39 +506,6 @@ void main() {
     await future;
   });
 
-  test('only proposed tools can be selected', () async {
-    final engine = _ScriptedEngine([
-      (_) => _emit(_understanding(tools: ['create_file'])),
-      (_) => _emit(_finalAnswer),
-    ]);
-    final session = buildSession(engine);
-    final notifier = session.notifier;
-
-    final future = notifier.submit('Do it');
-    await _waitFor(
-      session.container,
-      (s) => s.phase == AgentSessionPhase.awaitingUnderstanding,
-    );
-
-    notifier.toggleToolSelection('not_proposed', true);
-    expect(
-      session.container.read(agentTaskSessionProvider).selectedTools,
-      isEmpty,
-    );
-
-    notifier.toggleToolSelection('create_file', true);
-    expect(session.container.read(agentTaskSessionProvider).selectedTools, {
-      'create_file',
-    });
-
-    notifier.approveUnderstanding();
-    await future;
-
-    expect(
-      session.container.read(agentTaskSessionProvider).selectedTools,
-      isEmpty,
-    );
-  });
 
   test(
     'autonomous mode uses selected tools without a per-call prompt',
@@ -560,7 +527,6 @@ void main() {
         session.container,
         (s) => s.phase == AgentSessionPhase.awaitingUnderstanding,
       );
-      notifier.toggleToolSelection('create_file', true);
       notifier.approveUnderstanding();
       await future;
 

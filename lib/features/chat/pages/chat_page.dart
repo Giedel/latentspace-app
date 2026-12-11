@@ -235,8 +235,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         if (proposal != null)
           UnderstandingReviewCard(
             proposal: proposal,
-            selectedTools: state.agent.selectedTools,
-            onToggleTool: chat.toggleToolSelection,
             onApprove: chat.approveUnderstanding,
             onCorrect: chat.correctUnderstanding,
           ),

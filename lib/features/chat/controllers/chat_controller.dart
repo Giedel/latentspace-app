@@ -245,13 +245,13 @@ class ChatController extends Notifier<ChatState> {
   void approveUnderstanding() {
     final completer = _understandingCompleter;
     if (completer == null || completer.isCompleted) return;
-    final granted = state.agent.selectedTools.toList(growable: false);
+    final granted = state.agent.proposal?.allowedTools.toList(growable: false) ??
+        const <String>[];
     _understandingCompleter = null;
     state = state.copyWith(
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.running,
         proposal: () => null,
-        selectedTools: const {},
       ),
     );
     completer.complete(UnderstandingDecision.approve(grantedTools: granted));
@@ -266,22 +266,9 @@ class ChatController extends Notifier<ChatState> {
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.submitting,
         proposal: () => null,
-        selectedTools: const {},
       ),
     );
     completer.complete(UnderstandingDecision.correct(trimmed));
-  }
-
-  void toggleToolSelection(String toolName, bool selected) {
-    final tools = {...state.agent.selectedTools};
-    if (selected) {
-      if (state.agent.proposal?.allowedTools.contains(toolName) ?? false) {
-        tools.add(toolName);
-      }
-    } else {
-      tools.remove(toolName);
-    }
-    state = state.copyWith(agent: state.agent.copyWith(selectedTools: tools));
   }
 
   void resolvePermission(ToolPermissionGrant grant) {
@@ -444,7 +431,6 @@ class ChatController extends Notifier<ChatState> {
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.awaitingUnderstanding,
         proposal: () => proposal,
-        selectedTools: const {},
         errorMessage: () => null,
       ),
     );
@@ -488,7 +474,6 @@ class ChatController extends Notifier<ChatState> {
             : null,
         proposal: () => null,
         permissionRequest: () => null,
-        selectedTools: const {},
       ),
     );
     _resolvePendingPromptsAsCancelled();

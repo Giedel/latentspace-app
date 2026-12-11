@@ -73,7 +73,6 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
           phase: AgentSessionPhase.cancelled,
           proposal: () => null,
           permissionRequest: () => null,
-          selectedTools: const {},
         );
         return;
       }
@@ -95,16 +94,17 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     }
   }
 
-  /// Approves the current understanding, granting only [selectedTools].
+  /// Approves the current understanding, granting every tool the model
+  /// proposed. Tool execution is still gated by the permission mode.
   void approveUnderstanding() {
     final completer = _understandingCompleter;
     if (completer == null || completer.isCompleted) return;
-    final granted = state.selectedTools.toList(growable: false);
+    final granted =
+        state.proposal?.allowedTools.toList(growable: false) ?? const <String>[];
     _understandingCompleter = null;
     state = state.copyWith(
       phase: AgentSessionPhase.running,
       proposal: () => null,
-      selectedTools: const {},
     );
     completer.complete(UnderstandingDecision.approve(grantedTools: granted));
   }
@@ -118,21 +118,8 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.submitting,
       proposal: () => null,
-      selectedTools: const {},
     );
     completer.complete(UnderstandingDecision.correct(trimmed));
-  }
-
-  void toggleToolSelection(String toolName, bool selected) {
-    final next = {...state.selectedTools};
-    if (selected) {
-      if (state.proposal?.allowedTools.contains(toolName) ?? false) {
-        next.add(toolName);
-      }
-    } else {
-      next.remove(toolName);
-    }
-    state = state.copyWith(selectedTools: next);
   }
 
   /// Forwards the user's explicit permission choice to the runner.
@@ -214,7 +201,6 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.awaitingUnderstanding,
       proposal: () => proposal,
-      selectedTools: const {},
       errorMessage: () => null,
     );
     return completer.future;
@@ -257,7 +243,6 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
           : null,
       proposal: () => null,
       permissionRequest: () => null,
-      selectedTools: const {},
     );
     // Unblock any open prompt without approving, then stop watching progress.
     _resolvePendingPromptsAsCancelled();
@@ -270,7 +255,6 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
       errorMessage: () => message,
       proposal: () => null,
       permissionRequest: () => null,
-      selectedTools: const {},
     );
     _resolvePendingPromptsAsCancelled();
     _resetSubscriptions();

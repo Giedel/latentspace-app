@@ -139,8 +139,6 @@ class _AgentTaskPageState extends ConsumerState<AgentTaskPage> {
             const SizedBox(height: 8),
             UnderstandingReviewCard(
               proposal: state.proposal!,
-              selectedTools: state.selectedTools,
-              onToggleTool: controller.toggleToolSelection,
               onApprove: controller.approveUnderstanding,
               onCorrect: controller.correctUnderstanding,
             ),

@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/agent/widgets/task_progress_timeline.dart';
 import 'package:latentspace/features/agent/widgets/tool_permission_dialog.dart';
 import 'package:latentspace/features/agent/widgets/understanding_review_card.dart';
+import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
 import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,10 +61,9 @@ ToolPermissionRequest _request(String risk) {
 }
 
 void main() {
-  testWidgets('understanding card toggles tools, validates and approves', (
+  testWidgets('understanding card approves or submits a correction', (
     tester,
   ) async {
-    final selected = <String>[];
     var approved = false;
     String? correction;
 
@@ -76,8 +76,6 @@ void main() {
               proposedActions: ['Create note.txt'],
               allowedTools: ['create_file', 'read_file'],
             ),
-            selectedTools: const {'read_file'},
-            onToggleTool: (name, value) => selected.add('$name:$value'),
             onApprove: () => approved = true,
             onCorrect: (text) => correction = text,
           ),
@@ -87,23 +85,18 @@ void main() {
 
     expect(find.text('Create a note'), findsOneWidget);
     expect(find.textContaining('Create note.txt'), findsOneWidget);
-    expect(find.text('create_file'), findsOneWidget);
-
-    await tester.tap(find.text('create_file'));
-    expect(selected, ['create_file:true']);
-
-    await tester.tap(find.text('Correct'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Submit correction'));
-    await tester.pumpAndSettle();
-    expect(find.text('Describe what should change.'), findsOneWidget);
+    // Tools are no longer user-selectable; execution is gated by permission
+    // mode instead.
+    expect(find.byType(CheckboxListTile), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Use a different name');
-    await tester.tap(find.text('Submit correction'));
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(correction, 'Use a different name');
+    expect(approved, isFalse);
 
-    await tester.tap(find.text('Approve & run'));
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
     expect(approved, isTrue);
   });
 
@@ -217,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Start Agent Task'), findsNothing);
-    await tester.tap(find.text('Assistant'));
+    await tester.tap(find.text(AppStrings.assistantEntryHint));
     await tester.pumpAndSettle();
 
     expect(
