@@ -30,7 +30,7 @@ class TaskHistoryPage extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: const EmptyState(
-                  icon: Icons.history,
+                  icon: Icons.history_rounded,
                   title: 'No finished tasks yet',
                   message: 'Completed agent work will appear here.',
                 ),

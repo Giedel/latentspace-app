@@ -97,15 +97,15 @@ class AgentPromptBuilder {
       ..writeln(jsonEncode(toolSpecs))
       ..writeln()
       ..writeln('User request: $userRequest')
-      ..writeln('Approved understanding: ${approvedUnderstanding.understanding}')
+      ..writeln(
+        'Approved understanding: ${approvedUnderstanding.understanding}',
+      )
       ..writeln(
         'Approved actions: ${jsonEncode(approvedUnderstanding.proposedActions)}',
       );
 
     if (grantedTools.isNotEmpty) {
-      buffer.writeln(
-        'Approved tools in scope: ${jsonEncode(grantedTools)}',
-      );
+      buffer.writeln('Approved tools in scope: ${jsonEncode(grantedTools)}');
     }
 
     if (observations.isNotEmpty) {

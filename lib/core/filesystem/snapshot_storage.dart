@@ -84,8 +84,7 @@ class DirectorySnapshotStorage implements SnapshotStorage {
   /// Lexical checks: [locator] must be an absolute path inside the snapshot
   /// directory.
   void _validateLocatorSyntax(String locator) {
-    if (!p.isAbsolute(locator) ||
-        !p.isWithin(_canonicalDirectory, locator)) {
+    if (!p.isAbsolute(locator) || !p.isWithin(_canonicalDirectory, locator)) {
       throw const SnapshotStorageException(
         'Snapshot locator is outside the snapshot directory',
       );

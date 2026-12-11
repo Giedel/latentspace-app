@@ -55,17 +55,16 @@ Future<void> _closeApp(WidgetTester tester) async {
   await _appDatabase.close();
 }
 
-Finder _bottomNavItem(String label) => find.descendant(
-      of: find.byType(FloatingNavigationBar),
-      matching: find.text(label),
-    );
+Finder _bottomNavItem(String destination) =>
+    find.byKey(ValueKey('nav-$destination'));
 
 int _selectedTab(WidgetTester tester) =>
     tester.widget<IndexedStack>(find.byType(IndexedStack)).index ?? 0;
 
 void main() {
-  testWidgets('compact layout uses only the floating navigation bar',
-      (tester) async {
+  testWidgets('compact layout uses only the floating navigation bar', (
+    tester,
+  ) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
@@ -85,12 +84,13 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('selecting Settings from the account action shows settings',
-      (tester) async {
+  testWidgets('selecting Settings from the account action shows settings', (
+    tester,
+  ) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(find.byIcon(Icons.account_circle_outlined));
+    await tester.tap(find.byIcon(Icons.account_circle_rounded));
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsPage), findsOneWidget);
@@ -115,7 +115,7 @@ void main() {
 
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.collapsed,
+      AssistantOverlayState.open,
     );
     expect(find.byType(DraggableAssistantSheet), findsOneWidget);
     expect(find.byType(AssistantOverlay), findsOneWidget);
@@ -124,8 +124,9 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('dragging the handle expands, collapses, and closes the sheet',
-      (tester) async {
+  testWidgets('dragging the handle bounces back or dismisses the sheet', (
+    tester,
+  ) async {
     _useSurface(tester, const Size(420, 900));
     final container = await _pumpApp(tester);
     final handle = find.byKey(const Key('assistant-sheet-handle'));
@@ -134,25 +135,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.collapsed,
+      AssistantOverlayState.open,
     );
 
-    await tester.drag(handle, const Offset(0, -120));
+    // A short drag does not pass the dismiss zone, so the sheet springs back.
+    await tester.timedDrag(
+      handle,
+      const Offset(0, 100),
+      const Duration(milliseconds: 400),
+    );
     await tester.pumpAndSettle();
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.expanded,
+      AssistantOverlayState.open,
     );
 
-    await tester.drag(handle, const Offset(0, 120));
-    await tester.pumpAndSettle();
-    expect(
-      container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.collapsed,
+    // A long drag passes the dismiss zone and closes the sheet smoothly.
+    await tester.timedDrag(
+      handle,
+      const Offset(0, 500),
+      const Duration(milliseconds: 400),
     );
-
-    // Dragging down again from the collapsed toast closes it.
-    await tester.drag(handle, const Offset(0, 120));
     await tester.pumpAndSettle();
     expect(
       container.read(assistantOverlayControllerProvider),
@@ -162,12 +165,11 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('Planner destination switches the embedded page',
-      (tester) async {
+  testWidgets('Planner destination switches the embedded page', (tester) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(_bottomNavItem(AppStrings.navPlanner));
+    await tester.tap(_bottomNavItem('planner'));
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 1);
@@ -175,12 +177,11 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('Library destination switches the embedded page',
-      (tester) async {
+  testWidgets('Library destination switches the embedded page', (tester) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(_bottomNavItem(AppStrings.navLibrary));
+    await tester.tap(_bottomNavItem('library'));
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 2);
@@ -188,12 +189,13 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('Finances destination switches the embedded page',
-      (tester) async {
+  testWidgets('Finances destination switches the embedded page', (
+    tester,
+  ) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(_bottomNavItem(AppStrings.navFinances));
+    await tester.tap(_bottomNavItem('finances'));
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 3);
@@ -201,8 +203,7 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('History is reachable from the Home dashboard',
-      (tester) async {
+  testWidgets('History is reachable from the Home dashboard', (tester) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
@@ -217,8 +218,7 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('wide layout assistant action opens the overlay',
-      (tester) async {
+  testWidgets('wide layout assistant action opens the overlay', (tester) async {
     _useSurface(tester, const Size(1100, 900));
     await _pumpApp(tester);
 
@@ -230,8 +230,9 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('recent conversation reopens in the assistant overlay',
-      (tester) async {
+  testWidgets('recent conversation reopens in the assistant overlay', (
+    tester,
+  ) async {
     _useSurface(tester, const Size(420, 900));
     final now = DateTime(2026, 1, 1, 9);
     final container = await _pumpApp(
@@ -264,7 +265,7 @@ void main() {
 
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.expanded,
+      AssistantOverlayState.open,
     );
     expect(
       find.descendant(

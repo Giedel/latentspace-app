@@ -106,14 +106,22 @@ void main() {
       final notifier = container.read(aiRuntimeTestControllerProvider.notifier);
 
       await notifier.refreshModels();
-      expect(container.read(aiRuntimeTestControllerProvider).availableModels.length, 1);
+      expect(
+        container.read(aiRuntimeTestControllerProvider).availableModels.length,
+        1,
+      );
 
       // Refresh again
       await notifier.refreshModels();
-      expect(container.read(aiRuntimeTestControllerProvider).availableModels.length, 1);
+      expect(
+        container.read(aiRuntimeTestControllerProvider).availableModels.length,
+        1,
+      );
     });
 
-    testWidgets('3. Reopening the screen does not create duplicates', (tester) async {
+    testWidgets('3. Reopening the screen does not create duplicates', (
+      tester,
+    ) async {
       const model = ModelDescriptor(
         id: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
         displayName: 'gemma-4.litertlm',
@@ -167,97 +175,115 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     });
 
-    testWidgets('4. Two different files with the same display filename are handled safely', (tester) async {
-      const modelA = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
-        displayName: 'gemma-4.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
-      );
-      const modelB = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
-        displayName: 'gemma-4.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
-      );
+    testWidgets(
+      '4. Two different files with the same display filename are handled safely',
+      (tester) async {
+        const modelA = ModelDescriptor(
+          id: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
+          displayName: 'gemma-4.litertlm',
+          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
+        );
+        const modelB = ModelDescriptor(
+          id: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
+          displayName: 'gemma-4.litertlm',
+          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
+        );
 
-      final fileManager = ConfigurableModelFileManager(returnedModels: [modelA, modelB]);
+        final fileManager = ConfigurableModelFileManager(
+          returnedModels: [modelA, modelB],
+        );
 
-      final database = createTestDatabase();
-      addTearDown(database.close);
+        final database = createTestDatabase();
+        addTearDown(database.close);
 
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(database),
-          aiRuntimeTestControllerProvider.overrideWith(
-            () => AiRuntimeTestNotifier(
-              engine: MockInferenceEngine(),
-              fileManager: fileManager,
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            aiRuntimeTestControllerProvider.overrideWith(
+              () => AiRuntimeTestNotifier(
+                engine: MockInferenceEngine(),
+                fileManager: fileManager,
+              ),
             ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const LatentSpaceApp(),
           ),
-        ],
-      );
-      addTearDown(container.dispose);
+        );
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const LatentSpaceApp(),
-        ),
-      );
+        await tester.tap(find.text(AppStrings.aiRuntimeTitle));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
-      await tester.pumpAndSettle();
+        // Ensure page rendered without any DropdownButton duplicate value crash
+        expect(find.byType(AiRuntimeTestPage), findsOneWidget);
+        final state = container.read(aiRuntimeTestControllerProvider);
+        expect(state.availableModels.length, 2);
 
-      // Ensure page rendered without any DropdownButton duplicate value crash
-      expect(find.byType(AiRuntimeTestPage), findsOneWidget);
-      final state = container.read(aiRuntimeTestControllerProvider);
-      expect(state.availableModels.length, 2);
+        // Verify disambiguated titles appear in the dropdown
+        expect(find.textContaining('/dirA/'), findsWidgets);
 
-      // Verify disambiguated titles appear in the dropdown
-      expect(find.textContaining('/dirA/'), findsWidgets);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 10));
+      },
+    );
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 10));
-    });
+    test(
+      '5. The selected model remains valid after refreshing the list',
+      () async {
+        const modelA = ModelDescriptor(
+          id: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
+          displayName: 'a.litertlm',
+          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
+        );
+        const modelB = ModelDescriptor(
+          id: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
+          displayName: 'b.litertlm',
+          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
+        );
 
-    test('5. The selected model remains valid after refreshing the list', () async {
-      const modelA = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
-        displayName: 'a.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
-      );
-      const modelB = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
-        displayName: 'b.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
-      );
+        final fileManager = ConfigurableModelFileManager(
+          returnedModels: [modelA, modelB],
+        );
 
-      final fileManager = ConfigurableModelFileManager(returnedModels: [modelA, modelB]);
-
-      final container = ProviderContainer(
-        overrides: [
-          aiRuntimeTestControllerProvider.overrideWith(
-            () => AiRuntimeTestNotifier(
-              engine: MockInferenceEngine(),
-              fileManager: fileManager,
+        final container = ProviderContainer(
+          overrides: [
+            aiRuntimeTestControllerProvider.overrideWith(
+              () => AiRuntimeTestNotifier(
+                engine: MockInferenceEngine(),
+                fileManager: fileManager,
+              ),
             ),
-          ),
-        ],
-      );
+          ],
+        );
 
-      final notifier = container.read(aiRuntimeTestControllerProvider.notifier);
-      await notifier.refreshModels();
+        final notifier = container.read(
+          aiRuntimeTestControllerProvider.notifier,
+        );
+        await notifier.refreshModels();
 
-      // Select modelB
-      notifier.selectModel(modelB);
-      expect(container.read(aiRuntimeTestControllerProvider).selectedModel?.modelPath, modelB.modelPath);
+        // Select modelB
+        notifier.selectModel(modelB);
+        expect(
+          container
+              .read(aiRuntimeTestControllerProvider)
+              .selectedModel
+              ?.modelPath,
+          modelB.modelPath,
+        );
 
-      // Refresh list
-      await notifier.refreshModels();
+        // Refresh list
+        await notifier.refreshModels();
 
-      // Check that modelB remains selected
-      final afterState = container.read(aiRuntimeTestControllerProvider);
-      expect(afterState.selectedModel?.modelPath, modelB.modelPath);
-      expect(afterState.selectedModel, equals(modelB));
-    });
+        // Check that modelB remains selected
+        final afterState = container.read(aiRuntimeTestControllerProvider);
+        expect(afterState.selectedModel?.modelPath, modelB.modelPath);
+        expect(afterState.selectedModel, equals(modelB));
+      },
+    );
   });
 }

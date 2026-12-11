@@ -37,10 +37,7 @@ class FilesystemToolTestContext {
   final String taskId;
   final String workspaceId;
 
-  Future<ToolResult> run(
-    String toolName,
-    Map<String, Object?> arguments,
-  ) {
+  Future<ToolResult> run(String toolName, Map<String, Object?> arguments) {
     return executor.execute(
       toolName: toolName,
       arguments: arguments,
@@ -71,20 +68,18 @@ class FilesystemToolTestContext {
 
   static Future<FilesystemToolTestContext> create() async {
     final database = createTestDatabase();
-    final root =
-        await Directory.systemTemp.createTemp('latentspace_tools_root_');
-    final snapshotDirectory =
-        await Directory.systemTemp.createTemp('latentspace_tools_snap_');
+    final root = await Directory.systemTemp.createTemp(
+      'latentspace_tools_root_',
+    );
+    final snapshotDirectory = await Directory.systemTemp.createTemp(
+      'latentspace_tools_snap_',
+    );
     final fileSystem = await TempDirectoryFileSystem.open(root);
     final storage = await DirectorySnapshotStorage.open(snapshotDirectory);
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Tool test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Tool test', workspaceId: workspace.id);
     final snapshots = FileSnapshotService(
       fileSystem: fileSystem,
       storage: storage,

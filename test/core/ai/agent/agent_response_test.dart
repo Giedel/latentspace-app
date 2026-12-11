@@ -73,17 +73,20 @@ Please confirm.''';
       expect(call.arguments, {'path': 'notes.txt'});
     });
 
-    test('parses fenced and prose-wrapped step responses with braces in strings', () {
-      const raw = '''Sure, here is the final answer:
+    test(
+      'parses fenced and prose-wrapped step responses with braces in strings',
+      () {
+        const raw = '''Sure, here is the final answer:
 ```json
 {"type": "final_answer", "answer": "Use {braces} safely."}
 ```
 Done.''';
 
-      final parsed = AgentResponseParser.parseStep(raw);
-      expect(parsed, isA<FinalAnswerResponse>());
-      expect((parsed as FinalAnswerResponse).answer, 'Use {braces} safely.');
-    });
+        final parsed = AgentResponseParser.parseStep(raw);
+        expect(parsed, isA<FinalAnswerResponse>());
+        expect((parsed as FinalAnswerResponse).answer, 'Use {braces} safely.');
+      },
+    );
 
     test('rejects unknown type, missing required fields, and invalid JSON', () {
       expect(
@@ -114,32 +117,35 @@ Done.''';
       );
     });
 
-    test('parses optional allowed_tools and rejects malformed allowed_tools', () {
-      final withoutTools = AgentResponseParser.parseUnderstanding(
-        '{"understanding":"Read","proposed_actions":["Read file"]}',
-      );
-      expect(withoutTools.allowedTools, isEmpty);
+    test(
+      'parses optional allowed_tools and rejects malformed allowed_tools',
+      () {
+        final withoutTools = AgentResponseParser.parseUnderstanding(
+          '{"understanding":"Read","proposed_actions":["Read file"]}',
+        );
+        expect(withoutTools.allowedTools, isEmpty);
 
-      final withTools = AgentResponseParser.parseUnderstanding(
-        '{"understanding":"Edit","proposed_actions":["Edit file"],'
-        '"allowed_tools":[" read_file ","edit_file","read_file"]}',
-      );
-      expect(withTools.allowedTools, ['read_file', 'edit_file']);
+        final withTools = AgentResponseParser.parseUnderstanding(
+          '{"understanding":"Edit","proposed_actions":["Edit file"],'
+          '"allowed_tools":[" read_file ","edit_file","read_file"]}',
+        );
+        expect(withTools.allowedTools, ['read_file', 'edit_file']);
 
-      expect(
-        () => AgentResponseParser.parseUnderstanding(
-          '{"understanding":"Edit","proposed_actions":["Edit file"],'
-          '"allowed_tools":"edit_file"}',
-        ),
-        throwsA(isA<AgentResponseParseException>()),
-      );
-      expect(
-        () => AgentResponseParser.parseUnderstanding(
-          '{"understanding":"Edit","proposed_actions":["Edit file"],'
-          '"allowed_tools":[""]}',
-        ),
-        throwsA(isA<AgentResponseParseException>()),
-      );
-    });
+        expect(
+          () => AgentResponseParser.parseUnderstanding(
+            '{"understanding":"Edit","proposed_actions":["Edit file"],'
+            '"allowed_tools":"edit_file"}',
+          ),
+          throwsA(isA<AgentResponseParseException>()),
+        );
+        expect(
+          () => AgentResponseParser.parseUnderstanding(
+            '{"understanding":"Edit","proposed_actions":["Edit file"],'
+            '"allowed_tools":[""]}',
+          ),
+          throwsA(isA<AgentResponseParseException>()),
+        );
+      },
+    );
   });
 }

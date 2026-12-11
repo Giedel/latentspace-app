@@ -96,7 +96,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
             IconButton(
               tooltip: 'Start Agent Task',
               onPressed: state.isBusy ? null : _startAgentTask,
-              icon: const Icon(Icons.smart_toy_outlined),
+              icon: const Icon(Icons.smart_toy_rounded),
             ),
             Expanded(
               child: TextField(
@@ -113,9 +113,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    vertical: AppSpacing.md,
-                  ),
+                  contentPadding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 ),
               ),
             ),
@@ -124,13 +122,13 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
               IconButton.filled(
                 tooltip: 'Stop',
                 onPressed: _stop,
-                icon: const Icon(Icons.stop),
+                icon: const Icon(Icons.stop_rounded),
               )
             else
               IconButton.filled(
                 tooltip: 'Send',
                 onPressed: _send,
-                icon: const Icon(Icons.arrow_upward),
+                icon: const Icon(Icons.arrow_upward_rounded),
               ),
           ],
         ),

@@ -65,7 +65,7 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Icon(
-                    Icons.auto_awesome,
+                    Icons.auto_awesome_rounded,
                     size: AppSizes.iconSm,
                     color: theme.colorScheme.primary,
                   ),

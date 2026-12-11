@@ -17,10 +17,8 @@ void main() {
     database = createTestDatabase();
     taskRepository = AgentTaskRepository(database.agentTaskDao);
     repository = AgentEventRepository(database.agentEventDao);
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Notes',
-      rootUri: 'content://tree/notes',
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Notes', rootUri: 'content://tree/notes');
     final task = await taskRepository.create(
       userRequest: 'Do work',
       workspaceId: workspace.id,
@@ -95,39 +93,42 @@ void main() {
       expect(event.completedAt, isNotNull);
     });
 
-    test('appendIfAbsent inserts once and skips repeated calls with same type', () async {
-      await repository.append(
-        taskId: taskId,
-        attemptNumber: 1,
-        eventType: AgentEventType.taskStarted,
-        description: 'Started',
-      );
+    test(
+      'appendIfAbsent inserts once and skips repeated calls with same type',
+      () async {
+        await repository.append(
+          taskId: taskId,
+          attemptNumber: 1,
+          eventType: AgentEventType.taskStarted,
+          description: 'Started',
+        );
 
-      final firstId = await repository.appendIfAbsent(
-        taskId: taskId,
-        attemptNumber: 1,
-        eventType: AgentEventType.taskCompleted,
-        description: 'Completed',
-        status: AgentEventStatus.success,
-      );
-      final duplicateId = await repository.appendIfAbsent(
-        taskId: taskId,
-        attemptNumber: 1,
-        eventType: AgentEventType.taskCompleted,
-        description: 'Completed again',
-        status: AgentEventStatus.success,
-      );
+        final firstId = await repository.appendIfAbsent(
+          taskId: taskId,
+          attemptNumber: 1,
+          eventType: AgentEventType.taskCompleted,
+          description: 'Completed',
+          status: AgentEventStatus.success,
+        );
+        final duplicateId = await repository.appendIfAbsent(
+          taskId: taskId,
+          attemptNumber: 1,
+          eventType: AgentEventType.taskCompleted,
+          description: 'Completed again',
+          status: AgentEventStatus.success,
+        );
 
-      expect(firstId, isNotNull);
-      expect(duplicateId, isNull);
+        expect(firstId, isNotNull);
+        expect(duplicateId, isNull);
 
-      final events = await repository.getForTask(taskId, attemptNumber: 1);
-      expect(events.map((e) => e.eventType), [
-        AgentEventType.taskStarted,
-        AgentEventType.taskCompleted,
-      ]);
-      expect(events.map((e) => e.sequence), [1, 2]);
-    });
+        final events = await repository.getForTask(taskId, attemptNumber: 1);
+        expect(events.map((e) => e.eventType), [
+          AgentEventType.taskStarted,
+          AgentEventType.taskCompleted,
+        ]);
+        expect(events.map((e) => e.sequence), [1, 2]);
+      },
+    );
 
     test('appendIfAbsent prevents duplicates under concurrent calls', () async {
       await repository.append(

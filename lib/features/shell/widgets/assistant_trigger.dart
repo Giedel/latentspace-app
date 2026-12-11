@@ -4,11 +4,7 @@ import '../../../core/theme/app_tokens.dart';
 
 /// Circular assistant action used by the bottom bar and the navigation rail.
 class AssistantTrigger extends StatelessWidget {
-  const AssistantTrigger({
-    super.key,
-    required this.onTap,
-    this.size = 52,
-  });
+  const AssistantTrigger({super.key, required this.onTap, this.size = 52});
 
   final VoidCallback onTap;
   final double size;
@@ -37,7 +33,7 @@ class AssistantTrigger extends StatelessWidget {
                 width: size,
                 height: size,
                 child: Icon(
-                  Icons.auto_awesome,
+                  Icons.auto_awesome_rounded,
                   color: colorScheme.onPrimary,
                   size: size * 0.44,
                 ),

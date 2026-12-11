@@ -9,8 +9,13 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers/test_database.dart';
 
 void main() {
-  testWidgets('LatentSpace shell smoke test shows dashboard and navigation',
-      (WidgetTester tester) async {
+  testWidgets('LatentSpace shell smoke test shows dashboard and navigation', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final database = createTestDatabase();
     addTearDown(database.close);
 
@@ -23,8 +28,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppConstants.appTitle), findsWidgets);
-    expect(find.text(AppStrings.navAssistant), findsOneWidget);
-    expect(find.text(AppStrings.navHome), findsWidgets);
+    expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+    expect(find.text(AppStrings.assistantEntryHint), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));

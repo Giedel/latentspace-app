@@ -28,11 +28,7 @@ void main() {
 
   group('basic operations', () {
     test('writes, reads, stats, and lists files', () async {
-      await fileSystem.writeText(
-        'notes/a.txt',
-        'hello',
-        createParents: true,
-      );
+      await fileSystem.writeText('notes/a.txt', 'hello', createParents: true);
 
       expect(await fileSystem.exists('notes/a.txt'), isTrue);
       expect(await fileSystem.readText('notes/a.txt'), 'hello');
@@ -43,31 +39,33 @@ void main() {
       expect(stat.isFile, isTrue);
       expect(stat.sizeBytes, 5);
 
-      final entries = await fileSystem.list(WorkspacePath.root, recursive: true);
+      final entries = await fileSystem.list(
+        WorkspacePath.root,
+        recursive: true,
+      );
       expect(
         entries.map((entry) => entry.relativePath),
         containsAll(['notes', 'notes/a.txt']),
       );
-      expect(
-        (await fileSystem.stat('notes')).isDirectory,
-        isTrue,
-      );
+      expect((await fileSystem.stat('notes')).isDirectory, isTrue);
     });
 
-    test('creates directories and lists only direct children when asked',
-        () async {
-      await fileSystem.createDirectory('a/b');
-      await fileSystem.writeText('a/b/file.txt', 'x');
+    test(
+      'creates directories and lists only direct children when asked',
+      () async {
+        await fileSystem.createDirectory('a/b');
+        await fileSystem.writeText('a/b/file.txt', 'x');
 
-      final direct = await fileSystem.list('a');
-      expect(direct.map((entry) => entry.relativePath), ['a/b']);
+        final direct = await fileSystem.list('a');
+        expect(direct.map((entry) => entry.relativePath), ['a/b']);
 
-      final recursive = await fileSystem.list('a', recursive: true);
-      expect(
-        recursive.map((entry) => entry.relativePath),
-        ['a/b', 'a/b/file.txt'],
-      );
-    });
+        final recursive = await fileSystem.list('a', recursive: true);
+        expect(recursive.map((entry) => entry.relativePath), [
+          'a/b',
+          'a/b/file.txt',
+        ]);
+      },
+    );
 
     test('moves files and directories', () async {
       await fileSystem.writeText('one.txt', '1');
@@ -193,11 +191,7 @@ void main() {
         () => fileSystem.writeText('missing/file.txt', 'x'),
         throwsA(isA<SandboxFileSystemException>()),
       );
-      await fileSystem.writeText(
-        'missing/file.txt',
-        'x',
-        createParents: true,
-      );
+      await fileSystem.writeText('missing/file.txt', 'x', createParents: true);
       expect(await fileSystem.readText('missing/file.txt'), 'x');
     });
   });
@@ -225,16 +219,15 @@ void main() {
         throwsA(isA<UnsafeWorkspacePathException>()),
       );
       expect(
-        () => fileSystem.writeText(
-          'escape/new.txt',
-          'x',
-          createParents: true,
-        ),
+        () => fileSystem.writeText('escape/new.txt', 'x', createParents: true),
         throwsA(isA<UnsafeWorkspacePathException>()),
       );
 
       final entries = await fileSystem.list(WorkspacePath.root);
-      expect(entries.map((entry) => entry.relativePath), isNot(contains('escape')));
+      expect(
+        entries.map((entry) => entry.relativePath),
+        isNot(contains('escape')),
+      );
     });
 
     test('allows symlinks that stay inside the workspace', () async {
@@ -317,9 +310,8 @@ void main() {
     });
 
     test('rejects operations on paths below a broken link', () async {
-      await Link(p.join(root.path, 'broken')).create(
-        p.join(root.path, 'missing-target'),
-      );
+      await Link(p.join(root.path, 'broken'))
+          .create(p.join(root.path, 'missing-target'));
 
       expect(
         () => fileSystem.exists('broken/child.txt'),
@@ -376,18 +368,20 @@ void main() {
       expect(await fileSystem.exists('copy.txt'), isFalse);
     });
 
-    test('moves replace a link destination without touching its target',
-        () async {
-      await fileSystem.writeText('moved.txt', 'moved');
-      await fileSystem.writeText('target.txt', 'target');
-      await fileSystem.createSymlink('dest.txt', 'target.txt');
+    test(
+      'moves replace a link destination without touching its target',
+      () async {
+        await fileSystem.writeText('moved.txt', 'moved');
+        await fileSystem.writeText('target.txt', 'target');
+        await fileSystem.createSymlink('dest.txt', 'target.txt');
 
-      await fileSystem.move('moved.txt', 'dest.txt', overwrite: true);
+        await fileSystem.move('moved.txt', 'dest.txt', overwrite: true);
 
-      expect(await fileSystem.readText('dest.txt'), 'moved');
-      expect((await fileSystem.stat('dest.txt')).isFile, isTrue);
-      expect(await fileSystem.readText('target.txt'), 'target');
-    });
+        expect(await fileSystem.readText('dest.txt'), 'moved');
+        expect((await fileSystem.stat('dest.txt')).isFile, isTrue);
+        expect(await fileSystem.readText('target.txt'), 'target');
+      },
+    );
 
     test('moves a symbolic link as the link itself', () async {
       await fileSystem.writeText('real.txt', 'content');
@@ -402,25 +396,26 @@ void main() {
   });
 
   group('symlink metadata', () {
-    test('reports target metadata only for links inside the workspace',
-        () async {
-      final inside = File(p.join(root.path, 'real.txt'));
-      await inside.writeAsString('inside');
-      await Link(p.join(root.path, 'alias')).create(inside.path);
-      await Link(p.join(root.path, 'broken')).create(
-        p.join(root.path, 'missing-target'),
-      );
-      await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
-      await Link(p.join(root.path, 'out')).create(outside.path);
+    test(
+      'reports target metadata only for links inside the workspace',
+      () async {
+        final inside = File(p.join(root.path, 'real.txt'));
+        await inside.writeAsString('inside');
+        await Link(p.join(root.path, 'alias')).create(inside.path);
+        await Link(p.join(root.path, 'broken'))
+            .create(p.join(root.path, 'missing-target'));
+        await File(p.join(outside.path, 'secret.txt')).writeAsString('secret');
+        await Link(p.join(root.path, 'out')).create(outside.path);
 
-      final alias = await fileSystem.stat('alias');
-      final insideStat = await inside.stat();
-      expect(alias.sizeBytes, insideStat.size);
-      expect(alias.modifiedAt, insideStat.modified);
+        final alias = await fileSystem.stat('alias');
+        final insideStat = await inside.stat();
+        expect(alias.sizeBytes, insideStat.size);
+        expect(alias.modifiedAt, insideStat.modified);
 
-      expect((await fileSystem.stat('broken')).sizeBytes, 0);
-      expect((await fileSystem.stat('out')).sizeBytes, 0);
-    });
+        expect((await fileSystem.stat('broken')).sizeBytes, 0);
+        expect((await fileSystem.stat('out')).sizeBytes, 0);
+      },
+    );
 
     test('lists links with the same metadata rules when requested', () async {
       final inside = File(p.join(root.path, 'real.txt'));

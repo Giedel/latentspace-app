@@ -6,8 +6,9 @@ import 'assistant_trigger.dart';
 
 /// Sleek, floating pill-shaped bottom navigation bar.
 ///
-/// Shows the four primary destinations with the assistant action in the
-/// center. Only used on compact layouts; wide layouts use a navigation rail.
+/// Shows the four primary destinations as icon-only actions with the
+/// assistant action in the center. Only used on compact layouts; wide layouts
+/// use a navigation rail.
 class FloatingNavigationBar extends StatelessWidget {
   const FloatingNavigationBar({
     super.key,
@@ -44,38 +45,23 @@ class FloatingNavigationBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: _NavBarItem(
-                  destination: ShellDestination.home,
-                  selected: current == ShellDestination.home,
-                  onTap: () => onSelected(ShellDestination.home),
+              for (final destination in ShellDestination.values) ...[
+                Expanded(
+                  child: _NavBarItem(
+                    key: ValueKey('nav-${destination.name}'),
+                    destination: destination,
+                    selected: current == destination,
+                    onTap: () => onSelected(destination),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _NavBarItem(
-                  destination: ShellDestination.planner,
-                  selected: current == ShellDestination.planner,
-                  onTap: () => onSelected(ShellDestination.planner),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                child: AssistantTrigger(onTap: onAssistant),
-              ),
-              Expanded(
-                child: _NavBarItem(
-                  destination: ShellDestination.library,
-                  selected: current == ShellDestination.library,
-                  onTap: () => onSelected(ShellDestination.library),
-                ),
-              ),
-              Expanded(
-                child: _NavBarItem(
-                  destination: ShellDestination.finances,
-                  selected: current == ShellDestination.finances,
-                  onTap: () => onSelected(ShellDestination.finances),
-                ),
-              ),
+                if (destination == ShellDestination.planner)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                    ),
+                    child: AssistantTrigger(onTap: onAssistant),
+                  ),
+              ],
             ],
           ),
         ),
@@ -86,6 +72,7 @@ class FloatingNavigationBar extends StatelessWidget {
 
 class _NavBarItem extends StatelessWidget {
   const _NavBarItem({
+    super.key,
     required this.destination,
     required this.selected,
     required this.onTap,
@@ -104,53 +91,27 @@ class _NavBarItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: destination.label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: AppSpacing.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
+      child: Tooltip(
+        message: destination.label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Center(
+              child: AnimatedContainer(
                 duration: AppMotion.base,
                 curve: AppMotion.standard,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xxs,
-                ),
+                padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
                   color: selected
                       ? colorScheme.primary.withValues(alpha: 0.12)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
-                child: Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  color: color,
-                  size: AppSizes.iconMd,
-                ),
+                child: Icon(destination.icon, color: color, size: 22),
               ),
-              const SizedBox(height: AppSpacing.xxs),
-              AnimatedDefaultTextStyle(
-                duration: AppMotion.base,
-                curve: AppMotion.standard,
-                style: TextStyle(
-                  color: color,
-                  fontSize: AppTextSizes.caption,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

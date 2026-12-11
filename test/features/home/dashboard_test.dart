@@ -53,8 +53,9 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('dashboard shows an empty state without finished tasks',
-      (tester) async {
+  testWidgets('dashboard shows an empty state without finished tasks', (
+    tester,
+  ) async {
     _useSurface(tester);
     final database = createTestDatabase();
     addTearDown(database.close);

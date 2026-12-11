@@ -54,7 +54,7 @@ class ChatActivityCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.smart_toy_outlined,
+                Icons.smart_toy_rounded,
                 size: AppSizes.iconMd,
                 color: theme.colorScheme.primary,
               ),
@@ -71,7 +71,7 @@ class ChatActivityCard extends StatelessWidget {
                   tooltip: isCancelling ? 'Cancelling' : 'Stop task',
                   visualDensity: VisualDensity.compact,
                   onPressed: isCancelling ? null : onCancel,
-                  icon: const Icon(Icons.stop_circle_outlined),
+                  icon: const Icon(Icons.stop_circle_rounded),
                 )
               else
                 const SizedBox(width: AppSpacing.sm),

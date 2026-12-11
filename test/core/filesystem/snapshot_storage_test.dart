@@ -73,25 +73,27 @@ void main() {
       );
     });
 
-    test('rejects a planted link that escapes the snapshot directory',
-        () async {
-      final outsideFile = File(p.join(outside.path, 'victim'));
-      await outsideFile.writeAsString('victim');
-      final planted = p.join(directory.path, 'planted');
-      await Link(planted).create(outsideFile.path);
+    test(
+      'rejects a planted link that escapes the snapshot directory',
+      () async {
+        final outsideFile = File(p.join(outside.path, 'victim'));
+        await outsideFile.writeAsString('victim');
+        final planted = p.join(directory.path, 'planted');
+        await Link(planted).create(outsideFile.path);
 
-      await expectLater(
-        storage.load(planted),
-        throwsA(isA<SnapshotStorageException>()),
-      );
-      await expectLater(
-        storage.delete(planted),
-        throwsA(isA<SnapshotStorageException>()),
-      );
+        await expectLater(
+          storage.load(planted),
+          throwsA(isA<SnapshotStorageException>()),
+        );
+        await expectLater(
+          storage.delete(planted),
+          throwsA(isA<SnapshotStorageException>()),
+        );
 
-      expect(await outsideFile.readAsString(), 'victim');
-      expect(await Link(planted).exists(), isTrue);
-    });
+        expect(await outsideFile.readAsString(), 'victim');
+        expect(await Link(planted).exists(), isTrue);
+      },
+    );
 
     test('rejects a broken link in the locator chain', () async {
       final broken = p.join(directory.path, 'broken');

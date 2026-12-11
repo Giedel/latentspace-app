@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,10 @@ class FakeInferenceEngine implements InferenceEngine {
   @override
   Future<void> loadModel(String modelPath) async {
     if (modelPath.contains('fail')) {
-      throw const InferenceEngineException(code: 'LOAD_FAILED', message: 'Simulated load failure');
+      throw const InferenceEngineException(
+        code: 'LOAD_FAILED',
+        message: 'Simulated load failure',
+      );
     }
     isLoaded = true;
     lastLoadedPath = modelPath;
@@ -31,7 +35,10 @@ class FakeInferenceEngine implements InferenceEngine {
   @override
   Stream<String> generate(String prompt) async* {
     if (!isLoaded) {
-      throw const InferenceEngineException(code: 'MODEL_NOT_LOADED', message: 'Model not loaded');
+      throw const InferenceEngineException(
+        code: 'MODEL_NOT_LOADED',
+        message: 'Model not loaded',
+      );
     }
     wasCancelled = false;
     yield 'Hello';

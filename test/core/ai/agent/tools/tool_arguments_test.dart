@@ -107,11 +107,7 @@ void main() {
 
   group('ToolArguments', () {
     test('returns typed values', () {
-      final args = <String, Object?>{
-        'text': 'value',
-        'count': 2,
-        'flag': true,
-      };
+      final args = <String, Object?>{'text': 'value', 'count': 2, 'flag': true};
       expect(ToolArguments.requireString(args, 'text'), 'value');
       expect(ToolArguments.optionalString(args, 'missing'), isNull);
       expect(ToolArguments.optionalInt(args, 'count'), 2);

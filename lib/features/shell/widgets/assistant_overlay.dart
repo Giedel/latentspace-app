@@ -49,7 +49,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
       chatControllerProvider.select((state) => state.agent.permissionRequest),
       (previous, next) {
         if (next != null) {
-          ref.read(assistantOverlayControllerProvider.notifier).expand();
+          ref.read(assistantOverlayControllerProvider.notifier).open();
         }
       },
     );
@@ -180,7 +180,7 @@ class _Header extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Icon(
-              Icons.auto_awesome,
+              Icons.auto_awesome_rounded,
               size: 14,
               color: theme.colorScheme.primary,
             ),
@@ -203,12 +203,12 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'New chat',
             onPressed: onNewChat,
-            icon: const Icon(Icons.add_comment_outlined, size: AppSizes.iconMd),
+            icon: const Icon(Icons.add_comment_rounded, size: AppSizes.iconMd),
           ),
           IconButton(
             tooltip: 'Close',
             onPressed: onClose,
-            icon: const Icon(Icons.close, size: AppSizes.iconMd),
+            icon: const Icon(Icons.close_rounded, size: AppSizes.iconMd),
           ),
         ],
       ),
@@ -246,7 +246,7 @@ class _PermissionPrompt extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.gpp_maybe_outlined,
+                Icons.gpp_maybe_rounded,
                 size: AppSizes.iconSm,
                 color: theme.colorScheme.onTertiaryContainer,
               ),
@@ -330,7 +330,7 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.error_outline,
+            Icons.error_outline_rounded,
             size: AppSizes.iconSm,
             color: theme.colorScheme.onErrorContainer,
           ),
@@ -350,7 +350,7 @@ class _ErrorBanner extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: onDismiss,
             icon: Icon(
-              Icons.close,
+              Icons.close_rounded,
               size: AppSizes.iconSm,
               color: theme.colorScheme.onErrorContainer,
             ),
@@ -383,7 +383,7 @@ class _EmptyAssistant extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   child: Icon(
-                    Icons.auto_awesome,
+                    Icons.auto_awesome_rounded,
                     size: AppSizes.iconLg,
                     color: theme.colorScheme.primary,
                   ),

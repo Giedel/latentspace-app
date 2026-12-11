@@ -80,10 +80,7 @@ void main() {
       await controller.commitScale();
 
       expect(repository.writes, 1);
-      expect(
-        await repository.getString(PreferenceKeys.textScale),
-        '1.30',
-      );
+      expect(await repository.getString(PreferenceKeys.textScale), '1.30');
 
       await controller.commitScale();
       expect(repository.writes, 1);
@@ -154,7 +151,9 @@ void main() {
       await container
           .read(themeModeControllerProvider.notifier)
           .setMode(ThemeMode.light);
-      final textController = container.read(textScaleControllerProvider.notifier);
+      final textController = container.read(
+        textScaleControllerProvider.notifier,
+      );
       textController.previewScale(1.2);
       await textController.commitScale();
 
@@ -162,10 +161,7 @@ void main() {
         await repository.getString(PreferenceKeys.themeMode),
         ThemeMode.light.name,
       );
-      expect(
-        await repository.getString(PreferenceKeys.textScale),
-        '1.20',
-      );
+      expect(await repository.getString(PreferenceKeys.textScale), '1.20');
       expect(container.read(themeModeControllerProvider), ThemeMode.light);
       expect(container.read(textScaleControllerProvider), 1.2);
     });

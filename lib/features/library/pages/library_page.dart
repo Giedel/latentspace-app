@@ -16,7 +16,7 @@ class LibraryPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: const EmptyState(
-          icon: Icons.folder_outlined,
+          icon: Icons.folder_rounded,
           title: 'Library',
           message:
               'Notes, saved information, documents, and personal knowledge '

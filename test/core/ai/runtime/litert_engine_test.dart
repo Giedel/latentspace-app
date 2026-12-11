@@ -19,45 +19,44 @@ void main() {
     engine = LiteRtEngine();
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-      const MethodChannel(methodChannelName),
-      (MethodCall methodCall) async {
-        log.add(methodCall);
-        switch (methodCall.method) {
-          case 'loadModel':
-            final path = methodCall.arguments['modelPath'] as String?;
-            if (path == null || path.contains('non_existent')) {
-              throw PlatformException(
-                code: 'FILE_NOT_FOUND',
-                message: 'Model file does not exist',
-              );
-            }
-            return null;
+        .setMockMethodCallHandler(const MethodChannel(methodChannelName), (
+          MethodCall methodCall,
+        ) async {
+          log.add(methodCall);
+          switch (methodCall.method) {
+            case 'loadModel':
+              final path = methodCall.arguments['modelPath'] as String?;
+              if (path == null || path.contains('non_existent')) {
+                throw PlatformException(
+                  code: 'FILE_NOT_FOUND',
+                  message: 'Model file does not exist',
+                );
+              }
+              return null;
 
-          case 'getDefaultModelDir':
-            return '/data/user/0/com.example.latentspace/files/models/litert';
+            case 'getDefaultModelDir':
+              return '/data/user/0/com.example.latentspace/files/models/litert';
 
-          case 'generate':
-            final prompt = methodCall.arguments['prompt'] as String?;
-            if (prompt == 'fail_trigger') {
-              throw PlatformException(
-                code: 'MODEL_NOT_LOADED',
-                message: 'No model loaded',
-              );
-            }
-            return null;
+            case 'generate':
+              final prompt = methodCall.arguments['prompt'] as String?;
+              if (prompt == 'fail_trigger') {
+                throw PlatformException(
+                  code: 'MODEL_NOT_LOADED',
+                  message: 'No model loaded',
+                );
+              }
+              return null;
 
-          case 'cancel':
-            return null;
+            case 'cancel':
+              return null;
 
-          case 'closeEngine':
-            return null;
+            case 'closeEngine':
+              return null;
 
-          default:
-            return null;
-        }
-      },
-    );
+            default:
+              return null;
+          }
+        });
   });
 
   tearDown(() {
@@ -78,18 +77,21 @@ void main() {
       });
     });
 
-    test('loadModel throws InferenceEngineException on FILE_NOT_FOUND', () async {
-      expect(
-        () => engine.loadModel('non_existent/model.litertlm'),
-        throwsA(
-          isA<InferenceEngineException>().having(
-            (e) => e.code,
-            'code',
-            'FILE_NOT_FOUND',
+    test(
+      'loadModel throws InferenceEngineException on FILE_NOT_FOUND',
+      () async {
+        expect(
+          () => engine.loadModel('non_existent/model.litertlm'),
+          throwsA(
+            isA<InferenceEngineException>().having(
+              (e) => e.code,
+              'code',
+              'FILE_NOT_FOUND',
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
     test('getDefaultModelDir returns correct sandbox directory', () async {
       final dir = await engine.getDefaultModelDir();
@@ -110,56 +112,64 @@ void main() {
       expect(log.map((call) => call.method), contains('closeEngine'));
     });
 
-    test('generate throws InferenceEngineException when model is not loaded', () async {
-      expect(
-        () => engine.generate('fail_trigger').toList(),
-        throwsA(
-          isA<InferenceEngineException>().having(
-            (e) => e.code,
-            'code',
-            'MODEL_NOT_LOADED',
+    test(
+      'generate throws InferenceEngineException when model is not loaded',
+      () async {
+        expect(
+          () => engine.generate('fail_trigger').toList(),
+          throwsA(
+            isA<InferenceEngineException>().having(
+              (e) => e.code,
+              'code',
+              'MODEL_NOT_LOADED',
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
-    test('generate streams tokens and terminates upon receiving endOfStream', () async {
-      // Mock the EventChannel stream
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMessageHandler(eventChannelName, (ByteData? message) async {
-        final methodCall = standardMethodCodec.decodeMethodCall(message);
-        if (methodCall.method == 'listen') {
-          // Emit events asynchronously
-          Future.microtask(() {
-            void sendEvent(dynamic data) {
-              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-                  .handlePlatformMessage(
-                eventChannelName,
-                standardMethodCodec.encodeSuccessEnvelope(data),
-                (ByteData? reply) {},
-              );
-            }
+    test(
+      'generate streams tokens and terminates upon receiving endOfStream',
+      () async {
+        // Mock the EventChannel stream
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMessageHandler(eventChannelName, (ByteData? message) async {
+              final methodCall = standardMethodCodec.decodeMethodCall(message);
+              if (methodCall.method == 'listen') {
+                // Emit events asynchronously
+                Future.microtask(() {
+                  void sendEvent(dynamic data) {
+                    TestDefaultBinaryMessengerBinding
+                        .instance
+                        .defaultBinaryMessenger
+                        .handlePlatformMessage(
+                          eventChannelName,
+                          standardMethodCodec.encodeSuccessEnvelope(data),
+                          (ByteData? reply) {},
+                        );
+                  }
 
-            sendEvent('Hello');
-            sendEvent(' world');
-            sendEvent('!');
-            sendEvent('endOfStream'); // End sentinel
-          });
+                  sendEvent('Hello');
+                  sendEvent(' world');
+                  sendEvent('!');
+                  sendEvent('endOfStream'); // End sentinel
+                });
 
-          return standardMethodCodec.encodeSuccessEnvelope(null);
-        } else if (methodCall.method == 'cancel') {
-          return standardMethodCodec.encodeSuccessEnvelope(null);
-        }
-        return null;
-      });
+                return standardMethodCodec.encodeSuccessEnvelope(null);
+              } else if (methodCall.method == 'cancel') {
+                return standardMethodCodec.encodeSuccessEnvelope(null);
+              }
+              return null;
+            });
 
-      final stream = engine.generate('Say hello');
-      final tokens = await stream.toList();
+        final stream = engine.generate('Say hello');
+        final tokens = await stream.toList();
 
-      expect(tokens, ['Hello', ' world', '!']);
-      expect(tokens, isNot(contains('endOfStream')));
-      expect(log.map((call) => call.method), contains('generate'));
-    });
+        expect(tokens, ['Hello', ' world', '!']);
+        expect(tokens, isNot(contains('endOfStream')));
+        expect(log.map((call) => call.method), contains('generate'));
+      },
+    );
   });
 
   group('ModelDescriptor Data Tests', () {
@@ -171,7 +181,10 @@ void main() {
         includesMtpDrafter: true,
       );
 
-      expect(descriptor.id, '/data/user/0/com.example.latentspace/files/models/litert/gemma.litertlm');
+      expect(
+        descriptor.id,
+        '/data/user/0/com.example.latentspace/files/models/litert/gemma.litertlm',
+      );
       expect(descriptor.displayName, 'Gemma 4 E2B IT');
       expect(descriptor.includesMtpDrafter, isTrue);
       expect(descriptor.toString(), contains('gemma.litertlm'));

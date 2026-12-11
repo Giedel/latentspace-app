@@ -36,7 +36,8 @@ abstract final class WorkspacePath {
     if (rawPath.isEmpty) {
       return root;
     }
-    if (p.posix.isAbsolute(rawPath) || RegExp(r'^[A-Za-z]:').hasMatch(rawPath)) {
+    if (p.posix.isAbsolute(rawPath) ||
+        RegExp(r'^[A-Za-z]:').hasMatch(rawPath)) {
       throw UnsafeWorkspacePathException(
         rawPath,
         'absolute paths are not allowed',
@@ -69,6 +70,7 @@ abstract final class WorkspacePath {
 
   /// Whether [candidate] is the root or is contained by [root].
   static bool isWithin(String rootPath, String candidatePath) {
-    return p.equals(rootPath, candidatePath) || p.isWithin(rootPath, candidatePath);
+    return p.equals(rootPath, candidatePath) ||
+        p.isWithin(rootPath, candidatePath);
   }
 }

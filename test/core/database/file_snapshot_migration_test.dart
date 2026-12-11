@@ -29,7 +29,9 @@ void main() {
   /// schema v4 additions as well as the columns introduced after [version].
   Future<void> downgradeTo(AppDatabase database, int version) async {
     await database.customStatement('PRAGMA foreign_keys = OFF');
-    await database.customStatement('DROP TABLE IF EXISTS conversation_messages');
+    await database.customStatement(
+      'DROP TABLE IF EXISTS conversation_messages',
+    );
     await database.customStatement('DROP TABLE IF EXISTS conversations');
     await database.customStatement(
       'ALTER TABLE agent_tasks DROP COLUMN conversation_id',
@@ -69,14 +71,10 @@ void main() {
 
   test('upgrades a schema version 1 database to the current schema', () async {
     final versionOne = openDatabase();
-    final workspace = await WorkspaceRepository(versionOne.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(versionOne.agentTaskDao).create(
-      userRequest: 'Migration test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(versionOne.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(versionOne.agentTaskDao)
+        .create(userRequest: 'Migration test', workspaceId: workspace.id);
     await versionOne.fileSnapshotDao.insertSnapshot(
       FileSnapshotsCompanion.insert(
         id: 'legacy-snapshot',
@@ -127,68 +125,69 @@ void main() {
     expect(userVersion.data['user_version'], 4);
   });
 
-  test('upgrades a schema version 2 database to the current schema and preserves '
-      'creation order across VACUUM', () async {
-    final versionTwo = openDatabase();
-    final workspace = await WorkspaceRepository(versionTwo.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(versionTwo.agentTaskDao).create(
-      userRequest: 'v2 to v3 migration test',
-      workspaceId: workspace.id,
-    );
+  test(
+    'upgrades a schema version 2 database to the current schema and preserves '
+    'creation order across VACUUM',
+    () async {
+      final versionTwo = openDatabase();
+      final workspace = await WorkspaceRepository(versionTwo.workspaceDao)
+          .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+      final task = await AgentTaskRepository(versionTwo.agentTaskDao).create(
+        userRequest: 'v2 to v3 migration test',
+        workspaceId: workspace.id,
+      );
 
-    final sameTimestamp = DateTime.utc(2026, 1, 1);
-    final v2Ids = [
-      'f47ac10b-58cc-4372-a567-0e02b2c3d479',
-      '7a9b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d',
-      '123e4567-e89b-12d3-a456-426614174000',
-    ];
-    for (final id in v2Ids) {
-      await versionTwo.fileSnapshotDao.insertSnapshot(
+      final sameTimestamp = DateTime.utc(2026, 1, 1);
+      final v2Ids = [
+        'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+        '7a9b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d',
+        '123e4567-e89b-12d3-a456-426614174000',
+      ];
+      for (final id in v2Ids) {
+        await versionTwo.fileSnapshotDao.insertSnapshot(
+          FileSnapshotsCompanion.insert(
+            id: id,
+            taskId: task.id,
+            originalPath: 'doc.txt',
+            snapshotPath: '/tmp/$id',
+            createdAt: sameTimestamp,
+          ),
+        );
+      }
+
+      // Rebuild the exact schema version 2 shape.
+      await downgradeTo(versionTwo, 2);
+      await closeDatabase(versionTwo);
+
+      final upgraded = openDatabase();
+
+      final migratedList = await upgraded.fileSnapshotDao.getForTask(task.id);
+      expect(migratedList.map((s) => s.id), v2Ids);
+      expect(migratedList.map((s) => s.creationOrder), [1, 2, 3]);
+
+      const postMigrationId = '00000000-0000-4000-8000-000000000001';
+      await upgraded.fileSnapshotDao.insertSnapshot(
         FileSnapshotsCompanion.insert(
-          id: id,
+          id: postMigrationId,
           taskId: task.id,
           originalPath: 'doc.txt',
-          snapshotPath: '/tmp/$id',
+          snapshotPath: '/tmp/$postMigrationId',
           createdAt: sameTimestamp,
         ),
       );
-    }
 
-    // Rebuild the exact schema version 2 shape.
-    await downgradeTo(versionTwo, 2);
-    await closeDatabase(versionTwo);
+      await upgraded.customStatement('VACUUM');
 
-    final upgraded = openDatabase();
+      final afterVacuum = await upgraded.fileSnapshotDao.getUnrestoredForTask(
+        task.id,
+      );
+      expect(afterVacuum.map((s) => s.id), [...v2Ids, postMigrationId]);
+      expect(afterVacuum.map((s) => s.creationOrder), [1, 2, 3, 4]);
 
-    final migratedList = await upgraded.fileSnapshotDao.getForTask(task.id);
-    expect(migratedList.map((s) => s.id), v2Ids);
-    expect(migratedList.map((s) => s.creationOrder), [1, 2, 3]);
-
-    const postMigrationId = '00000000-0000-4000-8000-000000000001';
-    await upgraded.fileSnapshotDao.insertSnapshot(
-      FileSnapshotsCompanion.insert(
-        id: postMigrationId,
-        taskId: task.id,
-        originalPath: 'doc.txt',
-        snapshotPath: '/tmp/$postMigrationId',
-        createdAt: sameTimestamp,
-      ),
-    );
-
-    await upgraded.customStatement('VACUUM');
-
-    final afterVacuum = await upgraded.fileSnapshotDao.getUnrestoredForTask(
-      task.id,
-    );
-    expect(afterVacuum.map((s) => s.id), [...v2Ids, postMigrationId]);
-    expect(afterVacuum.map((s) => s.creationOrder), [1, 2, 3, 4]);
-
-    final userVersion = await upgraded
-        .customSelect('PRAGMA user_version')
-        .getSingle();
-    expect(userVersion.data['user_version'], 4);
-  });
+      final userVersion = await upgraded
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(userVersion.data['user_version'], 4);
+    },
+  );
 }

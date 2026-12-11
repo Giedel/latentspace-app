@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+
 import 'model_descriptor.dart';
 
 /// Progress event emitted during Storage Access Framework model file import.
@@ -38,7 +39,11 @@ class ModelFileManager {
       if (event is Map) {
         return ModelImportProgress.fromMap(event);
       }
-      return const ModelImportProgress(status: 'idle', progress: 0.0, message: '');
+      return const ModelImportProgress(
+        status: 'idle',
+        progress: 0.0,
+        message: '',
+      );
     });
   }
 
@@ -47,7 +52,9 @@ class ModelFileManager {
   /// Returns a [ModelDescriptor] if a file was selected and copied, or `null` if cancelled.
   Future<ModelDescriptor?> pickAndImportModel() async {
     try {
-      final dynamic result = await _methodChannel.invokeMethod('pickAndImportModel');
+      final dynamic result = await _methodChannel.invokeMethod(
+        'pickAndImportModel',
+      );
       if (result is Map) {
         final path = result['path'] as String? ?? '';
         final name = result['name'] as String? ?? 'model.litertlm';
@@ -68,7 +75,9 @@ class ModelFileManager {
   /// Lists all `.litertlm` models currently residing in the app's internal storage.
   Future<List<ModelDescriptor>> listImportedModels() async {
     try {
-      final dynamic result = await _methodChannel.invokeMethod('listImportedModels');
+      final dynamic result = await _methodChannel.invokeMethod(
+        'listImportedModels',
+      );
       if (result is List) {
         return result.whereType<Map>().map((map) {
           final path = map['path'] as String? ?? '';
@@ -91,7 +100,9 @@ class ModelFileManager {
   /// Deletes a model from the app's internal storage.
   Future<bool> deleteModel(String fileName) async {
     try {
-      final dynamic result = await _methodChannel.invokeMethod('deleteModel', {'fileName': fileName});
+      final dynamic result = await _methodChannel.invokeMethod('deleteModel', {
+        'fileName': fileName,
+      });
       return result == true;
     } on PlatformException {
       return false;

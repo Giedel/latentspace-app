@@ -17,5 +17,5 @@ class ShellNavigationController extends Notifier<ShellDestination> {
 
 final shellNavigationControllerProvider =
     NotifierProvider<ShellNavigationController, ShellDestination>(
-  ShellNavigationController.new,
-);
+      ShellNavigationController.new,
+    );

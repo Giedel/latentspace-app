@@ -52,6 +52,7 @@ class InferenceEngineException implements Exception {
   });
 
   @override
-  String toString() => 'InferenceEngineException($code): $message'
+  String toString() =>
+      'InferenceEngineException($code): $message'
       '${details != null ? ' — $details' : ''}';
 }

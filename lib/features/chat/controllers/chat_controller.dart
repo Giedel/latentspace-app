@@ -245,7 +245,8 @@ class ChatController extends Notifier<ChatState> {
   void approveUnderstanding() {
     final completer = _understandingCompleter;
     if (completer == null || completer.isCompleted) return;
-    final granted = state.agent.proposal?.allowedTools.toList(growable: false) ??
+    final granted =
+        state.agent.proposal?.allowedTools.toList(growable: false) ??
         const <String>[];
     _understandingCompleter = null;
     state = state.copyWith(

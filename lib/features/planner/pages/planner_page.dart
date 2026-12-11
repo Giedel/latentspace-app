@@ -16,7 +16,7 @@ class PlannerPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: const EmptyState(
-          icon: Icons.calendar_today_outlined,
+          icon: Icons.calendar_month_rounded,
           title: 'Planner',
           message:
               'Tasks, calendar, reminders, and appointments will appear here.',

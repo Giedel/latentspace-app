@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../controllers/ai_runtime_test_controller.dart';
 import '../../../shared/widgets/status_chip.dart';
 
@@ -17,7 +18,9 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
   @override
   void initState() {
     super.initState();
-    _promptController = TextEditingController(text: 'Explain what an offline AI assistant is.');
+    _promptController = TextEditingController(
+      text: 'Explain what an offline AI assistant is.',
+    );
   }
 
   @override
@@ -37,9 +40,11 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
         title: const Text('AI Runtime Test'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh models',
-            onPressed: state.isGenerating || state.isLoadingModel ? null : controller.refreshModels,
+            onPressed: state.isGenerating || state.isLoadingModel
+                ? null
+                : controller.refreshModels,
           ),
         ],
       ),
@@ -53,12 +58,23 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                 padding: const EdgeInsets.all(12.0),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
+                    Icon(
+                      Icons.error_outline_rounded,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(state.errorMessage!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                      child: Text(
+                        state.errorMessage!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
                     ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: controller.clearError),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: controller.clearError,
+                    ),
                   ],
                 ),
               ),
@@ -75,32 +91,43 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                   Row(
                     children: [
                       Icon(
-                        state.isModelLoaded ? Icons.memory : Icons.memory_outlined,
-                        color: state.isModelLoaded ? Colors.green : theme.colorScheme.primary,
+                        state.isModelLoaded
+                            ? Icons.memory_rounded
+                            : Icons.memory_rounded,
+                        color: state.isModelLoaded
+                            ? Colors.green
+                            : theme.colorScheme.primary,
                       ),
                       const SizedBox(width: 8),
-                      Text('Runtime Status', style: theme.textTheme.titleMedium),
+                      Text(
+                        'Runtime Status',
+                        style: theme.textTheme.titleMedium,
+                      ),
                       const Spacer(),
                       StatusChip(
                         label: state.isModelLoaded
                             ? 'Loaded'
                             : state.isLoadingModel
-                                ? 'Loading...'
-                                : 'Not Loaded',
+                            ? 'Loading...'
+                            : 'Not Loaded',
                         color: state.isModelLoaded
                             ? Colors.green
                             : state.isLoadingModel
-                                ? Colors.orange
-                                : Colors.grey,
+                            ? Colors.orange
+                            : Colors.grey,
                       ),
                     ],
                   ),
                   const Divider(height: 20),
-                  Text('Model: ${state.selectedModel?.displayName ?? "None selected"}'),
+                  Text(
+                    'Model: ${state.selectedModel?.displayName ?? "None selected"}',
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Status: ${state.statusMessage}',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -118,40 +145,62 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                   Text('Model Management', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 12),
                   if (state.isImporting) ...[
-                    LinearProgressIndicator(value: state.importProgress > 0 ? state.importProgress : null),
+                    LinearProgressIndicator(
+                      value: state.importProgress > 0
+                          ? state.importProgress
+                          : null,
+                    ),
                     const SizedBox(height: 8),
-                    Text(state.importMessage ?? 'Importing model...', style: theme.textTheme.bodySmall),
+                    Text(
+                      state.importMessage ?? 'Importing model...',
+                      style: theme.textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 12),
                   ],
                   if (state.availableModels.isNotEmpty) ...[
                     Builder(
                       builder: (context) {
-                        final uniqueMap = {for (final m in state.availableModels) m.modelPath: m};
+                        final uniqueMap = {
+                          for (final m in state.availableModels) m.modelPath: m,
+                        };
                         final nameCounts = <String, int>{};
                         for (final m in uniqueMap.values) {
-                          nameCounts[m.displayName] = (nameCounts[m.displayName] ?? 0) + 1;
+                          nameCounts[m.displayName] =
+                              (nameCounts[m.displayName] ?? 0) + 1;
                         }
-                        final selectedPath = uniqueMap.containsKey(state.selectedModel?.modelPath)
+                        final selectedPath =
+                            uniqueMap.containsKey(
+                              state.selectedModel?.modelPath,
+                            )
                             ? state.selectedModel?.modelPath
                             : uniqueMap.keys.firstOrNull;
 
                         return DropdownButtonFormField<String>(
-                          key: ValueKey('model_dropdown_${selectedPath}_${uniqueMap.length}'),
+                          key: ValueKey(
+                            'model_dropdown_${selectedPath}_${uniqueMap.length}',
+                          ),
                           initialValue: selectedPath,
                           isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Available .litertlm Models',
                             border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                           ),
                           items: uniqueMap.values.map((model) {
-                            final isDuplicateName = (nameCounts[model.displayName] ?? 0) > 1;
+                            final isDuplicateName =
+                                (nameCounts[model.displayName] ?? 0) > 1;
                             final label = isDuplicateName
                                 ? '${model.displayName} (${model.modelPath})'
                                 : model.displayName;
                             return DropdownMenuItem<String>(
                               value: model.modelPath,
-                              child: Text(label, overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             );
                           }).toList(),
                           onChanged: state.isModelLoaded || state.isLoadingModel
@@ -171,25 +220,40 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.file_upload_outlined),
+                        icon: const Icon(Icons.file_upload_rounded),
                         label: const Text('Import Model (SAF)'),
-                        onPressed: state.isImporting || state.isGenerating || state.isLoadingModel
+                        onPressed:
+                            state.isImporting ||
+                                state.isGenerating ||
+                                state.isLoadingModel
                             ? null
                             : controller.pickAndImportModel,
                       ),
                       FilledButton.icon(
                         icon: state.isLoadingModel
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.download_done),
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.download_done_rounded),
                         label: const Text('Load Model'),
-                        onPressed: state.selectedModel == null || state.isModelLoaded || state.isLoadingModel
+                        onPressed:
+                            state.selectedModel == null ||
+                                state.isModelLoaded ||
+                                state.isLoadingModel
                             ? null
                             : controller.loadModel,
                       ),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_rounded),
                         label: const Text('Unload Model'),
-                        onPressed: !state.isModelLoaded || state.isGenerating ? null : controller.unloadModel,
+                        onPressed: !state.isModelLoaded || state.isGenerating
+                            ? null
+                            : controller.unloadModel,
                       ),
                     ],
                   ),
@@ -208,14 +272,27 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                 children: [
                   Row(
                     children: [
-                      Text('Prompt & Inference', style: theme.textTheme.titleMedium),
+                      Text(
+                        'Prompt & Inference',
+                        style: theme.textTheme.titleMedium,
+                      ),
                       const Spacer(),
                       if (state.isGenerating)
                         const Row(
                           children: [
-                            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+                            SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
                             SizedBox(width: 6),
-                            Text('Streaming...', style: TextStyle(fontSize: 12, color: Colors.blue)),
+                            Text(
+                              'Streaming...',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.blue,
+                              ),
+                            ),
                           ],
                         ),
                     ],
@@ -233,21 +310,27 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                   Row(
                     children: [
                       FilledButton.icon(
-                        icon: const Icon(Icons.play_arrow),
+                        icon: const Icon(Icons.play_arrow_rounded),
                         label: const Text('Generate'),
-                        onPressed: !state.isModelLoaded || state.isGenerating ? null : () => controller.generate(_promptController.text),
+                        onPressed: !state.isModelLoaded || state.isGenerating
+                            ? null
+                            : () => controller.generate(_promptController.text),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.stop),
+                        icon: const Icon(Icons.stop_rounded),
                         label: const Text('Cancel'),
-                        onPressed: state.isGenerating ? controller.cancelGeneration : null,
+                        onPressed: state.isGenerating
+                            ? controller.cancelGeneration
+                            : null,
                       ),
                       const SizedBox(width: 8),
                       TextButton.icon(
-                        icon: const Icon(Icons.clear_all),
+                        icon: const Icon(Icons.clear_all_rounded),
                         label: const Text('Clear'),
-                        onPressed: state.streamedResponse.isEmpty ? null : controller.clearResponse,
+                        onPressed: state.streamedResponse.isEmpty
+                            ? null
+                            : controller.clearResponse,
                       ),
                     ],
                   ),
@@ -268,16 +351,22 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                   const Divider(height: 16),
                   Container(
                     width: double.infinity,
-                    constraints: const BoxConstraints(minHeight: 120, maxHeight: 360),
+                    constraints: const BoxConstraints(
+                      minHeight: 120,
+                      maxHeight: 360,
+                    ),
                     padding: const EdgeInsets.all(12.0),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: SingleChildScrollView(
                       child: Text(
                         state.streamedResponse.isEmpty
-                            ? (state.isGenerating ? 'Waiting for first token...' : 'No response generated yet.')
+                            ? (state.isGenerating
+                                  ? 'Waiting for first token...'
+                                  : 'No response generated yet.')
                             : state.streamedResponse,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontFamily: 'monospace',

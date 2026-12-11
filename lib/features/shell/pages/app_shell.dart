@@ -57,7 +57,7 @@ class AppShell extends ConsumerWidget {
               IconButton(
                 tooltip: 'Settings',
                 onPressed: openSettings,
-                icon: const Icon(Icons.account_circle_outlined),
+                icon: const Icon(Icons.account_circle_rounded),
               ),
             ],
           ),

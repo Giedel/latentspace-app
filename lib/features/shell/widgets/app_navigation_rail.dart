@@ -5,6 +5,9 @@ import '../models/shell_destination.dart';
 import 'assistant_trigger.dart';
 
 /// Wide-layout navigation rail with the assistant action at the top.
+///
+/// Destinations are icon-only for a minimal look; accessible labels are kept
+/// on the icons.
 class AppNavigationRail extends StatelessWidget {
   const AppNavigationRail({
     super.key,
@@ -17,26 +20,20 @@ class AppNavigationRail extends StatelessWidget {
   final ValueChanged<ShellDestination> onSelected;
   final VoidCallback onAssistant;
 
-  static const List<ShellDestination> _destinations = [
-    ShellDestination.home,
-    ShellDestination.planner,
-    ShellDestination.library,
-    ShellDestination.finances,
-  ];
-
   int get _selectedIndex => switch (current) {
-        ShellDestination.home => 0,
-        ShellDestination.planner => 1,
-        ShellDestination.library => 2,
-        ShellDestination.finances => 3,
-      };
+    ShellDestination.home => 0,
+    ShellDestination.planner => 1,
+    ShellDestination.library => 2,
+    ShellDestination.finances => 3,
+  };
 
   @override
   Widget build(BuildContext context) {
     return NavigationRail(
       selectedIndex: _selectedIndex,
-      onDestinationSelected: (index) => onSelected(_destinations[index]),
-      labelType: NavigationRailLabelType.all,
+      onDestinationSelected: (index) =>
+          onSelected(ShellDestination.values[index]),
+      labelType: NavigationRailLabelType.none,
       groupAlignment: -0.85,
       leading: Padding(
         padding: const EdgeInsets.only(
@@ -46,10 +43,9 @@ class AppNavigationRail extends StatelessWidget {
         child: AssistantTrigger(onTap: onAssistant),
       ),
       destinations: [
-        for (final destination in _destinations)
+        for (final destination in ShellDestination.values)
           NavigationRailDestination(
-            icon: Icon(destination.icon),
-            selectedIcon: Icon(destination.selectedIcon),
+            icon: Icon(destination.icon, semanticLabel: destination.label),
             label: Text(destination.label),
           ),
       ],

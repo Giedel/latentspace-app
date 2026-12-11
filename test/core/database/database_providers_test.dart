@@ -41,7 +41,9 @@ void main() {
         workspaceId: workspace.id,
       );
 
-      final stored = await container.read(agentTaskRepositoryProvider).findById(task.id);
+      final stored = await container
+          .read(agentTaskRepositoryProvider)
+          .findById(task.id);
       expect(stored?.id, task.id);
       expect((await workspaces.getAll()), hasLength(1));
     });
@@ -54,72 +56,68 @@ void main() {
   });
 
   group('foreign-key cascades', () {
-    test('deleting a task removes events, tool calls, artifacts, snapshots',
-        () async {
-      final workspaces = container.read(workspaceRepositoryProvider);
-      final tasks = container.read(agentTaskRepositoryProvider);
-      final events = container.read(agentEventRepositoryProvider);
+    test(
+      'deleting a task removes events, tool calls, artifacts, snapshots',
+      () async {
+        final workspaces = container.read(workspaceRepositoryProvider);
+        final tasks = container.read(agentTaskRepositoryProvider);
+        final events = container.read(agentEventRepositoryProvider);
 
-      final workspace = await workspaces.add(
-        name: 'Notes',
-        rootUri: 'content://tree/notes',
-      );
-      final task = await tasks.create(
-        userRequest: 'Do work',
-        workspaceId: workspace.id,
-      );
-      await events.append(
-        taskId: task.id,
-        attemptNumber: 1,
-        eventType: 'TASK_STARTED',
-        description: 'Started',
-      );
-      final callId = 'call-1';
-      await database.into(database.agentToolCalls).insert(
-            AgentToolCallsCompanion.insert(
-              id: callId,
-              taskId: task.id,
-              toolName: 'read_file',
-              argumentsJson: '{}',
-              startedAt: DateTime.now(),
-            ),
-          );
-      await database.into(database.taskArtifacts).insert(
-            TaskArtifactsCompanion.insert(
-              id: 'artifact-1',
-              taskId: task.id,
-              kind: 'file',
-              createdAt: DateTime.now(),
-            ),
-          );
-      await database.into(database.fileSnapshots).insert(
-            FileSnapshotsCompanion.insert(
-              id: 'snapshot-1',
-              taskId: task.id,
-              originalPath: 'notes.txt',
-              snapshotPath: '/snapshots/notes.txt',
-              createdAt: DateTime.now(),
-            ),
-          );
+        final workspace = await workspaces.add(
+          name: 'Notes',
+          rootUri: 'content://tree/notes',
+        );
+        final task = await tasks.create(
+          userRequest: 'Do work',
+          workspaceId: workspace.id,
+        );
+        await events.append(
+          taskId: task.id,
+          attemptNumber: 1,
+          eventType: 'TASK_STARTED',
+          description: 'Started',
+        );
+        final callId = 'call-1';
+        await database
+            .into(database.agentToolCalls)
+            .insert(
+              AgentToolCallsCompanion.insert(
+                id: callId,
+                taskId: task.id,
+                toolName: 'read_file',
+                argumentsJson: '{}',
+                startedAt: DateTime.now(),
+              ),
+            );
+        await database
+            .into(database.taskArtifacts)
+            .insert(
+              TaskArtifactsCompanion.insert(
+                id: 'artifact-1',
+                taskId: task.id,
+                kind: 'file',
+                createdAt: DateTime.now(),
+              ),
+            );
+        await database
+            .into(database.fileSnapshots)
+            .insert(
+              FileSnapshotsCompanion.insert(
+                id: 'snapshot-1',
+                taskId: task.id,
+                originalPath: 'notes.txt',
+                snapshotPath: '/snapshots/notes.txt',
+                createdAt: DateTime.now(),
+              ),
+            );
 
-      expect(await tasks.delete(task.id), 1);
+        expect(await tasks.delete(task.id), 1);
 
-      expect(
-        await database.select(database.agentEvents).get(),
-        isEmpty,
-      );
-      expect(
-        await database.select(database.agentToolCalls).get(),
-        isEmpty,
-      );
-      expect(
-        await database.select(database.taskArtifacts).get(),
-        isEmpty,
-      );
-      expect(
-        await database.select(database.fileSnapshots).get(),
-        isEmpty,
-      );
-    });
+        expect(await database.select(database.agentEvents).get(), isEmpty);
+        expect(await database.select(database.agentToolCalls).get(), isEmpty);
+        expect(await database.select(database.taskArtifacts).get(), isEmpty);
+        expect(await database.select(database.fileSnapshots).get(), isEmpty);
+      },
+    );
   });
 }

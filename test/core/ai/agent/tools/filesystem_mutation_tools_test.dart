@@ -635,35 +635,37 @@ void main() {
       );
     });
 
-    test('delete refuses paths behind an outside link but removes the link',
-        () async {
-      final outside = await Directory.systemTemp.createTemp(
-        'latentspace_tools_outside_',
-      );
-      addTearDown(() async {
-        if (await outside.exists()) {
-          await outside.delete(recursive: true);
-        }
-      });
-      final outsideFile = File(p.join(outside.path, 'secret.txt'));
-      await outsideFile.writeAsString('secret');
-      await Link(p.join(context.root.path, 'out')).create(outside.path);
+    test(
+      'delete refuses paths behind an outside link but removes the link',
+      () async {
+        final outside = await Directory.systemTemp.createTemp(
+          'latentspace_tools_outside_',
+        );
+        addTearDown(() async {
+          if (await outside.exists()) {
+            await outside.delete(recursive: true);
+          }
+        });
+        final outsideFile = File(p.join(outside.path, 'secret.txt'));
+        await outsideFile.writeAsString('secret');
+        await Link(p.join(context.root.path, 'out')).create(outside.path);
 
-      await expectLater(
-        context.runApproved('organize_files', {
+        await expectLater(
+          context.runApproved('organize_files', {
+            'operation': 'delete',
+            'path': 'out/secret.txt',
+          }),
+          throwsA(isA<ToolExecutionException>()),
+        );
+        expect(await outsideFile.readAsString(), 'secret');
+
+        await context.runApproved('organize_files', {
           'operation': 'delete',
-          'path': 'out/secret.txt',
-        }),
-        throwsA(isA<ToolExecutionException>()),
-      );
-      expect(await outsideFile.readAsString(), 'secret');
-
-      await context.runApproved('organize_files', {
-        'operation': 'delete',
-        'path': 'out',
-      });
-      expect(await context.fileSystem.exists('out'), isFalse);
-      expect(await outsideFile.readAsString(), 'secret');
-    });
+          'path': 'out',
+        });
+        expect(await context.fileSystem.exists('out'), isFalse);
+        expect(await outsideFile.readAsString(), 'secret');
+      },
+    );
   });
 }

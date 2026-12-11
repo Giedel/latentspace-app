@@ -20,10 +20,8 @@ void main() {
     taskRepository = AgentTaskRepository(database.agentTaskDao);
     eventRepository = AgentEventRepository(database.agentEventDao);
     recoveryService = RecoveryService(database);
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Notes',
-      rootUri: 'content://tree/notes',
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Notes', rootUri: 'content://tree/notes');
     workspaceId = workspace.id;
   });
 

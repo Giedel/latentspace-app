@@ -16,7 +16,7 @@ class FinancesPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: const EmptyState(
-          icon: Icons.account_balance_outlined,
+          icon: Icons.account_balance_rounded,
           title: 'Finances',
           message:
               'Available funds, expenses, budgets, and spending summaries '

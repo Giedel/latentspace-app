@@ -125,16 +125,16 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.history),
+                  leading: const Icon(Icons.history_rounded),
                   title: const Text(AppStrings.taskHistory),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: openHistory,
                 ),
                 const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg),
                 ListTile(
-                  leading: const Icon(Icons.science_outlined),
+                  leading: const Icon(Icons.science_rounded),
                   title: const Text(AppStrings.aiRuntimeTest),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: openAiRuntimeTest,
                 ),
               ],

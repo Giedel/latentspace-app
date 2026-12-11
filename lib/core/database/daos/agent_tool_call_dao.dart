@@ -15,8 +15,9 @@ class AgentToolCallDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<AgentToolCall?> findById(String id) {
-    return (select(agentToolCalls)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      agentToolCalls,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<List<AgentToolCall>> getForTask(String taskId) {
@@ -47,8 +48,9 @@ class AgentToolCallDao extends DatabaseAccessor<AppDatabase>
   }) {
     return (update(agentToolCalls)..where((t) => t.id.equals(id))).write(
       AgentToolCallsCompanion(
-        resultJson:
-            resultJson == null ? const Value.absent() : Value(resultJson),
+        resultJson: resultJson == null
+            ? const Value.absent()
+            : Value(resultJson),
         errorDetails: errorDetails == null
             ? const Value.absent()
             : Value(errorDetails),
