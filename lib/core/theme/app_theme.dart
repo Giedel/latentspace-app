@@ -8,7 +8,8 @@ import 'app_tokens.dart';
 /// hierarchy instead of heavy borders, restrained elevation, and consistent
 /// motion tokens.
 abstract final class AppTheme {
-  static const Color _seedColor = Color(0xFF5E6AD2);
+  /// Primary palette carried over from the original LatentSpace design.
+  static const Color _seedColor = Color(0xFF6B4FA0);
 
   /// Default light theme.
   static ThemeData get lightTheme => _build(Brightness.light);
@@ -17,10 +18,22 @@ abstract final class AppTheme {
   static ThemeData get darkTheme => _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
-    final colorScheme = ColorScheme.fromSeed(
+    final base = ColorScheme.fromSeed(
       seedColor: _seedColor,
       brightness: brightness,
     );
+    // Keep the original light palette: near-white canvas, white surfaces,
+    // and soft lavender-neutral containers.
+    final colorScheme = brightness == Brightness.light
+        ? base.copyWith(
+            surface: const Color(0xFFFAFAFA),
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: Colors.white,
+            surfaceContainer: const Color(0xFFF6F4F9),
+            surfaceContainerHigh: const Color(0xFFF1EEF6),
+            surfaceContainerHighest: const Color(0xFFECE8F2),
+          )
+        : base;
     final isLight = brightness == Brightness.light;
     final textTheme = _textTheme(brightness);
 

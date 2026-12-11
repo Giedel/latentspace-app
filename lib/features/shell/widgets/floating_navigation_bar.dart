@@ -35,7 +35,7 @@ class FloatingNavigationBar extends StatelessWidget {
         child: Container(
           height: AppSizes.navigationBarHeight + 8,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.96),
+            color: colorScheme.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
               color: colorScheme.outlineVariant.withValues(alpha: 0.35),

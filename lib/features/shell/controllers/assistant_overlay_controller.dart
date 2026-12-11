@@ -19,16 +19,21 @@ class AssistantOverlayController extends Notifier<AssistantOverlayState> {
     return AssistantOverlayState.closed;
   }
 
-  /// Opens the overlay in its expanded state.
-  void open() {
-    state = AssistantOverlayState.expanded;
+  /// Opens the assistant as a compact floating toast, or expanded when
+  /// reopening existing content such as a conversation.
+  void open({bool expanded = false}) {
+    state = expanded
+        ? AssistantOverlayState.expanded
+        : AssistantOverlayState.collapsed;
   }
 
-  /// Expands when collapsed/closed, collapses when expanded.
+  /// Cycles closed -> toast -> expanded -> toast.
   void toggle() {
-    state = state == AssistantOverlayState.expanded
-        ? AssistantOverlayState.collapsed
-        : AssistantOverlayState.expanded;
+    state = switch (state) {
+      AssistantOverlayState.closed => AssistantOverlayState.collapsed,
+      AssistantOverlayState.collapsed => AssistantOverlayState.expanded,
+      AssistantOverlayState.expanded => AssistantOverlayState.collapsed,
+    };
   }
 
   void expand() {

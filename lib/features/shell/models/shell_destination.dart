@@ -5,33 +5,32 @@ import '../../../core/constants/app_strings.dart';
 
 /// The four primary navigation destinations reachable from the application shell.
 ///
-/// Assistant is presented as the center floating action in the navigation bar,
-/// while History, Planner, Library, and Finances are reachable as embedded tabs
-/// or full-screen pages.
+/// The Assistant is a global overlay triggered from the navigation, not a
+/// destination.
 enum ShellDestination {
   home(
     label: AppStrings.navHome,
     appBarTitle: AppConstants.appTitle,
     icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
+    selectedIcon: Icons.home_rounded,
   ),
   planner(
     label: AppStrings.navPlanner,
     appBarTitle: AppStrings.navPlanner,
-    icon: Icons.calendar_today_outlined,
-    selectedIcon: Icons.calendar_today,
+    icon: Icons.calendar_month_outlined,
+    selectedIcon: Icons.calendar_month_rounded,
   ),
   library(
     label: AppStrings.navLibrary,
     appBarTitle: AppStrings.navLibrary,
     icon: Icons.folder_outlined,
-    selectedIcon: Icons.folder,
+    selectedIcon: Icons.folder_rounded,
   ),
   finances(
     label: AppStrings.navFinances,
     appBarTitle: AppStrings.navFinances,
     icon: Icons.account_balance_outlined,
-    selectedIcon: Icons.account_balance,
+    selectedIcon: Icons.account_balance_rounded,
   );
 
   const ShellDestination({

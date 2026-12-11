@@ -35,7 +35,9 @@ class HomePage extends ConsumerWidget {
       } else {
         chat.openConversation(conversationId);
       }
-      ref.read(assistantOverlayControllerProvider.notifier).open();
+      ref.read(assistantOverlayControllerProvider.notifier).open(
+            expanded: conversationId != null,
+          );
     }
 
     void openHistory() {

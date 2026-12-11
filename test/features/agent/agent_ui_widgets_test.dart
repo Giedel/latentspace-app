@@ -122,7 +122,7 @@ void main() {
 
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.expanded,
+      AssistantOverlayState.collapsed,
     );
     expect(find.text('What should the agent do?'), findsNothing);
 

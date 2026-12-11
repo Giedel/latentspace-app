@@ -115,7 +115,7 @@ void main() {
 
     expect(
       container.read(assistantOverlayControllerProvider),
-      AssistantOverlayState.expanded,
+      AssistantOverlayState.collapsed,
     );
     expect(find.byType(DraggableAssistantSheet), findsOneWidget);
     expect(find.byType(AssistantOverlay), findsOneWidget);
@@ -124,36 +124,36 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('dragging the sheet handle collapses the assistant',
+  testWidgets('dragging the handle expands, collapses, and closes the sheet',
       (tester) async {
     _useSurface(tester, const Size(420, 900));
     final container = await _pumpApp(tester);
+    final handle = find.byKey(const Key('assistant-sheet-handle'));
 
     await tester.tap(find.byType(AssistantTrigger));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(assistantOverlayControllerProvider),
+      AssistantOverlayState.collapsed,
+    );
+
+    await tester.drag(handle, const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(
       container.read(assistantOverlayControllerProvider),
       AssistantOverlayState.expanded,
     );
 
-    await tester.drag(
-      find.byKey(const Key('assistant-sheet-handle')),
-      const Offset(0, 120),
-    );
+    await tester.drag(handle, const Offset(0, 120));
     await tester.pumpAndSettle();
-
     expect(
       container.read(assistantOverlayControllerProvider),
       AssistantOverlayState.collapsed,
     );
 
-    // Dragging down again from the collapsed state closes the sheet.
-    await tester.drag(
-      find.byKey(const Key('assistant-sheet-handle')),
-      const Offset(0, 120),
-    );
+    // Dragging down again from the collapsed toast closes it.
+    await tester.drag(handle, const Offset(0, 120));
     await tester.pumpAndSettle();
-
     expect(
       container.read(assistantOverlayControllerProvider),
       AssistantOverlayState.closed,

@@ -57,10 +57,6 @@ abstract final class AppElevation {
   static const List<BoxShadow> floating = [
     BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 12)),
   ];
-
-  static const List<BoxShadow> sheet = [
-    BoxShadow(color: Color(0x29000000), blurRadius: 36, offset: Offset(0, -10)),
-  ];
 }
 
 abstract final class AppSizes {

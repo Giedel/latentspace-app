@@ -17,6 +17,9 @@ import 'assistant_overlay.dart';
 /// * drag down while expanded -> collapse
 /// * drag down while collapsed -> close
 /// * tap the handle -> toggle
+///
+/// The panel floats above the page as a rounded toast-like card rather than a
+/// full-width bottom sheet.
 class DraggableAssistantSheet extends ConsumerStatefulWidget {
   const DraggableAssistantSheet({super.key});
 
@@ -81,8 +84,8 @@ class _DraggableAssistantSheetState
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = math.max(0.0, constraints.maxHeight - bottomInset);
-        final collapsedHeight = math.min(340.0, available * 0.5);
-        final expandedHeight = math.max(collapsedHeight, available * 0.9);
+        final collapsedHeight = math.min(320.0, available * 0.45);
+        final expandedHeight = math.max(collapsedHeight, available * 0.88);
         final base = expanded ? expandedHeight : collapsedHeight;
         final height = (base - _dragOffset)
             .clamp(collapsedHeight, expandedHeight)
@@ -119,7 +122,12 @@ class _DraggableAssistantSheetState
                       duration: AppMotion.sheet,
                       curve: AppMotion.standard,
                       child: Padding(
-                        padding: EdgeInsets.only(bottom: bottomInset),
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          bottomInset + AppSpacing.md,
+                        ),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
                             maxWidth: AppSizes.assistantSheetMaxWidth,
@@ -132,11 +140,11 @@ class _DraggableAssistantSheetState
                             height: height,
                             clipBehavior: Clip.antiAlias,
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerLow,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(AppRadius.xxl),
+                              color: theme.colorScheme.surfaceContainerLowest,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.xxl,
                               ),
-                              boxShadow: AppElevation.sheet,
+                              boxShadow: AppElevation.floating,
                             ),
                             child: Material(
                               type: MaterialType.transparency,
