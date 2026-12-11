@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/models/agent_task_session_state.dart';
@@ -32,57 +33,80 @@ class ChatActivityCard extends StatelessWidget {
     final callsById = {for (final call in state.toolCalls) call.id: call};
     final isCancelling = state.phase == AgentSessionPhase.cancelling;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.smart_toy_outlined, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Agent Task', style: theme.textTheme.titleSmall),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.smart_toy_outlined,
+                size: AppSizes.iconMd,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Agent activity',
+                  style: theme.textTheme.titleSmall,
                 ),
-                StatusChip(label: label, color: color),
-                if (state.phase.isActive) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: isCancelling ? 'Cancelling' : 'Stop task',
-                    onPressed: isCancelling ? null : onCancel,
-                    icon: const Icon(Icons.stop_circle_outlined),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            if (state.events.isEmpty)
-              Text(
+              ),
+              StatusChip(label: label, color: color),
+              if (state.phase.isActive)
+                IconButton(
+                  tooltip: isCancelling ? 'Cancelling' : 'Stop task',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: isCancelling ? null : onCancel,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                )
+              else
+                const SizedBox(width: AppSpacing.sm),
+            ],
+          ),
+          if (state.events.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
                 'Preparing the task…',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
-              )
-            else
-              for (final event in state.events)
-                _ActivityRow(
-                  label: _eventLabel(event, callsById),
-                  color: eventStatusColor(event.status),
-                ),
-            if (state.phase == AgentSessionPhase.failed &&
-                state.errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
+              ),
+            )
+          else
+            for (final event in state.events)
+              _ActivityRow(
+                label: _eventLabel(event, callsById),
+                color: eventStatusColor(event.status),
+              ),
+          if (state.phase == AgentSessionPhase.failed &&
+              state.errorMessage != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Text(
                 state.errorMessage!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.error,
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -98,16 +122,21 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Icon(Icons.circle, size: 8, color: color),
+            padding: const EdgeInsets.only(top: 6),
+            child: Icon(Icons.circle, size: 6, color: color),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Text(label, style: theme.textTheme.bodySmall),
+            ),
+          ),
         ],
       ),
     );

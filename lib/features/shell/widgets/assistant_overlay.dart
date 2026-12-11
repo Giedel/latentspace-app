@@ -22,15 +22,8 @@ import 'assistant_composer.dart';
 /// agent activity, understanding review, permission prompts, errors, and
 /// cancellation all live in the same conversation.
 class AssistantOverlay extends ConsumerStatefulWidget {
-  const AssistantOverlay({
-    super.key,
-    required this.expanded,
-    required this.onToggleExpanded,
-    required this.onClose,
-  });
+  const AssistantOverlay({super.key, required this.onClose});
 
-  final bool expanded;
-  final VoidCallback onToggleExpanded;
   final VoidCallback onClose;
 
   @override
@@ -68,12 +61,9 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
           title: state.title?.trim().isNotEmpty == true
               ? state.title!.trim()
               : 'Assistant',
-          expanded: widget.expanded,
-          onToggleExpanded: widget.onToggleExpanded,
           onNewChat: chat.startNewConversation,
           onClose: widget.onClose,
         ),
-        const Divider(height: 1),
         if (state.errorMessage != null)
           _ErrorBanner(
             message: state.errorMessage!,
@@ -97,7 +87,8 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
 
     final visibleMessages = state.messages
         .where((message) {
-          final isAgentPlaceholder = state.hasActiveAgent &&
+          final isAgentPlaceholder =
+              state.hasActiveAgent &&
               message.status == ConversationMessageStatus.generating &&
               message.content.trim().isEmpty;
           return !isAgentPlaceholder;
@@ -129,8 +120,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         if (proposal != null)
           UnderstandingReviewCard(
             proposal: proposal,
-            selectedTools: state.agent.selectedTools,
-            onToggleTool: chat.toggleToolSelection,
             onApprove: chat.approveUnderstanding,
             onCorrect: chat.correctUnderstanding,
           ),
@@ -154,8 +143,8 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
       }
       _scrollController.animateTo(
         position.maxScrollExtent,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
+        duration: AppMotion.base,
+        curve: AppMotion.standard,
       );
     });
   }
@@ -164,15 +153,11 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
 class _Header extends StatelessWidget {
   const _Header({
     required this.title,
-    required this.expanded,
-    required this.onToggleExpanded,
     required this.onNewChat,
     required this.onClose,
   });
 
   final String title;
-  final bool expanded;
-  final VoidCallback onToggleExpanded;
   final VoidCallback onNewChat;
   final VoidCallback onClose;
 
@@ -181,48 +166,49 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xs,
         AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
+        AppSpacing.xs,
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: theme.colorScheme.primaryContainer,
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.xs + 1),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
             child: Icon(
               Icons.auto_awesome,
-              size: 18,
-              color: theme.colorScheme.onPrimaryContainer,
+              size: 14,
+              color: theme.colorScheme.primary,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
+            child: AnimatedSwitcher(
+              duration: AppMotion.base,
+              switchInCurve: AppMotion.standard,
+              switchOutCurve: AppMotion.exit,
+              child: Text(
+                title,
+                key: ValueKey(title),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
             ),
           ),
           IconButton(
             tooltip: 'New chat',
             onPressed: onNewChat,
-            icon: const Icon(Icons.add_comment_outlined, size: 20),
-          ),
-          IconButton(
-            tooltip: expanded ? 'Collapse' : 'Expand',
-            onPressed: onToggleExpanded,
-            icon: Icon(
-              expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
-              size: 22,
-            ),
+            icon: const Icon(Icons.add_comment_outlined, size: AppSizes.iconMd),
           ),
           IconButton(
             tooltip: 'Close',
             onPressed: onClose,
-            icon: const Icon(Icons.close, size: 20),
+            icon: const Icon(Icons.close, size: AppSizes.iconMd),
           ),
         ],
       ),
@@ -242,73 +228,74 @@ class _PermissionPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.gpp_maybe_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onTertiaryContainer,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    'Permission required: ${request.toolName}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onTertiaryContainer,
-                    ),
-                  ),
-                ),
-                StatusChip(
-                  label: toolRiskLabel(request.risk),
-                  color: toolRiskColor(request.risk),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              request.reason,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.gpp_maybe_outlined,
+                size: AppSizes.iconSm,
                 color: theme.colorScheme.onTertiaryContainer,
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => onResolve(ToolPermissionGrant.deny),
-                  child: const Text('Deny'),
-                ),
-                TextButton(
-                  onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
-                  child: const Text('Allow once'),
-                ),
-                if (_canApproveForTask)
-                  FilledButton(
-                    onPressed: () =>
-                        onResolve(ToolPermissionGrant.allowForTask),
-                    child: const Text('Allow for task'),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Permission required',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onTertiaryContainer,
                   ),
-              ],
+                ),
+              ),
+              StatusChip(
+                label: toolRiskLabel(request.risk),
+                color: toolRiskColor(request.risk),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${request.toolName} · ${request.reason}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onTertiaryContainer,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => onResolve(ToolPermissionGrant.deny),
+                child: const Text('Deny'),
+              ),
+              TextButton(
+                onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
+                child: const Text('Allow once'),
+              ),
+              if (_canApproveForTask)
+                FilledButton.tonal(
+                  onPressed: () => onResolve(ToolPermissionGrant.allowForTask),
+                  child: const Text('Allow for task'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -323,42 +310,52 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.xs,
-          AppSpacing.xs,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 18,
-              color: theme.colorScheme.onErrorContainer,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Dismiss',
-              onPressed: onDismiss,
-              icon: Icon(
-                Icons.close,
-                size: 18,
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: AppSizes.iconSm,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss',
+            visualDensity: VisualDensity.compact,
+            onPressed: onDismiss,
+            icon: Icon(
+              Icons.close,
+              size: AppSizes.iconSm,
+              color: theme.colorScheme.onErrorContainer,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -379,13 +376,20 @@ class _EmptyAssistant extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.forum_outlined,
-                  size: 40,
-                  color: theme.colorScheme.primary,
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome,
+                    size: AppSizes.iconLg,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Text('How can I help?', style: theme.textTheme.titleMedium),
+                Text('How can I help?', style: theme.textTheme.titleSmall),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Ask a question, or use the agent action to let me work on a task.',

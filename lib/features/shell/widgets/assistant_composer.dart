@@ -72,55 +72,68 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     final theme = Theme.of(context);
     final state = ref.watch(chatControllerProvider);
 
-    return Container(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.xs,
         AppSpacing.md,
         AppSpacing.md,
       ),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _textController,
-              focusNode: _focusNode,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              textCapitalization: TextCapitalization.sentences,
-              onSubmitted: (_) => _send(),
-              decoration: const InputDecoration(
-                hintText: 'Message',
-                border: OutlineInputBorder(),
-                isDense: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.55,
+          ),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            IconButton(
+              tooltip: 'Start Agent Task',
+              onPressed: state.isBusy ? null : _startAgentTask,
+              icon: const Icon(Icons.smart_toy_outlined),
+            ),
+            Expanded(
+              child: TextField(
+                controller: _textController,
+                focusNode: _focusNode,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                textCapitalization: TextCapitalization.sentences,
+                onSubmitted: (_) => _send(),
+                decoration: const InputDecoration(
+                  hintText: 'Message',
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: AppSpacing.md,
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton.filledTonal(
-            tooltip: 'Start Agent Task',
-            onPressed: state.isBusy ? null : _startAgentTask,
-            icon: const Icon(Icons.smart_toy_outlined),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          if (state.isBusy)
-            IconButton.filled(
-              tooltip: 'Stop',
-              onPressed: _stop,
-              icon: const Icon(Icons.stop),
-            )
-          else
-            IconButton.filled(
-              tooltip: 'Send',
-              onPressed: _send,
-              icon: const Icon(Icons.arrow_upward),
-            ),
-        ],
+            const SizedBox(width: AppSpacing.xs),
+            if (state.isBusy)
+              IconButton.filled(
+                tooltip: 'Stop',
+                onPressed: _stop,
+                icon: const Icon(Icons.stop),
+              )
+            else
+              IconButton.filled(
+                tooltip: 'Send',
+                onPressed: _send,
+                icon: const Icon(Icons.arrow_upward),
+              ),
+          ],
+        ),
       ),
     );
   }
