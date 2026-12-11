@@ -6,6 +6,8 @@ import '../providers/history_providers.dart';
 import '../widgets/task_history_tile.dart';
 import 'task_detail_page.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Lists finished agent tasks and opens their persisted detail view.
 class TaskHistoryPage extends ConsumerWidget {
   const TaskHistoryPage({super.key});
@@ -30,7 +32,7 @@ class TaskHistoryPage extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: const EmptyState(
-                  icon: Icons.history_rounded,
+                  icon: Symbols.history_rounded,
                   title: 'No finished tasks yet',
                   message: 'Completed agent work will appear here.',
                 ),

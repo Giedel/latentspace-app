@@ -383,7 +383,7 @@ data, a complete AI memory system, and semantic search.
   present but not verified.
 - **State management:** Riverpod (`flutter_riverpod` ^3.5.0)
 - **UI system:** Material 3 (`material_ui` ^1.1.0)
-- **Icons:** `hugeicons` ^4.5.0 (stroke-rounded set for the primary navigation and assistant action); Material rounded icons elsewhere.
+- **Icons:** `material_symbols_icons` ^4.2960.0 (Material Symbols rounded set across the UI).
 - **On-device inference:** LiteRT-LM over Android platform channels, targeting Google
   Gemma models (the AI runtime design targets Gemma 4 E2B IT).
 - **Persistence:** Drift (`drift` ^2.35.x) with `sqlite3` ^3.x native bindings,

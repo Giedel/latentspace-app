@@ -1,4 +1,5 @@
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
@@ -6,27 +7,27 @@ import '../../../core/constants/app_strings.dart';
 /// The four primary navigation destinations reachable from the application shell.
 ///
 /// The Assistant is a global overlay triggered from the navigation, not a
-/// destination. Icons come from the stroke-rounded Hugeicons set.
+/// destination. Icons come from the Material Symbols rounded set.
 enum ShellDestination {
   home(
     label: AppStrings.navHome,
     appBarTitle: AppConstants.appTitle,
-    icon: HugeIcons.strokeRoundedHome01,
+    icon: Symbols.home_rounded,
   ),
   planner(
     label: AppStrings.navPlanner,
     appBarTitle: AppStrings.navPlanner,
-    icon: HugeIcons.strokeRoundedCalendar01,
+    icon: Symbols.calendar_month_rounded,
   ),
   library(
     label: AppStrings.navLibrary,
     appBarTitle: AppStrings.navLibrary,
-    icon: HugeIcons.strokeRoundedFolder01,
+    icon: Symbols.folder_rounded,
   ),
   finances(
     label: AppStrings.navFinances,
     appBarTitle: AppStrings.navFinances,
-    icon: HugeIcons.strokeRoundedWallet01,
+    icon: Symbols.account_balance_wallet_rounded,
   );
 
   const ShellDestination({
@@ -37,9 +38,7 @@ enum ShellDestination {
 
   final String label;
   final String appBarTitle;
-
-  /// Hugeicons JSON icon data for the stroke-rounded style.
-  final List<List<dynamic>> icon;
+  final IconData icon;
 
   /// Index within the shell [IndexedStack].
   int get embeddedIndex => switch (this) {

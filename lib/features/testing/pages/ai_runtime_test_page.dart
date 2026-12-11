@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../controllers/ai_runtime_test_controller.dart';
 import '../../../shared/widgets/status_chip.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Temporary screen for testing the LiteRT-LM runtime on a physical Android device.
 class AiRuntimeTestPage extends ConsumerStatefulWidget {
   const AiRuntimeTestPage({super.key});
@@ -40,7 +42,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
         title: const Text('AI Runtime Test'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Symbols.refresh_rounded),
             tooltip: 'Refresh models',
             onPressed: state.isGenerating || state.isLoadingModel
                 ? null
@@ -59,7 +61,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.error_outline_rounded,
+                      Symbols.error_outline_rounded,
                       color: theme.colorScheme.onErrorContainer,
                     ),
                     const SizedBox(width: 12),
@@ -72,7 +74,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(Symbols.close_rounded),
                       onPressed: controller.clearError,
                     ),
                   ],
@@ -92,8 +94,8 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                     children: [
                       Icon(
                         state.isModelLoaded
-                            ? Icons.memory_rounded
-                            : Icons.memory_rounded,
+                            ? Symbols.memory_rounded
+                            : Symbols.memory_rounded,
                         color: state.isModelLoaded
                             ? Colors.green
                             : theme.colorScheme.primary,
@@ -220,7 +222,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.file_upload_rounded),
+                        icon: const Icon(Symbols.file_upload_rounded),
                         label: const Text('Import Model (SAF)'),
                         onPressed:
                             state.isImporting ||
@@ -239,7 +241,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(Icons.download_done_rounded),
+                            : const Icon(Symbols.download_done_rounded),
                         label: const Text('Load Model'),
                         onPressed:
                             state.selectedModel == null ||
@@ -249,7 +251,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                             : controller.loadModel,
                       ),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const Icon(Symbols.close_rounded),
                         label: const Text('Unload Model'),
                         onPressed: !state.isModelLoaded || state.isGenerating
                             ? null
@@ -310,7 +312,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                   Row(
                     children: [
                       FilledButton.icon(
-                        icon: const Icon(Icons.play_arrow_rounded),
+                        icon: const Icon(Symbols.play_arrow_rounded),
                         label: const Text('Generate'),
                         onPressed: !state.isModelLoaded || state.isGenerating
                             ? null
@@ -318,7 +320,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.stop_rounded),
+                        icon: const Icon(Symbols.stop_rounded),
                         label: const Text('Cancel'),
                         onPressed: state.isGenerating
                             ? controller.cancelGeneration
@@ -326,7 +328,7 @@ class _AiRuntimeTestPageState extends ConsumerState<AiRuntimeTestPage> {
                       ),
                       const SizedBox(width: 8),
                       TextButton.icon(
-                        icon: const Icon(Icons.clear_all_rounded),
+                        icon: const Icon(Symbols.clear_all_rounded),
                         label: const Text('Clear'),
                         onPressed: state.streamedResponse.isEmpty
                             ? null

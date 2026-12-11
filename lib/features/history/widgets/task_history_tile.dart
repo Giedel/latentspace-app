@@ -5,6 +5,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/status_chip.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Compact summary row for a finished task.
 class TaskHistoryTile extends StatelessWidget {
   const TaskHistoryTile({super.key, required this.task, required this.onTap});
@@ -30,7 +32,7 @@ class TaskHistoryTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Icon(
-            Icons.checklist_rounded,
+            Symbols.checklist_rounded,
             size: AppSizes.iconMd,
             color: theme.colorScheme.primary,
           ),

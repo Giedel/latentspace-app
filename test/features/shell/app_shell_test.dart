@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_database.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 void _useSurface(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -90,7 +92,7 @@ void main() {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(find.byIcon(Icons.account_circle_rounded));
+    await tester.tap(find.byIcon(Symbols.account_circle_rounded));
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsPage), findsOneWidget);

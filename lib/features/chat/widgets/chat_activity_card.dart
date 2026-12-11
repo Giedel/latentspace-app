@@ -7,6 +7,8 @@ import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/models/agent_task_session_state.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// A compact, human-readable view of a live Agent Task inside Chat.
 ///
 /// Raw tool identifiers are translated into user-facing activity labels.
@@ -54,7 +56,7 @@ class ChatActivityCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.smart_toy_rounded,
+                Symbols.smart_toy_rounded,
                 size: AppSizes.iconMd,
                 color: theme.colorScheme.primary,
               ),
@@ -71,7 +73,7 @@ class ChatActivityCard extends StatelessWidget {
                   tooltip: isCancelling ? 'Cancelling' : 'Stop task',
                   visualDensity: VisualDensity.compact,
                   onPressed: isCancelling ? null : onCancel,
-                  icon: const Icon(Icons.stop_circle_rounded),
+                  icon: const Icon(Symbols.stop_circle_rounded),
                 )
               else
                 const SizedBox(width: AppSpacing.sm),
@@ -128,7 +130,7 @@ class _ActivityRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Icon(Icons.circle, size: 6, color: color),
+            child: Icon(Symbols.circle, size: 6, color: color),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(

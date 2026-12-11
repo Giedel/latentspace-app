@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../shared/agent_status_display.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Renders the persisted, real activity events for a task.
 ///
 /// Only events written by the runner are shown; no synthetic progress is
@@ -33,7 +35,7 @@ class TaskProgressTimeline extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.circle,
+                  Symbols.circle,
                   size: 10,
                   color: eventStatusColor(event.status),
                 ),

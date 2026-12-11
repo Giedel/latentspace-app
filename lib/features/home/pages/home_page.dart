@@ -15,6 +15,8 @@ import '../../history/widgets/task_history_tile.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Home dashboard for the application shell.
 ///
 /// Renders only data that already exists: recent conversations and the recent
@@ -70,7 +72,7 @@ class HomePage extends ConsumerWidget {
             if (shown.isEmpty) {
               return Card(
                 child: EmptyState(
-                  icon: Icons.forum_rounded,
+                  icon: Symbols.forum_rounded,
                   title: AppStrings.recentChatsEmptyTitle,
                   message: AppStrings.recentChatsEmptyMessage,
                 ),
@@ -96,7 +98,7 @@ class HomePage extends ConsumerWidget {
           loading: () => const _LoadingBlock(),
           error: (_, _) => const Card(
             child: EmptyState(
-              icon: Icons.cloud_off_rounded,
+              icon: Symbols.cloud_off_rounded,
               title: AppStrings.recentTasksUnavailable,
             ),
           ),
@@ -105,12 +107,12 @@ class HomePage extends ConsumerWidget {
         Card(
           child: ListTile(
             leading: Icon(
-              Icons.memory_rounded,
+              Symbols.memory_rounded,
               color: theme.colorScheme.primary,
             ),
             title: const Text(AppStrings.aiRuntimeTitle),
             subtitle: const Text(AppStrings.aiRuntimeDescription),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: const Icon(Symbols.chevron_right_rounded),
             onTap: openAiRuntimeTest,
           ),
         ),
@@ -127,7 +129,7 @@ class HomePage extends ConsumerWidget {
             if (shown.isEmpty) {
               return const Card(
                 child: EmptyState(
-                  icon: Icons.check_circle_outline_rounded,
+                  icon: Symbols.check_circle_outline_rounded,
                   title: AppStrings.recentTasksEmptyTitle,
                   message: AppStrings.recentTasksEmptyMessage,
                 ),
@@ -155,7 +157,7 @@ class HomePage extends ConsumerWidget {
           loading: () => const _LoadingBlock(),
           error: (_, _) => const Card(
             child: EmptyState(
-              icon: Icons.cloud_off_rounded,
+              icon: Symbols.cloud_off_rounded,
               title: AppStrings.recentTasksUnavailable,
             ),
           ),
@@ -229,7 +231,7 @@ class _AssistantEntry extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.auto_awesome_rounded,
+                Symbols.auto_awesome_rounded,
                 size: AppSizes.iconMd,
                 color: theme.colorScheme.primary,
               ),
@@ -243,7 +245,7 @@ class _AssistantEntry extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.arrow_outward_rounded,
+                Symbols.arrow_outward_rounded,
                 size: AppSizes.iconSm,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -271,7 +273,7 @@ class _ConversationRow extends StatelessWidget {
     final theme = Theme.of(context);
     return ListTile(
       leading: Icon(
-        Icons.chat_bubble_outline_rounded,
+        Symbols.chat_bubble_outline_rounded,
         color: theme.colorScheme.onSurfaceVariant,
       ),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),

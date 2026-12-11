@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/theme/app_tokens.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Displays the model's structured understanding and lets the user either
 /// approve it or send a correction before anything runs.
 ///
@@ -65,7 +67,7 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Icon(
-                    Icons.auto_awesome_rounded,
+                    Symbols.auto_awesome_rounded,
                     size: AppSizes.iconSm,
                     color: theme.colorScheme.primary,
                   ),
@@ -87,7 +89,7 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Icon(
-                          Icons.circle,
+                          Symbols.circle,
                           size: 5,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

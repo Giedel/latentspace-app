@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/empty_state.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Planner page: tasks, calendar, reminders, and appointments.
 ///
 /// This is a stub implementation. Full planner domain functionality will be
@@ -16,7 +18,7 @@ class PlannerPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: const EmptyState(
-          icon: Icons.calendar_month_rounded,
+          icon: Symbols.calendar_month_rounded,
           title: 'Planner',
           message:
               'Tasks, calendar, reminders, and appointments will appear here.',

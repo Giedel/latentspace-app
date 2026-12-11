@@ -7,6 +7,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/widgets/agent_task_start_dialog.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Composer for assistant messages at the bottom of the assistant overlay.
 ///
 /// It sends through the shared [ChatController]: plain messages start normal
@@ -96,7 +98,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
             IconButton(
               tooltip: 'Start Agent Task',
               onPressed: state.isBusy ? null : _startAgentTask,
-              icon: const Icon(Icons.smart_toy_rounded),
+              icon: const Icon(Symbols.smart_toy_rounded),
             ),
             Expanded(
               child: TextField(
@@ -122,13 +124,13 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
               IconButton.filled(
                 tooltip: 'Stop',
                 onPressed: _stop,
-                icon: const Icon(Icons.stop_rounded),
+                icon: const Icon(Symbols.stop_rounded),
               )
             else
               IconButton.filled(
                 tooltip: 'Send',
                 onPressed: _send,
-                icon: const Icon(Icons.arrow_upward_rounded),
+                icon: const Icon(Symbols.arrow_upward_rounded),
               ),
           ],
         ),

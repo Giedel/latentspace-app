@@ -16,6 +16,8 @@ import '../../chat/widgets/chat_message_bubble.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'assistant_composer.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Conversation content of the global assistant overlay.
 ///
 /// It is a thin view over the shared [ChatController]: normal chat messages,
@@ -180,7 +182,7 @@ class _Header extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Icon(
-              Icons.auto_awesome_rounded,
+              Symbols.auto_awesome_rounded,
               size: 14,
               color: theme.colorScheme.primary,
             ),
@@ -203,12 +205,15 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'New chat',
             onPressed: onNewChat,
-            icon: const Icon(Icons.add_comment_rounded, size: AppSizes.iconMd),
+            icon: const Icon(
+              Symbols.add_comment_rounded,
+              size: AppSizes.iconMd,
+            ),
           ),
           IconButton(
             tooltip: 'Close',
             onPressed: onClose,
-            icon: const Icon(Icons.close_rounded, size: AppSizes.iconMd),
+            icon: const Icon(Symbols.close_rounded, size: AppSizes.iconMd),
           ),
         ],
       ),
@@ -246,7 +251,7 @@ class _PermissionPrompt extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.gpp_maybe_rounded,
+                Symbols.gpp_maybe_rounded,
                 size: AppSizes.iconSm,
                 color: theme.colorScheme.onTertiaryContainer,
               ),
@@ -330,7 +335,7 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.error_outline_rounded,
+            Symbols.error_outline_rounded,
             size: AppSizes.iconSm,
             color: theme.colorScheme.onErrorContainer,
           ),
@@ -350,7 +355,7 @@ class _ErrorBanner extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: onDismiss,
             icon: Icon(
-              Icons.close_rounded,
+              Symbols.close_rounded,
               size: AppSizes.iconSm,
               color: theme.colorScheme.onErrorContainer,
             ),
@@ -383,7 +388,7 @@ class _EmptyAssistant extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   child: Icon(
-                    Icons.auto_awesome_rounded,
+                    Symbols.auto_awesome_rounded,
                     size: AppSizes.iconLg,
                     color: theme.colorScheme.primary,
                   ),

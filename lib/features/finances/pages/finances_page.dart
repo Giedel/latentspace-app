@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/empty_state.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Finances page: available funds, expenses, budgets, and spending summaries.
 ///
 /// This is a stub implementation. Full finances domain functionality will be
@@ -16,7 +18,7 @@ class FinancesPage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: const EmptyState(
-          icon: Icons.account_balance_rounded,
+          icon: Symbols.account_balance_rounded,
           title: 'Finances',
           message:
               'Available funds, expenses, budgets, and spending summaries '

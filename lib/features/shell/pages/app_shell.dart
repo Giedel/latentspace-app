@@ -14,6 +14,8 @@ import '../widgets/app_navigation_rail.dart';
 import '../widgets/draggable_chat_sheet.dart';
 import '../widgets/floating_navigation_bar.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Responsive application shell.
 ///
 /// Compact layouts use a floating bottom navigation bar; wide layouts use a
@@ -57,7 +59,7 @@ class AppShell extends ConsumerWidget {
               IconButton(
                 tooltip: 'Settings',
                 onPressed: openSettings,
-                icon: const Icon(Icons.account_circle_rounded),
+                icon: const Icon(Symbols.account_circle_rounded),
               ),
             ],
           ),

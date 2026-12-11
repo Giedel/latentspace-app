@@ -1,4 +1,3 @@
-import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -46,7 +45,7 @@ class AppNavigationRail extends StatelessWidget {
       destinations: [
         for (final destination in ShellDestination.values)
           NavigationRailDestination(
-            icon: HugeIcon(icon: destination.icon, size: 24),
+            icon: Icon(destination.icon, semanticLabel: destination.label),
             label: Text(destination.label),
           ),
       ],

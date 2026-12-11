@@ -13,6 +13,8 @@ import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 /// Settings: appearance, tools, permissions, and about.
 ///
 /// Opened from the account action in the shell app bar; it is not a primary
@@ -125,16 +127,16 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.history_rounded),
+                  leading: const Icon(Symbols.history_rounded),
                   title: const Text(AppStrings.taskHistory),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
                   onTap: openHistory,
                 ),
                 const Divider(indent: AppSpacing.lg, endIndent: AppSpacing.lg),
                 ListTile(
-                  leading: const Icon(Icons.science_rounded),
+                  leading: const Icon(Symbols.science_rounded),
                   title: const Text(AppStrings.aiRuntimeTest),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
                   onTap: openAiRuntimeTest,
                 ),
               ],
