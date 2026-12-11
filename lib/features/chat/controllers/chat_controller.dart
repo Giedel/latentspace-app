@@ -352,8 +352,9 @@ class ChatController extends Notifier<ChatState> {
       conversation,
     ) {
       if (state.conversationId != null &&
-          state.conversationId != conversationId)
+          state.conversationId != conversationId) {
         return;
+      }
       state = state.copyWith(title: () => conversation?.title);
     });
     _messageSubscription = _manager

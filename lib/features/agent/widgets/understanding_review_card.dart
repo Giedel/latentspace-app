@@ -99,6 +99,52 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
                       widget.onToggleTool(tool, value ?? false),
                 ),
             ],
+            const SizedBox(height: 8),
+            if (_showCorrection) ...[
+              TextField(
+                controller: _correctionController,
+                minLines: 1,
+                maxLines: 3,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'What should change?',
+                  errorText: _correctionError,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => _showCorrection = false),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _submitCorrection,
+                    child: const Text('Submit correction'),
+                  ),
+                ],
+              ),
+            ] else
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showCorrection = true),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Correct'),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: widget.onApprove,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Approve & run'),
+              ),
+            ),
           ],
         ),
       ),

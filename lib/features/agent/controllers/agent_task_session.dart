@@ -28,7 +28,6 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
   StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
   bool _disposed = false;
   bool _cancelRequested = false;
-  Set<String> _internalSelectedTools = {};
 
   @override
   AgentTaskSessionState build() {
@@ -70,7 +69,12 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
       );
       if (_disposed) return;
       if (_cancelRequested) {
-        state = state.copyWith(phase: AgentSessionPhase.cancelled);
+        state = state.copyWith(
+          phase: AgentSessionPhase.cancelled,
+          proposal: () => null,
+          permissionRequest: () => null,
+          selectedTools: const {},
+        );
         return;
       }
       _applyResult(result);
@@ -100,8 +104,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.running,
       proposal: () => null,
-      // selectedTools tracked for display only; does not gate tool availability.
-
+      selectedTools: const {},
     );
     completer.complete(UnderstandingDecision.approve(grantedTools: granted));
   }
@@ -115,8 +118,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.submitting,
       proposal: () => null,
-      // selectedTools tracked for display only; does not gate tool availability.
-
+      selectedTools: const {},
     );
     completer.complete(UnderstandingDecision.correct(trimmed));
   }
@@ -151,7 +153,11 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     if (!isActive && !coordinator.isRunning) return;
     _cancelRequested = true;
     if (!_disposed) {
-      state = state.copyWith(phase: AgentSessionPhase.cancelling);
+      state = state.copyWith(
+        phase: AgentSessionPhase.cancelling,
+        proposal: () => null,
+        permissionRequest: () => null,
+      );
     }
     _resolvePendingPromptsAsCancelled();
     await coordinator.cancelActiveTask();
@@ -208,7 +214,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
     state = state.copyWith(
       phase: AgentSessionPhase.awaitingUnderstanding,
       proposal: () => proposal,
-      selectedTools: _internalSelectedTools,
+      selectedTools: const {},
       errorMessage: () => null,
     );
     return completer.future;
@@ -251,8 +257,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
           : null,
       proposal: () => null,
       permissionRequest: () => null,
-      // selectedTools tracked for display only; does not gate tool availability.
-
+      selectedTools: const {},
     );
     // Unblock any open prompt without approving, then stop watching progress.
     _resolvePendingPromptsAsCancelled();
@@ -265,8 +270,7 @@ class AgentTaskSession extends Notifier<AgentTaskSessionState> {
       errorMessage: () => message,
       proposal: () => null,
       permissionRequest: () => null,
-      // selectedTools tracked for display only; does not gate tool availability.
-
+      selectedTools: const {},
     );
     _resolvePendingPromptsAsCancelled();
     _resetSubscriptions();
