@@ -26,7 +26,6 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(shellNavigationControllerProvider);
     final controller = ref.read(shellNavigationControllerProvider.notifier);
-    final overlayState = ref.watch(assistantOverlayControllerProvider);
     final overlay = ref.read(assistantOverlayControllerProvider.notifier);
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
@@ -35,9 +34,8 @@ class AppShell extends ConsumerWidget {
     }
 
     void openSettings() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-      );
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
     }
 
     final content = IndexedStack(
@@ -93,18 +91,14 @@ class AppShell extends ConsumerWidget {
                   onAssistant: overlay.toggle,
                 ),
         ),
-        if (overlayState.isOpen)
-          const Positioned.fill(child: DraggableAssistantSheet()),
+        const Positioned.fill(child: DraggableAssistantSheet()),
       ],
     );
   }
 }
 
 class _AppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _AppBar({
-    required this.title,
-    required this.actions,
-  });
+  const _AppBar({required this.title, required this.actions});
 
   final String title;
   final List<Widget> actions;
@@ -115,7 +109,12 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: Text(title),
+      title: AnimatedSwitcher(
+        duration: AppMotion.base,
+        switchInCurve: AppMotion.standard,
+        switchOutCurve: AppMotion.exit,
+        child: Text(title, key: ValueKey(title)),
+      ),
       actions: actions,
     );
   }

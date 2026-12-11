@@ -38,8 +38,12 @@ class AppNavigationRail extends StatelessWidget {
       selectedIndex: _selectedIndex,
       onDestinationSelected: (index) => onSelected(_destinations[index]),
       labelType: NavigationRailLabelType.all,
+      groupAlignment: -0.85,
       leading: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        padding: const EdgeInsets.only(
+          top: AppSpacing.sm,
+          bottom: AppSpacing.xl,
+        ),
         child: AssistantTrigger(onTap: onAssistant),
       ),
       destinations: [

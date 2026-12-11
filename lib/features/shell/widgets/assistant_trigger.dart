@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_tokens.dart';
+
 /// Circular assistant action used by the bottom bar and the navigation rail.
 class AssistantTrigger extends StatelessWidget {
   const AssistantTrigger({
@@ -15,23 +17,31 @@ class AssistantTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Semantics(
-      button: true,
-      label: 'Open assistant',
-      child: Material(
-        color: colorScheme.primary,
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Icon(
-              Icons.auto_awesome,
-              color: colorScheme.onPrimary,
-              size: size * 0.5,
+    return Tooltip(
+      message: 'Assistant',
+      child: Semantics(
+        button: true,
+        label: 'Open assistant',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: AppElevation.soft,
+          ),
+          child: Material(
+            color: colorScheme.primary,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Icon(
+                  Icons.auto_awesome,
+                  color: colorScheme.onPrimary,
+                  size: size * 0.44,
+                ),
+              ),
             ),
           ),
         ),

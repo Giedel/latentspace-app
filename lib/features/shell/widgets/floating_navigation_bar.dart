@@ -4,7 +4,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../models/shell_destination.dart';
 import 'assistant_trigger.dart';
 
-/// Sleek, pill-shaped floating bottom navigation bar.
+/// Sleek, floating pill-shaped bottom navigation bar.
 ///
 /// Shows the four primary destinations with the assistant action in the
 /// center. Only used on compact layouts; wide layouts use a navigation rail.
@@ -22,25 +22,25 @@ class FloatingNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isLight = theme.brightness == Brightness.light;
-    final pillColor = isLight ? const Color(0xFF1E293B) : const Color(0xFF0F172A);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
         child: Container(
           height: AppSizes.navigationBarHeight + 8,
           decoration: BoxDecoration(
-            color: pillColor,
-            borderRadius: BorderRadius.circular(36),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+            boxShadow: AppElevation.floating,
           ),
           child: Row(
             children: [
@@ -97,34 +97,61 @@ class _NavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.white : Colors.white54;
+    final colorScheme = Theme.of(context).colorScheme;
+    final color = selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? destination.selectedIcon : destination.icon,
-              color: color,
-              size: 22,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              destination.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: destination.label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.sm,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: AppMotion.base,
+                curve: AppMotion.standard,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xxs,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? colorScheme.primary.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  color: color,
+                  size: AppSizes.iconMd,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xxs),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.base,
+                curve: AppMotion.standard,
+                style: TextStyle(
+                  color: color,
+                  fontSize: AppTextSizes.caption,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -7,11 +7,16 @@ import '../../../core/theme/app_tokens.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'assistant_overlay.dart';
 
-/// Drag-aware host for the global assistant overlay.
+/// Gesture-driven host for the global assistant overlay.
 ///
-/// The drag gestures are attached to the handle only, so they never compete
-/// with message scrolling or text input. Dragging up expands the sheet,
-/// dragging down collapses it, and tapping the handle toggles it.
+/// The sheet stays mounted so closing and reopening animates smoothly and the
+/// conversation draft survives. Drag gestures are attached to the handle only,
+/// so they never compete with message scrolling or text input:
+///
+/// * drag up -> expand
+/// * drag down while expanded -> collapse
+/// * drag down while collapsed -> close
+/// * tap the handle -> toggle
 class DraggableAssistantSheet extends ConsumerStatefulWidget {
   const DraggableAssistantSheet({super.key});
 
@@ -22,6 +27,8 @@ class DraggableAssistantSheet extends ConsumerStatefulWidget {
 
 class _DraggableAssistantSheetState
     extends ConsumerState<DraggableAssistantSheet> {
+  static const Key handleKey = Key('assistant-sheet-handle');
+
   double _dragOffset = 0;
   bool _dragging = false;
 
@@ -38,11 +45,24 @@ class _DraggableAssistantSheetState
 
   void _onDragEnd(DragEndDetails details) {
     final controller = ref.read(assistantOverlayControllerProvider.notifier);
-    if (_dragOffset < -40) {
+    final expanded =
+        ref.read(assistantOverlayControllerProvider) ==
+        AssistantOverlayState.expanded;
+    final velocity = details.velocity.pixelsPerSecond.dy;
+
+    final shouldExpand = _dragOffset < -40 || velocity < -300;
+    final shouldCollapse = _dragOffset > 40 || velocity > 300;
+
+    if (shouldExpand) {
       controller.expand();
-    } else if (_dragOffset > 40) {
-      controller.collapse();
+    } else if (shouldCollapse) {
+      if (expanded) {
+        controller.collapse();
+      } else {
+        controller.close();
+      }
     }
+
     setState(() {
       _dragOffset = 0;
       _dragging = false;
@@ -52,9 +72,8 @@ class _DraggableAssistantSheetState
   @override
   Widget build(BuildContext context) {
     final overlayState = ref.watch(assistantOverlayControllerProvider);
-    if (!overlayState.isOpen) return const SizedBox.shrink();
-
     final controller = ref.read(assistantOverlayControllerProvider.notifier);
+    final isOpen = overlayState.isOpen;
     final expanded = overlayState == AssistantOverlayState.expanded;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final theme = Theme.of(context);
@@ -71,61 +90,77 @@ class _DraggableAssistantSheetState
 
         return Stack(
           children: [
-            if (expanded)
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: controller.collapse,
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.35),
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !expanded,
+                child: AnimatedOpacity(
+                  opacity: expanded ? 1 : 0,
+                  duration: AppMotion.base,
+                  curve: AppMotion.standard,
+                  child: GestureDetector(
+                    onTap: controller.collapse,
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.35),
+                    ),
                   ),
                 ),
               ),
+            ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: bottomInset),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: AnimatedContainer(
-                    duration: _dragging
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    height: height,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(AppRadius.xl),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 24,
-                          offset: const Offset(0, -8),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Column(
-                        children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: controller.toggle,
-                            onVerticalDragStart: _onDragStart,
-                            onVerticalDragUpdate: _onDragUpdate,
-                            onVerticalDragEnd: _onDragEnd,
-                            child: _SheetHandle(expanded: expanded),
+              child: IgnorePointer(
+                ignoring: !isOpen,
+                child: ExcludeFocus(
+                  excluding: !isOpen,
+                  child: ExcludeSemantics(
+                    excluding: !isOpen,
+                    child: AnimatedSlide(
+                      offset: isOpen ? Offset.zero : const Offset(0, 1),
+                      duration: AppMotion.sheet,
+                      curve: AppMotion.standard,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: bottomInset),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppSizes.assistantSheetMaxWidth,
                           ),
-                          Expanded(
-                            child: AssistantOverlay(
-                              expanded: expanded,
-                              onToggleExpanded: controller.toggle,
-                              onClose: controller.close,
+                          child: AnimatedContainer(
+                            duration: _dragging
+                                ? Duration.zero
+                                : AppMotion.sheet,
+                            curve: AppMotion.standard,
+                            height: height,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerLow,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(AppRadius.xxl),
+                              ),
+                              boxShadow: AppElevation.sheet,
+                            ),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: Column(
+                                children: [
+                                  GestureDetector(
+                                    key: handleKey,
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: controller.toggle,
+                                    onVerticalDragStart: _onDragStart,
+                                    onVerticalDragUpdate: _onDragUpdate,
+                                    onVerticalDragEnd: _onDragEnd,
+                                    child: _SheetHandle(expanded: expanded),
+                                  ),
+                                  Expanded(
+                                    child: AssistantOverlay(
+                                      onClose: controller.close,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -147,15 +182,21 @@ class _SheetHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Center(
-        child: Container(
-          width: 44,
-          height: 5,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.outline.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+    return Semantics(
+      button: true,
+      label: expanded ? 'Collapse assistant' : 'Expand assistant',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Center(
+          child: AnimatedContainer(
+            duration: AppMotion.base,
+            curve: AppMotion.standard,
+            width: expanded ? 36 : 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.outline.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
           ),
         ),
       ),
