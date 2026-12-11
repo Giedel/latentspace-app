@@ -10,6 +10,7 @@ import '../../agent/widgets/tool_permission_dialog.dart';
 import '../../agent/widgets/understanding_review_card.dart';
 import '../controllers/chat_controller.dart';
 import '../models/chat_state.dart';
+import '../widgets/agent_task_start_dialog.dart';
 import '../widgets/chat_activity_card.dart';
 import '../widgets/chat_message_bubble.dart';
 
@@ -123,46 +124,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     if (text.isEmpty) return;
     if (ref.read(chatControllerProvider).isBusy) return;
 
-    var enableFilesystem = false;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Start Agent Task'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(text),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Allow workspace file access'),
-                subtitle: const Text(
-                  'Lets this task read and change files in the development '
-                  'workspace. Destructive actions still follow your permission '
-                  'mode.',
-                ),
-                value: enableFilesystem,
-                onChanged: (value) =>
-                    setDialogState(() => enableFilesystem = value),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Start'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final enableFilesystem = await showAgentTaskStartDialog(context, text);
+    if (enableFilesystem == null || !mounted) return;
     _composer.clear();
     unawaited(chat.startAgentTask(text, enableFilesystem: enableFilesystem));
   }

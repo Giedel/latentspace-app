@@ -1,33 +1,84 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../chat/controllers/chat_controller.dart';
+import '../../chat/widgets/agent_task_start_dialog.dart';
 
-/// Composer for assistant messages, shown at the bottom of the assistant overlay.
+/// Composer for assistant messages at the bottom of the assistant overlay.
 ///
-/// Handles text input, send, and start agent action. Associated with the
-/// [OverlayManager] for permission prompt presentation.
-class AssistantComposer extends ConsumerWidget {
-  const AssistantComposer({
-    super.key,
-  });
+/// It sends through the shared [ChatController]: plain messages start normal
+/// inference, the agent action starts an Agent Task in the same conversation,
+/// and the stop action cancels whichever operation is active.
+class AssistantComposer extends ConsumerStatefulWidget {
+  const AssistantComposer({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final controller = TextEditingController();
-    final focusNode = FocusNode();
+  ConsumerState<AssistantComposer> createState() => _AssistantComposerState();
+}
 
-    void sendMessage() {
-      final text = controller.text.trim();
-      if (text.isEmpty) return;
-      // TODO: integrate with chat controller
-      controller.clear();
-      focusNode.unfocus();
+class _AssistantComposerState extends ConsumerState<AssistantComposer> {
+  final TextEditingController _textController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    final chat = ref.read(chatControllerProvider.notifier);
+    if (ref.read(chatControllerProvider).isBusy) return;
+    await chat.sendMessage(text);
+    if (!mounted) return;
+    _textController.clear();
+  }
+
+  Future<void> _startAgentTask() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    if (ref.read(chatControllerProvider).isBusy) return;
+
+    final enableFilesystem = await showAgentTaskStartDialog(context, text);
+    if (enableFilesystem == null || !mounted) return;
+
+    _textController.clear();
+    _focusNode.unfocus();
+    unawaited(
+      ref
+          .read(chatControllerProvider.notifier)
+          .startAgentTask(text, enableFilesystem: enableFilesystem),
+    );
+  }
+
+  void _stop() {
+    final state = ref.read(chatControllerProvider);
+    final chat = ref.read(chatControllerProvider.notifier);
+    if (state.isGenerating) {
+      unawaited(chat.cancelChat());
+    } else if (state.hasActiveAgent) {
+      unawaited(chat.cancelAgentTask());
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final state = ref.watch(chatControllerProvider);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: theme.dividerColor)),
       ),
@@ -36,11 +87,13 @@ class AssistantComposer extends ConsumerWidget {
         children: [
           Expanded(
             child: TextField(
-              controller: controller,
-              focusNode: focusNode,
+              controller: _textController,
+              focusNode: _focusNode,
               minLines: 1,
-              maxLines: 5,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
               textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => _send(),
               decoration: const InputDecoration(
                 hintText: 'Message',
                 border: OutlineInputBorder(),
@@ -48,12 +101,25 @@ class AssistantComposer extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           IconButton.filledTonal(
-            tooltip: 'Send',
-            onPressed: sendMessage,
-            icon: const Icon(Icons.arrow_upward),
+            tooltip: 'Start Agent Task',
+            onPressed: state.isBusy ? null : _startAgentTask,
+            icon: const Icon(Icons.smart_toy_outlined),
           ),
+          const SizedBox(width: AppSpacing.xs),
+          if (state.isBusy)
+            IconButton.filled(
+              tooltip: 'Stop',
+              onPressed: _stop,
+              icon: const Icon(Icons.stop),
+            )
+          else
+            IconButton.filled(
+              tooltip: 'Send',
+              onPressed: _send,
+              icon: const Icon(Icons.arrow_upward),
+            ),
         ],
       ),
     );

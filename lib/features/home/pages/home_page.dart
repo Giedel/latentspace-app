@@ -7,13 +7,12 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
-import '../../agent/pages/agent_task_page.dart';
 import '../../chat/controllers/chat_controller.dart';
-import '../../chat/pages/chat_page.dart';
 import '../../history/pages/task_detail_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
+import '../../shell/controllers/assistant_overlay_controller.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
 
 /// Home dashboard for the application shell.
@@ -29,16 +28,14 @@ class HomePage extends ConsumerWidget {
     final recentTasks = ref.watch(terminalTasksProvider);
     final recentConversations = ref.watch(conversationListProvider);
 
-    void openChat([String? conversationId]) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ChatPage(conversationId: conversationId),
-        ),
-      );
-    }
-
-    void openAssistant() {
-      // Assistant opens as a global overlay, not a new page.
+    void openAssistant([String? conversationId]) {
+      final chat = ref.read(chatControllerProvider.notifier);
+      if (conversationId == null) {
+        chat.startNewConversation();
+      } else {
+        chat.openConversation(conversationId);
+      }
+      ref.read(assistantOverlayControllerProvider.notifier).open();
     }
 
     void openHistory() {
@@ -59,15 +56,9 @@ class HomePage extends ConsumerWidget {
         _WelcomeHeader(greeting: _greetingForHour(DateTime.now().hour)),
         const SizedBox(height: AppSpacing.lg),
         FilledButton.icon(
-          onPressed: () => openChat(),
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text(AppStrings.newChat),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: openAssistant,
-          icon: const Icon(Icons.play_circle_outline),
-          label: const Text(AppStrings.startAgentTask),
+          onPressed: () => openAssistant(),
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text(AppStrings.navAssistant),
         ),
         const SizedBox(height: AppSpacing.xl),
         const SectionHeader(title: AppStrings.recentChatsTitle),
@@ -98,7 +89,7 @@ class HomePage extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(formatDateTime(conversation.updatedAt)),
-                      onTap: () => openChat(conversation.id),
+                      onTap: () => openAssistant(conversation.id),
                     ),
                   ),
               ],
