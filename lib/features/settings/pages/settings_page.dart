@@ -402,6 +402,8 @@ class _ThemeOption extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.md),
+          hoverColor: colors.primary.withValues(alpha: 0.04),
+          focusColor: colors.primary.withValues(alpha: 0.08),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
@@ -456,6 +458,8 @@ class _SettingsRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        hoverColor: colors.primary.withValues(alpha: 0.04),
+        focusColor: colors.primary.withValues(alpha: 0.08),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
@@ -529,6 +533,8 @@ class _PermissionOption extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.md),
+          hoverColor: colors.primary.withValues(alpha: 0.04),
+          focusColor: colors.primary.withValues(alpha: 0.08),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(

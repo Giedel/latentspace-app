@@ -2,6 +2,37 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.5] - Interaction Polish and Workspace Overview
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Removed the redundant assistant entry card from Home. The global assistant action in the navigation remains the single entry point; Recent chats, the AI runtime tile, and Recent tasks are unchanged.
+- Added a compact Workspace overview to Home, built only from data the dashboard already reads: the `conversationListProvider` stream (total chats) and the `terminalTasksProvider` stream (finished tasks and the latest activity timestamp). While those streams are loading the tiles show an em dash, and an empty workspace shows `0`/`—` rather than invented activity. The overview stacks vertically below 340 px and turns into three columns otherwise.
+- Extended the shared `AppSurface` interaction system instead of duplicating behaviour per widget: interactive surfaces now lift with a soft shadow and a faint primary tint on pointer hover, draw a primary focus ring for keyboard users, compress slightly while pressed (ripple kept), and keep pointer cursors. Non-interactive surfaces stay completely static. All durations use `AppMotion.fast` and collapse to zero when `MediaQuery.disableAnimationsOf(context)` is set.
+- Added matching hover, focus, and press feedback to the floating navigation bar (hover background, selected tint, icon scaling, press compression, keyboard focus ring, rounded ripple) and to the wide-layout navigation rail (distinct `selectedIcon` size for a clearer selection).
+- Reworked the assistant trigger into a stateful action with hover glow/scaling, focus ring, and press compression.
+- Added primary hover and focus tints to the Settings theme, row, and permission `InkWell`s so all tappable rows respond consistently.
+- Removed the remaining haptic calls from navigation and the assistant trigger; interaction feedback is now purely visual.
+- Audited icons: every `Symbols.*` reference in `lib/` is a `_rounded` Material Symbols variant, and no other icon family is used.
+
+### 3. Why It Changed
+- The dashboard repeated the assistant action that already lives in the navigation, and it under-used the real local data that was already loaded. The interface also lacked pointer, keyboard, and press feedback outside touches, which made desktop and keyboard use feel flat.
+
+### 4. Files Affected
+- Modified: `lib/features/home/pages/home_page.dart`, `lib/core/constants/app_strings.dart`, `lib/core/theme/app_tokens.dart`
+- Modified: `lib/shared/widgets/app_surface.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/features/shell/widgets/assistant_trigger.dart`
+- Modified: `lib/features/settings/pages/settings_page.dart`
+- Modified: `test/widget_test.dart`, `test/features/agent/agent_ui_widgets_test.dart`
+- Added: `test/features/home/workspace_overview_test.dart`, `test/shared/app_surface_interaction_test.dart`
+
+### 5. Testing
+- `dart format lib test` → 165 files formatted.
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 322 tests passed.
+- New tests cover: real conversation/finished-task counts and relative activity, the `0`/`—` empty state, the narrow stacked layout, removal of the assistant entry card, hover lift, press compression, keyboard focus ring, quiet non-interactive surfaces, and reduced-motion durations.
+
 ## [1.3.0-dev.4] - Frontend Visual Redesign (Soft Focus)
 
 ### 1. Date

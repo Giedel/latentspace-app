@@ -17,6 +17,7 @@ abstract final class AppStrings {
   static const String greetingEvening = 'Good evening';
   static const String dashboardWelcome =
       'Your on-device agent is ready to help.';
+  static const String workspaceOverviewTitle = 'Workspace overview';
   static const String startAgentTask = 'Start Agent Task';
   static const String newChat = 'New chat';
   static const String openChat = 'Open chat';

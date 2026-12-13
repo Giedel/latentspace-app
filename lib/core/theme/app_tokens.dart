@@ -64,6 +64,11 @@ abstract final class AppElevation {
     BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6)),
   ];
 
+  /// Gentle lift shown while a mouse pointer hovers an interactive surface.
+  static const List<BoxShadow> hover = [
+    BoxShadow(color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, 10)),
+  ];
+
   /// Strong lift for the assistant sheet and navigation.
   static const List<BoxShadow> floating = [
     BoxShadow(color: Color(0x1F000000), blurRadius: 32, offset: Offset(0, 16)),

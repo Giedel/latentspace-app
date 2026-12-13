@@ -24,7 +24,8 @@ import 'package:material_symbols_icons/symbols.dart';
 /// Home dashboard for the application shell.
 ///
 /// Renders only data that already exists: recent conversations and the recent
-/// finished tasks from the agent task repository.
+/// finished tasks from the agent task repository. The workspace overview is
+/// derived from those same streams, so it never invents activity.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -78,8 +79,15 @@ class HomePage extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
         AppReveal(
+          offset: 10,
+          child: const SectionHeader(title: AppStrings.workspaceOverviewTitle),
+        ),
+        AppReveal(
           offset: 18,
-          child: _AssistantEntry(onTap: () => openAssistant()),
+          child: _WorkspaceOverview(
+            conversations: recentConversations.asData?.value,
+            tasks: recentTasks.asData?.value,
+          ),
         ),
         const SizedBox(height: AppSpacing.xxl),
         AppReveal(
@@ -315,111 +323,173 @@ class _WelcomeHeader extends StatelessWidget {
   }
 }
 
-/// Single assistant entry point: an editorial command surface rather than a
-/// conventional button.
-class _AssistantEntry extends StatelessWidget {
-  const _AssistantEntry({required this.onTap});
+/// Compact, honest summary of the data already on the dashboard.
+///
+/// Every value is derived from the conversation and finished-task streams.
+/// While those streams are loading the value is a dash, never a placeholder
+/// number.
+class _WorkspaceOverview extends StatelessWidget {
+  const _WorkspaceOverview({this.conversations, this.tasks});
 
-  final VoidCallback onTap;
+  final List<Conversation>? conversations;
+  final List<AgentTask>? tasks;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final latest = _latestActivity(conversations, tasks);
+    final stats = [
+      _OverviewStat(
+        icon: Symbols.forum_rounded,
+        valueKey: const ValueKey('workspace-chats'),
+        value: conversations == null ? '—' : '${conversations!.length}',
+        label: 'Chats',
+      ),
+      _OverviewStat(
+        icon: Symbols.check_circle_rounded,
+        valueKey: const ValueKey('workspace-finished'),
+        value: tasks == null ? '—' : '${tasks!.length}',
+        label: 'Finished',
+      ),
+      _OverviewStat(
+        icon: Symbols.history_rounded,
+        valueKey: const ValueKey('workspace-last-active'),
+        value: latest == null ? '—' : _relativeLabel(latest),
+        label: 'Last active',
+      ),
+    ];
 
     return AppSurface(
-      tone: AppSurfaceTone.accent,
-      radius: AppRadius.xxl,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      onTap: onTap,
-      semanticLabel: 'Open the assistant',
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [colors.primary, colors.tertiary],
+      tone: AppSurfaceTone.plain,
+      border: true,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.md,
       ),
-      elevated: true,
-      child: Stack(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 340) {
+            return Column(
+              children: [
+                for (var i = 0; i < stats.length; i++) ...[
+                  if (i > 0)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      child: Divider(),
+                    ),
+                  _OverviewRow(stat: stats[i]),
+                ],
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              children: [
+                for (var i = 0; i < stats.length; i++) ...[
+                  if (i > 0)
+                    const VerticalDivider(
+                      width: AppSpacing.lg,
+                      indent: AppSpacing.xs,
+                      endIndent: AppSpacing.xs,
+                    ),
+                  Expanded(child: _OverviewRow(stat: stats[i])),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static DateTime? _latestActivity(
+    List<Conversation>? conversations,
+    List<AgentTask>? tasks,
+  ) {
+    DateTime? latest;
+    void consider(DateTime? value) {
+      if (value == null) return;
+      if (latest == null || value.isAfter(latest!)) latest = value;
+    }
+
+    for (final conversation in conversations ?? const <Conversation>[]) {
+      consider(conversation.updatedAt);
+    }
+    for (final task in tasks ?? const <AgentTask>[]) {
+      consider(task.completedAt ?? task.createdAt);
+    }
+    return latest;
+  }
+
+  static String _relativeLabel(DateTime value) {
+    final local = value.toLocal();
+    final difference = DateTime.now().difference(local);
+    if (difference.isNegative || difference.inMinutes < 1) return 'Just now';
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m ago';
+    if (difference.inHours < 24) return '${difference.inHours}h ago';
+    if (difference.inDays == 1) return 'Yesterday';
+    if (difference.inDays < 7) return '${difference.inDays}d ago';
+    return '${local.month}/${local.day}';
+  }
+}
+
+class _OverviewStat {
+  const _OverviewStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.valueKey,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Key? valueKey;
+}
+
+class _OverviewRow extends StatelessWidget {
+  const _OverviewRow({required this.stat});
+
+  final _OverviewStat stat;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      child: Row(
         children: [
-          Positioned(
-            right: -30,
-            top: -46,
-            child: Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.07),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 38,
-            bottom: -58,
-            child: Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.05),
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Symbols.auto_awesome_rounded,
-                    size: AppSizes.iconSm,
-                    color: colors.onPrimary.withValues(alpha: 0.85),
+          AppIconBadge(icon: stat.icon, size: 32, iconSize: AppSizes.iconSm),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  stat.value,
+                  key: stat.valueKey,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'ASSISTANT',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colors.onPrimary.withValues(alpha: 0.8),
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                AppStrings.assistantEntryHint,
-                style: textTheme.titleLarge?.copyWith(
-                  color: colors.onPrimary,
-                  height: 1.25,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: colors.onPrimary.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Symbols.arrow_outward_rounded,
-                      size: AppSizes.iconSm,
-                      color: colors.onPrimary,
-                    ),
+                Text(
+                  stat.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 0.1,
+                    fontWeight: FontWeight.w500,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'Tap to start',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colors.onPrimary.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

@@ -20,9 +20,9 @@ enum AppSurfaceTone {
 /// The core surface primitive of the LatentSpace design system.
 ///
 /// A soft, generously rounded container with tonal layering instead of heavy
-/// borders. When [onTap] is provided it behaves like a button and gently
-/// compresses while pressed, giving touch interaction a tactile feel without
-/// adding visual controls.
+/// borders. When [onTap] is provided it behaves like a button: it lifts subtly
+/// under a mouse pointer, shows a keyboard focus ring, and compresses gently
+/// while pressed. Non-interactive surfaces never show hover or press states.
 class AppSurface extends StatefulWidget {
   const AppSurface({
     super.key,
@@ -55,6 +55,8 @@ class AppSurface extends StatefulWidget {
 
 class _AppSurfaceState extends State<AppSurface> {
   bool _pressed = false;
+  bool _hovered = false;
+  bool _focused = false;
 
   bool get _interactive => widget.onTap != null;
 
@@ -67,23 +69,55 @@ class _AppSurfaceState extends State<AppSurface> {
     };
   }
 
+  /// A barely-there primary tint communicates hover without changing the
+  /// surface's identity.
+  Color? _surfaceColor(ColorScheme colors) {
+    if (widget.gradient != null) return null;
+    final base = _background(colors);
+    if (!_interactive || !_hovered) return base;
+    return Color.alphaBlend(colors.primary.withValues(alpha: 0.035), base);
+  }
+
+  Border? _border(ColorScheme colors) {
+    if (!widget.border && !_interactive) return null;
+    if (_focused) {
+      return Border.all(
+        color: colors.primary.withValues(alpha: 0.55),
+        width: 1.5,
+      );
+    }
+    if (!widget.border) return null;
+    return Border.all(
+      color: colors.outlineVariant.withValues(alpha: _hovered ? 0.7 : 0.45),
+    );
+  }
+
+  List<BoxShadow>? _shadow() {
+    final lifted = _interactive && (_hovered || _focused);
+    if (lifted) return AppElevation.hover;
+    if (widget.elevated) return AppElevation.soft;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final borderRadius = BorderRadius.circular(widget.radius);
+    final animationsDisabled = MediaQuery.disableAnimationsOf(context);
+    final duration = animationsDisabled ? Duration.zero : AppMotion.fast;
 
     final content = Padding(padding: widget.padding, child: widget.child);
 
-    final decorated = Container(
+    final decorated = AnimatedContainer(
+      duration: duration,
+      curve: AppMotion.standard,
       margin: widget.margin,
       decoration: BoxDecoration(
-        color: widget.gradient == null ? _background(colors) : null,
+        color: _surfaceColor(colors),
         gradient: widget.gradient,
         borderRadius: borderRadius,
-        border: widget.border
-            ? Border.all(color: colors.outlineVariant.withValues(alpha: 0.45))
-            : null,
-        boxShadow: widget.elevated ? AppElevation.soft : null,
+        border: _border(colors),
+        boxShadow: _shadow(),
       ),
       clipBehavior: Clip.antiAlias,
       child: _interactive
@@ -92,6 +126,16 @@ class _AppSurfaceState extends State<AppSurface> {
               child: InkWell(
                 onTap: widget.onTap,
                 borderRadius: borderRadius,
+                hoverColor: Colors.transparent,
+                focusColor: Colors.transparent,
+                onHover: (hovered) {
+                  if (_hovered == hovered) return;
+                  setState(() => _hovered = hovered);
+                },
+                onFocusChange: (focused) {
+                  if (_focused == focused) return;
+                  setState(() => _focused = focused);
+                },
                 onHighlightChanged: (pressed) {
                   if (_pressed == pressed) return;
                   setState(() => _pressed = pressed);
@@ -109,7 +153,7 @@ class _AppSurfaceState extends State<AppSurface> {
       label: widget.semanticLabel,
       child: AnimatedScale(
         scale: _pressed ? 0.985 : 1,
-        duration: AppMotion.fast,
+        duration: duration,
         curve: AppMotion.standard,
         child: decorated,
       ),

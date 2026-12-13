@@ -117,7 +117,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Start Agent Task'), findsNothing);
-    await tester.tap(find.text(AppStrings.assistantEntryHint));
+    expect(find.text(AppStrings.assistantEntryHint), findsNothing);
+
+    final chatEntry = find.text(AppStrings.recentChatsEmptyTitle);
+    await tester.ensureVisible(chatEntry);
+    await tester.pumpAndSettle();
+    await tester.tap(chatEntry);
     await tester.pumpAndSettle();
 
     expect(

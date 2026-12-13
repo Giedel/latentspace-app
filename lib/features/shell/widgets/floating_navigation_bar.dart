@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -9,7 +8,8 @@ import 'assistant_trigger.dart';
 ///
 /// Shows the four primary destinations as icon-only actions with the
 /// assistant action in the center. Only used on compact layouts; wide layouts
-/// use a navigation rail.
+/// use a navigation rail. Destinations respond to pointer hover, keyboard
+/// focus, and touch with visual feedback only.
 class FloatingNavigationBar extends StatelessWidget {
   const FloatingNavigationBar({
     super.key,
@@ -56,7 +56,6 @@ class FloatingNavigationBar extends StatelessWidget {
                       selected: current == destination,
                       onTap: () {
                         if (current == destination) return;
-                        HapticFeedback.selectionClick();
                         onSelected(destination);
                       },
                     ),
@@ -78,7 +77,7 @@ class FloatingNavigationBar extends StatelessWidget {
   }
 }
 
-class _NavBarItem extends StatelessWidget {
+class _NavBarItem extends StatefulWidget {
   const _NavBarItem({
     super.key,
     required this.destination,
@@ -91,38 +90,83 @@ class _NavBarItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_NavBarItem> createState() => _NavBarItemState();
+}
+
+class _NavBarItemState extends State<_NavBarItem> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final selected = widget.selected;
     final color = selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
+    final animationsDisabled = MediaQuery.disableAnimationsOf(context);
+    final duration = animationsDisabled ? Duration.zero : AppMotion.fast;
 
     return Semantics(
       button: true,
       selected: selected,
-      label: destination.label,
+      label: widget.destination.label,
       child: Tooltip(
-        message: destination.label,
+        message: widget.destination.label,
         child: InkWell(
-          onTap: onTap,
-          splashColor: Colors.transparent,
+          onTap: widget.onTap,
+          onHover: (hovered) {
+            if (_hovered == hovered) return;
+            setState(() => _hovered = hovered);
+          },
+          onFocusChange: (focused) {
+            if (_focused == focused) return;
+            setState(() => _focused = focused);
+          },
+          onHighlightChanged: (pressed) {
+            if (_pressed == pressed) return;
+            setState(() => _pressed = pressed);
+          },
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          splashColor: colorScheme.primary.withValues(alpha: 0.08),
           highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
           child: Center(
             child: AnimatedContainer(
-              duration: AppMotion.base,
+              duration: duration,
               curve: AppMotion.standard,
               width: selected ? 46 : 42,
               height: 42,
               decoration: BoxDecoration(
                 color: selected
-                    ? colorScheme.primary.withValues(alpha: 0.12)
+                    ? colorScheme.primary.withValues(
+                        alpha: _pressed ? 0.18 : 0.12,
+                      )
+                    : _hovered
+                    ? colorScheme.primary.withValues(alpha: 0.06)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: _focused
+                    ? Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.55),
+                        width: 1.4,
+                      )
+                    : null,
               ),
               child: Center(
                 child: AnimatedScale(
-                  scale: selected ? 1 : 0.94,
-                  duration: AppMotion.base,
+                  scale: _pressed
+                      ? 0.88
+                      : selected
+                      ? 1
+                      : (_hovered ? 1.06 : 0.94),
+                  duration: duration,
                   curve: AppMotion.standard,
-                  child: Icon(destination.icon, color: color, size: 24),
+                  child: Icon(
+                    widget.destination.icon,
+                    color: color,
+                    size: selected ? 25 : 24,
+                  ),
                 ),
               ),
             ),
