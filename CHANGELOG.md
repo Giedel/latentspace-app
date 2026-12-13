@@ -2,6 +2,42 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.4] - Frontend Visual Redesign (Soft Focus)
+
+### 1. Date
+2026-12-12
+
+### 2. What Changed
+- Reimagined the whole frontend around a "Soft Focus" visual system: a near-white canvas with a faint lavender halo, generous corner radii, tonal layering instead of heavy borders, restrained elevation, and short, purposeful motion. The existing seed color (`0xFF6B4FA0`), the light palette overrides, the dark scheme, the System/Light/Dark theme modes, and the text-size preference are unchanged.
+- Refreshed the shared design tokens (spacing, radii, motion, elevation, sizes) and the central theme (app bar, cards, buttons, inputs, dialogs, sheets, sliders, switches, navigation, typography, page transitions).
+- Added reusable design primitives: `AppSurface` (tinted, tappable surface with press feedback), `AppReveal` (one-shot entrance animation that respects reduced motion), and `AppIconBadge`.
+- Refined, without changing structure or behavior, the floating bottom navigation bar, the assistant trigger, and the wide-layout `NavigationRail`; the shell now has a custom brand header and a circular account action.
+- Reworked the assistant into a toast-style panel that morphs directly out of the floating navigation bar: tapping the center assistant action expands the pill itself into the conversation, and closing collapses it back into the bar. It opens at 75% height, expands to near-full height when dragged up, and collapses/dismisses when dragged down. The `assistant-sheet-handle` key, the tap-outside dismissal, and the close action are preserved.
+- Redesigned the assistant conversation surface: header, empty state with suggestion chips, message bubbles, composer, permission prompt, and error banner.
+- Redesigned Home with an editorial greeting, a single assistant entry surface, horizontal recent-chat cards, an AI runtime tile, recent task cards, and a quiet footer.
+- Replaced the Planner, Library, and Finances placeholder pages with a shared `FutureDestinationView` that introduces each destination honestly without fabricated data.
+- Redesigned Settings (appearance, tools, permissions, about), Task History and Task Detail, the AI Runtime Test screen, the understanding review card, the task progress timeline, the chat activity card, and the agent task start dialog.
+- Preserved all existing backend logic, database access, providers, controllers, agent and permission behavior, routes, and user-facing strings that tests depend on.
+
+### 3. Why It Changed
+- Modernize the product's visual and interaction language while keeping the established palette, navigation model, accessibility behavior, and local-first architecture intact.
+
+### 4. Files Affected
+- Modified: `lib/core/theme/app_theme.dart`, `lib/core/theme/app_tokens.dart`
+- Modified: `lib/features/shell/pages/app_shell.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/features/shell/widgets/assistant_composer.dart`, `lib/features/shell/widgets/assistant_overlay.dart`, `lib/features/shell/widgets/assistant_trigger.dart`, `lib/features/shell/widgets/draggable_chat_sheet.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`
+- Modified: `lib/features/home/pages/home_page.dart`, `lib/features/planner/pages/planner_page.dart`, `lib/features/library/pages/library_page.dart`, `lib/features/finances/pages/finances_page.dart`
+- Modified: `lib/features/settings/pages/settings_page.dart`, `lib/features/history/pages/task_detail_page.dart`, `lib/features/history/pages/task_history_page.dart`, `lib/features/history/widgets/task_history_tile.dart`, `lib/features/testing/pages/ai_runtime_test_page.dart`
+- Modified: `lib/features/chat/widgets/agent_task_start_dialog.dart`, `lib/features/chat/widgets/chat_activity_card.dart`, `lib/features/chat/widgets/chat_message_bubble.dart`, `lib/features/agent/widgets/task_progress_timeline.dart`, `lib/features/agent/widgets/understanding_review_card.dart`
+- Modified: `lib/shared/widgets/empty_state.dart`, `lib/shared/widgets/section_header.dart`, `lib/shared/widgets/status_chip.dart`
+- Added: `lib/features/shell/widgets/future_destination_view.dart`, `lib/shared/widgets/app_surface.dart`, `lib/shared/widgets/app_reveal.dart`, `lib/shared/widgets/app_icon_badge.dart`
+
+### 5. Testing
+- `dart format lib test` → all 163 files formatted.
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 314 tests passed.
+- Known limitation: the default parallel `flutter test` run intermittently fails the timing-sensitive test `test/core/ai/agent/agent_runner_test.dart: preserves stepsUsed when cancelled on a later execution step` under load. It passes in isolation and in serial runs; the agent runner was not modified by this change.
+- Temporary widget-test screenshots were captured at 420×900 (light Home, assistant, Settings) and 1150×820 (dark Home) to review layout; the temporary capture test was removed afterwards.
+
 ## [1.3.0-dev.3] - Main Application Shell and Documentation Reconciliation
 
 ### 1. Date

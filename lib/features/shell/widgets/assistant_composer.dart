@@ -24,12 +24,25 @@ class AssistantComposer extends ConsumerStatefulWidget {
 class _AssistantComposerState extends ConsumerState<AssistantComposer> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
     _textController.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!mounted || _focused == _focusNode.hasFocus) return;
+    setState(() => _focused = _focusNode.hasFocus);
   }
 
   Future<void> _send() async {
@@ -72,33 +85,59 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final state = ref.watch(chatControllerProvider);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
+        AppSpacing.lg,
         AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.lg,
       ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xs),
+      child: AnimatedContainer(
+        duration: AppMotion.base,
+        curve: AppMotion.standard,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xs,
+          AppSpacing.xs,
+          AppSpacing.xs,
+          AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.55,
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.xl),
+          color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(AppRadius.xxl),
           border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+            color: _focused
+                ? colors.primary.withValues(alpha: 0.35)
+                : colors.outlineVariant.withValues(alpha: 0.25),
+            width: 1.2,
           ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            IconButton(
-              tooltip: 'Start Agent Task',
-              onPressed: state.isBusy ? null : _startAgentTask,
-              icon: const Icon(Symbols.smart_toy_rounded),
+            Tooltip(
+              message: 'Start Agent Task',
+              child: Material(
+                color: colors.primary.withValues(alpha: 0.1),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: state.isBusy ? null : _startAgentTask,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(
+                      Symbols.smart_toy_rounded,
+                      size: AppSizes.iconMd,
+                      color: state.isBusy
+                          ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+                          : colors.primary,
+                    ),
+                  ),
+                ),
+              ),
             ),
             Expanded(
               child: TextField(
@@ -115,24 +154,74 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.md,
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            if (state.isBusy)
-              IconButton.filled(
-                tooltip: 'Stop',
-                onPressed: _stop,
-                icon: const Icon(Symbols.stop_rounded),
-              )
-            else
-              IconButton.filled(
-                tooltip: 'Send',
-                onPressed: _send,
-                icon: const Icon(Symbols.arrow_upward_rounded),
-              ),
+            AnimatedSwitcher(
+              duration: AppMotion.fast,
+              switchInCurve: AppMotion.standard,
+              switchOutCurve: AppMotion.exit,
+              child: state.isBusy
+                  ? _CircleAction(
+                      key: const ValueKey('stop'),
+                      tooltip: 'Stop',
+                      background: colors.surfaceContainerLowest,
+                      foreground: colors.error,
+                      icon: Symbols.stop_rounded,
+                      onPressed: _stop,
+                    )
+                  : _CircleAction(
+                      key: const ValueKey('send'),
+                      tooltip: 'Send',
+                      background: colors.primary,
+                      foreground: colors.onPrimary,
+                      icon: Symbols.arrow_upward_rounded,
+                      onPressed: _send,
+                    ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    super.key,
+    required this.tooltip,
+    required this.background,
+    required this.foreground,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final Color background;
+  final Color foreground;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, size: AppSizes.iconMd, color: foreground),
+          ),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -7,7 +8,8 @@ import 'assistant_trigger.dart';
 /// Wide-layout navigation rail with the assistant action at the top.
 ///
 /// Destinations are icon-only for a minimal look; accessible labels are kept
-/// on the icons.
+/// on the icons. This keeps the established rail behavior while matching the
+/// softer visual language of the redesigned shell.
 class AppNavigationRail extends StatelessWidget {
   const AppNavigationRail({
     super.key,
@@ -31,13 +33,18 @@ class AppNavigationRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return NavigationRail(
       selectedIndex: _selectedIndex,
-      onDestinationSelected: (index) =>
-          onSelected(ShellDestination.values[index]),
+      onDestinationSelected: (index) {
+        final destination = ShellDestination.values[index];
+        if (destination == current) return;
+        HapticFeedback.selectionClick();
+        onSelected(destination);
+      },
       labelType: NavigationRailLabelType.none,
       groupAlignment: -0.85,
+      minWidth: 80,
       leading: Padding(
         padding: const EdgeInsets.only(
-          top: AppSpacing.sm,
+          top: AppSpacing.md,
           bottom: AppSpacing.xl,
         ),
         child: AssistantTrigger(onTap: onAssistant),

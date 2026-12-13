@@ -13,17 +13,19 @@ abstract final class AppSpacing {
   static const double xl = 24;
   static const double xxl = 32;
   static const double xxxl = 48;
+  static const double huge = 64;
 }
 
-/// Cohesive corner-radius scale. Large surfaces use the larger steps; small
-/// controls use the smaller steps so nothing looks nearly square.
+/// Cohesive corner-radius scale. The redesign leans on generous, soft curves;
+/// small controls still keep a comfortable rounding instead of sharp corners.
 abstract final class AppRadius {
-  static const double xs = 6;
-  static const double sm = 10;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 20;
-  static const double xxl = 28;
+  static const double xs = 8;
+  static const double sm = 12;
+  static const double md = 16;
+  static const double lg = 20;
+  static const double xl = 24;
+  static const double xxl = 32;
+  static const double xxxl = 40;
   static const double pill = 999;
 }
 
@@ -38,24 +40,33 @@ abstract final class AppBreakpoints {
 
 /// Motion tokens. Animations reinforce an interaction rather than delay it.
 abstract final class AppMotion {
-  static const Duration fast = Duration(milliseconds: 120);
-  static const Duration base = Duration(milliseconds: 200);
-  static const Duration slow = Duration(milliseconds: 320);
-  static const Duration sheet = Duration(milliseconds: 260);
+  static const Duration instant = Duration(milliseconds: 90);
+  static const Duration fast = Duration(milliseconds: 160);
+  static const Duration base = Duration(milliseconds: 240);
+  static const Duration slow = Duration(milliseconds: 380);
+  static const Duration sheet = Duration(milliseconds: 320);
 
   static const Curve standard = Curves.easeOutCubic;
   static const Curve emphasized = Curves.easeOutQuart;
+  static const Curve entrance = Curves.easeOutCubic;
   static const Curve exit = Curves.easeInCubic;
 }
 
 /// Soft elevation presets used instead of hard borders.
 abstract final class AppElevation {
-  static const List<BoxShadow> soft = [
-    BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4)),
+  /// Barely-there lift for quiet surfaces.
+  static const List<BoxShadow> hairline = [
+    BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1)),
   ];
 
+  /// Default lift for floating cards and capsules.
+  static const List<BoxShadow> soft = [
+    BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6)),
+  ];
+
+  /// Strong lift for the assistant sheet and navigation.
   static const List<BoxShadow> floating = [
-    BoxShadow(color: Color(0x1F000000), blurRadius: 24, offset: Offset(0, 12)),
+    BoxShadow(color: Color(0x1F000000), blurRadius: 32, offset: Offset(0, 16)),
   ];
 }
 
@@ -81,10 +92,14 @@ abstract final class AppSizes {
   static const double iconSm = 16;
   static const double iconMd = 20;
   static const double iconLg = 24;
+  static const double iconXl = 32;
+
+  /// Minimum touch target for icon-only actions.
+  static const double minTapTarget = 48;
 }
 
 abstract final class AppTextSizes {
   static const double caption = 11;
   static const double body = 14;
-  static const double appBarTitle = 19;
+  static const double appBarTitle = 22;
 }

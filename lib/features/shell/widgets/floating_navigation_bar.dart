@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -29,40 +30,47 @@ class FloatingNavigationBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
-          AppSpacing.sm,
+          AppSpacing.xs,
           AppSpacing.lg,
           AppSpacing.md,
         ),
         child: Container(
           height: AppSizes.navigationBarHeight + 8,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerLowest,
+            color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
             ),
             boxShadow: AppElevation.floating,
           ),
-          child: Row(
-            children: [
-              for (final destination in ShellDestination.values) ...[
-                Expanded(
-                  child: _NavBarItem(
-                    key: ValueKey('nav-${destination.name}'),
-                    destination: destination,
-                    selected: current == destination,
-                    onTap: () => onSelected(destination),
-                  ),
-                ),
-                if (destination == ShellDestination.planner)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: Row(
+              children: [
+                for (final destination in ShellDestination.values) ...[
+                  Expanded(
+                    child: _NavBarItem(
+                      key: ValueKey('nav-${destination.name}'),
+                      destination: destination,
+                      selected: current == destination,
+                      onTap: () {
+                        if (current == destination) return;
+                        HapticFeedback.selectionClick();
+                        onSelected(destination);
+                      },
                     ),
-                    child: AssistantTrigger(onTap: onAssistant),
                   ),
+                  if (destination == ShellDestination.planner)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      child: AssistantTrigger(onTap: onAssistant),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -95,21 +103,27 @@ class _NavBarItem extends StatelessWidget {
         message: destination.label,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Center(
-              child: AnimatedContainer(
-                duration: AppMotion.base,
-                curve: AppMotion.standard,
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colorScheme.primary.withValues(alpha: 0.12)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Center(
+            child: AnimatedContainer(
+              duration: AppMotion.base,
+              curve: AppMotion.standard,
+              width: selected ? 46 : 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: selected
+                    ? colorScheme.primary.withValues(alpha: 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Center(
+                child: AnimatedScale(
+                  scale: selected ? 1 : 0.94,
+                  duration: AppMotion.base,
+                  curve: AppMotion.standard,
+                  child: Icon(destination.icon, color: color, size: 24),
                 ),
-                child: Icon(destination.icon, color: color, size: 26),
               ),
             ),
           ),

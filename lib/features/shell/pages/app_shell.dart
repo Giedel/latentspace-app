@@ -53,38 +53,45 @@ class AppShell extends ConsumerWidget {
     return Stack(
       children: [
         Scaffold(
-          appBar: _AppBar(
+          appBar: _ShellAppBar(
             title: current.appBarTitle,
+            isHome: current == ShellDestination.home,
             actions: [
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: openSettings,
-                icon: const Icon(Symbols.account_circle_rounded),
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: _AccountAction(onPressed: openSettings),
               ),
             ],
           ),
-          body: isWide
-              ? Row(
-                  children: [
-                    AppNavigationRail(
-                      current: current,
-                      onSelected: onSelected,
-                      onAssistant: overlay.toggle,
-                    ),
-                    const VerticalDivider(width: AppSizes.hairline),
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: AppSizes.maxContentWidth,
+          body: DecoratedBox(
+            decoration: _backgroundDecoration(context),
+            child: isWide
+                ? Row(
+                    children: [
+                      AppNavigationRail(
+                        current: current,
+                        onSelected: onSelected,
+                        onAssistant: overlay.toggle,
+                      ),
+                      const VerticalDivider(
+                        width: AppSizes.hairline,
+                        indent: AppSpacing.xl,
+                        endIndent: AppSpacing.xl,
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizes.maxContentWidth,
+                            ),
+                            child: content,
                           ),
-                          child: content,
                         ),
                       ),
-                    ),
-                  ],
-                )
-              : content,
+                    ],
+                  )
+                : content,
+          ),
           bottomNavigationBar: isWide
               ? null
               : FloatingNavigationBar(
@@ -97,27 +104,128 @@ class AppShell extends ConsumerWidget {
       ],
     );
   }
+
+  /// A very soft lavender halo behind page content. It keeps the canvas from
+  /// feeling flat without introducing decorative noise.
+  BoxDecoration _backgroundDecoration(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      gradient: RadialGradient(
+        center: const Alignment(0.9, -1.1),
+        radius: 1.2,
+        colors: [
+          colors.primary.withValues(alpha: isDark ? 0.10 : 0.055),
+          colors.surface.withValues(alpha: 0),
+        ],
+      ),
+    );
+  }
 }
 
-class _AppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _AppBar({required this.title, required this.actions});
+class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _ShellAppBar({
+    required this.title,
+    required this.isHome,
+    required this.actions,
+  });
 
   final String title;
+  final bool isHome;
   final List<Widget> actions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(68);
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return AppBar(
       title: AnimatedSwitcher(
         duration: AppMotion.base,
         switchInCurve: AppMotion.standard,
         switchOutCurve: AppMotion.exit,
-        child: Text(title, key: ValueKey(title)),
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.16),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: Row(
+          key: ValueKey(title),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isHome) ...[
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [colors.primary, colors.tertiary],
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.primary.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Symbols.auto_awesome_rounded,
+                  size: 11,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Flexible(
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
       ),
       actions: actions,
+    );
+  }
+}
+
+class _AccountAction extends StatelessWidget {
+  const _AccountAction({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Settings',
+      child: Material(
+        color: colors.surfaceContainer,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              Symbols.account_circle_rounded,
+              color: colors.onSurfaceVariant,
+              size: 23,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

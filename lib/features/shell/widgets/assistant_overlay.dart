@@ -6,6 +6,7 @@ import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
+import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/widgets/understanding_review_card.dart';
@@ -101,14 +102,20 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
     final proposal = state.agent.proposal;
 
     if (visibleMessages.isEmpty && !showActivity && proposal == null) {
-      return const _EmptyAssistant();
+      return _EmptyAssistant(onSuggestion: (text) => chat.sendMessage(text));
     }
 
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.sm,
+        AppSpacing.xl,
+        AppSpacing.lg,
       ),
       children: [
         for (final message in visibleMessages)
@@ -127,6 +134,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
           ),
         if (showActivity)
           ChatActivityCard(state: state.agent, onCancel: chat.cancelAgentTask),
+        const SizedBox(height: AppSpacing.sm),
       ],
     );
   }
@@ -166,40 +174,61 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
+        AppSpacing.xl,
         AppSpacing.xs,
+        AppSpacing.md,
         AppSpacing.sm,
-        AppSpacing.xs,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpacing.xs + 1),
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colors.primary, colors.tertiary],
+              ),
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-            child: Icon(
+            child: const Icon(
               Symbols.auto_awesome_rounded,
-              size: 14,
-              color: theme.colorScheme.primary,
+              size: 17,
+              color: Colors.white,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.base,
-              switchInCurve: AppMotion.standard,
-              switchOutCurve: AppMotion.exit,
-              child: Text(
-                title,
-                key: ValueKey(title),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: AppMotion.base,
+                  switchInCurve: AppMotion.standard,
+                  switchOutCurve: AppMotion.exit,
+                  child: Text(
+                    title,
+                    key: ValueKey(title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  'On-device assistant',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 0.2,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
           IconButton(
@@ -233,74 +262,82 @@ class _PermissionPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
         0,
-        AppSpacing.md,
+        AppSpacing.lg,
         AppSpacing.sm,
       ),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Symbols.gpp_maybe_rounded,
-                size: AppSizes.iconSm,
-                color: theme.colorScheme.onTertiaryContainer,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  'Permission required',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onTertiaryContainer,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: colors.tertiaryContainer.withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: colors.tertiary.withValues(alpha: 0.22)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Symbols.gpp_maybe_rounded,
+                  size: AppSizes.iconMd,
+                  color: colors.onTertiaryContainer,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Permission required',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onTertiaryContainer,
+                    ),
                   ),
                 ),
-              ),
-              StatusChip(
-                label: toolRiskLabel(request.risk),
-                color: toolRiskColor(request.risk),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '${request.toolName} · ${request.reason}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onTertiaryContainer,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => onResolve(ToolPermissionGrant.deny),
-                child: const Text('Deny'),
-              ),
-              TextButton(
-                onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
-                child: const Text('Allow once'),
-              ),
-              if (_canApproveForTask)
-                FilledButton.tonal(
-                  onPressed: () => onResolve(ToolPermissionGrant.allowForTask),
-                  child: const Text('Allow for task'),
+                StatusChip(
+                  label: toolRiskLabel(request.risk),
+                  color: toolRiskColor(request.risk),
                 ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '${request.toolName} · ${request.reason}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onTertiaryContainer.withValues(alpha: 0.85),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                TextButton(
+                  onPressed: () => onResolve(ToolPermissionGrant.deny),
+                  child: const Text('Deny'),
+                ),
+                OutlinedButton(
+                  onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
+                  child: const Text('Allow once'),
+                ),
+                if (_canApproveForTask)
+                  FilledButton(
+                    onPressed: () =>
+                        onResolve(ToolPermissionGrant.allowForTask),
+                    child: const Text('Allow for task'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -315,93 +352,167 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
         0,
-        AppSpacing.md,
+        AppSpacing.lg,
         AppSpacing.sm,
       ),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.xs,
-        AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Symbols.error_outline_rounded,
-            size: AppSizes.iconSm,
-            color: theme.colorScheme.onErrorContainer,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              message,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: colors.errorContainer.withValues(alpha: 0.75),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Symbols.error_outline_rounded,
+              size: AppSizes.iconSm,
+              color: colors.onErrorContainer,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onErrorContainer,
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Dismiss',
-            visualDensity: VisualDensity.compact,
-            onPressed: onDismiss,
-            icon: Icon(
-              Symbols.close_rounded,
-              size: AppSizes.iconSm,
-              color: theme.colorScheme.onErrorContainer,
+            IconButton(
+              tooltip: 'Dismiss',
+              visualDensity: VisualDensity.compact,
+              onPressed: onDismiss,
+              icon: Icon(
+                Symbols.close_rounded,
+                size: AppSizes.iconSm,
+                color: colors.onErrorContainer,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _EmptyAssistant extends StatelessWidget {
-  const _EmptyAssistant();
+  const _EmptyAssistant({required this.onSuggestion});
+
+  final ValueChanged<String> onSuggestion;
+
+  static const _suggestions = [
+    'What can you do?',
+    'Plan my day',
+    'Summarize a note',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.xl,
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                  ),
-                  child: Icon(
-                    Symbols.auto_awesome_rounded,
-                    size: AppSizes.iconLg,
-                    color: theme.colorScheme.primary,
+                SizedBox(
+                  width: 88,
+                  height: 88,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.primary.withValues(alpha: 0.05),
+                        ),
+                      ),
+                      Container(
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.primary.withValues(alpha: 0.1),
+                        ),
+                      ),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [colors.primary, colors.tertiary],
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Symbols.auto_awesome_rounded,
+                          size: 21,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Text('How can I help?', style: theme.textTheme.titleSmall),
-                const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: AppSpacing.xl),
+                Text('How can I help?', style: theme.textTheme.titleLarge),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Ask a question, or use the agent action to let me work on a task.',
+                  'Ask a question, or start an agent task to let me work '
+                  'with your workspace.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: colors.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final suggestion in _suggestions)
+                      AppSurface(
+                        tone: AppSurfaceTone.plain,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                        radius: AppRadius.pill,
+                        border: true,
+                        onTap: () => onSuggestion(suggestion),
+                        child: Text(
+                          suggestion,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),

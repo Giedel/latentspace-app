@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_tokens.dart';
 
 /// Section title with an optional trailing action.
+///
+/// Styled as a quiet overline so page content keeps the visual hierarchy:
+/// large editorial headlines first, then small grouped content headings.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -23,17 +26,26 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(
         left: AppSpacing.xs,
         right: AppSpacing.xs,
-        bottom: AppSpacing.xs,
+        bottom: AppSpacing.sm,
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.labelLarge?.copyWith(
+              style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                letterSpacing: 0.2,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -42,7 +54,7 @@ class SectionHeader extends StatelessWidget {
               onPressed: onAction,
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
+                  horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs,
                 ),
                 minimumSize: Size.zero,
