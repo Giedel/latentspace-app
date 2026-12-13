@@ -2,6 +2,31 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.8] - Restored Navigation Item Interaction Feedback
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Restored the icon-level interaction feedback on navigation items that `1.3.0-dev.7` removed by mistake: `NavigationDestinationButton` again wraps the glyph in `AnimatedScale` on `AppMotion.fast`, compressing to `0.9` while pressed and lifting to `1.05` while hovered.
+- Kept the outline/filled switch free of any animation. The interaction scale is driven only by hover and press and rests at `1` for both selected and unselected destinations, so changing destination never resizes, fades, or morphs a glyph. `AppRoundedIcon` still applies the rounded `FILL` axis and color directly with no `AnimatedDefaultTextStyle`.
+- Added press feedback for unselected items: their background now steps from the hover tint (`0.06`) to a pressed tint (`0.1`) alpha, so pressing an inactive destination responds before the tap completes. Selected items keep `0.12` at rest and `0.18` while pressed.
+- Restored the smooth background pill transition, hover tint, focus border, ink splash, and selection transition through the unchanged `AnimatedContainer` and `InkWell` feedback.
+- No layout, spacing, or geometry changes: the full-width active pill, the single `AppSpacing.sm` navbar padding, equal destination widths, the assistant position, and the custom rail are all untouched.
+
+### 3. Why It Changed
+- The previous change removed every icon animation, but only the outline-to-filled icon transition was meant to become instant. Hover, press, focus, and selection feedback on the navigation item are separate from the glyph state and should stay smooth.
+
+### 4. Files Affected
+- Modified: `lib/features/shell/widgets/navigation_destination_button.dart`
+- Tests: `test/features/shell/navigation_visuals_test.dart` (hover lift, press compression, press tint, selection via press, rest scale of `1` for both states)
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 330 tests passed.
+- New assertions cover: the icon resting at scale `1` before and after a destination change (no selection-driven scaling), the icon still growing above `1` on hover, compressing below `1` on press, the background changing between rest, hover, and pressed tints, and the filled/outline switch still happening on the first frame after a tap.
+- Visually checked with the real `MaterialSymbolsRounded` font in temporary golden captures at 420×900 (hover on Planner, Finances selected at 2x pixel density) and 1160×820 dark (Planner selected on the rail): hover tint and lift visible, selected pill still full width with the 8 px gap from both bar ends, assistant unchanged, rail unchanged. Temporary captures were removed afterwards.
+
 ## [1.3.0-dev.7] - Static Navigation Icons and Navbar Edge Spacing
 
 ### 1. Date

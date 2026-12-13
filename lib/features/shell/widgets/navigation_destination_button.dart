@@ -8,8 +8,8 @@ import '../models/shell_destination.dart';
 ///
 /// The selected pill fills the whole box it is given, so the active background
 /// always spans the full width of its navigation item. The icon switches
-/// immediately between the outline and filled rounded styles; only the
-/// background responds to pointer hover, keyboard focus, and press.
+/// immediately between the outline and filled rounded styles, while the item
+/// itself keeps smooth hover, press, focus, and selection feedback.
 class NavigationDestinationButton extends StatefulWidget {
   const NavigationDestinationButton({
     super.key,
@@ -53,6 +53,8 @@ class _NavigationDestinationButtonState
           decoration: BoxDecoration(
             color: selected
                 ? colors.primary.withValues(alpha: _pressed ? 0.18 : 0.12)
+                : _pressed
+                ? colors.primary.withValues(alpha: 0.1)
                 : _hovered
                 ? colors.primary.withValues(alpha: 0.06)
                 : Colors.transparent,
@@ -86,11 +88,19 @@ class _NavigationDestinationButtonState
               hoverColor: Colors.transparent,
               focusColor: Colors.transparent,
               child: Center(
-                child: AppRoundedIcon(
-                  widget.destination.icon,
-                  filled: selected,
-                  size: AppSizes.iconLg,
-                  color: selected ? colors.primary : colors.onSurfaceVariant,
+                // Interaction-only scale: hover and press respond, but the
+                // scale never depends on the selected state, so changing
+                // destination does not resize the icon.
+                child: AnimatedScale(
+                  scale: _pressed ? 0.9 : (_hovered ? 1.05 : 1),
+                  duration: duration,
+                  curve: AppMotion.standard,
+                  child: AppRoundedIcon(
+                    widget.destination.icon,
+                    filled: selected,
+                    size: AppSizes.iconLg,
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

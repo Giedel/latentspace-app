@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
@@ -33,6 +34,17 @@ AppRoundedIcon _iconOf(WidgetTester tester, ShellDestination destination) {
       matching: find.byType(AppRoundedIcon),
     ),
   );
+}
+
+double _iconScale(WidgetTester tester, ShellDestination destination) {
+  return tester
+      .widget<AnimatedScale>(
+        find.descendant(
+          of: _item(destination),
+          matching: find.byType(AnimatedScale),
+        ),
+      )
+      .scale;
 }
 
 BoxDecoration _indicatorOf(WidgetTester tester, ShellDestination destination) {
@@ -172,11 +184,6 @@ void main() {
       matching: find.byType(AppRoundedIcon),
     );
     expect(
-      find.ancestor(of: icon, matching: find.byType(AnimatedScale)),
-      findsNothing,
-      reason: 'navigation icons never scale',
-    );
-    expect(
       find.descendant(
         of: icon,
         matching: find.byType(AnimatedDefaultTextStyle),
@@ -191,11 +198,65 @@ void main() {
     );
     expect(background.duration, greaterThan(Duration.zero));
 
-    // The icon switches state on the very next frame.
+    // The icon switches state on the very next frame and keeps its size.
     await tester.tap(_item(ShellDestination.planner));
     await tester.pump();
     expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
     expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
+    expect(_iconScale(tester, ShellDestination.planner), 1);
+    expect(_iconScale(tester, ShellDestination.home), 1);
+
+    await _disposeApp(tester);
+  });
+
+  testWidgets('navigation items keep hover and press feedback', (tester) async {
+    _useSurface(tester, const Size(420, 900));
+    await _pumpApp(tester);
+
+    final planner = _item(ShellDestination.planner);
+    expect(_iconScale(tester, ShellDestination.planner), 1);
+    final restColor = _indicatorOf(tester, ShellDestination.planner).color;
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(planner));
+    await tester.pumpAndSettle();
+
+    // Hover: the icon grows slightly and the item shows a tinted background.
+    expect(_iconScale(tester, ShellDestination.planner), greaterThan(1));
+    expect(
+      _indicatorOf(tester, ShellDestination.planner).color,
+      isNot(restColor),
+    );
+
+    // Press: the icon compresses and the background strengthens.
+    final hoverColor = _indicatorOf(tester, ShellDestination.planner).color;
+    final press = await tester.startGesture(tester.getCenter(planner));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_iconScale(tester, ShellDestination.planner), lessThan(1));
+    expect(
+      _indicatorOf(tester, ShellDestination.planner).color,
+      isNot(hoverColor),
+    );
+
+    await press.up();
+    await tester.pumpAndSettle();
+
+    // Releasing completes the tap: Planner becomes selected, its icon is
+    // filled, and the pointer still hovers it.
+    expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
+    expect(_iconScale(tester, ShellDestination.home), 1);
+    expect(_iconScale(tester, ShellDestination.planner), greaterThan(1));
+    expect(
+      _indicatorOf(tester, ShellDestination.planner).color,
+      isNot(hoverColor),
+    );
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(_iconScale(tester, ShellDestination.planner), 1);
 
     await _disposeApp(tester);
   });
