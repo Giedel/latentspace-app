@@ -9,6 +9,7 @@ import 'package:latentspace/features/chat/widgets/chat_message_bubble.dart';
 import 'package:latentspace/features/history/pages/task_history_page.dart';
 import 'package:latentspace/features/settings/pages/settings_page.dart';
 import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
+import 'package:latentspace/features/shell/widgets/app_navigation_rail.dart';
 import 'package:latentspace/features/shell/widgets/assistant_overlay.dart';
 import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
@@ -71,7 +72,7 @@ void main() {
     await _pumpApp(tester);
 
     expect(find.byType(FloatingNavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(AppNavigationRail), findsNothing);
 
     await _closeApp(tester);
   });
@@ -80,7 +81,7 @@ void main() {
     _useSurface(tester, const Size(1100, 900));
     await _pumpApp(tester);
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AppNavigationRail), findsOneWidget);
     expect(find.byType(FloatingNavigationBar), findsNothing);
 
     await _closeApp(tester);

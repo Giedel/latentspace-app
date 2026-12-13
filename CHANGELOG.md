@@ -2,6 +2,33 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.6] - Filled Navigation Icons and Full-Width Active Indicator
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Navigation now has two icon states from a single glyph: inactive destinations render the outline Material Symbols Rounded icon, and the active destination renders the same glyph filled. The installed package (`material_symbols_icons` 4.2960.0) only ships 23 static `*_filled_rounded` constants; `calendar_month`, `folder`, and `account_balance_wallet` have none, so the shared `AppRoundedIcon` fills the outline code point through the rounded variable font's `FILL` axis (0 → 1). Icons stay defined exactly once, in `ShellDestination.icon`.
+- Added the shared `NavigationDestinationButton`, used by both the bottom bar and the rail. The active background now spans the entire destination (80×48 in a 420 dp bottom bar, 72×56 in the 80 dp rail), keeps fully rounded corners, keeps equal destination widths, never overlaps a neighbour, and keeps 8 px clearance around the assistant action.
+- Transitions use the existing motion tokens: the background animates, the icon fill and color animate through `AnimatedDefaultTextStyle`, and the icon scales subtly (idle 0.96, selected 1, hover 1.05, press 0.9). All durations collapse under `MediaQuery.disableAnimationsOf(context)`.
+- The bottom bar paints its outline above the items so a full-width pill reaching the bar edge no longer covers the border.
+- Rebuilt the wide-layout rail from `NavigationRail` into a `Column` of the shared destination buttons: Material's rail indicator has a fixed 56 px width and cannot fill the destination, which was the remaining gap. Rail behavior (tap to switch, tooltips, semantics, assistant at the top, divider) is unchanged.
+- Added `AppSizes.navigationBarItemHeight`, `AppSizes.navigationRailWidth`, and `AppSizes.navigationRailItemHeight`; documented `ShellDestination` as the one place to swap destination icons.
+
+### 3. Why It Changed
+- Navigation needed a clearer active state: a filled icon inside an active background that reads as the whole selected tab, not a small badge around the glyph, and a smooth transition between the two states instead of a hard swap.
+
+### 4. Files Affected
+- Added: `lib/shared/widgets/app_rounded_icon.dart`, `lib/features/shell/widgets/navigation_destination_button.dart`
+- Modified: `lib/features/shell/models/shell_destination.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/core/theme/app_tokens.dart`
+- Tests: added `test/features/shell/navigation_visuals_test.dart`; updated `test/features/shell/app_shell_test.dart` to assert `AppNavigationRail` instead of the replaced `NavigationRail`.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 327 tests passed.
+- New navigation tests cover: active icon filled / inactive outlined, all destination icons from `MaterialSymbolsRounded`, equal destination widths, indicator width and height equal to the destination in both layouts, fully rounded corners, no overlap with the next destination, rail selection switching, and the indicator color in dark mode.
+- Visually verified with the real `MaterialSymbolsRounded` font loaded in a temporary golden capture (420×900 compact light, 1100×900 wide dark): filled active glyphs, full-width pills, and unchanged page layouts. The temporary capture test and images were removed afterwards.
+
 ## [1.3.0-dev.5] - Interaction Polish and Workspace Overview
 
 ### 1. Date

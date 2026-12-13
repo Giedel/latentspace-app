@@ -79,6 +79,15 @@ abstract final class AppSizes {
   /// Height of the compact bottom navigation bar row.
   static const double navigationBarHeight = 64;
 
+  /// Height of one destination inside the compact bottom navigation bar.
+  static const double navigationBarItemHeight = 48;
+
+  /// Width of the wide-layout navigation rail.
+  static const double navigationRailWidth = 80;
+
+  /// Height of one destination inside the wide-layout navigation rail.
+  static const double navigationRailItemHeight = 56;
+
   /// Maximum content width on wide layouts for comfortable reading.
   static const double maxContentWidth = 960;
 

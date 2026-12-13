@@ -6,6 +6,11 @@ import '../../../core/constants/app_strings.dart';
 
 /// The four primary navigation destinations reachable from the application shell.
 ///
+/// This enum is the single place to customize a destination icon: replace the
+/// `*_rounded` Material Symbol below. The selected state is produced from the
+/// same glyph by the rounded variable font's `FILL` axis (see `AppRoundedIcon`),
+/// so no second "filled" name is needed and the two states can never drift.
+///
 /// The Assistant is a global overlay triggered from the navigation, not a
 /// destination. Icons come from the Material Symbols rounded set.
 enum ShellDestination {
@@ -38,6 +43,9 @@ enum ShellDestination {
 
   final String label;
   final String appBarTitle;
+
+  /// Outline rounded glyph; the active state fills it through the font's
+  /// `FILL` axis rather than a separate icon name.
   final IconData icon;
 
   /// Index within the shell [IndexedStack].
