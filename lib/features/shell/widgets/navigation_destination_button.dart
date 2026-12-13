@@ -7,9 +7,9 @@ import '../models/shell_destination.dart';
 /// One destination inside the bottom navigation bar or the navigation rail.
 ///
 /// The selected pill fills the whole box it is given, so the active background
-/// always spans the full width of its navigation item. The icon morphs from the
-/// outline to the filled rounded style, scales slightly, and responds to
-/// pointer hover, keyboard focus, and press with visual feedback only.
+/// always spans the full width of its navigation item. The icon switches
+/// immediately between the outline and filled rounded styles; only the
+/// background responds to pointer hover, keyboard focus, and press.
 class NavigationDestinationButton extends StatefulWidget {
   const NavigationDestinationButton({
     super.key,
@@ -86,20 +86,11 @@ class _NavigationDestinationButtonState
               hoverColor: Colors.transparent,
               focusColor: Colors.transparent,
               child: Center(
-                child: AnimatedScale(
-                  scale: _pressed
-                      ? 0.9
-                      : selected
-                      ? 1
-                      : (_hovered ? 1.05 : 0.96),
-                  duration: duration,
-                  curve: AppMotion.standard,
-                  child: AppRoundedIcon(
-                    widget.destination.icon,
-                    filled: selected,
-                    size: AppSizes.iconLg,
-                    color: selected ? colors.primary : colors.onSurfaceVariant,
-                  ),
+                child: AppRoundedIcon(
+                  widget.destination.icon,
+                  filled: selected,
+                  size: AppSizes.iconLg,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
                 ),
               ),
             ),

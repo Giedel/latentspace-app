@@ -2,6 +2,31 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.7] - Static Navigation Icons and Navbar Edge Spacing
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Removed every animation applied to the navigation icons. `AppRoundedIcon` now applies the rounded `FILL` axis and its color directly instead of through `AnimatedDefaultTextStyle`, and `NavigationDestinationButton` no longer wraps the icon in `AnimatedScale`. Active icons switch to filled on the next frame and inactive icons switch back to outline immediately, with no morph, fade, scale, or size tween.
+- Kept the active background transition: the selection pill is still an `AnimatedContainer` on `AppMotion.fast` that shortens to zero with reduced motion.
+- Added one parent horizontal padding (`AppSpacing.sm`) inside the floating navigation bar, so the active pill keeps an 8 px gap from the bar's rounded left and right ends. The padding wraps the whole destination row, so destination widths stay equal (76 px at 420 dp), the pill still fills its own item, item spacing stays even, and the assistant keeps its 8 px clearance on both sides.
+- The wide-layout rail is untouched apart from the shared icon change (its own spacing already keeps the pill clear of the rail edges).
+- Added a `navigation-bar` key to the bar container for geometry assertions.
+
+### 3. Why It Changed
+- Destination changes should read as an instant state swap in the icons while the background carries the motion, and the active pill sat too close to the navbar's rounded ends.
+
+### 4. Files Affected
+- Modified: `lib/shared/widgets/app_rounded_icon.dart`, `lib/features/shell/widgets/navigation_destination_button.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`
+- Tests: `test/features/shell/navigation_visuals_test.dart` (balanced outer spacing, no icon animation, instant fill switch, background duration)
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 329 tests passed.
+- New assertions cover: equal 8 px left/right outer spacing that does not move when switching destination, no `AnimatedScale` or `AnimatedDefaultTextStyle` in the icon subtree, the background keeping a non-zero duration, and the filled state being present on the first frame after a tap.
+- Visually checked with the real `MaterialSymbolsRounded` font in temporary golden captures at 360×780 (Home selected), 420×900 (Finances selected), and 1160×820 dark (Planner selected): the pill keeps visible space from both bar ends, fills its item, and the rail is unchanged. Temporary captures were removed afterwards.
+
 ## [1.3.0-dev.6] - Filled Navigation Icons and Full-Width Active Indicator
 
 ### 1. Date

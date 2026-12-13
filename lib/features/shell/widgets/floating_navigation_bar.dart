@@ -37,6 +37,7 @@ class FloatingNavigationBar extends StatelessWidget {
           AppSpacing.md,
         ),
         child: Container(
+          key: const ValueKey('navigation-bar'),
           height: AppSizes.navigationBarHeight + 8,
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.92),
@@ -48,36 +49,43 @@ class FloatingNavigationBar extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: Row(
-                    children: [
-                      for (final destination in ShellDestination.values) ...[
-                        Expanded(
-                          child: SizedBox(
-                            height: AppSizes.navigationBarItemHeight,
-                            child: NavigationDestinationButton(
-                              key: ValueKey('nav-${destination.name}'),
-                              destination: destination,
-                              selected: current == destination,
-                              onTap: () {
-                                if (current == destination) return;
-                                onSelected(destination);
-                              },
+                  child: Padding(
+                    // Keeps the active pill clear of the bar's rounded ends
+                    // without shrinking any individual destination.
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        for (final destination in ShellDestination.values) ...[
+                          Expanded(
+                            child: SizedBox(
+                              height: AppSizes.navigationBarItemHeight,
+                              child: NavigationDestinationButton(
+                                key: ValueKey('nav-${destination.name}'),
+                                destination: destination,
+                                selected: current == destination,
+                                onTap: () {
+                                  if (current == destination) return;
+                                  onSelected(destination);
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                        if (destination == ShellDestination.planner)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
+                          if (destination == ShellDestination.planner)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              child: AssistantTrigger(onTap: onAssistant),
                             ),
-                            child: AssistantTrigger(onTap: onAssistant),
-                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-                // Painted above the items so the outline stays visible where a
-                // full-width active pill reaches the bar's edge.
+                // Painted above the items so the outline stays crisp if a pill
+                // ever reaches the bar's edge.
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(

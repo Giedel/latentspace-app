@@ -131,6 +131,75 @@ void main() {
     await _disposeApp(tester);
   });
 
+  testWidgets('active background keeps balanced space from the bar edges', (
+    tester,
+  ) async {
+    _useSurface(tester, const Size(420, 900));
+    await _pumpApp(tester);
+
+    final bar = tester.getRect(find.byKey(const ValueKey('navigation-bar')));
+
+    double leftGapFor(ShellDestination destination) =>
+        tester.getRect(_item(destination)).left - bar.left;
+    double rightGapFor(ShellDestination destination) =>
+        bar.right - tester.getRect(_item(destination)).right;
+
+    final leftGap = leftGapFor(ShellDestination.home);
+    final rightGap = rightGapFor(ShellDestination.finances);
+
+    expect(leftGap, AppSpacing.sm);
+    expect(rightGap, leftGap, reason: 'outer spacing stays balanced');
+    expect(leftGap, greaterThan(0.0));
+
+    // Switching destination never moves the first or last item.
+    await tester.tap(_item(ShellDestination.finances));
+    await tester.pumpAndSettle();
+    expect(leftGapFor(ShellDestination.home), leftGap);
+    expect(rightGapFor(ShellDestination.finances), rightGap);
+
+    await _disposeApp(tester);
+  });
+
+  testWidgets('navigation icons do not animate between destinations', (
+    tester,
+  ) async {
+    _useSurface(tester, const Size(420, 900));
+    await _pumpApp(tester);
+
+    final item = _item(ShellDestination.home);
+    final icon = find.descendant(
+      of: item,
+      matching: find.byType(AppRoundedIcon),
+    );
+    expect(
+      find.ancestor(of: icon, matching: find.byType(AnimatedScale)),
+      findsNothing,
+      reason: 'navigation icons never scale',
+    );
+    expect(
+      find.descendant(
+        of: icon,
+        matching: find.byType(AnimatedDefaultTextStyle),
+      ),
+      findsNothing,
+      reason: 'navigation icons never morph or fade',
+    );
+
+    // Only the background keeps its transition.
+    final background = tester.widget<AnimatedContainer>(
+      find.descendant(of: item, matching: find.byType(AnimatedContainer)),
+    );
+    expect(background.duration, greaterThan(Duration.zero));
+
+    // The icon switches state on the very next frame.
+    await tester.tap(_item(ShellDestination.planner));
+    await tester.pump();
+    expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
+
+    await _disposeApp(tester);
+  });
+
   testWidgets('rail active background fills the whole destination', (
     tester,
   ) async {
