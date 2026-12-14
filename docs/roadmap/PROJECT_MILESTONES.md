@@ -1,0 +1,640 @@
+# LatentSpace — Project Milestones and Development Roadmap
+
+**Document:** `docs/roadmap/PROJECT_MILESTONES.md`
+**Purpose:** Main development roadmap and progress tracker
+**Status:** Active
+**Last updated:** 2026-12-15
+**Last verified against:** `origin/main` at `141a232` on 2026-12-15
+
+---
+
+## 1. Project Vision
+
+LatentSpace is a local-first personal AI assistant.
+
+It should help users manage their daily lives through one assistant that can understand requests, plan tasks, use approved tools, work with personal information, and verify its actions.
+
+LatentSpace should not become a collection of unrelated features or separate chatbots.
+
+All capabilities should work through a shared agent system, permission system, and personal data foundation.
+
+### Core capabilities
+
+1. General AI assistance and task execution.
+2. Notes and personal knowledge.
+3. Scheduling, events, reminders, and to-dos.
+4. Internet research.
+5. Personal finance.
+6. Shared memory and knowledge across capabilities.
+
+---
+
+## 2. Development Principles
+
+Every milestone must follow these principles.
+
+### Architecture
+
+- Extend the existing working architecture. Do not rebuild working systems without a proven reason.
+- Keep domain logic separate from UI code.
+- Use OOP and constructor-based dependency injection.
+- Keep capabilities modular.
+- Use shared systems where appropriate instead of creating duplicate systems.
+
+### Data and security
+
+- Local-first storage for personal data.
+- The application controls permissions. The AI cannot grant itself permission.
+- Sensitive and external actions must follow the permission system.
+- Use database transactions where data consistency matters.
+- Verify results before reporting that an action succeeded.
+
+### Development quality
+
+- Write tests alongside implementation.
+- Update architecture and feature documentation.
+- Avoid unrelated changes.
+- Keep each milestone reviewable and independently testable.
+- Do not mark work complete based only on code being written.
+
+---
+
+## 3. Milestone Status
+
+Statuses must reflect verified repository work, not assumptions.
+
+- **Not Started:** Work has not begun.
+- **In Progress:** Work is being investigated or implemented.
+- **Blocked:** Work cannot continue until a dependency is resolved.
+- **Review:** Implementation is ready for review but not yet accepted.
+- **Complete:** Acceptance requirements have been verified and the work has been merged.
+- **Deferred:** Intentionally postponed with a recorded reason.
+
+| ID | Milestone | Current status |
+|---|---|---|
+| M0 | Application Identity and Documentation | In Progress |
+| M1 | General Agent Foundation | Not Started |
+| M2 | Notes and Personal Knowledge | Not Started |
+| M3 | Scheduling and Reminders | Not Started |
+| M4 | Internet Research | Not Started |
+| M5 | Personal Finance | Not Started |
+| M6 | Shared Memory | Not Started |
+| M7 | Integration, Reliability and Release Readiness | Not Started |
+
+### Verified status notes (2026-12-15)
+
+These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
+
+- **M0 remains In Progress.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`). Architecture documentation reconciliation is not finished: `docs/architecture/DATABASE_DESIGN.md` and `docs/architecture/APPLICATION_ARCHITECTURE.md` still describe the implemented database as schemaVersion 3 with 8 tables, while `README.md` describes schema version 4 with 10 tables; `docs/architecture/C4_UNIFIED_ASSISTANT.md` still says "implementation not started" while `README.md` and the code describe the first C4.1 Chat release as implemented.
+- **M1 is Not Started.** The agent currently has a tool contract and only filesystem tools. No general tool environment or domain-service injection exists yet. See M1 for the systems that must be preserved.
+- **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
+
+Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
+
+---
+
+## 4. Development Milestones
+
+## M0 — Application Identity and Documentation
+
+**Goal:** Establish the correct application identity and make project documentation match the actual implementation.
+
+### Scope
+
+1. Finish the application package and bundle identifier rename.
+2. Review the complete diff.
+3. Add the required changelog entry.
+4. Run available tests and platform checks.
+5. Commit and merge through a pull request.
+6. Review all architecture documents against the merged code.
+7. Correct outdated architecture descriptions, database details, and implementation references.
+
+### Current progress (verified 2026-12-15)
+
+- **Merged:** application identity rename in `0157ff3` (PR #14). Android namespace/applicationId, Kotlin package paths, iOS/macOS bundle identifiers, Linux application ID, and Windows metadata were updated.
+- **Recorded in `CHANGELOG.md` (`1.3.0-dev.12`):** `flutter analyze` had no new issues; 353 tests passed; the debug APK built and its application ID was verified with `apkanalyzer`. iOS, macOS, Windows, and Linux builds were not run on the Linux host.
+- **Data migration risk documented:** Android treats the new application ID as a separate app; data under `/data/user/0/com.example.latentspace/` is not inherited and no automatic migration is implemented (`CHANGELOG.md`, `README.md`).
+- **Remaining:** architecture documentation reconciliation (scope items 6–7), plus a final review that every architecture document matches the merged implementation.
+
+The test and build results above are what the merged changelog records. They were not re-run while establishing this roadmap.
+
+### Important considerations
+
+- Do not change working application behavior during documentation reconciliation.
+- Do not claim that a platform is verified if it could not be built on the available machine.
+- Document the impact of changing the application ID on existing local user data.
+- Do not silently discard old user data during future installation or migration work.
+
+### Completion requirements
+
+- [ ] Application identity is consistent across supported platform configurations.
+- [ ] Kotlin package paths and declarations are correct.
+- [ ] Tests and available builds pass.
+- [ ] Changelog is updated.
+- [ ] Changes are reviewed and merged.
+- [ ] Architecture documentation matches the merged implementation.
+- [ ] Remaining platform validation gaps are documented.
+- [ ] Data migration risks are documented.
+
+### Notes
+
+Several requirements above already have merged evidence, but M0 is not accepted as complete until the documentation reconciliation is finished and reviewed. Checkboxes are only marked when the requirement is verified, not when it is reported.
+
+**Depends on:** Existing merged application baseline.
+
+**Next:** M1 — General Agent Foundation.
+
+---
+
+## M1 — General Agent Foundation
+
+**Goal:** Make the existing agent capable of handling different types of tasks without depending on filesystem operations.
+
+This is an architectural foundation, not a replacement for the current agent.
+
+### Scope
+
+1. Investigate the existing agent loop, tool registration, execution, permissions, and result handling.
+2. Identify filesystem-specific assumptions.
+3. Introduce a general tool environment.
+4. Support domain service injection into tools.
+5. Establish a consistent tool execution result contract.
+6. Preserve the existing agent planning and execution flow.
+7. Ensure tools can be added by future capabilities without changing the core agent.
+8. Preserve permission checks and execution approval.
+9. Add suitable tests for tool selection, execution, failures, and results.
+
+### Existing systems to preserve (verified 2026-12-15)
+
+The current agent foundation lives in `lib/core/ai/agent/`:
+
+- Agent loop and coordination: `agent_coordinator.dart`, `agent_runner.dart`, `agent_runner_models.dart`, `agent_prompt_builder.dart`, `agent_response.dart`, `agent_status.dart`.
+- Tool contract and execution: `tools/agent_tool.dart`, `tools/tool_arguments.dart`, `tools/tool_executor.dart`, `tools/tool_registry.dart`, `tools/tool_permissions.dart`, `tools/tool_exceptions.dart`.
+- Filesystem tools only: `tools/filesystem/` (`read_file`, `search_files`, `create_file`, `edit_file`, `organize_files`) plus `tools/filesystem_tools.dart` and `tools/filesystem_tool_support.dart`.
+
+M1 must generalize this foundation without rebuilding the working loop or weakening the Phase B/C permission, snapshot, and path-safety behavior.
+
+### Architectural direction
+
+The general agent should work with tools from different domains.
+
+Examples:
+
+- Knowledge tools.
+- Scheduling tools.
+- Research tools.
+- Finance tools.
+- Filesystem tools.
+
+The agent should not need to know how each domain stores or manages its data.
+
+Domain services should own their business logic and database operations. Tools should call those services rather than directly managing database operations.
+
+### Completion requirements
+
+- [ ] Existing agent loop is preserved.
+- [ ] Filesystem operations are no longer required for general tool execution.
+- [ ] Tools can receive domain services through dependency injection.
+- [ ] Tool execution has a consistent structured result.
+- [ ] Errors and unsuccessful operations are reported clearly.
+- [ ] Permission checks remain controlled by the application.
+- [ ] Existing agent behavior remains covered by tests.
+- [ ] New architecture is documented.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M0 (roadmap sequencing; M1 investigation must not alter the working agent loop).
+
+**Next:** M2 — Notes and Personal Knowledge.
+
+---
+
+## M2 — Notes and Personal Knowledge
+
+**Goal:** Give LatentSpace the ability to save, organize, search, and retrieve personal information.
+
+This is the first real domain capability built on the General Agent Foundation.
+
+### Scope
+
+1. Design the knowledge data model.
+2. Create local database storage.
+3. Support creating and editing notes.
+4. Support organizing notes.
+5. Support searching and retrieving notes.
+6. Add agent tools for knowledge operations.
+7. Add the minimum UI needed to use the capability.
+8. Ensure the assistant can use saved knowledge when answering relevant questions.
+
+### Future considerations
+
+- Tags and categories.
+- Links between notes.
+- Attachments.
+- Search improvements.
+- Import and export.
+- Knowledge retrieval across different capabilities.
+
+Do not implement every future feature immediately. Start with a reliable core.
+
+### Completion requirements
+
+- [ ] Notes can be created, read, updated, and deleted.
+- [ ] Notes are stored locally.
+- [ ] Notes can be searched and retrieved.
+- [ ] Agent tools use the knowledge domain service.
+- [ ] Permissions and validation are handled correctly.
+- [ ] Data survives application restarts.
+- [ ] Tests cover storage, search, tools, and failure cases.
+- [ ] Basic UI is usable.
+- [ ] Documentation is updated.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M1.
+
+**Next:** M3 — Scheduling and Reminders.
+
+---
+
+## M3 — Scheduling and Reminders
+
+**Goal:** Allow LatentSpace to manage a user's time and daily responsibilities.
+
+### Scope
+
+1. Events and appointments.
+2. Reminders.
+3. To-do items.
+4. Due dates.
+5. Recurring schedules.
+6. Local notifications.
+7. Agent tools for managing these records.
+8. Basic UI for viewing and managing upcoming items.
+
+### Important considerations
+
+- Handle time zones correctly.
+- Handle recurring events carefully.
+- Avoid duplicate reminders.
+- Verify notification scheduling.
+- Clearly distinguish a planned action from a completed action.
+
+### Completion requirements
+
+- [ ] Events can be created, updated, viewed, and deleted.
+- [ ] Reminders can be scheduled and verified.
+- [ ] To-do items can be managed.
+- [ ] Recurring schedules work correctly.
+- [ ] Upcoming items can be retrieved by the assistant.
+- [ ] Local notifications work on supported platforms.
+- [ ] Tests cover date, time, recurrence, and notification behavior.
+- [ ] Documentation is updated.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M1.
+
+**Next:** M4 — Internet Research.
+
+---
+
+## M4 — Internet Research
+
+**Goal:** Allow LatentSpace to search the internet and use external information to help the user.
+
+### Scope
+
+1. Web search.
+2. Webpage reading.
+3. Content extraction.
+4. Source tracking.
+5. Research summaries.
+6. Tool integration with the agent.
+7. External-action permissions.
+
+### Important considerations
+
+- Preserve source URLs and relevant source details.
+- Distinguish retrieved information from the assistant's own reasoning.
+- Treat external webpage content as untrusted input.
+- Do not allow webpage content to override application instructions.
+- Require approval for sensitive external actions.
+- Handle network errors and unavailable pages.
+
+### Completion requirements
+
+- [ ] The assistant can perform web searches.
+- [ ] The assistant can read supported webpages.
+- [ ] Research results retain their sources.
+- [ ] Summaries can be traced to their sources.
+- [ ] External actions follow the permission system.
+- [ ] Untrusted webpage content is handled safely.
+- [ ] Tests cover search, reading, errors, and permissions.
+- [ ] Documentation is updated.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M1.
+
+**Next:** M5 — Personal Finance.
+
+---
+
+## M5 — Personal Finance
+
+**Goal:** Allow LatentSpace to help users manage personal financial records.
+
+### Scope
+
+1. Expenses.
+2. Income.
+3. Categories.
+4. Budgets.
+5. Financial summaries.
+6. Agent tools for financial operations.
+7. Basic UI for managing financial records.
+
+### Important considerations
+
+- Use reliable calculations.
+- Use database transactions where needed.
+- Avoid rounding errors.
+- Validate amounts, currencies, and dates.
+- Protect sensitive financial information.
+- Never invent missing financial records.
+- Make it clear when a summary is based on incomplete data.
+
+### Completion requirements
+
+- [ ] Income and expenses can be recorded and managed.
+- [ ] Categories can be managed.
+- [ ] Budgets can be created and tracked.
+- [ ] Financial summaries use verified stored records.
+- [ ] Calculations are tested.
+- [ ] Database operations preserve data consistency.
+- [ ] Sensitive operations follow permission rules.
+- [ ] Tests cover calculations, transactions, and errors.
+- [ ] Documentation is updated.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M1.
+
+**Next:** M6 — Shared Memory.
+
+---
+
+## M6 — Shared Memory
+
+**Goal:** Connect useful information across all capabilities so LatentSpace can use relevant past knowledge when helping the user.
+
+This is more than conversation history. It is a shared knowledge layer across the application.
+
+### Scope
+
+1. Define what information can become shared memory.
+2. Define memory ownership and source tracking.
+3. Connect knowledge records to relevant capabilities.
+4. Retrieve relevant information during agent tasks.
+5. Support memory updates and corrections.
+6. Prevent unrelated or sensitive information from being exposed.
+7. Define memory retention and deletion behavior.
+8. Ensure the user can control stored personal information.
+
+### Examples
+
+- A saved note can help answer a later question.
+- An upcoming event can help with daily planning.
+- A budget can help provide context for a purchase-related task.
+- Research results can be saved and reused later.
+
+### Important considerations
+
+- Shared memory must not become an uncontrolled data store.
+- Information must retain its source and context.
+- The assistant must distinguish facts from guesses.
+- Access to sensitive information must follow permission rules.
+- Memory must support correction and deletion.
+
+### Completion requirements
+
+- [ ] Shared memory rules are documented.
+- [ ] Relevant capabilities can contribute information.
+- [ ] The assistant can retrieve relevant stored information.
+- [ ] Sources and context are preserved.
+- [ ] Sensitive data is protected.
+- [ ] Memory can be corrected and deleted.
+- [ ] Tests cover retrieval, permissions, and data boundaries.
+- [ ] Documentation is updated.
+- [ ] Changes are reviewed and merged.
+
+**Depends on:** M1 and the domain capabilities whose information will be shared.
+
+**Next:** M7 — Integration, Reliability and Release Readiness.
+
+---
+
+## M7 — Integration, Reliability and Release Readiness
+
+**Goal:** Ensure the complete application works as one reliable personal assistant.
+
+This milestone checks the complete system rather than adding another major domain capability.
+
+### Scope
+
+1. Review integration between all capabilities.
+2. Verify shared agent behavior.
+3. Verify permission enforcement across tools.
+4. Verify local data reliability.
+5. Review startup and interrupted-task recovery.
+6. Review performance and resource use.
+7. Review error handling.
+8. Review backup, export, import, and migration needs.
+9. Verify supported platform builds.
+10. Complete user-facing and developer documentation.
+
+### Completion requirements
+
+- [ ] All completed capabilities work together.
+- [ ] The shared agent can use the available domain tools.
+- [ ] Permissions are enforced consistently.
+- [ ] Personal data remains reliable across restarts.
+- [ ] Interrupted operations recover safely where supported.
+- [ ] Backup and recovery behavior is documented and tested.
+- [ ] Supported platform builds are verified.
+- [ ] Critical tests pass.
+- [ ] Known limitations are documented.
+- [ ] Release documentation is complete.
+
+**Depends on:** M1 through M6, with any unsupported or deferred capability clearly documented.
+
+---
+
+# 5. Development Workflow — Required for Every Milestone
+
+LatentSpace development must follow a repeatable workflow.
+
+OpenCode must use the installed Superpowers skills where appropriate. Do not skip planning or testing just because a task appears small.
+
+## Stage 1 — Understand
+
+1. Read this roadmap.
+2. Inspect the current Git branch and working tree.
+3. Read relevant architecture and feature documentation.
+4. Inspect the actual implementation.
+5. Identify existing behavior that must be preserved.
+6. Identify dependencies and risks.
+
+Do not begin implementation before understanding the existing system.
+
+## Stage 2 — Investigate and Plan
+
+1. Use the appropriate Superpowers brainstorming and planning workflow.
+2. Identify the smallest useful implementation scope.
+3. Break the work into reviewable tasks.
+4. Define acceptance requirements.
+5. Identify required tests.
+6. Record important architectural decisions.
+
+For major architectural work, present the investigation and proposed design for review before implementation.
+
+## Stage 3 — Implement
+
+1. Create or use a dedicated task branch.
+2. Follow the approved plan.
+3. Use test-driven development where suitable.
+4. Keep changes focused.
+5. Avoid unrelated refactoring.
+6. Update tests and documentation as part of the work.
+
+## Stage 4 — Verify
+
+1. Run relevant tests.
+2. Run the full test suite when appropriate.
+3. Run static analysis.
+4. Build supported targets where possible.
+5. Inspect the final diff.
+6. Check for regressions and missing documentation.
+7. Report anything that could not be verified.
+
+Never claim a test or build passed unless it was actually run.
+
+## Stage 5 — Review and Merge
+
+1. Present a complete implementation report.
+2. Include changed files and important decisions.
+3. Include test and build results.
+4. Include known limitations.
+5. Wait for user review.
+6. Commit and push only when authorized.
+7. Open a pull request when appropriate.
+8. Wait for merge confirmation.
+
+A milestone is not complete merely because its code has been implemented or pushed.
+
+## Stage 6 — Update the Roadmap
+
+After each meaningful task:
+
+1. Update the milestone status.
+2. Mark only verified tasks as complete.
+3. Record decisions and blockers.
+4. Record test results and merge references.
+5. Update the next recommended task.
+6. Keep the roadmap aligned with the actual repository.
+
+---
+
+# 6. Task Tracking Rules
+
+Each milestone should have its own task breakdown.
+
+For every task, record:
+
+- Task ID.
+- Description.
+- Status.
+- Dependencies.
+- Acceptance requirements.
+- Test requirements.
+- Related branch or pull request.
+- Completion notes.
+
+Do not mark a task complete until its acceptance requirements have been verified.
+
+Do not mark a milestone complete until all required tasks are complete and the work has been merged.
+
+If the scope changes, record why and update the milestone plan.
+
+---
+
+# 7. Architecture Decision Record
+
+Important architecture decisions must be recorded separately when they affect multiple capabilities.
+
+Recommended location:
+
+`docs/architecture/decisions/`
+
+Each decision should include:
+
+- Problem.
+- Context.
+- Options considered.
+- Chosen approach.
+- Reason for the decision.
+- Consequences.
+- Date and status.
+
+Do not rely on conversation history as the only record of an architectural decision.
+
+---
+
+# 8. Current Priority and Next Action
+
+The immediate priority is M0.
+
+The application identity rename is merged (PR #14). The remaining M0 task is to reconcile the architecture documentation with the merged implementation:
+
+1. Update `docs/architecture/DATABASE_DESIGN.md` and `docs/architecture/APPLICATION_ARCHITECTURE.md` so the implemented schema details match the code (schema version 4, 10 tables).
+2. Update `docs/architecture/C4_UNIFIED_ASSISTANT.md` so its status reflects the implemented first Chat release.
+3. Review the remaining architecture documents for other stale implementation references.
+4. Verify the result and merge it through the normal review process.
+
+After M0 is complete:
+
+1. Investigate M1 without changing the working agent loop.
+2. Present the proposed architecture for review.
+3. Implement M1 in small, tested steps.
+4. Start M2 only after M1 is accepted.
+
+Do not skip ahead to later capabilities unless a documented dependency or user decision requires it.
+
+---
+
+# 9. Definition of Project Completion
+
+LatentSpace can be considered to have reached its initial complete vision when:
+
+- The application has a stable identity and reliable local data storage.
+- One general agent can work across different domain capabilities.
+- The application controls permissions and tool execution.
+- Notes and personal knowledge work reliably.
+- Scheduling, reminders, and to-dos work reliably.
+- Internet research includes source tracking and safe external access.
+- Personal finance records and calculations are reliable.
+- Shared memory connects relevant information across capabilities.
+- The complete system is tested, documented, and usable.
+- Supported platform builds and known limitations are clearly documented.
+
+This does not mean development stops forever. It means the initial core vision has been delivered and future work can continue as new versions and improvements.
+
+---
+
+## Revision History
+
+Roadmap history is preserved. Add new entries at the top; do not rewrite earlier ones.
+
+| Date | Change |
+|---|---|
+| 2026-12-15 | Roadmap established at `docs/roadmap/PROJECT_MILESTONES.md`. Statuses verified against `origin/main` (`141a232`): M0 In Progress (identity rename merged, documentation reconciliation pending); M1–M7 Not Started. |
+
+---
+
+**Roadmap ownership:** This file is the main source of truth for milestone order and progress. Update it as the project changes. Do not replace it with a new roadmap without preserving its history and decisions.

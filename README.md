@@ -256,6 +256,9 @@ information. This is intended product behavior, not necessarily an existing feat
 
 ## User Interaction Roadmap
 
+The broader capability and milestone plan is tracked separately in
+[`docs/roadmap/PROJECT_MILESTONES.md`](docs/roadmap/PROJECT_MILESTONES.md).
+
 The intended development order is:
 
 1. Build the application's main interfaces and navigation structure.
@@ -482,6 +485,7 @@ latentspace/
 ├── test/                                      # Unit, widget, database, filesystem,
 │                                              #   agent, and UI tests
 ├── docs/architecture/                         # Architecture specifications
+├── docs/roadmap/                              # Project milestone roadmap
 ├── pubspec.yaml
 ├── analysis_options.yaml
 ├── CHANGELOG.md
