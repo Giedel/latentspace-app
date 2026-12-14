@@ -2,6 +2,33 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.12] - Application Identity Rename
+
+### 1. Date
+2026-12-15
+
+### 2. What Changed
+- Renamed the application identifier from `com.example.latentspace` to `com.latentspace.app`.
+- Android: updated `namespace` and `applicationId`, and moved the Kotlin sources to `android/app/src/main/kotlin/com/latentspace/app/` with matching package declarations.
+- iOS/macOS: updated the Runner and RunnerTests bundle identifiers; macOS copyright now reads LatentSpace.
+- Linux: updated `APPLICATION_ID`. Windows: replaced the generic `com.example` company and copyright metadata with LatentSpace branding.
+- Updated active documentation and test fixtures to the new application sandbox path.
+- Unchanged on purpose: the Dart package name in `pubspec.yaml`, the `com.latentspace/...` MethodChannel/EventChannel names, the database schema, and the app version.
+- Android treats the new application ID as a separate app: existing data under `/data/user/0/com.example.latentspace/` is not inherited automatically, and no automatic migration is implemented.
+
+### 3. Why It Changed
+- The previous identifier used the placeholder `com.example` namespace, which is not a real application identity.
+
+### 4. Files Affected
+- Modified: `README.md`, `CHANGELOG.md`, `android/app/build.gradle.kts`, `docs/architecture/AI_RUNTIME_DESIGN.md`, `docs/architecture/APPLICATION_ARCHITECTURE.md`, `ios/Runner.xcodeproj/project.pbxproj`, `lib/core/ai/runtime/engines/litert/litert_engine.dart`, `linux/CMakeLists.txt`, `macos/Runner.xcodeproj/project.pbxproj`, `macos/Runner/Configs/AppInfo.xcconfig`, `test/core/ai/runtime/litert_engine_test.dart`, `test/features/testing/ai_runtime_test_deduplication_test.dart`, `test/features/testing/ai_runtime_test_screen_test.dart`, `windows/runner/Runner.rc`
+- Renamed: `android/app/src/main/kotlin/com/example/latentspace/{MainActivity,InferenceChannelHandler,ModelImportChannelHandler}.kt` → `android/app/src/main/kotlin/com/latentspace/app/`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 353 tests passed.
+- `flutter build apk --debug` → succeeded. Verified with `apkanalyzer`: application ID `com.latentspace.app`, manifest package `com.latentspace.app`, activity `com.latentspace.app.MainActivity`, and no `com.example` classes in the DEX.
+- iOS, macOS, Windows, and Linux builds were not run on this Linux host because their toolchains are unavailable or incomplete.
+
 ## [1.3.0-dev.11] - Startup Task Recovery
 
 ### 1. Date

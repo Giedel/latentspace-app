@@ -274,7 +274,7 @@ The following eviction sequence applies when memory pressure is detected through
 The two runtimes use distinct, non-interchangeable model artifacts:
 
 ```
-/data/user/0/com.example.latentspace/files/
+/data/user/0/com.latentspace.app/files/
 └── models/
     ├── litert/
     │   ├── gemma-4-E2B-it.litertlm               # Main + MTP bundle
@@ -295,10 +295,10 @@ For debug builds (`android:debuggable="true"`), use `run-as` to install model fi
 **Method A (Direct Stream):**
 ```bash
 # 1. Create target folder inside app internal storage
-adb exec-out run-as com.example.latentspace mkdir -p files/models/litert
+adb exec-out run-as com.latentspace.app mkdir -p files/models/litert
 
 # 2. Stream model file directly from host machine into app private sandbox
-adb exec-out run-as com.example.latentspace sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
+adb exec-out run-as com.latentspace.app sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
 ```
 
 **Method B (Staging via `/data/local/tmp/`):**
@@ -307,7 +307,7 @@ adb exec-out run-as com.example.latentspace sh -c 'cat > files/models/litert/gem
 adb push gemma-4-E2B-it.litertlm /data/local/tmp/gemma-4-E2B-it.litertlm
 
 # 2. Copy staged model to app sandbox and remove staging file
-adb shell "run-as com.example.latentspace mkdir -p files/models/litert && run-as com.example.latentspace cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
+adb shell "run-as com.latentspace.app mkdir -p files/models/litert && run-as com.latentspace.app cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
 ```
 
 ### 8.2 Pre-Load Validation

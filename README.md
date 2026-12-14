@@ -378,7 +378,7 @@ data, a complete AI memory system, and semantic search.
 - **Framework:** Flutter 3.50.1 (stable channel)
 - **Language:** Dart 3.14.0
 - **App version:** `1.2.0+19` (see `pubspec.yaml`)
-- **Primary target:** Android (`com.example.latentspace`, Java 17, SDK 36 toolchain,
+- **Primary target:** Android (`com.latentspace.app`, Java 17, SDK 36 toolchain,
   minSdk from the Flutter default, currently 24). Other Flutter platform folders are
   present but not verified.
 - **State management:** Riverpod (`flutter_riverpod` ^3.5.0)
@@ -474,7 +474,7 @@ latentspace/
 │   └── shared/                                # Shared status/risk/approval helpers
 │       └── widgets/                           # SectionHeader, EmptyState, StatusChip
 │
-├── android/app/src/main/kotlin/com/example/latentspace/
+├── android/app/src/main/kotlin/com/latentspace/app/
 │   ├── MainActivity.kt                        # Registers platform channels
 │   ├── InferenceChannelHandler.kt             # LiteRT-LM load / generate / cancel / close
 │   └── ModelImportChannelHandler.kt           # SAF picker + streamed model copy
@@ -499,6 +499,22 @@ latentspace/
 
 Models are stored in the app-private directory `files/models/litert/` and are never
 committed to Git.
+
+### Application Identity and Existing Data
+
+The Android application ID is `com.latentspace.app` (previously
+`com.example.latentspace`). Android treats a changed application ID as a different
+application, so a new build does **not** inherit the old app's private data:
+
+- The Drift database lives at `<app support directory>/latentspace.sqlite`, which on
+  Android resolves to the app's private files directory.
+- Imported models live under `files/models/litert/` in the same private sandbox.
+- Preferences, file snapshots, and other app-private files also stay in the old
+  sandbox (`/data/user/0/com.example.latentspace/`).
+
+No automatic migration is implemented. Keep the old app installed until its data has
+been exported or backed up, and do not uninstall it before that; uninstalling the old
+app deletes its private data.
 
 ### Database Foundation Notes
 

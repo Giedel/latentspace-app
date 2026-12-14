@@ -83,7 +83,7 @@ class FakeModelFileManager extends ModelFileManager {
     return const ModelDescriptor(
       id: 'imported.litertlm',
       displayName: 'imported.litertlm',
-      modelPath: '/data/user/0/com.example.latentspace/files/models/litert/imported.litertlm',
+      modelPath: '/data/user/0/com.latentspace.app/files/models/litert/imported.litertlm',
     );
   }
 }

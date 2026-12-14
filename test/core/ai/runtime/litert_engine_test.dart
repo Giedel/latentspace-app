@@ -35,7 +35,7 @@ void main() {
               return null;
 
             case 'getDefaultModelDir':
-              return '/data/user/0/com.example.latentspace/files/models/litert';
+              return '/data/user/0/com.latentspace.app/files/models/litert';
 
             case 'generate':
               final prompt = methodCall.arguments['prompt'] as String?;
@@ -96,7 +96,7 @@ void main() {
     test('getDefaultModelDir returns correct sandbox directory', () async {
       final dir = await engine.getDefaultModelDir();
 
-      expect(dir, '/data/user/0/com.example.latentspace/files/models/litert');
+      expect(dir, '/data/user/0/com.latentspace.app/files/models/litert');
       expect(log.map((call) => call.method), contains('getDefaultModelDir'));
     });
 
@@ -175,15 +175,15 @@ void main() {
   group('ModelDescriptor Data Tests', () {
     test('instantiates with expected properties', () {
       const descriptor = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/gemma.litertlm',
+        id: '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
         displayName: 'Gemma 4 E2B IT',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/gemma.litertlm',
+        modelPath: '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
         includesMtpDrafter: true,
       );
 
       expect(
         descriptor.id,
-        '/data/user/0/com.example.latentspace/files/models/litert/gemma.litertlm',
+        '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
       );
       expect(descriptor.displayName, 'Gemma 4 E2B IT');
       expect(descriptor.includesMtpDrafter, isTrue);

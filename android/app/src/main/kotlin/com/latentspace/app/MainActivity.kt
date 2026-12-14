@@ -1,4 +1,4 @@
-package com.example.latentspace
+package com.latentspace.app
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity

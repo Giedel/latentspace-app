@@ -46,9 +46,9 @@ void main() {
   group('Model Deduplication and Dropdown Safety Tests', () {
     test('1. Importing one model creates exactly one model entry', () async {
       const imported = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        id: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
         displayName: 'gemma-4.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        modelPath: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
       );
 
       final fileManager = ConfigurableModelFileManager(
@@ -82,9 +82,9 @@ void main() {
 
     test('2. Refreshing the model list does not create duplicates', () async {
       const model = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        id: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
         displayName: 'gemma-4.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        modelPath: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
       );
 
       // Even if file system reports raw duplicates
@@ -123,9 +123,9 @@ void main() {
       tester,
     ) async {
       const model = ModelDescriptor(
-        id: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        id: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
         displayName: 'gemma-4.litertlm',
-        modelPath: '/data/user/0/com.example.latentspace/files/models/litert/gemma-4.litertlm',
+        modelPath: '/data/user/0/com.latentspace.app/files/models/litert/gemma-4.litertlm',
       );
 
       final fileManager = ConfigurableModelFileManager(returnedModels: [model]);
@@ -179,14 +179,14 @@ void main() {
       '4. Two different files with the same display filename are handled safely',
       (tester) async {
         const modelA = ModelDescriptor(
-          id: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
+          id: '/data/user/0/com.latentspace.app/files/models/litert/dirA/gemma-4.litertlm',
           displayName: 'gemma-4.litertlm',
-          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirA/gemma-4.litertlm',
+          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/dirA/gemma-4.litertlm',
         );
         const modelB = ModelDescriptor(
-          id: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
+          id: '/data/user/0/com.latentspace.app/files/models/litert/dirB/gemma-4.litertlm',
           displayName: 'gemma-4.litertlm',
-          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/dirB/gemma-4.litertlm',
+          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/dirB/gemma-4.litertlm',
         );
 
         final fileManager = ConfigurableModelFileManager(
@@ -236,14 +236,14 @@ void main() {
       '5. The selected model remains valid after refreshing the list',
       () async {
         const modelA = ModelDescriptor(
-          id: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
+          id: '/data/user/0/com.latentspace.app/files/models/litert/a.litertlm',
           displayName: 'a.litertlm',
-          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/a.litertlm',
+          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/a.litertlm',
         );
         const modelB = ModelDescriptor(
-          id: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
+          id: '/data/user/0/com.latentspace.app/files/models/litert/b.litertlm',
           displayName: 'b.litertlm',
-          modelPath: '/data/user/0/com.example.latentspace/files/models/litert/b.litertlm',
+          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/b.litertlm',
         );
 
         final fileManager = ConfigurableModelFileManager(
