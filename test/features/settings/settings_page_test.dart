@@ -147,14 +147,17 @@ void main() {
     final dropdownFinder = find.byKey(
       const ValueKey('permission-preset-dropdown'),
     );
+    final triggerFinder = find.byKey(
+      const ValueKey('permission-preset-trigger'),
+    );
 
-    await tester.ensureVisible(dropdownFinder);
+    await tester.ensureVisible(triggerFinder);
     await tester.pumpAndSettle();
 
     expect(
       find.descendant(
         of: dropdownFinder,
-        matching: find.text(PermissionPreset.askBeforeSensitive.label),
+        matching: find.text(PermissionPreset.askBeforeSensitive.shortLabel),
       ),
       findsOneWidget,
     );
@@ -163,7 +166,7 @@ void main() {
       PermissionPromptMode.askDestructive,
     );
 
-    await tester.tap(dropdownFinder);
+    await tester.tap(triggerFinder);
     await tester.pumpAndSettle();
 
     expect(find.text(PermissionPreset.askEveryTime.label), findsOneWidget);
@@ -180,7 +183,7 @@ void main() {
     expect(
       find.descendant(
         of: dropdownFinder,
-        matching: find.text(PermissionPreset.auto.label),
+        matching: find.text(PermissionPreset.auto.shortLabel),
       ),
       findsOneWidget,
     );
@@ -189,33 +192,48 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the whole permission row opens a compact preset menu', (
-    tester,
-  ) async {
+  testWidgets('the preset trigger opens a two-line picker', (tester) async {
     _useSurface(tester);
     await _pumpSettings(tester);
 
-    // The old bulky dropdown button is gone; the value is plain text.
+    // The old bulky dropdown button is gone; a fixed-width trigger shows the
+    // active value instead.
     expect(find.byType(DropdownButton<PermissionPreset>), findsNothing);
+
+    final dropdownFinder = find.byKey(
+      const ValueKey('permission-preset-dropdown'),
+    );
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('permission-preset-dropdown')),
-        matching: find.text(PermissionPreset.askBeforeSensitive.label),
+        of: dropdownFinder,
+        matching: find.text(PermissionPreset.askBeforeSensitive.shortLabel),
       ),
       findsOneWidget,
     );
+    expect(
+      find.text(PermissionPreset.askBeforeSensitive.description),
+      findsOneWidget,
+    );
 
-    await tester.ensureVisible(find.text(AppStrings.permissionPresetLabel));
+    await tester.ensureVisible(dropdownFinder);
     await tester.pumpAndSettle();
 
-    // Tapping the label opens the menu because the row is the anchor.
-    await tester.tap(find.text(AppStrings.permissionPresetLabel));
+    await tester.tap(find.byKey(const ValueKey('permission-preset-trigger')));
     await tester.pumpAndSettle();
 
     expect(find.byType(MenuItemButton), findsNWidgets(3));
     expect(find.text(PermissionPreset.askEveryTime.label), findsOneWidget);
+    expect(
+      find.text(PermissionPreset.askBeforeSensitive.label),
+      findsOneWidget,
+    );
     expect(find.text(PermissionPreset.auto.label), findsOneWidget);
-    expect(find.text(PermissionPreset.askBeforeSensitive.label), findsWidgets);
+    // Each item carries its short subtext.
+    expect(
+      find.text(PermissionPreset.askEveryTime.description),
+      findsOneWidget,
+    );
+    expect(find.text(PermissionPreset.auto.description), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

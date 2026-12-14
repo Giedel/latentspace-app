@@ -13,6 +13,18 @@ void main() {
       ]);
     });
 
+    test('every preset has a short trigger label and short subtext', () {
+      final shortLabels = <String>[];
+      for (final preset in PermissionPreset.values) {
+        expect(preset.shortLabel, isNotEmpty);
+        expect(preset.shortLabel, isNot(contains('\n')));
+        expect(preset.description, isNotEmpty);
+        expect(preset.description, isNot(contains('\n')));
+        shortLabels.add(preset.shortLabel);
+      }
+      expect(shortLabels.toSet(), hasLength(PermissionPreset.values.length));
+    });
+
     test('every preset persists an implemented runtime mode', () {
       for (final preset in PermissionPreset.values) {
         expect(

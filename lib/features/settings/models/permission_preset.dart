@@ -8,38 +8,40 @@ import '../../../core/ai/agent/agent_status.dart';
 enum PermissionPreset {
   askEveryTime(
     label: 'Ask every time',
+    shortLabel: 'Every time',
     mode: PermissionPromptMode.askEveryTime,
-    description: 'Every tool action asks for your approval before it runs.',
+    description: 'Always ask',
   ),
   askBeforeSensitive(
     label: 'Ask before sensitive operations',
+    shortLabel: 'Sensitive only',
     mode: PermissionPromptMode.askDestructive,
-    description:
-        'Safe actions run automatically. Destructive, sensitive, and '
-        'external actions always ask first.',
+    description: 'Risky actions only',
   ),
   auto(
     label: 'Auto',
+    shortLabel: 'Auto',
     mode: PermissionPromptMode.neverAsk,
-    description:
-        'Safe actions run automatically and destructive actions run only '
-        'within the task scope you approved. Sensitive and external actions '
-        'stay blocked.',
+    description: 'Safe run automatically',
   );
 
   const PermissionPreset({
     required this.label,
+    required this.shortLabel,
     required this.mode,
     required this.description,
   });
 
-  /// The user-facing preset name.
+  /// The user-facing preset name shown in the picker.
   final String label;
+
+  /// A shortened name for the fixed-width trigger.
+  final String shortLabel;
 
   /// The persisted runtime mode this preset maps to.
   final String mode;
 
-  /// What the preset actually does at runtime.
+  /// What the preset does, kept short for the popover subtext.
   final String description;
 
   /// Resolves a persisted runtime mode to its preset.
