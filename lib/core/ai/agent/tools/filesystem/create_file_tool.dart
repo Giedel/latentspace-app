@@ -21,16 +21,16 @@ class CreateFileTool implements AgentTool {
 
   @override
   Map<String, Object?> get parameterSchema => {
-        'type': 'object',
-        'properties': {
-          'path': {'type': 'string', 'minLength': 1},
-          'content': {'type': 'string'},
-          'overwrite': {'type': 'boolean'},
-          'create_parents': {'type': 'boolean'},
-        },
-        'required': ['path', 'content'],
-        'additionalProperties': false,
-      };
+    'type': 'object',
+    'properties': {
+      'path': {'type': 'string', 'minLength': 1},
+      'content': {'type': 'string'},
+      'overwrite': {'type': 'boolean'},
+      'create_parents': {'type': 'boolean'},
+    },
+    'required': ['path', 'content'],
+    'additionalProperties': false,
+  };
 
   @override
   Future<ToolResult> execute(
@@ -40,20 +40,24 @@ class CreateFileTool implements AgentTool {
     final path = ToolArguments.requireString(arguments, 'path');
     final content = ToolArguments.requireString(arguments, 'content');
     final overwrite = ToolArguments.optionalBool(arguments, 'overwrite');
-    final createParents =
-        ToolArguments.optionalBool(arguments, 'create_parents');
+    final createParents = ToolArguments.optionalBool(
+      arguments,
+      'create_parents',
+    );
 
     return runSandbox(() async {
+      final fileSystem = context.requireFileSystem();
       final normalized = WorkspacePath.normalize(path);
       await rejectSymlink(
-        context.fileSystem,
+        fileSystem,
         normalized,
-        message: 'Cannot create a file at "$normalized" because the path is a '
+        message:
+            'Cannot create a file at "$normalized" because the path is a '
             'symbolic link',
       );
-      final existed = await context.fileSystem.exists(normalized);
+      final existed = await fileSystem.exists(normalized);
       if (existed) {
-        final entry = await context.fileSystem.stat(normalized);
+        final entry = await fileSystem.stat(normalized);
         if (entry.isDirectory) {
           throw ToolExecutionException(
             'Cannot create a file over a directory: $normalized',
@@ -67,7 +71,7 @@ class CreateFileTool implements AgentTool {
         await captureBeforeChange(context, normalized);
       }
 
-      await context.fileSystem.writeText(
+      await fileSystem.writeText(
         normalized,
         content,
         createParents: createParents,

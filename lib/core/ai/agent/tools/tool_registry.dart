@@ -17,6 +17,20 @@ class ToolRegistry {
 
   bool contains(String name) => _tools.containsKey(name);
 
+  /// Returns a registry without the named tools.
+  ///
+  /// Used to hide filesystem tools from workspace-free tasks without deleting
+  /// the existing filesystem toolset.
+  ToolRegistry excluding(Set<String> names) {
+    final filtered = ToolRegistry();
+    for (final tool in all) {
+      if (!names.contains(tool.name)) {
+        filtered.register(tool);
+      }
+    }
+    return filtered;
+  }
+
   List<AgentTool> get all {
     final tools = _tools.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name));
@@ -25,9 +39,7 @@ class ToolRegistry {
 
   void _validate(AgentTool tool) {
     if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(tool.name)) {
-      throw ArgumentError(
-        'Tool name must be snake_case: "${tool.name}"',
-      );
+      throw ArgumentError('Tool name must be snake_case: "${tool.name}"');
     }
     if (tool.description.trim().isEmpty) {
       throw ArgumentError('Tool "${tool.name}" needs a description');
@@ -38,9 +50,7 @@ class ToolRegistry {
       );
     }
     if (tool.parameterSchema['type'] != 'object') {
-      throw ArgumentError(
-        'Tool "${tool.name}" schema must describe an object',
-      );
+      throw ArgumentError('Tool "${tool.name}" schema must describe an object');
     }
   }
 }

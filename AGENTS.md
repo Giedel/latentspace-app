@@ -267,8 +267,12 @@ Rules:
 - Do not weaken cancellation guarantees, permission checks, path-safety rules, or
   snapshot integrity to make tests pass.
 - Keep Phase A and Phase B behavior intact unless the task explicitly changes it.
-- The current implementation scope is Phase C3 (user approval interface). Do not start
-  Phase C4 or other later phases without explicit approval.
+- Phase C4.1 (Unified Chat) is approved for implementation. The approved architecture
+  documents in `docs/architecture/` remain the source of truth.
+- Do not start later unapproved phases, including C4.2 or any subsequent C4 work, without
+  explicit approval.
+- Preserve existing workspace, filesystem, permission, and audit behavior unless the
+  approved C4.1 scope explicitly changes it.
 - Never put passwords, API keys, access tokens, or other secrets in code, docs, commits,
   or reports.
 

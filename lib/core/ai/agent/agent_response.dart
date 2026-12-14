@@ -37,10 +37,7 @@ sealed class AgentModelResponse {
 
 /// Request from the model to invoke a registered tool.
 class ToolCallResponse extends AgentModelResponse {
-  const ToolCallResponse({
-    required this.toolName,
-    required this.arguments,
-  });
+  const ToolCallResponse({required this.toolName, required this.arguments});
 
   final String toolName;
   final Map<String, Object?> arguments;
@@ -162,10 +159,13 @@ abstract final class AgentResponseParser {
   static Map<String, Object?> _decodeJsonObject(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
-      throw const AgentResponseParseException('Model returned an empty response');
+      throw const AgentResponseParseException(
+        'Model returned an empty response',
+      );
     }
 
-    final candidate = _extractFirstJsonObject(_stripCodeFence(trimmed)) ??
+    final candidate =
+        _extractFirstJsonObject(_stripCodeFence(trimmed)) ??
         _extractFirstJsonObject(trimmed);
     if (candidate == null) {
       throw const AgentResponseParseException(
@@ -213,19 +213,19 @@ abstract final class AgentResponseParser {
       if (inString) {
         if (escaped) {
           escaped = false;
-        } else if (codeUnit == 0x5C /* \ */) {
+        } else if (codeUnit == 0x5C /* \ */ ) {
           escaped = true;
-        } else if (codeUnit == 0x22 /* " */) {
+        } else if (codeUnit == 0x22 /* " */ ) {
           inString = false;
         }
         continue;
       }
 
-      if (codeUnit == 0x22 /* " */) {
+      if (codeUnit == 0x22 /* " */ ) {
         inString = true;
-      } else if (codeUnit == 0x7B /* { */) {
+      } else if (codeUnit == 0x7B /* { */ ) {
         depth++;
-      } else if (codeUnit == 0x7D /* } */) {
+      } else if (codeUnit == 0x7D /* } */ ) {
         depth--;
         if (depth == 0) {
           return input.substring(start, i + 1);

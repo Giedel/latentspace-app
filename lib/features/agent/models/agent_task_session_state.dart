@@ -32,7 +32,6 @@ class AgentTaskSessionState {
     this.userRequest,
     this.taskId,
     this.proposal,
-    this.selectedTools = const {},
     this.permissionRequest,
     this.finalAnswer,
     this.errorMessage,
@@ -45,10 +44,6 @@ class AgentTaskSessionState {
   final String? userRequest;
   final String? taskId;
   final UnderstandingProposal? proposal;
-
-  /// Tools the user explicitly selected to grant when approving understanding.
-  /// Empty means no destructive-task scope was granted.
-  final Set<String> selectedTools;
   final ToolPermissionRequest? permissionRequest;
   final String? finalAnswer;
   final String? errorMessage;
@@ -63,7 +58,6 @@ class AgentTaskSessionState {
     String? Function()? userRequest,
     String? Function()? taskId,
     UnderstandingProposal? Function()? proposal,
-    Set<String>? selectedTools,
     ToolPermissionRequest? Function()? permissionRequest,
     String? Function()? finalAnswer,
     String? Function()? errorMessage,
@@ -76,7 +70,6 @@ class AgentTaskSessionState {
       userRequest: userRequest != null ? userRequest() : this.userRequest,
       taskId: taskId != null ? taskId() : this.taskId,
       proposal: proposal != null ? proposal() : this.proposal,
-      selectedTools: selectedTools ?? this.selectedTools,
       permissionRequest: permissionRequest != null
           ? permissionRequest()
           : this.permissionRequest,

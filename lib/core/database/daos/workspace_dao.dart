@@ -11,25 +11,27 @@ class WorkspaceDao extends DatabaseAccessor<AppDatabase>
   WorkspaceDao(super.db);
 
   Stream<List<Workspace>> watchAll() {
-    return (select(workspaces)
-          ..orderBy([(t) => OrderingTerm.asc(t.name)]))
-        .watch();
+    return (select(
+      workspaces,
+    )..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
   }
 
   Future<List<Workspace>> getAll() {
-    return (select(workspaces)
-          ..orderBy([(t) => OrderingTerm.asc(t.name)]))
-        .get();
+    return (select(
+      workspaces,
+    )..orderBy([(t) => OrderingTerm.asc(t.name)])).get();
   }
 
   Future<Workspace?> findById(String id) {
-    return (select(workspaces)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      workspaces,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<Workspace?> findByRootUri(String rootUri) {
-    return (select(workspaces)..where((t) => t.rootUri.equals(rootUri)))
-        .getSingleOrNull();
+    return (select(
+      workspaces,
+    )..where((t) => t.rootUri.equals(rootUri))).getSingleOrNull();
   }
 
   Future<void> insertWorkspace(WorkspacesCompanion workspace) {
@@ -39,11 +41,11 @@ class WorkspaceDao extends DatabaseAccessor<AppDatabase>
   Future<bool> rename(String id, String name, {DateTime? updatedAt}) async {
     final rows = await (update(workspaces)..where((t) => t.id.equals(id)))
         .write(
-      WorkspacesCompanion(
-        name: Value(name),
-        updatedAt: Value(updatedAt ?? DateTime.now()),
-      ),
-    );
+          WorkspacesCompanion(
+            name: Value(name),
+            updatedAt: Value(updatedAt ?? DateTime.now()),
+          ),
+        );
     return rows > 0;
   }
 

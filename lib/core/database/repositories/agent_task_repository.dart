@@ -14,8 +14,9 @@ class AgentTaskRepository {
 
   Future<AgentTask> create({
     required String userRequest,
-    required String workspaceId,
+    String? workspaceId,
     String? workspaceLabel,
+    String? conversationId,
     String? title,
     String? id,
   }) async {
@@ -34,6 +35,7 @@ class AgentTaskRepository {
         id: taskId,
         workspaceId: Value(workspaceId),
         workspaceLabel: Value(workspaceLabel),
+        conversationId: Value(conversationId),
         title: Value(title),
         userRequest: trimmed,
         status: const Value(AgentTaskStatus.queued),

@@ -225,9 +225,7 @@ class FileSnapshotService {
   void _verifyChecksum(FileSnapshot snapshot, List<int> bytes) {
     final expected = snapshot.checksum;
     if (expected != null && _checksum(bytes) != expected) {
-      throw FileSnapshotException(
-        'Snapshot checksum mismatch: ${snapshot.id}',
-      );
+      throw FileSnapshotException('Snapshot checksum mismatch: ${snapshot.id}');
     }
   }
 

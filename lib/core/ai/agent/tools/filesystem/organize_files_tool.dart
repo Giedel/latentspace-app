@@ -21,36 +21,30 @@ class OrganizeFilesTool implements AgentTool {
 
   @override
   Map<String, Object?> get parameterSchema => {
-        'type': 'object',
-        'properties': {
-          'operation': {
-            'type': 'string',
-            'enum': [
-              'move',
-              'copy',
-              'rename',
-              'create_directory',
-              'delete',
-            ],
-          },
-          'source': {'type': 'string', 'minLength': 1},
-          'destination': {'type': 'string', 'minLength': 1},
-          'path': {'type': 'string', 'minLength': 1},
-          'new_name': {'type': 'string', 'minLength': 1},
-          'overwrite': {'type': 'boolean'},
-          'recursive': {'type': 'boolean'},
-          'create_parents': {'type': 'boolean'},
-        },
-        'required': ['operation'],
-        'requiredByOperation': <String, Object?>{
-          'move': <String>['source', 'destination'],
-          'copy': <String>['source', 'destination'],
-          'rename': <String>['path', 'new_name'],
-          'create_directory': <String>['path'],
-          'delete': <String>['path'],
-        },
-        'additionalProperties': false,
-      };
+    'type': 'object',
+    'properties': {
+      'operation': {
+        'type': 'string',
+        'enum': ['move', 'copy', 'rename', 'create_directory', 'delete'],
+      },
+      'source': {'type': 'string', 'minLength': 1},
+      'destination': {'type': 'string', 'minLength': 1},
+      'path': {'type': 'string', 'minLength': 1},
+      'new_name': {'type': 'string', 'minLength': 1},
+      'overwrite': {'type': 'boolean'},
+      'recursive': {'type': 'boolean'},
+      'create_parents': {'type': 'boolean'},
+    },
+    'required': ['operation'],
+    'requiredByOperation': <String, Object?>{
+      'move': <String>['source', 'destination'],
+      'copy': <String>['source', 'destination'],
+      'rename': <String>['path', 'new_name'],
+      'create_directory': <String>['path'],
+      'delete': <String>['path'],
+    },
+    'additionalProperties': false,
+  };
 
   @override
   Future<ToolResult> execute(
@@ -60,10 +54,13 @@ class OrganizeFilesTool implements AgentTool {
     final operation = ToolArguments.requireString(arguments, 'operation');
     final overwrite = ToolArguments.optionalBool(arguments, 'overwrite');
     final recursive = ToolArguments.optionalBool(arguments, 'recursive');
-    final createParents =
-        ToolArguments.optionalBool(arguments, 'create_parents');
+    final createParents = ToolArguments.optionalBool(
+      arguments,
+      'create_parents',
+    );
 
     return runSandbox(() async {
+      final fileSystem = context.requireFileSystem();
       switch (operation) {
         case 'move':
           final source = _requiredPath(arguments, 'source');
@@ -83,7 +80,7 @@ class OrganizeFilesTool implements AgentTool {
           return _move(context, path, destination, overwrite, false);
         case 'create_directory':
           final path = _requiredPath(arguments, 'path');
-          await context.fileSystem.createDirectory(path, recursive: true);
+          await fileSystem.createDirectory(path, recursive: true);
           return ToolResult({
             'operation': operation,
             'path': path,
@@ -97,7 +94,7 @@ class OrganizeFilesTool implements AgentTool {
             );
           }
           final affected = await captureBeforeChange(context, path);
-          await context.fileSystem.delete(path, recursive: recursive);
+          await fileSystem.delete(path, recursive: recursive);
           return ToolResult({
             'operation': operation,
             'path': path,
@@ -116,6 +113,7 @@ class OrganizeFilesTool implements AgentTool {
     bool overwrite,
     bool createParents,
   ) async {
+    final fileSystem = context.requireFileSystem();
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const ToolExecutionException('Cannot move the workspace root');
     }
@@ -125,26 +123,24 @@ class OrganizeFilesTool implements AgentTool {
       );
     }
     await rejectSymlink(
-      context.fileSystem,
+      fileSystem,
       source,
       message: 'Cannot move "$source" because it is a symbolic link',
     );
     await rejectSymlink(
-      context.fileSystem,
+      fileSystem,
       destination,
       message: 'Cannot move onto "$destination" because it is a symbolic link',
     );
-    final destinationExists = await context.fileSystem.exists(destination);
+    final destinationExists = await fileSystem.exists(destination);
     if (destinationExists && !overwrite) {
-      throw ToolExecutionException(
-        'Destination already exists: $destination',
-      );
+      throw ToolExecutionException('Destination already exists: $destination');
     }
     final affected = await captureBeforeChange(context, source);
     if (destinationExists) {
       await captureBeforeChange(context, destination);
     }
-    await context.fileSystem.move(
+    await fileSystem.move(
       source,
       destination,
       overwrite: overwrite,
@@ -165,6 +161,7 @@ class OrganizeFilesTool implements AgentTool {
     bool overwrite,
     bool createParents,
   ) async {
+    final fileSystem = context.requireFileSystem();
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const ToolExecutionException('Cannot copy the workspace root');
     }
@@ -174,26 +171,24 @@ class OrganizeFilesTool implements AgentTool {
       );
     }
     await rejectSymlink(
-      context.fileSystem,
+      fileSystem,
       source,
       message: 'Cannot copy "$source" because it is a symbolic link',
     );
     await rejectSymlink(
-      context.fileSystem,
+      fileSystem,
       destination,
       message: 'Cannot copy onto "$destination" because it is a symbolic link',
     );
-    final destinationExists = await context.fileSystem.exists(destination);
+    final destinationExists = await fileSystem.exists(destination);
     if (destinationExists && !overwrite) {
-      throw ToolExecutionException(
-        'Destination already exists: $destination',
-      );
+      throw ToolExecutionException('Destination already exists: $destination');
     }
     var affected = 0;
     if (destinationExists) {
       affected = await captureBeforeChange(context, destination);
     }
-    await context.fileSystem.copy(
+    await fileSystem.copy(
       source,
       destination,
       overwrite: overwrite,

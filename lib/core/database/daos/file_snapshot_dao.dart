@@ -15,8 +15,9 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<FileSnapshot?> findById(String id) {
-    return (select(fileSnapshots)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      fileSnapshots,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<List<FileSnapshot>> getForTask(String taskId) {
@@ -31,9 +32,7 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
 
   Future<List<FileSnapshot>> getUnrestoredForTask(String taskId) {
     return (select(fileSnapshots)
-          ..where(
-            (t) => t.taskId.equals(taskId) & t.restoredAt.isNull(),
-          )
+          ..where((t) => t.taskId.equals(taskId) & t.restoredAt.isNull())
           ..orderBy([
             (t) => OrderingTerm.asc(t.createdAt),
             (t) => OrderingTerm.asc(t.creationOrder),

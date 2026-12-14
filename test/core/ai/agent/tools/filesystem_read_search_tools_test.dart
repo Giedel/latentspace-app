@@ -36,7 +36,12 @@ void main() {
     test('rejects traversal, missing files, and directories', () async {
       await context.fileSystem.createDirectory('folder');
 
-      for (final path in ['../secret.txt', '/etc/passwd', 'missing.txt', 'folder']) {
+      for (final path in [
+        '../secret.txt',
+        '/etc/passwd',
+        'missing.txt',
+        'folder',
+      ]) {
         await expectLater(
           context.run('read_file', {'path': path}),
           throwsA(isA<ToolExecutionException>()),
@@ -83,14 +88,8 @@ void main() {
         'hello there',
         createParents: true,
       );
-      await context.fileSystem.writeBytes(
-        'binary.bin',
-        [0xff, 0xfe],
-      );
-      await context.fileSystem.writeText(
-        'large.txt',
-        'x' * 50,
-      );
+      await context.fileSystem.writeBytes('binary.bin', [0xff, 0xfe]);
+      await context.fileSystem.writeText('large.txt', 'x' * 50);
     });
 
     test('finds files by name', () async {
@@ -162,7 +161,9 @@ void main() {
         'path': 'docs',
       });
       expect(
-        (docs.toJson()['matches'] as List).map((match) => (match as Map)['path']),
+        (docs.toJson()['matches'] as List).map(
+          (match) => (match as Map)['path'],
+        ),
         ['docs/beta.md'],
       );
 

@@ -87,7 +87,9 @@ abstract final class ToolArgumentValidator {
       return;
     }
     final properties = schema['properties'];
-    final propertySchemas = properties is Map ? properties : const <Object?, Object?>{};
+    final propertySchemas = properties is Map
+        ? properties
+        : const <Object?, Object?>{};
     final required = schema['required'];
     if (required is List) {
       for (final key in required) {

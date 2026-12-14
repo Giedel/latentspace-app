@@ -26,15 +26,17 @@ class _NonLinearTextScaler extends TextScaler {
 
 void main() {
   group('applyUserTextScale', () {
-    test('returns the platform scaler unchanged for the default multiplier',
-        () {
-      const platform = _NonLinearTextScaler();
-      final result = applyUserTextScale(platform, 1.0);
+    test(
+      'returns the platform scaler unchanged for the default multiplier',
+      () {
+        const platform = _NonLinearTextScaler();
+        final result = applyUserTextScale(platform, 1.0);
 
-      expect(identical(result, platform), isTrue);
-      expect(result.scale(10), 20);
-      expect(result.scale(20), 36);
-    });
+        expect(identical(result, platform), isTrue);
+        expect(result.scale(10), 20);
+        expect(result.scale(20), 36);
+      },
+    );
 
     test('keeps linear platform scaling when no user multiplier is set', () {
       final platform = TextScaler.linear(1.5);

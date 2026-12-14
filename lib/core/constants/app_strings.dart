@@ -5,7 +5,9 @@
 abstract final class AppStrings {
   // Navigation destinations.
   static const String navHome = 'Home';
-  static const String navHistory = 'History';
+  static const String navPlanner = 'Planner';
+  static const String navLibrary = 'Library';
+  static const String navFinances = 'Finances';
   static const String navAssistant = 'Assistant';
   static const String navSettings = 'Settings';
 
@@ -13,8 +15,21 @@ abstract final class AppStrings {
   static const String greetingMorning = 'Good morning';
   static const String greetingAfternoon = 'Good afternoon';
   static const String greetingEvening = 'Good evening';
-  static const String dashboardWelcome = 'Your on-device agent is ready to help.';
+  static const String dashboardWelcome =
+      'Your on-device agent is ready to help.';
+  static const String todaysFocusTitle = 'Today\'s Focus';
+  static const String todaysFocusEmptyTitle = 'Nothing needs your attention';
+  static const String todaysFocusEmptyMessage =
+      'Failed or interrupted agent tasks appear here. Scheduled tasks and '
+      'reminders will join them once Planner is available.';
+  static const String todaysFocusUnavailable =
+      'Today\'s Focus is unavailable right now.';
   static const String startAgentTask = 'Start Agent Task';
+  static const String newChat = 'New chat';
+  static const String openChat = 'Open chat';
+  static const String recentChatsTitle = 'Recent chats';
+  static const String recentChatsEmptyTitle = 'No chats yet';
+  static const String recentChatsEmptyMessage = 'Start a chat to see it here.';
   static const String aiRuntimeTitle = 'Local AI runtime';
   static const String aiRuntimeDescription =
       'Manage local models and test on-device inference.';
@@ -30,7 +45,15 @@ abstract final class AppStrings {
   // Settings.
   static const String appearanceSection = 'Appearance';
   static const String toolsSection = 'Tools';
+  static const String permissionsSection = 'Permissions';
+  static const String permissionPresetLabel = 'Permission preset';
   static const String aboutSection = 'About';
+  static const String aboutRowTitle = 'About LatentSpace';
+  static const String settingsSearchHint = 'Search settings';
+  static const String settingsSearchClear = 'Clear search';
+  static const String settingsSearchEmptyTitle = 'No settings found';
+  static const String settingsSearchEmptyMessage =
+      'Try a different word, or clear the search to see every setting.';
   static const String themeModeLabel = 'Theme mode';
   static const String themeSystem = 'System';
   static const String themeLight = 'Light';
@@ -43,5 +66,6 @@ abstract final class AppStrings {
       'designed to work offline, with your data under your control.';
 
   // Assistant action.
-  static const String assistantTooltip = 'Open assistant';
+  static const String assistantTooltip = 'Open chat';
+  static const String assistantEntryHint = 'Ask LatentSpace anything…';
 }

@@ -14,20 +14,21 @@ class ModelDao extends DatabaseAccessor<AppDatabase> with _$ModelDaoMixin {
   }
 
   Future<List<LocalModel>> getAll() {
-    return (select(localModels)
-          ..orderBy([(t) => OrderingTerm.asc(t.displayName)]))
-        .get();
+    return (select(
+      localModels,
+    )..orderBy([(t) => OrderingTerm.asc(t.displayName)])).get();
   }
 
   Stream<List<LocalModel>> watchAll() {
-    return (select(localModels)
-          ..orderBy([(t) => OrderingTerm.asc(t.displayName)]))
-        .watch();
+    return (select(
+      localModels,
+    )..orderBy([(t) => OrderingTerm.asc(t.displayName)])).watch();
   }
 
   Future<LocalModel?> findById(String id) {
-    return (select(localModels)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      localModels,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<int> deleteModel(String id) {

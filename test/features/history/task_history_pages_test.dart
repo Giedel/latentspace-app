@@ -84,7 +84,7 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskHistoryPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('No finished tasks yet.'), findsOneWidget);
+    expect(find.text('No finished tasks yet'), findsOneWidget);
     await disposeApp(tester);
   });
 

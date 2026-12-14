@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 @immutable
 class MultiplierTextScaler extends TextScaler {
   const MultiplierTextScaler(this.base, this.multiplier)
-      : assert(multiplier >= 0);
+    : assert(multiplier >= 0);
 
   final TextScaler base;
   final double multiplier;

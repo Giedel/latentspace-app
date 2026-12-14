@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'conversations_table.dart';
 import 'workspaces_table.dart';
 
 /// A single agent task request and its lifecycle state.
@@ -13,11 +14,22 @@ import 'workspaces_table.dart';
 class AgentTasks extends Table {
   TextColumn get id => text()();
 
-  TextColumn get workspaceId => text()
-      .nullable()
-      .references(Workspaces, #id, onDelete: KeyAction.setNull)();
+  TextColumn get workspaceId => text().nullable().references(
+    Workspaces,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   TextColumn get workspaceLabel => text().nullable()();
+
+  /// Conversation that started the task, when the task was initiated from
+  /// Chat. Deleting a conversation sets this link to null and keeps the task
+  /// audit record intact.
+  TextColumn get conversationId => text().nullable().references(
+    Conversations,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   TextColumn get title => text().nullable()();
 

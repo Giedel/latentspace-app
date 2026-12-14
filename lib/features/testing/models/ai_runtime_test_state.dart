@@ -43,10 +43,14 @@ class AiRuntimeTestState {
   }) {
     return AiRuntimeTestState(
       availableModels: availableModels ?? this.availableModels,
-      selectedModel: selectedModel != null ? selectedModel() : this.selectedModel,
+      selectedModel: selectedModel != null
+          ? selectedModel()
+          : this.selectedModel,
       isImporting: isImporting ?? this.isImporting,
       importProgress: importProgress ?? this.importProgress,
-      importMessage: importMessage != null ? importMessage() : this.importMessage,
+      importMessage: importMessage != null
+          ? importMessage()
+          : this.importMessage,
       isModelLoaded: isModelLoaded ?? this.isModelLoaded,
       isLoadingModel: isLoadingModel ?? this.isLoadingModel,
       isGenerating: isGenerating ?? this.isGenerating,

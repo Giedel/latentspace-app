@@ -11,10 +11,10 @@ class UnderstandingDecision {
   });
 
   const UnderstandingDecision.approve({List<String>? grantedTools})
-      : this._(action: UnderstandingAction.approve, grantedTools: grantedTools);
+    : this._(action: UnderstandingAction.approve, grantedTools: grantedTools);
 
   const UnderstandingDecision.cancel()
-      : this._(action: UnderstandingAction.cancel);
+    : this._(action: UnderstandingAction.cancel);
 
   factory UnderstandingDecision.correct(String correction) {
     final trimmed = correction.trim();
@@ -102,8 +102,8 @@ class AgentRunnerBusyException implements Exception {
   String toString() => 'AgentRunnerBusyException: $message';
 }
 
-typedef UnderstandingConfirmationHandler = Future<UnderstandingDecision>
-    Function(UnderstandingProposal proposal);
+typedef UnderstandingConfirmationHandler =
+    Future<UnderstandingDecision> Function(UnderstandingProposal proposal);
 
 typedef ToolPermissionHandler = Future<bool> Function(
   ToolPermissionRequest request,

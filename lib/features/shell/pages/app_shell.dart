@@ -2,21 +2,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../agent/pages/agent_task_page.dart';
-import '../../history/pages/task_history_page.dart';
+import '../../chat/controllers/chat_controller.dart';
+import '../../finances/pages/finances_page.dart';
 import '../../home/pages/home_page.dart';
+import '../../library/pages/library_page.dart';
+import '../../planner/pages/planner_page.dart';
 import '../../settings/pages/settings_page.dart';
+import '../controllers/assistant_overlay_controller.dart';
 import '../controllers/shell_navigation_controller.dart';
 import '../models/shell_destination.dart';
-import '../widgets/app_navigation_bar.dart';
 import '../widgets/app_navigation_rail.dart';
-import '../widgets/assistant_action_button.dart';
+import '../widgets/draggable_chat_sheet.dart';
+import '../widgets/floating_navigation_bar.dart';
 
-/// Responsive application shell: bottom bar on phones, rail on tablets.
+import 'package:material_symbols_icons/symbols.dart';
+
+/// Responsive application shell.
 ///
-/// Home and Settings are embedded tabs preserved by an [IndexedStack]. History
-/// and the Assistant open their existing full-screen pages as pushed routes so
-/// their Scaffolds and the Phase C3 session lifecycle stay unchanged.
+/// Compact layouts use a floating bottom navigation bar; wide layouts use a
+/// navigation rail. Only one navigation is ever visible. The assistant is a
+/// global overlay mounted above the shell, not a navigation destination.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
@@ -24,71 +29,220 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(shellNavigationControllerProvider);
     final controller = ref.read(shellNavigationControllerProvider.notifier);
+    final overlay = ref.read(assistantOverlayControllerProvider.notifier);
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
-    void openAssistant() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AgentTaskPage()),
-      );
-    }
-
-    void openHistory() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()),
-      );
-    }
-
     void onSelected(ShellDestination destination) {
-      switch (destination) {
-        case ShellDestination.history:
-          openHistory();
-        case ShellDestination.assistant:
-          openAssistant();
-        case ShellDestination.home:
-        case ShellDestination.settings:
-          controller.selectTab(destination);
+      controller.selectTab(destination);
+    }
+
+    /// The global assistant action.
+    ///
+    /// Closing keeps the conversation in memory so an expanded panel is not
+    /// lost by accident. A genuine opening from the navigation starts a fresh
+    /// conversation; repeated opens while the panel is already visible never
+    /// reset it, and an in-flight run is never discarded.
+    void toggleAssistant() {
+      if (ref.read(assistantOverlayControllerProvider).isOpen) {
+        overlay.close();
+        return;
       }
+      ref
+          .read(chatControllerProvider.notifier)
+          .startNewConversationForAssistant();
+      overlay.open();
+    }
+
+    void openSettings() {
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
     }
 
     final content = IndexedStack(
       index: current.embeddedIndex,
-      children: const [HomePage(), SettingsPage()],
+      children: const [
+        HomePage(),
+        PlannerPage(),
+        LibraryPage(),
+        FinancesPage(),
+      ],
     );
 
-    if (isWide) {
-      return Scaffold(
-        appBar: AppBar(title: Text(current.appBarTitle)),
-        body: Row(
-          children: [
-            AppNavigationRail(
-              current: current,
-              onSelected: onSelected,
-              onAssistant: openAssistant,
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: _ShellAppBar(
+            title: current.appBarTitle,
+            isHome: current == ShellDestination.home,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: _AccountAction(onPressed: openSettings),
+              ),
+            ],
+          ),
+          body: DecoratedBox(
+            decoration: _backgroundDecoration(context),
+            child: isWide
+                ? Row(
+                    children: [
+                      AppNavigationRail(
+                        current: current,
+                        onSelected: onSelected,
+                        onAssistant: toggleAssistant,
+                      ),
+                      const VerticalDivider(
+                        width: AppSizes.hairline,
+                        indent: AppSpacing.xl,
+                        endIndent: AppSpacing.xl,
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizes.maxContentWidth,
+                            ),
+                            child: content,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : content,
+          ),
+          bottomNavigationBar: isWide
+              ? null
+              : FloatingNavigationBar(
+                  current: current,
+                  onSelected: onSelected,
+                  onAssistant: toggleAssistant,
+                ),
+        ),
+        const Positioned.fill(child: DraggableAssistantSheet()),
+      ],
+    );
+  }
+
+  /// A very soft lavender halo behind page content. It keeps the canvas from
+  /// feeling flat without introducing decorative noise.
+  BoxDecoration _backgroundDecoration(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return BoxDecoration(
+      gradient: RadialGradient(
+        center: const Alignment(0.9, -1.1),
+        radius: 1.2,
+        colors: [
+          colors.primary.withValues(alpha: isDark ? 0.10 : 0.055),
+          colors.surface.withValues(alpha: 0),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _ShellAppBar({
+    required this.title,
+    required this.isHome,
+    required this.actions,
+  });
+
+  final String title;
+  final bool isHome;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(68);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AppBar(
+      title: AnimatedSwitcher(
+        duration: AppMotion.base,
+        switchInCurve: AppMotion.standard,
+        switchOutCurve: AppMotion.exit,
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.16),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
             ),
-            const VerticalDivider(width: AppSizes.hairline),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSizes.maxContentWidth,
+          );
+        },
+        child: Row(
+          key: ValueKey(title),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isHome) ...[
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [colors.primary, colors.tertiary],
                   ),
-                  child: content,
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.primary.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Symbols.auto_awesome_rounded,
+                  size: 11,
+                  color: Colors.white,
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Flexible(
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
-      );
-    }
+      ),
+      actions: actions,
+    );
+  }
+}
 
-    return Scaffold(
-      appBar: AppBar(title: Text(current.appBarTitle)),
-      body: content,
-      floatingActionButton: AssistantActionButton(onPressed: openAssistant),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: AppNavigationBar(
-        current: current,
-        onSelected: onSelected,
+class _AccountAction extends StatelessWidget {
+  const _AccountAction({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Settings',
+      child: Material(
+        color: colors.surfaceContainer,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              Symbols.account_circle_rounded,
+              color: colors.onSurfaceVariant,
+              size: 23,
+            ),
+          ),
+        ),
       ),
     );
   }

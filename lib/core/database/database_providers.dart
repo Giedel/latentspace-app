@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../conversations/conversation_manager.dart';
 import 'app_database.dart';
 import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
+import 'daos/conversation_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/settings_dao.dart';
@@ -43,6 +45,10 @@ final fileSnapshotDaoProvider = Provider<FileSnapshotDao>(
   (ref) => ref.watch(appDatabaseProvider).fileSnapshotDao,
 );
 
+final conversationDaoProvider = Provider<ConversationDao>(
+  (ref) => ref.watch(appDatabaseProvider).conversationDao,
+);
+
 final modelDaoProvider = Provider<ModelDao>(
   (ref) => ref.watch(appDatabaseProvider).modelDao,
 );
@@ -53,6 +59,10 @@ final settingsDaoProvider = Provider<SettingsDao>(
 
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>(
   (ref) => WorkspaceRepository(ref.watch(workspaceDaoProvider)),
+);
+
+final conversationManagerProvider = Provider<ConversationManager>(
+  (ref) => ConversationManager(ref.watch(conversationDaoProvider)),
 );
 
 final agentTaskRepositoryProvider = Provider<AgentTaskRepository>(

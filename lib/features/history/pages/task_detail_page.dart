@@ -1,8 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
+import '../../../shared/widgets/app_reveal.dart';
+import '../../../shared/widgets/app_surface.dart';
+import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/widgets/task_progress_timeline.dart';
 import '../providers/history_providers.dart';
@@ -43,92 +48,111 @@ class _TaskDetails extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final events = ref.watch(taskEventsProvider(task.id));
     final toolCalls = ref.watch(taskToolCallsProvider(task.id));
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.sm,
+        AppSpacing.xl,
+        AppSpacing.xxxl,
+      ),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+        AppReveal(child: _TaskHeader(task: task)),
+        if (task.errorDetails != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          AppSurface(
+            tone: AppSurfaceTone.raised,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  task.title?.trim().isNotEmpty == true
-                      ? task.title!
-                      : 'Agent Task',
-                  style: theme.textTheme.titleMedium,
+                Icon(
+                  Symbols.error_outline_rounded,
+                  color: colors.error,
+                  size: AppSizes.iconMd,
                 ),
-                const SizedBox(height: 8),
-                StatusChip(
-                  label: taskStatusLabel(task.status),
-                  color: taskStatusColor(task.status),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    task.errorDetails!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onErrorContainer,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                _detailRow('Workspace', task.workspaceLabel ?? '—'),
-                _detailRow('Created', formatDateTime(task.createdAt)),
-                if (task.startedAt != null)
-                  _detailRow('Started', formatDateTime(task.startedAt!)),
-                if (task.completedAt != null)
-                  _detailRow('Finished', formatDateTime(task.completedAt!)),
-                _detailRow('Attempts', task.attemptCount.toString()),
               ],
-            ),
-          ),
-        ),
-        if (task.errorDetails != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: theme.colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                task.errorDetails!,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
-              ),
             ),
           ),
         ],
         if (task.resultPayload != null) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Result', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  SelectableText(task.resultPayload!),
-                ],
-              ),
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(title: 'Result'),
+          AppSurface(
+            tone: AppSurfaceTone.plain,
+            border: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: SelectableText(
+              task.resultPayload!,
+              style: theme.textTheme.bodyMedium,
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        _SectionCard(
-          title: 'Activity',
+        const SizedBox(height: AppSpacing.xl),
+        const SectionHeader(title: 'Activity'),
+        AppSurface(
+          tone: AppSurfaceTone.plain,
+          border: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: events.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: CircularProgressIndicator(),
+              ),
+            ),
             error: (error, _) => Text('Could not load activity: $error'),
             data: (items) => TaskProgressTimeline(events: items),
           ),
         ),
-        const SizedBox(height: 8),
-        _SectionCard(
-          title: 'Tool calls',
+        const SizedBox(height: AppSpacing.xl),
+        const SectionHeader(title: 'Tool calls'),
+        AppSurface(
+          tone: AppSurfaceTone.plain,
+          border: true,
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: toolCalls.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: CircularProgressIndicator(),
+              ),
+            ),
             error: (error, _) => Text('Could not load tool calls: $error'),
             data: (calls) {
               if (calls.isEmpty) {
-                return const Text('No tool calls were made.');
+                return Text(
+                  'No tool calls were made.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                );
               }
               return Column(
                 children: [
-                  for (final call in calls) _ToolCallRow(toolCall: call),
+                  for (var i = 0; i < calls.length; i++) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.md,
+                        ),
+                        child: const Divider(),
+                      ),
+                    _ToolCallRow(toolCall: calls[i]),
+                  ],
                 ],
               );
             },
@@ -137,41 +161,112 @@ class _TaskDetails extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
+class _TaskHeader extends StatelessWidget {
+  const _TaskHeader({required this.task});
+
+  final AgentTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return AppSurface(
+      tone: AppSurfaceTone.plain,
+      border: true,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 90, child: Text(label)),
-          Expanded(child: Text(value)),
+          Text(
+            task.title?.trim().isNotEmpty == true ? task.title! : 'Agent Task',
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          StatusChip(
+            label: taskStatusLabel(task.status),
+            color: taskStatusColor(task.status),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Wrap(
+            spacing: AppSpacing.xl,
+            runSpacing: AppSpacing.lg,
+            children: [
+              _MetaItem(label: 'Workspace', value: task.workspaceLabel ?? '—'),
+              _MetaItem(
+                label: 'Created',
+                value: formatDateTime(task.createdAt),
+              ),
+              if (task.startedAt != null)
+                _MetaItem(
+                  label: 'Started',
+                  value: formatDateTime(task.startedAt!),
+                ),
+              if (task.completedAt != null)
+                _MetaItem(
+                  label: 'Finished',
+                  value: formatDateTime(task.completedAt!),
+                ),
+              _MetaItem(label: 'Attempts', value: task.attemptCount.toString()),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.6),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Raw prompts and tool arguments are never shown here.',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 0.1,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child});
+class _MetaItem extends StatelessWidget {
+  const _MetaItem({required this.label, required this.value});
 
-  final String title;
-  final Widget child;
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            child,
-          ],
-        ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 110),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 10,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(value, style: theme.textTheme.bodySmall),
+        ],
       ),
     );
   }
@@ -185,49 +280,48 @@ class _ToolCallRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final completed = toolCall.completedAt;
     final duration = completed != null
         ? '${completed.difference(toolCall.startedAt).inSeconds}s'
         : 'running';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  toolCall.toolName,
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              StatusChip(
-                label: toolRiskLabel(toolCall.riskLevel),
-                color: toolRiskColor(toolCall.riskLevel),
-              ),
-              const SizedBox(width: 6),
-              StatusChip(
-                label: approvalStateLabel(toolCall.approvalState),
-                color: approvalStateColor(toolCall.approvalState),
-              ),
-            ],
-          ),
-          Text(
-            'Started ${formatDateTime(toolCall.startedAt)} · $duration',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(toolCall.toolName, style: theme.textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            StatusChip(
+              label: toolRiskLabel(toolCall.riskLevel),
+              color: toolRiskColor(toolCall.riskLevel),
             ),
+            StatusChip(
+              label: approvalStateLabel(toolCall.approvalState),
+              color: approvalStateColor(toolCall.approvalState),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Started ${formatDateTime(toolCall.startedAt)} · $duration',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onSurfaceVariant,
+            letterSpacing: 0.1,
+            fontWeight: FontWeight.w500,
           ),
-          if (toolCall.errorDetails != null)
-            Text(
+        ),
+        if (toolCall.errorDetails != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
               toolCall.errorDetails!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

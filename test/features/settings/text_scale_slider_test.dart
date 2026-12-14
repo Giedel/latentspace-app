@@ -11,8 +11,9 @@ import '../../helpers/counting_settings_repository.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
-  testWidgets('slider previews live and writes only when the drag ends',
-      (tester) async {
+  testWidgets('slider previews live and writes only when the drag ends', (
+    tester,
+  ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
     final repository = CountingSettingsRepository(database.settingsDao);
@@ -27,7 +28,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+        child: const MaterialApp(home: SettingsPage()),
       ),
     );
     await tester.pumpAndSettle();
@@ -66,7 +67,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('settings shows the persisted value after reload', (tester) async {
+  testWidgets('settings shows the persisted value after reload', (
+    tester,
+  ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
     final repository = CountingSettingsRepository(database.settingsDao);
@@ -89,7 +92,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+        child: const MaterialApp(home: SettingsPage()),
       ),
     );
     await tester.pumpAndSettle();

@@ -76,10 +76,9 @@ class LiteRtEngine implements InferenceEngine {
   @override
   Future<void> loadModel(String modelPath) async {
     try {
-      await _methodChannel.invokeMethod<void>(
-        'loadModel',
-        {'modelPath': modelPath},
-      );
+      await _methodChannel.invokeMethod<void>('loadModel', {
+        'modelPath': modelPath,
+      });
     } on PlatformException catch (e) {
       throw InferenceEngineException(
         code: e.code,
@@ -101,10 +100,7 @@ class LiteRtEngine implements InferenceEngine {
     // Initiate generation. The native side acknowledges immediately and
     // begins streaming tokens via the EventChannel.
     try {
-      await _methodChannel.invokeMethod<void>(
-        'generate',
-        {'prompt': prompt},
-      );
+      await _methodChannel.invokeMethod<void>('generate', {'prompt': prompt});
     } on PlatformException catch (e) {
       throw InferenceEngineException(
         code: e.code,

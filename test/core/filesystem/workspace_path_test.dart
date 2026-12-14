@@ -58,7 +58,10 @@ void main() {
   group('WorkspacePath.join', () {
     test('joins nested paths', () {
       expect(WorkspacePath.join('notes', 'a.txt'), 'notes/a.txt');
-      expect(WorkspacePath.join('notes', 'archive/a.txt'), 'notes/archive/a.txt');
+      expect(
+        WorkspacePath.join('notes', 'archive/a.txt'),
+        'notes/archive/a.txt',
+      );
     });
 
     test('handles root operands', () {

@@ -52,7 +52,7 @@ Future<void> rejectSymlink(
 /// directories can be restored. Returns the number of files and symbolic links
 /// snapshotted.
 Future<int> captureBeforeChange(ToolContext context, String path) async {
-  final fileSystem = context.fileSystem;
+  final fileSystem = context.requireFileSystem();
   if (!await fileSystem.exists(path)) {
     return 0;
   }

@@ -2,6 +2,224 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.11] - Startup Task Recovery
+
+### 1. Date
+2026-12-15
+
+### 2. What Changed
+- `main()` now runs `RecoveryService.recoverInterruptedTasks()` right after the database opens. Tasks left `queued`, `running`, or `waiting_permission` by a previous process are marked `interrupted` with a `TASK_INTERRUPTED` event, so they no longer block new tasks.
+- Recovery is failure-safe: an exception is logged and the app still starts.
+- Added recovery tests proving cancelled tasks are untouched and that a recovered task no longer blocks starting a new one.
+
+### 3. Why It Changed
+- The single active Agent Task slot is enforced from storage. Without startup recovery, a task orphaned by a process kill permanently blocked every new task until the database was cleared by hand.
+- No automatic continuation of interrupted actions is attempted; they remain retryable from the existing UI.
+
+### 4. Files Affected
+- Modified: `lib/main.dart`, `test/core/services/recovery_service_test.dart`, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test` → 353 tests passed.
+- `flutter build apk --debug` → succeeded.
+- The `main()` wiring is code-reviewed only; it is not exercised by widget tests.
+
+## [1.3.0-dev.10] - Compact Permission Preset Picker
+
+### 1. Date
+2026-12-14
+
+### 2. What Changed
+- Replaced the filled permission dropdown with a compact picker. The current preset is now quiet text plus a small chevron at the right edge of the label line, instead of a fixed 250 px tinted control that was wider than the setting label.
+- The whole permission row is the menu anchor, so tapping the label, the current preset, or the explanation opens the menu. This keeps the touch target large without enlarging the control.
+- The menu opens below the row and stays inside the screen: it is sized to its content, uses a rounded surface with a hairline border, shows a checkmark and primary color on the selected preset, and keeps 44 px items. On narrow rows the label and value stack, and the menu still fits.
+- Removed the unused fixed-width wrapper and the `DropdownButton` styling; the preset labels, persisted runtime modes, and safety behavior are unchanged.
+
+### 3. Why It Changed
+- The dropdown card dominated the row and looked heavier than the setting it belonged to. A row-level picker keeps the label in charge and matches the flat settings list.
+
+### 4. Files Affected
+- Modified: `lib/features/settings/widgets/permission_preset_setting.dart`
+- Tests: `test/features/settings/settings_page_test.dart` (no `DropdownButton` remains, the whole row opens the menu, exactly three preset items, selected value shown in the row)
+- Verified visually with temporary light/dark captures at 760×1400 and 420×1000 (symbol and Roboto fonts loaded): the value no longer outweighs the label, the menu opens clear of the row and screen edges, and narrow rows stack without overflow. Temporary captures were removed afterwards.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 350 tests passed.
+
+## [1.3.0-dev.9] - Assistant Chrome, Today's Focus, and Searchable Settings
+
+### 1. Date
+2026-12-14
+
+### 2. What Changed
+- Assistant panel: removed the whole chat header (title, "On-device assistant" subtitle, gradient icon, New Chat, Close). The sheet handle is now the only chrome; closing happens by dragging the handle down or tapping the dimmed backdrop. The conversation list keeps its new top padding and the empty state starts at the top of the panel, and error banner spacing was adjusted now that nothing sits above it.
+- Assistant sessions: opening the assistant from the global action (navigation bar, rail, or the Home assistant entry) now starts a fresh conversation only when the panel is genuinely closed. Opening it while already open never resets it, and a busy run (streaming reply or active agent task) is never discarded or reported as an error. Recent Chats still opens the selected saved conversation, and rebuilds, layout changes, and handle drags keep the loaded conversation.
+- Home: replaced the Workspace Overview / Today's Focus count summary with a real-data "Today's Focus" list after the welcome header. Rows come only from stored agent tasks that ended in a retryable state (`failed`, `interrupted`), using compact rows with rounded icons that open the existing task detail page. The section shows an honest empty state and an unavailable state; no events, reminders, or due dates are invented. Recent chats and recent tasks are unchanged.
+- Settings: the "PERSONALIZE / Make it yours." introduction is now a working search field that filters settings by name across every section, with a clear action and a clean empty state. Settings are flat: no card outlines, no decorative bullets before section titles, hairline row dividers, and ink-based hover/focus feedback. Obvious descriptions were dropped (Task History, AI Runtime Test); safety and text-size descriptions remain.
+- Settings: added a dedicated About page (app name, tagline, existing description) reachable from an "About LatentSpace" row, and removed decorative bullet markers from the shared section-header style while keeping the headings.
+- Permissions: replaced the three permission cards with one "Permission preset" row and a dropdown offering exactly "Ask every time", "Ask before sensitive operations", and "Auto". The dropdown sits right-aligned on wide rows and wraps below the label on narrow ones, persists through the existing settings repository, and maps onto the already-implemented runtime modes (`ask_every_time`, `ask_destructive`, `never_ask`) without weakening any safety check.
+
+### 3. Why It Changed
+- The assistant header duplicated the sheet handle and the navigation, the dashboard summary only showed counts instead of something actionable, Settings needed a way to find a setting quickly, and the three permission cards repeated one choice three times.
+
+### 4. Files Affected
+- Modified: `lib/core/constants/app_strings.dart`, `lib/features/chat/controllers/chat_controller.dart`, `lib/features/home/pages/home_page.dart`, `lib/features/settings/pages/settings_page.dart`, `lib/features/shell/pages/app_shell.dart`, `lib/features/shell/widgets/assistant_overlay.dart`, `lib/features/shell/widgets/draggable_chat_sheet.dart`, `lib/shared/widgets/section_header.dart`, `lib/features/history/pages/task_detail_page.dart` (the "raw prompts" note now wraps instead of overflowing on narrow screens)
+- Added: `lib/features/home/providers/today_focus_provider.dart`, `lib/features/home/widgets/today_focus_section.dart`, `lib/features/settings/models/permission_preset.dart`, `lib/features/settings/pages/about_page.dart`, `lib/features/settings/widgets/{settings_section,settings_row,settings_search_field,theme_mode_setting,text_size_setting,permission_preset_setting}.dart`
+- Removed: `test/features/home/workspace_overview_test.dart` (the overview it covered no longer exists)
+- Tests: `test/features/home/today_focus_test.dart`, `test/features/settings/settings_page_test.dart`, `test/features/settings/permission_preset_test.dart`, `test/features/shell/assistant_session_test.dart`, `test/features/chat/chat_controller_test.dart`, `test/widget_test.dart`
+- This branch also reverts the previously pushed `1f363ce` working tree and re-implements the three areas above.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 349 tests passed.
+- New assertions cover: no chat header, handle, or Close/New chat actions in the assistant panel; a fresh conversation after closing and reopening while Recent Chats still opens saved conversations; no reset on rebuilds, layout change, or a bounced drag; the busy-run guard in `ChatController`; Today's Focus showing real failed and interrupted tasks, excluding completed ones, opening task details, hiding the old overview, fitting a 320 dp screen, and an honest empty state; settings search filtering across sections with clear and empty states; the About page content; absence of card surfaces; the three-preset dropdown persisting `never_ask`; and the settings layout wrapping without overflow at 320 dp.
+
+## [1.3.0-dev.8] - Restored Navigation Item Interaction Feedback
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Restored the icon-level interaction feedback on navigation items that `1.3.0-dev.7` removed by mistake: `NavigationDestinationButton` again wraps the glyph in `AnimatedScale` on `AppMotion.fast`, compressing to `0.9` while pressed and lifting to `1.05` while hovered.
+- Kept the outline/filled switch free of any animation. The interaction scale is driven only by hover and press and rests at `1` for both selected and unselected destinations, so changing destination never resizes, fades, or morphs a glyph. `AppRoundedIcon` still applies the rounded `FILL` axis and color directly with no `AnimatedDefaultTextStyle`.
+- Added press feedback for unselected items: their background now steps from the hover tint (`0.06`) to a pressed tint (`0.1`) alpha, so pressing an inactive destination responds before the tap completes. Selected items keep `0.12` at rest and `0.18` while pressed.
+- Restored the smooth background pill transition, hover tint, focus border, ink splash, and selection transition through the unchanged `AnimatedContainer` and `InkWell` feedback.
+- No layout, spacing, or geometry changes: the full-width active pill, the single `AppSpacing.sm` navbar padding, equal destination widths, the assistant position, and the custom rail are all untouched.
+
+### 3. Why It Changed
+- The previous change removed every icon animation, but only the outline-to-filled icon transition was meant to become instant. Hover, press, focus, and selection feedback on the navigation item are separate from the glyph state and should stay smooth.
+
+### 4. Files Affected
+- Modified: `lib/features/shell/widgets/navigation_destination_button.dart`
+- Tests: `test/features/shell/navigation_visuals_test.dart` (hover lift, press compression, press tint, selection via press, rest scale of `1` for both states)
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 330 tests passed.
+- New assertions cover: the icon resting at scale `1` before and after a destination change (no selection-driven scaling), the icon still growing above `1` on hover, compressing below `1` on press, the background changing between rest, hover, and pressed tints, and the filled/outline switch still happening on the first frame after a tap.
+- Visually checked with the real `MaterialSymbolsRounded` font in temporary golden captures at 420×900 (hover on Planner, Finances selected at 2x pixel density) and 1160×820 dark (Planner selected on the rail): hover tint and lift visible, selected pill still full width with the 8 px gap from both bar ends, assistant unchanged, rail unchanged. Temporary captures were removed afterwards.
+
+## [1.3.0-dev.7] - Static Navigation Icons and Navbar Edge Spacing
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Removed every animation applied to the navigation icons. `AppRoundedIcon` now applies the rounded `FILL` axis and its color directly instead of through `AnimatedDefaultTextStyle`, and `NavigationDestinationButton` no longer wraps the icon in `AnimatedScale`. Active icons switch to filled on the next frame and inactive icons switch back to outline immediately, with no morph, fade, scale, or size tween.
+- Kept the active background transition: the selection pill is still an `AnimatedContainer` on `AppMotion.fast` that shortens to zero with reduced motion.
+- Added one parent horizontal padding (`AppSpacing.sm`) inside the floating navigation bar, so the active pill keeps an 8 px gap from the bar's rounded left and right ends. The padding wraps the whole destination row, so destination widths stay equal (76 px at 420 dp), the pill still fills its own item, item spacing stays even, and the assistant keeps its 8 px clearance on both sides.
+- The wide-layout rail is untouched apart from the shared icon change (its own spacing already keeps the pill clear of the rail edges).
+- Added a `navigation-bar` key to the bar container for geometry assertions.
+
+### 3. Why It Changed
+- Destination changes should read as an instant state swap in the icons while the background carries the motion, and the active pill sat too close to the navbar's rounded ends.
+
+### 4. Files Affected
+- Modified: `lib/shared/widgets/app_rounded_icon.dart`, `lib/features/shell/widgets/navigation_destination_button.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`
+- Tests: `test/features/shell/navigation_visuals_test.dart` (balanced outer spacing, no icon animation, instant fill switch, background duration)
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 329 tests passed.
+- New assertions cover: equal 8 px left/right outer spacing that does not move when switching destination, no `AnimatedScale` or `AnimatedDefaultTextStyle` in the icon subtree, the background keeping a non-zero duration, and the filled state being present on the first frame after a tap.
+- Visually checked with the real `MaterialSymbolsRounded` font in temporary golden captures at 360×780 (Home selected), 420×900 (Finances selected), and 1160×820 dark (Planner selected): the pill keeps visible space from both bar ends, fills its item, and the rail is unchanged. Temporary captures were removed afterwards.
+
+## [1.3.0-dev.6] - Filled Navigation Icons and Full-Width Active Indicator
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Navigation now has two icon states from a single glyph: inactive destinations render the outline Material Symbols Rounded icon, and the active destination renders the same glyph filled. The installed package (`material_symbols_icons` 4.2960.0) only ships 23 static `*_filled_rounded` constants; `calendar_month`, `folder`, and `account_balance_wallet` have none, so the shared `AppRoundedIcon` fills the outline code point through the rounded variable font's `FILL` axis (0 → 1). Icons stay defined exactly once, in `ShellDestination.icon`.
+- Added the shared `NavigationDestinationButton`, used by both the bottom bar and the rail. The active background now spans the entire destination (80×48 in a 420 dp bottom bar, 72×56 in the 80 dp rail), keeps fully rounded corners, keeps equal destination widths, never overlaps a neighbour, and keeps 8 px clearance around the assistant action.
+- Transitions use the existing motion tokens: the background animates, the icon fill and color animate through `AnimatedDefaultTextStyle`, and the icon scales subtly (idle 0.96, selected 1, hover 1.05, press 0.9). All durations collapse under `MediaQuery.disableAnimationsOf(context)`.
+- The bottom bar paints its outline above the items so a full-width pill reaching the bar edge no longer covers the border.
+- Rebuilt the wide-layout rail from `NavigationRail` into a `Column` of the shared destination buttons: Material's rail indicator has a fixed 56 px width and cannot fill the destination, which was the remaining gap. Rail behavior (tap to switch, tooltips, semantics, assistant at the top, divider) is unchanged.
+- Added `AppSizes.navigationBarItemHeight`, `AppSizes.navigationRailWidth`, and `AppSizes.navigationRailItemHeight`; documented `ShellDestination` as the one place to swap destination icons.
+
+### 3. Why It Changed
+- Navigation needed a clearer active state: a filled icon inside an active background that reads as the whole selected tab, not a small badge around the glyph, and a smooth transition between the two states instead of a hard swap.
+
+### 4. Files Affected
+- Added: `lib/shared/widgets/app_rounded_icon.dart`, `lib/features/shell/widgets/navigation_destination_button.dart`
+- Modified: `lib/features/shell/models/shell_destination.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/core/theme/app_tokens.dart`
+- Tests: added `test/features/shell/navigation_visuals_test.dart`; updated `test/features/shell/app_shell_test.dart` to assert `AppNavigationRail` instead of the replaced `NavigationRail`.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 327 tests passed.
+- New navigation tests cover: active icon filled / inactive outlined, all destination icons from `MaterialSymbolsRounded`, equal destination widths, indicator width and height equal to the destination in both layouts, fully rounded corners, no overlap with the next destination, rail selection switching, and the indicator color in dark mode.
+- Visually verified with the real `MaterialSymbolsRounded` font loaded in a temporary golden capture (420×900 compact light, 1100×900 wide dark): filled active glyphs, full-width pills, and unchanged page layouts. The temporary capture test and images were removed afterwards.
+
+## [1.3.0-dev.5] - Interaction Polish and Workspace Overview
+
+### 1. Date
+2026-12-13
+
+### 2. What Changed
+- Removed the redundant assistant entry card from Home. The global assistant action in the navigation remains the single entry point; Recent chats, the AI runtime tile, and Recent tasks are unchanged.
+- Added a compact Workspace overview to Home, built only from data the dashboard already reads: the `conversationListProvider` stream (total chats) and the `terminalTasksProvider` stream (finished tasks and the latest activity timestamp). While those streams are loading the tiles show an em dash, and an empty workspace shows `0`/`—` rather than invented activity. The overview stacks vertically below 340 px and turns into three columns otherwise.
+- Extended the shared `AppSurface` interaction system instead of duplicating behaviour per widget: interactive surfaces now lift with a soft shadow and a faint primary tint on pointer hover, draw a primary focus ring for keyboard users, compress slightly while pressed (ripple kept), and keep pointer cursors. Non-interactive surfaces stay completely static. All durations use `AppMotion.fast` and collapse to zero when `MediaQuery.disableAnimationsOf(context)` is set.
+- Added matching hover, focus, and press feedback to the floating navigation bar (hover background, selected tint, icon scaling, press compression, keyboard focus ring, rounded ripple) and to the wide-layout navigation rail (distinct `selectedIcon` size for a clearer selection).
+- Reworked the assistant trigger into a stateful action with hover glow/scaling, focus ring, and press compression.
+- Added primary hover and focus tints to the Settings theme, row, and permission `InkWell`s so all tappable rows respond consistently.
+- Removed the remaining haptic calls from navigation and the assistant trigger; interaction feedback is now purely visual.
+- Audited icons: every `Symbols.*` reference in `lib/` is a `_rounded` Material Symbols variant, and no other icon family is used.
+
+### 3. Why It Changed
+- The dashboard repeated the assistant action that already lives in the navigation, and it under-used the real local data that was already loaded. The interface also lacked pointer, keyboard, and press feedback outside touches, which made desktop and keyboard use feel flat.
+
+### 4. Files Affected
+- Modified: `lib/features/home/pages/home_page.dart`, `lib/core/constants/app_strings.dart`, `lib/core/theme/app_tokens.dart`
+- Modified: `lib/shared/widgets/app_surface.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/features/shell/widgets/assistant_trigger.dart`
+- Modified: `lib/features/settings/pages/settings_page.dart`
+- Modified: `test/widget_test.dart`, `test/features/agent/agent_ui_widgets_test.dart`
+- Added: `test/features/home/workspace_overview_test.dart`, `test/shared/app_surface_interaction_test.dart`
+
+### 5. Testing
+- `dart format lib test` → 165 files formatted.
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 322 tests passed.
+- New tests cover: real conversation/finished-task counts and relative activity, the `0`/`—` empty state, the narrow stacked layout, removal of the assistant entry card, hover lift, press compression, keyboard focus ring, quiet non-interactive surfaces, and reduced-motion durations.
+
+## [1.3.0-dev.4] - Frontend Visual Redesign (Soft Focus)
+
+### 1. Date
+2026-12-12
+
+### 2. What Changed
+- Reimagined the whole frontend around a "Soft Focus" visual system: a near-white canvas with a faint lavender halo, generous corner radii, tonal layering instead of heavy borders, restrained elevation, and short, purposeful motion. The existing seed color (`0xFF6B4FA0`), the light palette overrides, the dark scheme, the System/Light/Dark theme modes, and the text-size preference are unchanged.
+- Refreshed the shared design tokens (spacing, radii, motion, elevation, sizes) and the central theme (app bar, cards, buttons, inputs, dialogs, sheets, sliders, switches, navigation, typography, page transitions).
+- Added reusable design primitives: `AppSurface` (tinted, tappable surface with press feedback), `AppReveal` (one-shot entrance animation that respects reduced motion), and `AppIconBadge`.
+- Refined, without changing structure or behavior, the floating bottom navigation bar, the assistant trigger, and the wide-layout `NavigationRail`; the shell now has a custom brand header and a circular account action.
+- Reworked the assistant into a toast-style panel that morphs directly out of the floating navigation bar: tapping the center assistant action expands the pill itself into the conversation, and closing collapses it back into the bar. It opens at 75% height, expands to near-full height when dragged up, and collapses/dismisses when dragged down. The `assistant-sheet-handle` key, the tap-outside dismissal, and the close action are preserved.
+- Redesigned the assistant conversation surface: header, empty state with suggestion chips, message bubbles, composer, permission prompt, and error banner.
+- Redesigned Home with an editorial greeting, a single assistant entry surface, horizontal recent-chat cards, an AI runtime tile, recent task cards, and a quiet footer.
+- Replaced the Planner, Library, and Finances placeholder pages with a shared `FutureDestinationView` that introduces each destination honestly without fabricated data.
+- Redesigned Settings (appearance, tools, permissions, about), Task History and Task Detail, the AI Runtime Test screen, the understanding review card, the task progress timeline, the chat activity card, and the agent task start dialog.
+- Preserved all existing backend logic, database access, providers, controllers, agent and permission behavior, routes, and user-facing strings that tests depend on.
+
+### 3. Why It Changed
+- Modernize the product's visual and interaction language while keeping the established palette, navigation model, accessibility behavior, and local-first architecture intact.
+
+### 4. Files Affected
+- Modified: `lib/core/theme/app_theme.dart`, `lib/core/theme/app_tokens.dart`
+- Modified: `lib/features/shell/pages/app_shell.dart`, `lib/features/shell/widgets/app_navigation_rail.dart`, `lib/features/shell/widgets/assistant_composer.dart`, `lib/features/shell/widgets/assistant_overlay.dart`, `lib/features/shell/widgets/assistant_trigger.dart`, `lib/features/shell/widgets/draggable_chat_sheet.dart`, `lib/features/shell/widgets/floating_navigation_bar.dart`
+- Modified: `lib/features/home/pages/home_page.dart`, `lib/features/planner/pages/planner_page.dart`, `lib/features/library/pages/library_page.dart`, `lib/features/finances/pages/finances_page.dart`
+- Modified: `lib/features/settings/pages/settings_page.dart`, `lib/features/history/pages/task_detail_page.dart`, `lib/features/history/pages/task_history_page.dart`, `lib/features/history/widgets/task_history_tile.dart`, `lib/features/testing/pages/ai_runtime_test_page.dart`
+- Modified: `lib/features/chat/widgets/agent_task_start_dialog.dart`, `lib/features/chat/widgets/chat_activity_card.dart`, `lib/features/chat/widgets/chat_message_bubble.dart`, `lib/features/agent/widgets/task_progress_timeline.dart`, `lib/features/agent/widgets/understanding_review_card.dart`
+- Modified: `lib/shared/widgets/empty_state.dart`, `lib/shared/widgets/section_header.dart`, `lib/shared/widgets/status_chip.dart`
+- Added: `lib/features/shell/widgets/future_destination_view.dart`, `lib/shared/widgets/app_surface.dart`, `lib/shared/widgets/app_reveal.dart`, `lib/shared/widgets/app_icon_badge.dart`
+
+### 5. Testing
+- `dart format lib test` → all 163 files formatted.
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 314 tests passed.
+- Known limitation: the default parallel `flutter test` run intermittently fails the timing-sensitive test `test/core/ai/agent/agent_runner_test.dart: preserves stepsUsed when cancelled on a later execution step` under load. It passes in isolation and in serial runs; the agent runner was not modified by this change.
+- Temporary widget-test screenshots were captured at 420×900 (light Home, assistant, Settings) and 1150×820 (dark Home) to review layout; the temporary capture test was removed afterwards.
+
 ## [1.3.0-dev.3] - Main Application Shell and Documentation Reconciliation
 
 ### 1. Date

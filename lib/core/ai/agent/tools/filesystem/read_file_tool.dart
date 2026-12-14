@@ -15,26 +15,25 @@ class ReadFileTool implements AgentTool {
   String get name => 'read_file';
 
   @override
-  String get description =>
-      'Read a UTF-8 text file inside the workspace.';
+  String get description => 'Read a UTF-8 text file inside the workspace.';
 
   @override
   String get risk => ToolRisk.safe;
 
   @override
   Map<String, Object?> get parameterSchema => {
-        'type': 'object',
-        'properties': {
-          'path': {'type': 'string', 'minLength': 1},
-          'max_bytes': {
-            'type': 'integer',
-            'minimum': 1,
-            'maximum': absoluteMaxBytes,
-          },
-        },
-        'required': ['path'],
-        'additionalProperties': false,
-      };
+    'type': 'object',
+    'properties': {
+      'path': {'type': 'string', 'minLength': 1},
+      'max_bytes': {
+        'type': 'integer',
+        'minimum': 1,
+        'maximum': absoluteMaxBytes,
+      },
+    },
+    'required': ['path'],
+    'additionalProperties': false,
+  };
 
   @override
   Future<ToolResult> execute(
@@ -46,18 +45,14 @@ class ReadFileTool implements AgentTool {
         ToolArguments.optionalInt(arguments, 'max_bytes') ?? defaultMaxBytes;
 
     return runSandbox(() async {
+      final fileSystem = context.requireFileSystem();
       final normalized = WorkspacePath.normalize(path);
-      final bytes = await context.fileSystem.readBytes(
-        normalized,
-        maxBytes: maxBytes,
-      );
+      final bytes = await fileSystem.readBytes(normalized, maxBytes: maxBytes);
       final String content;
       try {
         content = utf8.decode(bytes);
       } on FormatException {
-        throw ToolExecutionException(
-          'File is not valid UTF-8: $normalized',
-        );
+        throw ToolExecutionException('File is not valid UTF-8: $normalized');
       }
       return ToolResult({
         'path': normalized,

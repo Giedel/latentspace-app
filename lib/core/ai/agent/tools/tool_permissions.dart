@@ -29,12 +29,21 @@ class ToolPermissionPolicy {
       ToolRisk.destructive,
     },
     this.taskApprovedTools = const {},
+    this.blockedRiskLevels = const {},
+    this.blockedUnapprovedRiskLevels = const {},
   });
 
   final Set<String> autoApproveRiskLevels;
   final Set<String> scopedAutoApproveTools;
   final Set<String> scopedAutoApproveRiskLevels;
   final Set<String> taskApprovedTools;
+
+  /// Risks that can never run under the current permission mode without a
+  /// future approved policy change (for example, prompts are disabled).
+  final Set<String> blockedRiskLevels;
+
+  /// Risks that may run only when explicitly present in approved task scope.
+  final Set<String> blockedUnapprovedRiskLevels;
 
   PermissionDecision evaluate({
     required String risk,
@@ -48,6 +57,12 @@ class ToolPermissionPolicy {
       return const PermissionDecision(
         state: ApprovalState.denied,
         reason: 'User denied the operation',
+      );
+    }
+    if (blockedRiskLevels.contains(risk)) {
+      return PermissionDecision(
+        state: ApprovalState.denied,
+        reason: '$risk tools require a user decision that this mode blocks',
       );
     }
     if (risk == ToolRisk.sensitive || risk == ToolRisk.external) {
@@ -79,7 +94,15 @@ class ToolPermissionPolicy {
         scopedAutoApproveRiskLevels.contains(risk)) {
       return const PermissionDecision(
         state: ApprovalState.notRequired,
-        reason: 'Tool is within approved autonomous task scope',
+        reason: 'Tool is within approved task scope',
+      );
+    }
+    if (blockedUnapprovedRiskLevels.contains(risk)) {
+      return PermissionDecision(
+        state: ApprovalState.denied,
+        reason:
+            '$risk tools require explicit task scope or a user decision '
+            'that this mode blocks',
       );
     }
     if (requestedState == ApprovalState.approved) {

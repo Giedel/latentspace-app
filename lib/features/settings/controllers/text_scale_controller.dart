@@ -11,8 +11,8 @@ import '../../../core/database/database_providers.dart';
 /// or stored. The initial value is normally injected during app startup.
 class TextScaleController extends Notifier<double> {
   TextScaleController({double initial = TextScaleLimits.defaultValue})
-      : _initial = TextScaleLimits.normalize(initial),
-        _persisted = TextScaleLimits.normalize(initial);
+    : _initial = TextScaleLimits.normalize(initial),
+      _persisted = TextScaleLimits.normalize(initial);
 
   final double _initial;
   double _persisted;
@@ -34,10 +34,9 @@ class TextScaleController extends Notifier<double> {
     final value = state;
     if (value == _persisted) return;
     try {
-      await ref.read(settingsRepositoryProvider).setString(
-            PreferenceKeys.textScale,
-            value.toStringAsFixed(2),
-          );
+      await ref
+          .read(settingsRepositoryProvider)
+          .setString(PreferenceKeys.textScale, value.toStringAsFixed(2));
       _persisted = value;
     } catch (error) {
       debugPrint('Failed to persist text scale: $error');

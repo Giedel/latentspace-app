@@ -11,12 +11,15 @@ import '../../database/repositories/agent_task_repository.dart';
 import '../../database/repositories/settings_repository.dart';
 import '../../filesystem/file_snapshot_service.dart';
 import '../../filesystem/sandbox_file_system.dart';
+import '../../filesystem/unavailable_file_system.dart';
+import '../runtime/inference_coordinator.dart';
 import '../runtime/interfaces/inference_engine.dart';
 import 'agent_prompt_builder.dart';
 import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'tools/agent_tool.dart';
+import 'tools/filesystem_tools.dart';
 import 'tools/tool_arguments.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
@@ -27,7 +30,8 @@ import 'tools/tool_registry.dart';
 /// and bounded tool execution for a single active agent task.
 class AgentRunner {
   AgentRunner({
-    required this.inferenceEngine,
+    InferenceCoordinator? inferenceCoordinator,
+    InferenceEngine? inferenceEngine,
     required this.toolRegistry,
     required this.taskRepository,
     required this.eventRepository,
@@ -38,7 +42,13 @@ class AgentRunner {
     this.maxUnderstandingRevisions = 5,
     this.maxUnderstandingParseRetries = 3,
     Uuid? uuid,
-  }) : _uuid = uuid ?? const Uuid() {
+  }) : assert(
+         (inferenceCoordinator == null) != (inferenceEngine == null),
+         'Provide exactly one of inferenceCoordinator or inferenceEngine',
+       ),
+       inferenceCoordinator =
+           inferenceCoordinator ?? InferenceCoordinator(inferenceEngine!),
+       _uuid = uuid ?? const Uuid() {
     if (maxSteps < 1) {
       throw ArgumentError.value(maxSteps, 'maxSteps', 'Must be at least 1');
     }
@@ -58,7 +68,7 @@ class AgentRunner {
     }
   }
 
-  final InferenceEngine inferenceEngine;
+  final InferenceCoordinator inferenceCoordinator;
   final ToolRegistry toolRegistry;
   final AgentTaskRepository taskRepository;
   final AgentEventRepository eventRepository;
@@ -92,8 +102,11 @@ class AgentRunner {
     if (completer != null && !completer.isCompleted) {
       completer.complete();
     }
-    if (_isGenerating) {
-      await inferenceEngine.cancel();
+    final taskId = _activeTaskId;
+    if (_isGenerating && taskId != null) {
+      await inferenceCoordinator.cancel(
+        InferenceOperation(id: taskId, kind: InferenceOperationKind.agentTask),
+      );
     }
   }
 
@@ -102,10 +115,11 @@ class AgentRunner {
   /// Throws [AgentRunnerBusyException] if another task is already active.
   Future<AgentRunResult> runTask({
     required String userRequest,
-    required String workspaceId,
+    String? workspaceId,
     String? workspaceLabel,
+    String? conversationId,
     String? title,
-    required SandboxFileSystem fileSystem,
+    SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     ToolPermissionHandler? onPermissionRequest,
@@ -144,6 +158,7 @@ class AgentRunner {
         userRequest: userRequest,
         workspaceId: workspaceId,
         workspaceLabel: workspaceLabel,
+        conversationId: conversationId,
         title: title,
       );
       createdTaskId = task.id;
@@ -154,8 +169,10 @@ class AgentRunner {
       // exposes the task id and never touches execution or permission flow.
       onTaskCreated?.call(task.id);
 
+      final registry = _toolRegistryFor(fileSystem);
       final confirmed = await _confirmUnderstanding(
         task: task,
+        registry: registry,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
       approvedUnderstanding = confirmed?.proposal;
@@ -184,17 +201,18 @@ class AgentRunner {
         status: AgentEventStatus.running,
       );
 
-      final permissionMode = await settingsRepository.getTaskPermissionMode();
+      final permissionMode = await settingsRepository.getPermissionPromptMode();
       final taskApprovedTools = <String>{};
       final policy = _policyForMode(
         permissionMode,
         approvedTools: confirmed.grantedTools,
         taskApprovedTools: taskApprovedTools,
       );
-      final executor = ToolExecutor(registry: toolRegistry, policy: policy);
+      final executor = ToolExecutor(registry: registry, policy: policy);
 
       return await _executeLoop(
         task: task,
+        registry: registry,
         attempt: attempt,
         approvedUnderstanding: approvedUnderstanding,
         grantedTools: confirmed.grantedTools.toList(growable: false),
@@ -203,6 +221,7 @@ class AgentRunner {
         policy: policy,
         executor: executor,
         taskApprovedTools: taskApprovedTools,
+        cacheTaskApprovals: permissionMode != PermissionPromptMode.askEveryTime,
         onPermissionRequest: onPermissionRequest,
         onPermissionDecision: onPermissionDecision,
         onStepStarted: (step) => stepsUsed = step,
@@ -247,6 +266,7 @@ class AgentRunner {
 
   Future<_ConfirmedUnderstanding?> _confirmUnderstanding({
     required AgentTask task,
+    required ToolRegistry registry,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
     final corrections = <String>[];
@@ -258,11 +278,11 @@ class AgentRunner {
       _throwIfCancelled();
       final prompt = promptBuilder.buildUnderstandingPrompt(
         userRequest: task.userRequest,
-        tools: toolRegistry.all,
+        tools: registry.all,
         userCorrections: corrections,
         parseErrorFeedback: parseErrorFeedback,
       );
-      final raw = await _generateText(prompt);
+      final raw = await _generateText(task.id, prompt);
       _throwIfCancelled();
 
       final UnderstandingProposal proposal;
@@ -311,14 +331,16 @@ class AgentRunner {
 
   Future<AgentRunResult> _executeLoop({
     required AgentTask task,
+    required ToolRegistry registry,
     required int attempt,
     required UnderstandingProposal approvedUnderstanding,
     required List<String> grantedTools,
-    required SandboxFileSystem fileSystem,
+    required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
+    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
     required void Function(int step) onStepStarted,
@@ -333,11 +355,11 @@ class AgentRunner {
         userRequest: task.userRequest,
         approvedUnderstanding: approvedUnderstanding,
         grantedTools: grantedTools,
-        tools: toolRegistry.all,
+        tools: registry.all,
         observations: observations,
         parseErrorFeedback: parseErrorFeedback,
       );
-      final raw = await _generateText(prompt);
+      final raw = await _generateText(task.id, prompt);
       _throwIfCancelled();
 
       final AgentModelResponse parsed;
@@ -421,6 +443,7 @@ class AgentRunner {
         case ToolCallResponse():
           final observation = await _executeToolStep(
             task: task,
+            registry: registry,
             attempt: attempt,
             call: parsed,
             fileSystem: fileSystem,
@@ -428,6 +451,7 @@ class AgentRunner {
             policy: policy,
             executor: executor,
             taskApprovedTools: taskApprovedTools,
+            cacheTaskApprovals: cacheTaskApprovals,
             onPermissionRequest: onPermissionRequest,
             onPermissionDecision: onPermissionDecision,
           );
@@ -447,19 +471,21 @@ class AgentRunner {
 
   Future<AgentStepObservation> _executeToolStep({
     required AgentTask task,
+    required ToolRegistry registry,
     required int attempt,
     required ToolCallResponse call,
-    required SandboxFileSystem fileSystem,
+    required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
+    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
     _throwIfCancelled();
     final toolCallId = _uuid.v4();
-    final tool = toolRegistry.find(call.toolName);
+    final tool = registry.find(call.toolName);
     final risk = tool?.risk ?? 'unknown';
     final startedAt = DateTime.now();
 
@@ -506,6 +532,7 @@ class AgentRunner {
               arguments: call.arguments,
               reason: decision.reason,
               taskApprovedTools: taskApprovedTools,
+              cacheTaskApprovals: cacheTaskApprovals,
               onPermissionRequest: onPermissionRequest,
               onPermissionDecision: onPermissionDecision,
             );
@@ -523,7 +550,7 @@ class AgentRunner {
         toolName: call.toolName,
         arguments: call.arguments,
         context: ToolContext(
-          fileSystem: fileSystem,
+          fileSystem: fileSystem ?? const UnavailableFileSystem(),
           snapshots: snapshots,
           taskId: task.id,
           workspaceId: task.workspaceId,
@@ -624,6 +651,7 @@ class AgentRunner {
     required Map<String, Object?> arguments,
     required String reason,
     required Set<String> taskApprovedTools,
+    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
@@ -686,7 +714,9 @@ class AgentRunner {
     var resolvedDescription = '${tool.name} permission $resolved';
     if (grant == ToolPermissionGrant.allowForTask) {
       final canCacheForTask =
-          tool.risk != ToolRisk.sensitive && tool.risk != ToolRisk.external;
+          cacheTaskApprovals &&
+          tool.risk != ToolRisk.sensitive &&
+          tool.risk != ToolRisk.external;
       if (canCacheForTask) {
         taskApprovedTools.add(tool.name);
         resolvedDescription = '${tool.name} permission approved (task scope)';
@@ -722,21 +752,29 @@ class AgentRunner {
     Set<String> approvedTools = const {},
     Set<String> taskApprovedTools = const {},
   }) {
-    if (mode == TaskPermissionMode.autonomous) {
-      return ToolPermissionPolicy(
-        autoApproveRiskLevels: const {ToolRisk.safe},
-        scopedAutoApproveTools: approvedTools,
-        scopedAutoApproveRiskLevels: const {
-          ToolRisk.safe,
-          ToolRisk.destructive,
-        },
-        taskApprovedTools: taskApprovedTools,
-      );
+    switch (mode) {
+      case PermissionPromptMode.askEveryTime:
+        return const ToolPermissionPolicy(autoApproveRiskLevels: {});
+      case PermissionPromptMode.neverAsk:
+        return ToolPermissionPolicy(
+          autoApproveRiskLevels: const {ToolRisk.safe},
+          scopedAutoApproveTools: approvedTools,
+          scopedAutoApproveRiskLevels: const {ToolRisk.destructive},
+          blockedRiskLevels: const {ToolRisk.sensitive, ToolRisk.external},
+          blockedUnapprovedRiskLevels: const {ToolRisk.destructive},
+        );
+      case PermissionPromptMode.askDestructive:
+      default:
+        return ToolPermissionPolicy(
+          autoApproveRiskLevels: const {ToolRisk.safe},
+          taskApprovedTools: taskApprovedTools,
+        );
     }
-    return ToolPermissionPolicy(
-      autoApproveRiskLevels: const {ToolRisk.safe},
-      taskApprovedTools: taskApprovedTools,
-    );
+  }
+
+  ToolRegistry _toolRegistryFor(SandboxFileSystem? fileSystem) {
+    if (fileSystem != null) return toolRegistry;
+    return toolRegistry.excluding(filesystemToolNames);
   }
 
   Future<T> _raceWithCancel<T>(Future<T> future) async {
@@ -755,11 +793,18 @@ class AgentRunner {
     return outcome as T;
   }
 
-  Future<String> _generateText(String prompt) async {
+  Future<String> _generateText(String taskId, String prompt) async {
     _isGenerating = true;
     final buffer = StringBuffer();
     try {
-      await for (final chunk in inferenceEngine.generate(prompt)) {
+      final stream = inferenceCoordinator.generate(
+        operation: InferenceOperation(
+          id: taskId,
+          kind: InferenceOperationKind.agentTask,
+        ),
+        prompt: prompt,
+      );
+      await for (final chunk in stream) {
         if (_cancelRequested) {
           throw const _TaskCancelledSignal();
         }

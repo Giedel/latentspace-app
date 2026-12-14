@@ -51,9 +51,7 @@ class ToolExecutor {
     } on ToolException {
       rethrow;
     } catch (error) {
-      throw ToolExecutionException(
-        'Tool "${tool.name}" failed: $error',
-      );
+      throw ToolExecutionException('Tool "${tool.name}" failed: $error');
     }
   }
 }

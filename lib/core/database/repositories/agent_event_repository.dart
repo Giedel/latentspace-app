@@ -114,8 +114,9 @@ class AgentEventRepository {
         toolCallId: Value(toolCallId),
         metadataJson: Value(metadataJson),
         startedAt: startedAt,
-        completedAt:
-            completedAt == null ? const Value.absent() : Value(completedAt),
+        completedAt: completedAt == null
+            ? const Value.absent()
+            : Value(completedAt),
       ),
     );
   }

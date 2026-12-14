@@ -11,8 +11,9 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
   SettingsDao(super.db);
 
   Future<String?> getValue(String key) async {
-    final row = await (select(appSettings)..where((t) => t.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      appSettings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -22,9 +23,9 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Stream<Map<String, String>> watchAll() {
-    return select(appSettings).watch().map(
-          (rows) => {for (final row in rows) row.key: row.value},
-        );
+    return select(appSettings)
+        .watch()
+        .map((rows) => {for (final row in rows) row.key: row.value});
   }
 
   Future<void> setValue(String key, String value) {

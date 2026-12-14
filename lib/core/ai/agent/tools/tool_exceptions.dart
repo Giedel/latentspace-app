@@ -9,7 +9,8 @@ class ToolException implements Exception {
 }
 
 class UnknownToolException extends ToolException {
-  const UnknownToolException(String toolName) : super('Unknown tool: $toolName');
+  const UnknownToolException(String toolName)
+    : super('Unknown tool: $toolName');
 }
 
 class ToolValidationException extends ToolException {

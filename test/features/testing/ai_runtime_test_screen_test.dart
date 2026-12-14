@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,10 @@ class FakeInferenceEngine implements InferenceEngine {
   @override
   Future<void> loadModel(String modelPath) async {
     if (modelPath.contains('fail')) {
-      throw const InferenceEngineException(code: 'LOAD_FAILED', message: 'Simulated load failure');
+      throw const InferenceEngineException(
+        code: 'LOAD_FAILED',
+        message: 'Simulated load failure',
+      );
     }
     isLoaded = true;
     lastLoadedPath = modelPath;
@@ -31,7 +35,10 @@ class FakeInferenceEngine implements InferenceEngine {
   @override
   Stream<String> generate(String prompt) async* {
     if (!isLoaded) {
-      throw const InferenceEngineException(code: 'MODEL_NOT_LOADED', message: 'Model not loaded');
+      throw const InferenceEngineException(
+        code: 'MODEL_NOT_LOADED',
+        message: 'Model not loaded',
+      );
     }
     wasCancelled = false;
     yield 'Hello';
@@ -49,6 +56,17 @@ class FakeInferenceEngine implements InferenceEngine {
   Future<void> dispose() async {
     isDisposed = true;
     isLoaded = false;
+  }
+}
+
+/// Engine whose generation stream stays open until the test closes it.
+class ControllableInferenceEngine extends FakeInferenceEngine {
+  final StreamController<String> controller = StreamController<String>();
+
+  @override
+  Stream<String> generate(String prompt) {
+    wasCancelled = false;
+    return controller.stream;
   }
 }
 
@@ -84,9 +102,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.openAiRuntimeTest), findsOneWidget);
+      expect(find.text(AppStrings.aiRuntimeTitle), findsOneWidget);
 
-      await tester.tap(find.text(AppStrings.openAiRuntimeTest));
+      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
       await tester.pumpAndSettle();
 
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
@@ -189,7 +207,7 @@ void main() {
     });
 
     test('cancelGeneration halts active generation', () async {
-      final fakeEngine = FakeInferenceEngine();
+      final fakeEngine = ControllableInferenceEngine();
       final container = ProviderContainer(
         overrides: [
           aiRuntimeTestControllerProvider.overrideWith(
@@ -200,16 +218,23 @@ void main() {
           ),
         ],
       );
+      addTearDown(container.dispose);
 
       final notifier = container.read(aiRuntimeTestControllerProvider.notifier);
-      // Simulate state where generating is active
-      notifier.state = notifier.state.copyWith(isGenerating: true);
+      notifier.state = notifier.state.copyWith(isModelLoaded: true);
+      await notifier.generate('Write something');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(aiRuntimeTestControllerProvider).isGenerating,
+        isTrue,
+      );
 
       await notifier.cancelGeneration();
 
       final state = container.read(aiRuntimeTestControllerProvider);
       expect(state.isGenerating, isFalse);
       expect(fakeEngine.wasCancelled, isTrue);
+      await fakeEngine.controller.close();
     });
   });
 }

@@ -59,7 +59,10 @@ void main() {
       );
 
       expect(await repository.markRunning(task.id), isTrue);
-      expect((await repository.findById(task.id))?.status, AgentTaskStatus.running);
+      expect(
+        (await repository.findById(task.id))?.status,
+        AgentTaskStatus.running,
+      );
 
       expect(
         await repository.markCompleted(task.id, resultPayload: '{"ok":true}'),
@@ -93,7 +96,10 @@ void main() {
         await repository.markFailed(task.id, errorDetails: 'boom'),
         isTrue,
       );
-      expect((await repository.findById(task.id))?.status, AgentTaskStatus.failed);
+      expect(
+        (await repository.findById(task.id))?.status,
+        AgentTaskStatus.failed,
+      );
 
       expect(await repository.markCancelled(task.id), isTrue);
       expect(

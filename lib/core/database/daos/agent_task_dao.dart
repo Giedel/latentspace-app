@@ -16,13 +16,15 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<AgentTask?> findById(String id) {
-    return (select(agentTasks)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      agentTasks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Stream<AgentTask?> watchById(String id) {
-    return (select(agentTasks)..where((t) => t.id.equals(id)))
-        .watchSingleOrNull();
+    return (select(
+      agentTasks,
+    )..where((t) => t.id.equals(id))).watchSingleOrNull();
   }
 
   Stream<List<AgentTask>> watchTasks({Set<String>? statuses}) {
@@ -59,13 +61,14 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
     DateTime? completedAt,
     Set<String>? onlyIfStatusIn,
   }) {
-    final query = update(agentTasks)..where((t) {
-      final idMatches = t.id.equals(id);
-      if (onlyIfStatusIn == null || onlyIfStatusIn.isEmpty) {
-        return idMatches;
-      }
-      return idMatches & t.status.isIn(onlyIfStatusIn.toList());
-    });
+    final query = update(agentTasks)
+      ..where((t) {
+        final idMatches = t.id.equals(id);
+        if (onlyIfStatusIn == null || onlyIfStatusIn.isEmpty) {
+          return idMatches;
+        }
+        return idMatches & t.status.isIn(onlyIfStatusIn.toList());
+      });
     return query.write(
       AgentTasksCompanion(
         status: Value(status),
@@ -75,10 +78,10 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
         errorDetails: errorDetails == null
             ? const Value.absent()
             : Value(errorDetails),
-        startedAt:
-            startedAt == null ? const Value.absent() : Value(startedAt),
-        completedAt:
-            completedAt == null ? const Value.absent() : Value(completedAt),
+        startedAt: startedAt == null ? const Value.absent() : Value(startedAt),
+        completedAt: completedAt == null
+            ? const Value.absent()
+            : Value(completedAt),
       ),
     );
   }
