@@ -89,6 +89,44 @@ void main() {
       );
     });
 
+    test('does not touch cancelled tasks', () async {
+      final task = await taskRepository.create(
+        userRequest: 'Cancelled task',
+        workspaceId: workspaceId,
+      );
+      await taskRepository.markCancelled(task.id);
+
+      final result = await recoveryService.recoverInterruptedTasks();
+      expect(result.recoveredCount, 0);
+      expect(
+        (await taskRepository.findById(task.id))?.status,
+        AgentTaskStatus.cancelled,
+      );
+      final events = await eventRepository.getForTask(task.id);
+      expect(
+        events.where((e) => e.eventType == AgentEventType.taskInterrupted),
+        isEmpty,
+      );
+    });
+
+    test('recovered tasks no longer block starting a new task', () async {
+      final stale = await taskRepository.create(
+        userRequest: 'Stale task',
+        workspaceId: workspaceId,
+      );
+      await taskRepository.markRunning(stale.id);
+      expect(await taskRepository.findActiveTask(), isNotNull);
+
+      await recoveryService.recoverInterruptedTasks();
+
+      expect(await taskRepository.findActiveTask(), isNull);
+      final next = await taskRepository.create(
+        userRequest: 'Next task',
+        workspaceId: workspaceId,
+      );
+      expect((await taskRepository.findActiveTask())?.id, next.id);
+    });
+
     test(
       'does not overwrite a task completed after active tasks were queried',
       () async {

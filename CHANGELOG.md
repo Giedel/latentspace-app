@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.11] - Startup Task Recovery
+
+### 1. Date
+2026-12-15
+
+### 2. What Changed
+- `main()` now runs `RecoveryService.recoverInterruptedTasks()` right after the database opens. Tasks left `queued`, `running`, or `waiting_permission` by a previous process are marked `interrupted` with a `TASK_INTERRUPTED` event, so they no longer block new tasks.
+- Recovery is failure-safe: an exception is logged and the app still starts.
+- Added recovery tests proving cancelled tasks are untouched and that a recovered task no longer blocks starting a new one.
+
+### 3. Why It Changed
+- The single active Agent Task slot is enforced from storage. Without startup recovery, a task orphaned by a process kill permanently blocked every new task until the database was cleared by hand.
+- No automatic continuation of interrupted actions is attempted; they remain retryable from the existing UI.
+
+### 4. Files Affected
+- Modified: `lib/main.dart`, `test/core/services/recovery_service_test.dart`, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test` → 353 tests passed.
+- `flutter build apk --debug` → succeeded.
+- The `main()` wiring is code-reviewed only; it is not exercised by widget tests.
+
 ## [1.3.0-dev.10] - Compact Permission Preset Picker
 
 ### 1. Date
