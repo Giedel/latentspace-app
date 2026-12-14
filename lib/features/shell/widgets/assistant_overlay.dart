@@ -23,11 +23,10 @@ import 'package:material_symbols_icons/symbols.dart';
 ///
 /// It is a thin view over the shared [ChatController]: normal chat messages,
 /// agent activity, understanding review, permission prompts, errors, and
-/// cancellation all live in the same conversation.
+/// cancellation all live in the same conversation. The conversation starts at
+/// the top of the panel; the sheet handle above it is the only chrome.
 class AssistantOverlay extends ConsumerStatefulWidget {
-  const AssistantOverlay({super.key, required this.onClose});
-
-  final VoidCallback onClose;
+  const AssistantOverlay({super.key});
 
   @override
   ConsumerState<AssistantOverlay> createState() => _AssistantOverlayState();
@@ -106,7 +105,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
       ),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.xl,
         AppSpacing.lg,
       ),
@@ -259,7 +258,7 @@ class _ErrorBanner extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        0,
+        AppSpacing.sm,
         AppSpacing.lg,
         AppSpacing.sm,
       ),
@@ -337,7 +336,7 @@ class _EmptyAssistant extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 SizedBox(
                   width: 88,

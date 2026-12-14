@@ -2,6 +2,34 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.9] - Assistant Chrome, Today's Focus, and Searchable Settings
+
+### 1. Date
+2026-12-14
+
+### 2. What Changed
+- Assistant panel: removed the whole chat header (title, "On-device assistant" subtitle, gradient icon, New Chat, Close). The sheet handle is now the only chrome; closing happens by dragging the handle down or tapping the dimmed backdrop. The conversation list keeps its new top padding and the empty state starts at the top of the panel, and error banner spacing was adjusted now that nothing sits above it.
+- Assistant sessions: opening the assistant from the global action (navigation bar, rail, or the Home assistant entry) now starts a fresh conversation only when the panel is genuinely closed. Opening it while already open never resets it, and a busy run (streaming reply or active agent task) is never discarded or reported as an error. Recent Chats still opens the selected saved conversation, and rebuilds, layout changes, and handle drags keep the loaded conversation.
+- Home: replaced the Workspace Overview / Today's Focus count summary with a real-data "Today's Focus" list after the welcome header. Rows come only from stored agent tasks that ended in a retryable state (`failed`, `interrupted`), using compact rows with rounded icons that open the existing task detail page. The section shows an honest empty state and an unavailable state; no events, reminders, or due dates are invented. Recent chats and recent tasks are unchanged.
+- Settings: the "PERSONALIZE / Make it yours." introduction is now a working search field that filters settings by name across every section, with a clear action and a clean empty state. Settings are flat: no card outlines, no decorative bullets before section titles, hairline row dividers, and ink-based hover/focus feedback. Obvious descriptions were dropped (Task History, AI Runtime Test); safety and text-size descriptions remain.
+- Settings: added a dedicated About page (app name, tagline, existing description) reachable from an "About LatentSpace" row, and removed decorative bullet markers from the shared section-header style while keeping the headings.
+- Permissions: replaced the three permission cards with one "Permission preset" row and a dropdown offering exactly "Ask every time", "Ask before sensitive operations", and "Auto". The dropdown sits right-aligned on wide rows and wraps below the label on narrow ones, persists through the existing settings repository, and maps onto the already-implemented runtime modes (`ask_every_time`, `ask_destructive`, `never_ask`) without weakening any safety check.
+
+### 3. Why It Changed
+- The assistant header duplicated the sheet handle and the navigation, the dashboard summary only showed counts instead of something actionable, Settings needed a way to find a setting quickly, and the three permission cards repeated one choice three times.
+
+### 4. Files Affected
+- Modified: `lib/core/constants/app_strings.dart`, `lib/features/chat/controllers/chat_controller.dart`, `lib/features/home/pages/home_page.dart`, `lib/features/settings/pages/settings_page.dart`, `lib/features/shell/pages/app_shell.dart`, `lib/features/shell/widgets/assistant_overlay.dart`, `lib/features/shell/widgets/draggable_chat_sheet.dart`, `lib/shared/widgets/section_header.dart`, `lib/features/history/pages/task_detail_page.dart` (the "raw prompts" note now wraps instead of overflowing on narrow screens)
+- Added: `lib/features/home/providers/today_focus_provider.dart`, `lib/features/home/widgets/today_focus_section.dart`, `lib/features/settings/models/permission_preset.dart`, `lib/features/settings/pages/about_page.dart`, `lib/features/settings/widgets/{settings_section,settings_row,settings_search_field,theme_mode_setting,text_size_setting,permission_preset_setting}.dart`
+- Removed: `test/features/home/workspace_overview_test.dart` (the overview it covered no longer exists)
+- Tests: `test/features/home/today_focus_test.dart`, `test/features/settings/settings_page_test.dart`, `test/features/settings/permission_preset_test.dart`, `test/features/shell/assistant_session_test.dart`, `test/features/chat/chat_controller_test.dart`, `test/widget_test.dart`
+- This branch also reverts the previously pushed `1f363ce` working tree and re-implements the three areas above.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 349 tests passed.
+- New assertions cover: no chat header, handle, or Close/New chat actions in the assistant panel; a fresh conversation after closing and reopening while Recent Chats still opens saved conversations; no reset on rebuilds, layout change, or a bounced drag; the busy-run guard in `ChatController`; Today's Focus showing real failed and interrupted tasks, excluding completed ones, opening task details, hiding the old overview, fitting a 320 dp screen, and an honest empty state; settings search filtering across sections with clear and empty states; the About page content; absence of card surfaces; the three-preset dropdown persisting `never_ask`; and the settings layout wrapping without overflow at 320 dp.
+
 ## [1.3.0-dev.8] - Restored Navigation Item Interaction Feedback
 
 ### 1. Date

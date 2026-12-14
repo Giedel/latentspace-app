@@ -224,12 +224,14 @@ class _TaskHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Raw prompts and tool arguments are never shown here.',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  letterSpacing: 0.1,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  'Raw prompts and tool arguments are never shown here.',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 0.1,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],

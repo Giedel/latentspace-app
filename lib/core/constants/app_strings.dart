@@ -18,7 +18,12 @@ abstract final class AppStrings {
   static const String dashboardWelcome =
       'Your on-device agent is ready to help.';
   static const String todaysFocusTitle = 'Today\'s Focus';
-  static const String workspaceOverviewTitle = 'Workspace overview';
+  static const String todaysFocusEmptyTitle = 'Nothing needs your attention';
+  static const String todaysFocusEmptyMessage =
+      'Failed or interrupted agent tasks appear here. Scheduled tasks and '
+      'reminders will join them once Planner is available.';
+  static const String todaysFocusUnavailable =
+      'Today\'s Focus is unavailable right now.';
   static const String startAgentTask = 'Start Agent Task';
   static const String newChat = 'New chat';
   static const String openChat = 'Open chat';
@@ -41,19 +46,14 @@ abstract final class AppStrings {
   static const String appearanceSection = 'Appearance';
   static const String toolsSection = 'Tools';
   static const String permissionsSection = 'Permissions';
-  static const String permissionPromptModeLabel = 'Tool permission prompts';
-  static const String permissionAskEveryTime = 'Ask every time';
-  static const String permissionAskDestructive =
-      'Ask only for destructive actions';
-  static const String permissionNeverAsk = 'Never ask';
-  static const String permissionAskEveryTimeDescription =
-      'Every tool action asks for approval.';
-  static const String permissionAskDestructiveDescription =
-      'Safe actions run automatically; destructive actions ask first.';
-  static const String permissionNeverAskDescription =
-      'Safe actions run automatically. Sensitive or external actions are '
-      'blocked, not prompted.';
+  static const String permissionPresetLabel = 'Permission preset';
   static const String aboutSection = 'About';
+  static const String aboutRowTitle = 'About LatentSpace';
+  static const String settingsSearchHint = 'Search settings';
+  static const String settingsSearchClear = 'Clear search';
+  static const String settingsSearchEmptyTitle = 'No settings found';
+  static const String settingsSearchEmptyMessage =
+      'Try a different word, or clear the search to see every setting.';
   static const String themeModeLabel = 'Theme mode';
   static const String themeSystem = 'System';
   static const String themeLight = 'Light';

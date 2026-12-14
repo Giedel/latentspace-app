@@ -166,4 +166,50 @@ void main() {
     expect(state.conversationId, isNull);
     expect(state.messages, isEmpty);
   });
+
+  test(
+    'startNewConversationForAssistant clears an idle conversation',
+    () async {
+      final engine = _ControllableEngine();
+      final container = buildContainer(engine);
+      final manager = container.read(conversationManagerProvider);
+      final conversation = await manager.createConversation(title: 'Old chat');
+
+      final controller = container.read(chatControllerProvider.notifier);
+      controller.openConversation(conversation.id);
+      await _waitFor(container, (state) => state.conversationId != null);
+
+      expect(controller.startNewConversationForAssistant(), isTrue);
+
+      final state = container.read(chatControllerProvider);
+      expect(state.conversationId, isNull);
+      expect(state.messages, isEmpty);
+      expect(state.errorMessage, isNull);
+    },
+  );
+
+  test('startNewConversationForAssistant keeps an in-flight reply', () async {
+    final engine = _ControllableEngine();
+    final container = buildContainer(engine);
+    final controller = container.read(chatControllerProvider.notifier);
+
+    await controller.sendMessage('Hello assistant');
+    await _pump();
+    final before = container.read(chatControllerProvider);
+    expect(before.isGenerating, isTrue);
+    expect(before.conversationId, isNotNull);
+
+    // Opening the assistant again must not throw away work in progress, and it
+    // must not report an error either.
+    expect(controller.startNewConversationForAssistant(), isFalse);
+
+    final after = container.read(chatControllerProvider);
+    expect(after.conversationId, before.conversationId);
+    expect(after.isGenerating, isTrue);
+    expect(after.messages, isNotEmpty);
+    expect(after.errorMessage, isNull);
+
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+  });
 }

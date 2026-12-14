@@ -18,14 +18,14 @@ import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
+import '../widgets/today_focus_section.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Home dashboard for the application shell.
 ///
-/// Renders only data that already exists: recent conversations and the recent
-/// finished tasks from the agent task repository. The workspace overview is
-/// derived from those same streams, so it never invents activity.
+/// Renders only data that already exists: real items from Today's Focus, recent
+/// conversations, and the recent finished tasks from the agent task repository.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -38,7 +38,7 @@ class HomePage extends ConsumerWidget {
     void openAssistant([String? conversationId]) {
       final chat = ref.read(chatControllerProvider.notifier);
       if (conversationId == null) {
-        chat.startNewConversation();
+        chat.startNewConversationForAssistant();
       } else {
         chat.openConversation(conversationId);
       }
@@ -82,13 +82,7 @@ class HomePage extends ConsumerWidget {
           offset: 10,
           child: const SectionHeader(title: AppStrings.todaysFocusTitle),
         ),
-        AppReveal(
-          offset: 18,
-          child: _TodayFocus(
-            conversations: recentConversations.asData?.value,
-            tasks: recentTasks.asData?.value,
-          ),
-        ),
+        const AppReveal(offset: 18, child: TodayFocusSection()),
         const SizedBox(height: AppSpacing.xxl),
         AppReveal(
           offset: 10,
@@ -319,182 +313,6 @@ class _WelcomeHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Honest dashboard summary using real data only.
-///
-/// Derives counts and last-active timestamps from the conversation and
-/// finished-task streams. Never invents fake reminders or events.
-class _TodayFocus extends StatelessWidget {
-  const _TodayFocus({
-    required this.conversations,
-    required this.tasks,
-  });
-
-  final List<Conversation>? conversations;
-  final List<AgentTask>? tasks;
-
-  @override
-  Widget build(BuildContext context) {
-    final latest = _latestActivity(conversations, tasks);
-    final stats = [
-      _OverviewStat(
-        icon: Symbols.auto_awesome_rounded,
-        valueKey: const ValueKey('todays-focus-chats'),
-        value: conversations == null ? '—' : '${conversations!.length}',
-        label: 'Chats',
-      ),
-      _OverviewStat(
-        icon: Symbols.check_circle_rounded,
-        valueKey: const ValueKey('todays-focus-finished'),
-        value: tasks == null ? '—' : '${tasks!.length}',
-        label: 'Finished',
-      ),
-      _OverviewStat(
-        icon: Symbols.history_rounded,
-        valueKey: const ValueKey('todays-focus-last-active'),
-        value: latest == null ? '—' : _relativeLabel(latest),
-        label: 'Last active',
-      ),
-    ];
-
-    return AppSurface(
-      tone: AppSurfaceTone.plain,
-      border: true,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.md,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 340) {
-            return Column(
-              children: [
-                for (var i = 0; i < stats.length; i++) ...[
-                  if (i > 0)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      child: Divider(),
-                    ),
-                  _OverviewRow(stat: stats[i]),
-                ],
-              ],
-            );
-          }
-          return IntrinsicHeight(
-            child: Row(
-              children: [
-                for (var i = 0; i < stats.length; i++) ...[
-                  if (i > 0)
-                    const VerticalDivider(
-                      width: AppSpacing.lg,
-                      indent: AppSpacing.xs,
-                      endIndent: AppSpacing.xs,
-                    ),
-                  Expanded(child: _OverviewRow(stat: stats[i])),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  static DateTime? _latestActivity(
-    List<Conversation>? conversations,
-    List<AgentTask>? tasks,
-  ) {
-    DateTime? latest;
-    void consider(DateTime? value) {
-      if (value == null) return;
-      if (latest == null || value.isAfter(latest!)) latest = value;
-    }
-
-    for (final conversation in conversations ?? const <Conversation>[]) {
-      consider(conversation.updatedAt);
-    }
-    for (final task in tasks ?? const <AgentTask>[]) {
-      consider(task.completedAt ?? task.createdAt);
-    }
-    return latest;
-  }
-
-  static String _relativeLabel(DateTime value) {
-    final local = value.toLocal();
-    final difference = DateTime.now().difference(local);
-    if (difference.isNegative || difference.inMinutes < 1) return 'Just now';
-    if (difference.inMinutes < 60) return '${difference.inMinutes}m ago';
-    if (difference.inHours < 24) return '${difference.inHours}h ago';
-    if (difference.inDays == 1) return 'Yesterday';
-    if (difference.inDays < 7) return '${difference.inDays}d ago';
-    return '${local.month}/${local.day}';
-  }
-}
-
-class _OverviewStat {
-  const _OverviewStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.valueKey,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final Key? valueKey;
-}
-
-class _OverviewRow extends StatelessWidget {
-  const _OverviewRow({required this.stat});
-
-  final _OverviewStat stat;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          AppIconBadge(icon: stat.icon, size: 32, iconSize: AppSizes.iconSm),
-          const SizedBox(width: AppSpacing.sm),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  stat.value,
-                  key: stat.valueKey,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  stat.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    letterSpacing: 0.1,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

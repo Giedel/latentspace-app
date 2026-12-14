@@ -69,6 +69,19 @@ class ChatController extends Notifier<ChatState> {
     return true;
   }
 
+  /// Starts a fresh conversation when the assistant is opened from the global
+  /// trigger.
+  ///
+  /// An in-flight response or agent task is never discarded: while the current
+  /// conversation is busy this keeps the existing run and returns `false`, so
+  /// reopening the assistant does not interrupt work that is still producing a
+  /// result. Unlike [startNewConversation] it never reports an error, because
+  /// opening the assistant is not a user mistake.
+  bool startNewConversationForAssistant() {
+    if (state.isBusy) return false;
+    return startNewConversation();
+  }
+
   Future<void> sendMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;

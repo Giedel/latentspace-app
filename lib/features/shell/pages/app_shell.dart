@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../chat/controllers/chat_controller.dart';
 import '../../finances/pages/finances_page.dart';
 import '../../home/pages/home_page.dart';
 import '../../library/pages/library_page.dart';
@@ -33,6 +34,23 @@ class AppShell extends ConsumerWidget {
 
     void onSelected(ShellDestination destination) {
       controller.selectTab(destination);
+    }
+
+    /// The global assistant action.
+    ///
+    /// Closing keeps the conversation in memory so an expanded panel is not
+    /// lost by accident. A genuine opening from the navigation starts a fresh
+    /// conversation; repeated opens while the panel is already visible never
+    /// reset it, and an in-flight run is never discarded.
+    void toggleAssistant() {
+      if (ref.read(assistantOverlayControllerProvider).isOpen) {
+        overlay.close();
+        return;
+      }
+      ref
+          .read(chatControllerProvider.notifier)
+          .startNewConversationForAssistant();
+      overlay.open();
     }
 
     void openSettings() {
@@ -71,7 +89,7 @@ class AppShell extends ConsumerWidget {
                       AppNavigationRail(
                         current: current,
                         onSelected: onSelected,
-                        onAssistant: overlay.toggle,
+                        onAssistant: toggleAssistant,
                       ),
                       const VerticalDivider(
                         width: AppSizes.hairline,
@@ -97,7 +115,7 @@ class AppShell extends ConsumerWidget {
               : FloatingNavigationBar(
                   current: current,
                   onSelected: onSelected,
-                  onAssistant: overlay.toggle,
+                  onAssistant: toggleAssistant,
                 ),
         ),
         const Positioned.fill(child: DraggableAssistantSheet()),

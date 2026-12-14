@@ -238,9 +238,8 @@ class _DraggableAssistantSheetState
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    child: AssistantOverlay(
-                                                      onClose: _dismiss,
-                                                    ),
+                                                    child:
+                                                        const AssistantOverlay(),
                                                   ),
                                                 ],
                                               ),
