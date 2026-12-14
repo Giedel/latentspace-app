@@ -152,8 +152,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<DropdownButton<PermissionPreset>>(dropdownFinder).value,
-      PermissionPreset.askBeforeSensitive,
+      find.descendant(
+        of: dropdownFinder,
+        matching: find.text(PermissionPreset.askBeforeSensitive.label),
+      ),
+      findsOneWidget,
     );
     expect(
       await repository.getPermissionPromptMode(),
@@ -175,10 +178,44 @@ void main() {
       PermissionPromptMode.neverAsk,
     );
     expect(
-      tester.widget<DropdownButton<PermissionPreset>>(dropdownFinder).value,
-      PermissionPreset.auto,
+      find.descendant(
+        of: dropdownFinder,
+        matching: find.text(PermissionPreset.auto.label),
+      ),
+      findsOneWidget,
     );
     expect(find.text(PermissionPreset.auto.description), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the whole permission row opens a compact preset menu', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    await _pumpSettings(tester);
+
+    // The old bulky dropdown button is gone; the value is plain text.
+    expect(find.byType(DropdownButton<PermissionPreset>), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('permission-preset-dropdown')),
+        matching: find.text(PermissionPreset.askBeforeSensitive.label),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text(AppStrings.permissionPresetLabel));
+    await tester.pumpAndSettle();
+
+    // Tapping the label opens the menu because the row is the anchor.
+    await tester.tap(find.text(AppStrings.permissionPresetLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MenuItemButton), findsNWidgets(3));
+    expect(find.text(PermissionPreset.askEveryTime.label), findsOneWidget);
+    expect(find.text(PermissionPreset.auto.label), findsOneWidget);
+    expect(find.text(PermissionPreset.askBeforeSensitive.label), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

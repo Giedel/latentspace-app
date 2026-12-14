@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.10] - Compact Permission Preset Picker
+
+### 1. Date
+2026-12-14
+
+### 2. What Changed
+- Replaced the filled permission dropdown with a compact picker. The current preset is now quiet text plus a small chevron at the right edge of the label line, instead of a fixed 250 px tinted control that was wider than the setting label.
+- The whole permission row is the menu anchor, so tapping the label, the current preset, or the explanation opens the menu. This keeps the touch target large without enlarging the control.
+- The menu opens below the row and stays inside the screen: it is sized to its content, uses a rounded surface with a hairline border, shows a checkmark and primary color on the selected preset, and keeps 44 px items. On narrow rows the label and value stack, and the menu still fits.
+- Removed the unused fixed-width wrapper and the `DropdownButton` styling; the preset labels, persisted runtime modes, and safety behavior are unchanged.
+
+### 3. Why It Changed
+- The dropdown card dominated the row and looked heavier than the setting it belonged to. A row-level picker keeps the label in charge and matches the flat settings list.
+
+### 4. Files Affected
+- Modified: `lib/features/settings/widgets/permission_preset_setting.dart`
+- Tests: `test/features/settings/settings_page_test.dart` (no `DropdownButton` remains, the whole row opens the menu, exactly three preset items, selected value shown in the row)
+- Verified visually with temporary light/dark captures at 760×1400 and 420×1000 (symbol and Roboto fonts loaded): the value no longer outweighs the label, the menu opens clear of the row and screen edges, and narrow rows stack without overflow. Temporary captures were removed afterwards.
+
+### 5. Testing
+- `flutter analyze` → no errors or warnings; one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (file not touched by this change).
+- `flutter test -j 1` → 350 tests passed.
+
 ## [1.3.0-dev.9] - Assistant Chrome, Today's Focus, and Searchable Settings
 
 ### 1. Date
