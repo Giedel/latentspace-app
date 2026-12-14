@@ -80,11 +80,11 @@ class HomePage extends ConsumerWidget {
         const SizedBox(height: AppSpacing.xl),
         AppReveal(
           offset: 10,
-          child: const SectionHeader(title: AppStrings.workspaceOverviewTitle),
+          child: const SectionHeader(title: AppStrings.todaysFocusTitle),
         ),
         AppReveal(
           offset: 18,
-          child: _WorkspaceOverview(
+          child: _TodayFocus(
             conversations: recentConversations.asData?.value,
             tasks: recentTasks.asData?.value,
           ),
@@ -323,13 +323,15 @@ class _WelcomeHeader extends StatelessWidget {
   }
 }
 
-/// Compact, honest summary of the data already on the dashboard.
+/// Honest dashboard summary using real data only.
 ///
-/// Every value is derived from the conversation and finished-task streams.
-/// While those streams are loading the value is a dash, never a placeholder
-/// number.
-class _WorkspaceOverview extends StatelessWidget {
-  const _WorkspaceOverview({this.conversations, this.tasks});
+/// Derives counts and last-active timestamps from the conversation and
+/// finished-task streams. Never invents fake reminders or events.
+class _TodayFocus extends StatelessWidget {
+  const _TodayFocus({
+    required this.conversations,
+    required this.tasks,
+  });
 
   final List<Conversation>? conversations;
   final List<AgentTask>? tasks;
@@ -339,20 +341,20 @@ class _WorkspaceOverview extends StatelessWidget {
     final latest = _latestActivity(conversations, tasks);
     final stats = [
       _OverviewStat(
-        icon: Symbols.forum_rounded,
-        valueKey: const ValueKey('workspace-chats'),
+        icon: Symbols.auto_awesome_rounded,
+        valueKey: const ValueKey('todays-focus-chats'),
         value: conversations == null ? '—' : '${conversations!.length}',
         label: 'Chats',
       ),
       _OverviewStat(
         icon: Symbols.check_circle_rounded,
-        valueKey: const ValueKey('workspace-finished'),
+        valueKey: const ValueKey('todays-focus-finished'),
         value: tasks == null ? '—' : '${tasks!.length}',
         label: 'Finished',
       ),
       _OverviewStat(
         icon: Symbols.history_rounded,
-        valueKey: const ValueKey('workspace-last-active'),
+        valueKey: const ValueKey('todays-focus-last-active'),
         value: latest == null ? '—' : _relativeLabel(latest),
         label: 'Last active',
       ),

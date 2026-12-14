@@ -30,14 +30,6 @@ class SectionHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(

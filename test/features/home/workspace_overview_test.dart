@@ -70,10 +70,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.workspaceOverviewTitle), findsOneWidget);
-    expect(_statValue(tester, 'workspace-chats'), '1');
-    expect(_statValue(tester, 'workspace-finished'), '2');
-    expect(_statValue(tester, 'workspace-last-active'), 'Just now');
+    expect(find.text(AppStrings.todaysFocusTitle), findsOneWidget);
+    expect(_statValue(tester, 'todays-focus-chats'), '1');
+    expect(_statValue(tester, 'todays-focus-finished'), '2');
+    expect(_statValue(tester, 'todays-focus-last-active'), 'Just now');
 
     await _disposeApp(tester);
   });
@@ -93,9 +93,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(_statValue(tester, 'workspace-chats'), '0');
-    expect(_statValue(tester, 'workspace-finished'), '0');
-    expect(_statValue(tester, 'workspace-last-active'), '—');
+    expect(_statValue(tester, 'todays-focus-chats'), '0');
+    expect(_statValue(tester, 'todays-focus-finished'), '0');
+    expect(_statValue(tester, 'todays-focus-last-active'), '—');
 
     await _disposeApp(tester);
   });
@@ -118,8 +118,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.workspaceOverviewTitle), findsOneWidget);
-    expect(find.byKey(const ValueKey('workspace-last-active')), findsOneWidget);
+    expect(find.text(AppStrings.todaysFocusTitle), findsOneWidget);
+    expect(find.byKey(const ValueKey('todays-focus-last-active')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _disposeApp(tester);

@@ -60,13 +60,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
 
     return Column(
       children: [
-        _Header(
-          title: state.title?.trim().isNotEmpty == true
-              ? state.title!.trim()
-              : 'Assistant',
-          onNewChat: chat.startNewConversation,
-          onClose: widget.onClose,
-        ),
         if (state.errorMessage != null)
           _ErrorBanner(
             message: state.errorMessage!,
@@ -157,96 +150,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         curve: AppMotion.standard,
       );
     });
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.onNewChat,
-    required this.onClose,
-  });
-
-  final String title;
-  final VoidCallback onNewChat;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [colors.primary, colors.tertiary],
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: const Icon(
-              Symbols.auto_awesome_rounded,
-              size: 17,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedSwitcher(
-                  duration: AppMotion.base,
-                  switchInCurve: AppMotion.standard,
-                  switchOutCurve: AppMotion.exit,
-                  child: Text(
-                    title,
-                    key: ValueKey(title),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'On-device assistant',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    letterSpacing: 0.2,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'New chat',
-            onPressed: onNewChat,
-            icon: const Icon(
-              Symbols.add_comment_rounded,
-              size: AppSizes.iconMd,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Close',
-            onPressed: onClose,
-            icon: const Icon(Symbols.close_rounded, size: AppSizes.iconMd),
-          ),
-        ],
-      ),
-    );
   }
 }
 
