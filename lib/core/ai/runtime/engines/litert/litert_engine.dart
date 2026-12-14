@@ -20,16 +20,16 @@ import '../../interfaces/inference_engine.dart';
 ///
 /// ```bash
 /// # Step 1: Ensure target directory exists inside app sandbox
-/// adb exec-out run-as com.example.latentspace mkdir -p files/models/litert
+/// adb exec-out run-as com.latentspace.app mkdir -p files/models/litert
 ///
 /// # Step 2: Stream model file directly into app internal storage
-/// adb exec-out run-as com.example.latentspace sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
+/// adb exec-out run-as com.latentspace.app sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
 /// ```
 ///
 /// Alternatively, push to `/data/local/tmp/` and copy via `run-as`:
 /// ```bash
 /// adb push gemma-4-E2B-it.litertlm /data/local/tmp/
-/// adb shell "run-as com.example.latentspace mkdir -p files/models/litert && run-as com.example.latentspace cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
+/// adb shell "run-as com.latentspace.app mkdir -p files/models/litert && run-as com.latentspace.app cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
 /// ```
 ///
 /// ## Stream contract

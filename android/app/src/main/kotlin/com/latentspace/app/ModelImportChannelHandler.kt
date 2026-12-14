@@ -1,4 +1,4 @@
-package com.example.latentspace
+package com.latentspace.app
 
 import android.app.Activity
 import android.content.Context

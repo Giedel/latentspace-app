@@ -681,7 +681,7 @@ shortcut controls; it does not expose Permission Prompt Mode.
 
 - **Database Encryption (planned, not implemented):** intended transparent local encryption via SQLCipher with keys secured in the Android Keystore.
 - **Biometric Gate (planned, not implemented):** intended optional fingerprint/face unlock before viewing sensitive areas such as Finance.
-- **Zero Remote Telemetry (implemented direction):** no cloud inference or telemetry is implemented; local inference and user data stay in the private application sandbox (`/data/user/0/com.example.latentspace/files/`).
+- **Zero Remote Telemetry (implemented direction):** no cloud inference or telemetry is implemented; local inference and user data stay in the private application sandbox (`/data/user/0/com.latentspace.app/files/`).
 
 ---
 
