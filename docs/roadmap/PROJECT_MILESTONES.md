@@ -591,14 +591,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M0.
 
-The application identity rename is merged (PR #14). The architecture documentation reconciliation has been prepared on `docs/m0-architecture-reconciliation`; it is still uncommitted and unmerged. The next steps are:
+The application identity rename is merged (PR #14). The architecture documentation reconciliation is committed as `04231d0` on `docs/m0-architecture-reconciliation`, and PR #16 is open against `main`. Merge through the normal review process.
 
-1. Final review of the documentation diff.
-2. Commit the changes on the branch.
-3. Open a pull request.
-4. Merge through the normal review process.
-
-M0 remains In Progress until that pull request is merged.
+M0 remains In Progress until PR #16 is merged.
 
 After M0 is complete:
 

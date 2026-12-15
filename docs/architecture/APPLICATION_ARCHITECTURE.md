@@ -18,7 +18,7 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3/C4.1 model: the persisted Permission Prompt Mode selects the policy, `sensitive` or `external` actions require per-call approval, and validation, task scope, and safety rules always apply. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3/C4.1 model: the persisted Permission Prompt Mode selects the policy, `sensitive` or `external` actions require per-call approval except in `never_ask`, where they are blocked outright, and validation, task scope, and safety rules always apply. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
 4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. The unified text Chat surface is implemented; the agent tables described in §2 remain the execution records behind it.
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
@@ -50,9 +50,10 @@ document keeps implemented functionality separate from approved future direction
   optional; filesystem tools are excluded from the registry when no filesystem is
   supplied.
 - Task-scoped tool permissions with model-proposed `allowed_tools`, per-task scope,
-  per-call approval for `sensitive`/`external` tools, and the persisted Permission
-  Prompt Mode (`ask_every_time`, `ask_destructive` default, `never_ask`) (Phase
-  C2/C4.1).
+  and the persisted Permission Prompt Mode (`ask_every_time`, `ask_destructive`
+  default, `never_ask`) (Phase C2/C4.1). `ask_every_time` and `ask_destructive` use
+  their documented approval rules; `never_ask` blocks `sensitive` and `external` tools
+  outright.
 - Sandboxed filesystem tools with path safety, snapshots, and rollback (Phase B).
 - On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM). Chat and
   Agent Tasks share the application-level `InferenceCoordinator`; the AI Runtime Test
