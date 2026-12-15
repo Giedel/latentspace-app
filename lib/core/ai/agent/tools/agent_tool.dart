@@ -2,26 +2,59 @@ import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
 import 'tool_exceptions.dart';
 
+/// A capability a tool may require from the execution environment.
+///
+/// Only the capabilities that real tools need are listed. A future domain adds
+/// a value here and supplies it through [ToolEnvironment]; the agent runner
+/// does not need to know about it.
+enum ToolCapability { fileSystem }
+
+/// What one tool needs from the execution environment.
+class ToolAvailability {
+  const ToolAvailability({this.requiredCapabilities = const {}});
+
+  final Set<ToolCapability> requiredCapabilities;
+
+  bool isSatisfiedBy(ToolEnvironment environment) =>
+      environment.capabilities.containsAll(requiredCapabilities);
+}
+
+/// Capabilities available for one task.
+class ToolEnvironment {
+  const ToolEnvironment({this.capabilities = const {}});
+
+  final Set<ToolCapability> capabilities;
+}
+
 /// Per-call dependencies handed to a tool by the agent engine.
 ///
 /// Tools never construct their own filesystem or snapshot service, which keeps
-/// them independent of Android SAF and easy to test.
+/// them independent of Android SAF and easy to test. The filesystem is optional
+/// because general-domain tools do not need a workspace.
 class ToolContext {
   const ToolContext({
-    required this.fileSystem,
+    this.fileSystem,
     this.snapshots,
     this.taskId,
     this.workspaceId,
     this.toolCallId,
   });
 
-  final SandboxFileSystem fileSystem;
+  final SandboxFileSystem? fileSystem;
   final FileSnapshotService? snapshots;
   final String? taskId;
   final String? workspaceId;
   final String? toolCallId;
 
-  SandboxFileSystem requireFileSystem() => fileSystem;
+  SandboxFileSystem requireFileSystem() {
+    final fileSystem = this.fileSystem;
+    if (fileSystem == null) {
+      throw const ToolExecutionException(
+        'No workspace filesystem is available for this task',
+      );
+    }
+    return fileSystem;
+  }
 
   String requireTaskId() {
     final id = taskId;
@@ -67,6 +100,9 @@ abstract interface class AgentTool {
   ///
   /// The supported subset is validated by `ToolArgumentValidator`.
   Map<String, Object?> get parameterSchema;
+
+  /// Environmental capabilities this tool needs to run.
+  ToolAvailability get availability => const ToolAvailability();
 
   Future<ToolResult> execute(
     ToolContext context,

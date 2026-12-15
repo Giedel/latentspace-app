@@ -17,6 +17,18 @@ class ToolRegistry {
 
   bool contains(String name) => _tools.containsKey(name);
 
+  /// Returns a registry containing only tools whose [AgentTool.availability]
+  /// is satisfied by [environment].
+  ToolRegistry availableIn(ToolEnvironment environment) {
+    final filtered = ToolRegistry();
+    for (final tool in all) {
+      if (tool.availability.isSatisfiedBy(environment)) {
+        filtered.register(tool);
+      }
+    }
+    return filtered;
+  }
+
   /// Returns a registry without the named tools.
   ///
   /// Used to hide filesystem tools from workspace-free tasks without deleting

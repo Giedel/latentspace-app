@@ -11,7 +11,6 @@ import '../../database/repositories/agent_task_repository.dart';
 import '../../database/repositories/settings_repository.dart';
 import '../../filesystem/file_snapshot_service.dart';
 import '../../filesystem/sandbox_file_system.dart';
-import '../../filesystem/unavailable_file_system.dart';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/interfaces/inference_engine.dart';
 import 'agent_prompt_builder.dart';
@@ -19,7 +18,6 @@ import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'tools/agent_tool.dart';
-import 'tools/filesystem_tools.dart';
 import 'tools/tool_arguments.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
@@ -550,7 +548,7 @@ class AgentRunner {
         toolName: call.toolName,
         arguments: call.arguments,
         context: ToolContext(
-          fileSystem: fileSystem ?? const UnavailableFileSystem(),
+          fileSystem: fileSystem,
           snapshots: snapshots,
           taskId: task.id,
           workspaceId: task.workspaceId,
@@ -773,8 +771,13 @@ class AgentRunner {
   }
 
   ToolRegistry _toolRegistryFor(SandboxFileSystem? fileSystem) {
-    if (fileSystem != null) return toolRegistry;
-    return toolRegistry.excluding(filesystemToolNames);
+    return toolRegistry.availableIn(
+      ToolEnvironment(
+        capabilities: {
+          if (fileSystem != null) ToolCapability.fileSystem,
+        },
+      ),
+    );
   }
 
   Future<T> _raceWithCancel<T>(Future<T> future) async {
