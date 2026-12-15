@@ -1,7 +1,7 @@
 # LatentSpace Database Architecture & Specification
 
-**Version:** 2.4.1
-**Status:** Approved Architectural Specification (Reconciled with implemented schemaVersion 3 and the Phase C4.1 target; review corrections applied)
+**Version:** 2.5.0
+**Status:** Architectural Specification (reconciled 2026-12-15 with the implemented Drift schemaVersion 4 / 10 tables and the proposed long-term domain model)
 **Target Engine:** SQLite 3.x (via Drift or typed sqflite on Android)  
 **Storage Architecture:** Local-first embedded SQLite with WAL mode (current design); database encryption is planned but not implemented
 
@@ -14,6 +14,10 @@ offline-first, general-purpose personal AI assistant. The approved C4.1 product 
 is one central assistant with one unified Chat interface; the extraction, review, and
 domain tables below are proposed long-term design and are not implemented.
 
+The implemented database is the Drift/SQLite schema in `lib/core/database/`
+(schemaVersion 4, 10 tables). Sections §1.1 and §1.2 describe it; everything from §2
+onward is the proposed long-term domain model unless it is explicitly marked implemented.
+
 The database serves as the single source of truth for:
 1. **Asynchronous AI Task Execution (`core_ai_actions`):** Decoupled execution of AI extraction workflows that run independently of the chat UI and survive navigation or transient background pauses.
 2. **Granular Activity Auditing (`ai_action_events`):** Observable progress logging for every tool invocation, intent parsing step, and multimodal extraction, cleanly separated by execution attempt (`attempt_number`).
@@ -22,29 +26,49 @@ The database serves as the single source of truth for:
 5. **Normalized Personal Administration Ledgers:** Financial transactions (`domain_finance_ledger`), admin tasks (`domain_admin_tasks`), calendar schedule events (`schedule_events`), and alert reminders (`reminders`).
 6. **Context Memory & Optional Embeddings:** Semantic personalization storage (`user_context_memory`, `memory_embeddings`) resilient to model changes.
 7. **Task Dependencies & Intent Registry:** Workflows (`action_dependencies`) and system intent schemas (`intent_registry`).
-8. **Task History:** An administrative activity inspection feature accessible via the Profile screen (distinct from conversational chat history).
+8. **Task History:** An administrative activity inspection feature (implemented as Agent Task history reachable from Home and Settings; distinct from conversational chat history).
 
 ### 1.1 Implementation Status (Verified)
 
 This document describes the approved long-term relational target. It is **not** a claim
 that every table below is implemented.
 
-- **Implemented schema:** Drift/SQLite schema version **3** with 8 agent-centric tables:
+- **Implemented database:** Drift/SQLite, `schemaVersion = 4`, 10 tables:
   `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
-  `file_snapshots`, `local_models`, and `app_settings`.
+  `file_snapshots`, `local_models`, `app_settings`, `conversations`, and
+  `conversation_messages` (`lib/core/database/app_database.dart`).
+- **Migration history:** v2 adds `file_snapshots.kind`; v3 adds
+  `file_snapshots.creation_order`, backfills it, and creates its insert trigger; v4 adds
+  the two conversation tables, `agent_tasks.conversation_id`, and the conversation
+  message indexes.
+- **Connection:** `latentspace.sqlite` in the application support directory;
+  `journal_mode = WAL` and `synchronous = NORMAL` at open; `foreign_keys = ON` and
+  `busy_timeout = 5000` before use.
+- **Indexes:** `agent_tasks(status)`, `agent_tasks(created_at)`,
+  `agent_events(task_id, attempt_number, sequence)`, `agent_tool_calls(task_id)`,
+  `file_snapshots(task_id)`, a unique constraint on `workspaces.root_uri`, and the
+  conversation message indexes described in §1.2.
+- **Access layer:** 8 DAOs, 5 repositories (`WorkspaceRepository`,
+  `AgentTaskRepository`, `AgentEventRepository`, `ModelRepository`,
+  `SettingsRepository`), and `ConversationManager` over `ConversationDao`.
+  `AgentEventRepository` wraps event insertion (sequence assignment and duplicate
+  checks) in Drift transactions. `RecoveryService` separately wraps the task-status
+  change and its `TASK_INTERRUPTED` event in one transaction.
+- **Referential behavior:** `agent_tasks` → `workspaces` and `agent_tasks` →
+  `conversations` are `ON DELETE SET NULL`; `agent_events`, `agent_tool_calls`,
+  `task_artifacts`, and `file_snapshots` cascade from `agent_tasks`;
+  `conversation_messages` cascades from `conversations`.
+- The existing agent tables use hard-delete cascades. Conversation and message rows have
+  nullable `deleted_at` columns, but there is no retention mechanism yet.
 - The 11-table domain model described later in this document (finance ledger, admin
   tasks, schedule events, reminders, validation staging, memory, intent registry, and so
   on) is **proposed and not implemented**.
-- Foreign keys are enabled (`PRAGMA foreign_keys = ON`) with WAL mode,
-  `synchronous = NORMAL`, and `busy_timeout = 5000`.
-- The existing agent tables use hard-delete cascades (for example, `agent_events`,
-  `agent_tool_calls`, `task_artifacts`, and `file_snapshots` cascade when an Agent Task
-  is deleted). There is no soft-delete or retention mechanism yet.
 
-### 1.2 Phase C4.1 Conversation Schema (Approved Baseline)
+### 1.2 Conversation Schema (Implemented in schemaVersion 4)
 
-This section records the approved C4.1 conversation schema for migration
-**schemaVersion 3 → 4**.
+This section records the conversation schema approved for C4.1 and implemented by
+migration **schemaVersion 3 → 4** in `lib/core/database/app_database.dart`,
+`tables/conversations_table.dart`, and `tables/conversation_messages_table.dart`.
 
 #### `conversations`
 
@@ -78,7 +102,9 @@ Required indexes:
 - `idx_conversation_messages_created_at` on `(created_at)`.
 
 The unique composite index on `(conversation_id, sequence)` enforces message ordering and
-prevents duplicate sequence numbers within the same conversation.
+prevents duplicate sequence numbers within the same conversation. All three indexes are
+created by `_createConversationIndexes()` both on database creation and during the
+version 3 → 4 upgrade.
 
 #### Optional Proposed Extensions
 
@@ -96,7 +122,7 @@ require separate approval before implementation:
 #### Agent Task link
 
 - Add nullable `conversation_id TEXT` to `agent_tasks`, referencing `conversations(id)`
-  with `ON DELETE SET NULL`.
+  with `ON DELETE SET NULL`. **Implemented in schemaVersion 4.**
 - Deleting a conversation must not delete Agent Tasks or their audit records.
 
 #### Message lifecycle
@@ -129,6 +155,12 @@ schedules, finance records, AI memories, files, and other user-created informati
 existing hard-delete cascades listed in §1.1 conflict with this policy and must be
 reconciled in a later approved implementation phase. No source code is changed by this
 document.
+
+**Current implementation (verified 2026-12-15):** `conversations` and
+`conversation_messages` have nullable `deleted_at` columns. `ConversationManager`
+soft-deletes and restores conversations; message soft deletion exists only at the
+`ConversationDao` level and is not exposed in the UI. Agent tables still use hard-delete
+cascades, and retention durations are undecided.
 
 ---
 
@@ -280,12 +312,13 @@ erDiagram
 
 ---
 
-## 4. Complete Table Definitions & Schema Specifications
+## 4. Proposed Long-Term Domain Schema Specifications (Not Implemented)
 
-The schema comprises exactly **11 normalized tables**.
+The proposed long-term domain schema comprises exactly **11 normalized tables**. This is
+not the implemented schema; see §1.1 for the 10 implemented tables.
 
 ### 4.1 Table 1: `core_ai_actions`
-Stores every top-level AI administrative or extraction task initiated by the user. It anchors task progress, execution attempts, the comprehensive AI review report, and the Profile History screen.
+Stores every top-level AI administrative or extraction task initiated by the user. It anchors task progress, execution attempts, the comprehensive AI review report, and the History screen.
 
 ```sql
 CREATE TABLE core_ai_actions (
@@ -672,7 +705,13 @@ The report (persisted in `core_ai_actions.review_report`) comprises:
 
 ---
 
-## 6. Atomic Database Transaction Strategy
+## 6. Atomic Database Transaction Strategy (Proposed Domain Workflow)
+
+> **Status note:** this section describes the proposed extraction/validation workflow.
+> The implemented agent uses Drift transactions in `AgentEventRepository` for event
+> insertion (sequence assignment and duplicate checks), and `RecoveryService` wraps the
+> task-status change plus its event in one transaction. Attempt counts are tracked on
+> `agent_tasks`.
 
 When the user confirms the review report, the application executes a single atomic SQLite transaction. All user edits (`edited_payload`) and final dispositions are persisted in the database within this transaction—never held solely in memory.
 
@@ -776,11 +815,25 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 
 > **No Uninterrupted Inference Promises:** LatentSpace **never promises uninterrupted local model inference after process termination**. Instead, it guarantees **safe, deterministic task recovery** via persistent SQLite checkpoints.
 
-### 7.2 Startup Recovery Protocol
-1. On fresh process launch, `LatentSpaceApp` queries `core_ai_actions WHERE execution_status = 'running'`.
-2. Any matching records are atomically transitioned to `execution_status = 'interrupted'`.
-3. An accompanying milestone event `TASK_INTERRUPTED` is logged into `ai_action_events` under the active `attempt_number`.
-4. The user is notified on the Dashboard and in History, with the option to retry or discard.
+### 7.2 Startup Recovery Protocol (Implemented)
+
+`main()` calls `RecoveryService.recoverInterruptedTasks()` after opening the database
+and before `runApp`; a failure is logged and does not prevent startup
+(`lib/main.dart`, `lib/core/services/recovery_service.dart`).
+
+1. The service selects Agent Tasks in `queued`, `running`, or `waiting_permission`.
+2. Each task is transitioned to `interrupted` with a diagnostic message and completion
+   timestamp, only if it is still active.
+3. A `TASK_INTERRUPTED` event is appended to `agent_events` under the current
+   `attempt_count` with the next sequence number.
+4. Each task is recovered inside a Drift transaction; the pass is idempotent because
+   only active tasks are selected.
+5. Interrupted tasks are classified as retryable and surfaced in History and Today's
+   Focus, but no user-facing retry control exists yet (future enhancement; see
+   `C4_UNIFIED_ASSISTANT.md` §14).
+
+The `core_ai_actions`-based variant described by the long-term domain model is not
+implemented.
 
 ---
 
@@ -813,7 +866,14 @@ When an interrupted or failed task is retried:
 
 ## 9. History Feature Architecture
 
-The **History** feature is accessible directly from the **Profile** screen. It represents an administrative activity log of all AI tasks, completely separate from conversational chat UI bubbles.
+**Implemented (2026-12-15):** `TaskHistoryPage` is reachable from Home and Settings. It
+lists Agent Tasks from `agent_tasks`, and the detail page shows the request and status,
+the final result, the activity timeline from `agent_events`, and tool calls from
+`agent_tool_calls` (risk and approval state). It is separate from conversation messages.
+
+**Proposed long-term design (not implemented):** the domain-model History described
+below would be an administrative activity log of all AI tasks, completely separate from
+conversational chat UI bubbles.
 
 - **Data Source:** Queries `core_ai_actions` ordered by `created_at DESC`.
 - **Filters:** All | Awaiting Approval | Completed | Failed / Interrupted.

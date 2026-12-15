@@ -5,7 +5,12 @@
 **Updated:** 2026-12-03 (symlink-hardening review fixes)
 **Scope:** Sandboxed filesystem abstraction, temporary-directory backend, snapshots/rollback, tool validation, risk-based permissions, and the five initial filesystem tools.
 
-The temporary-directory backend is a development and test backend. It is not the final Android workspace implementation. Android SAF support and the permission UI are deferred.
+The temporary-directory backend is a development and test backend. It is not the final Android workspace implementation. Android SAF support is still deferred; the permission-review UI was added in later phases.
+
+> **Later evolution (2026-12-15):** Phase B remains the filesystem tool layer. The
+> temporary-directory backend is still the only backend. The agent now integrates these
+> tools, and C2/C3/C4.1 added permission review, task-scoped approvals, and the
+> Permission Prompt Mode. The non-goals below describe Phase B's original scope.
 
 ---
 
