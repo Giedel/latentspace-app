@@ -26,6 +26,7 @@ class AgentPromptBuilder {
   String buildUnderstandingPrompt({
     required String userRequest,
     required List<AgentTool> tools,
+    ToolEnvironment environment = const ToolEnvironment(),
     List<String> userCorrections = const [],
     String? parseErrorFeedback,
   }) {
@@ -34,9 +35,10 @@ class AgentPromptBuilder {
         .join('\n');
 
     final buffer = StringBuffer()
-      ..writeln('You are an on-device workspace assistant.')
+      ..writeln('You are an on-device personal assistant.')
       ..writeln('Explain your understanding of the user request and list the')
       ..writeln('proposed actions before any tool is executed.')
+      ..writeln(_environmentGuidance(environment))
       ..writeln('Respond ONLY with a JSON object matching:')
       ..writeln(
         '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...], "allowed_tools": ["<tool_name>", ...]}',
@@ -70,6 +72,7 @@ class AgentPromptBuilder {
     List<String> grantedTools = const [],
     required List<AgentTool> tools,
     required List<AgentStepObservation> observations,
+    ToolEnvironment environment = const ToolEnvironment(),
     String? parseErrorFeedback,
   }) {
     final toolSpecs = tools
@@ -84,9 +87,10 @@ class AgentPromptBuilder {
         .toList(growable: false);
 
     final buffer = StringBuffer()
-      ..writeln('You are an on-device workspace assistant executing an')
-      ..writeln('approved task inside the user workspace.')
+      ..writeln('You are an on-device personal assistant executing an')
+      ..writeln('approved task.')
       ..writeln('Stay strictly within the approved task scope.')
+      ..writeln(_environmentGuidance(environment))
       ..writeln('Respond ONLY with a JSON object in one of two formats:')
       ..writeln(
         '1. Tool call: {"type": "tool_call", "tool": "<name>", "arguments": {...}}',
@@ -125,6 +129,18 @@ class AgentPromptBuilder {
     }
 
     return buffer.toString();
+  }
+
+  /// Environment-specific guidance shared by the understanding and execution
+  /// prompts.
+  String _environmentGuidance(ToolEnvironment environment) {
+    if (environment.capabilities.contains(ToolCapability.fileSystem)) {
+      return 'A workspace filesystem is available for this task. '
+          'Filesystem tools operate inside the user workspace.';
+    }
+    return 'Filesystem tools are unavailable for this task. '
+        'Use only the tools listed below; do not claim to read, create, edit, '
+        'or search files.';
   }
 
   /// Strips non-standard validator keys (such as `requiredByOperation`) before

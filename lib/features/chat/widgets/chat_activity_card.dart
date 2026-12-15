@@ -187,7 +187,7 @@ String _eventLabel(AgentEvent event, Map<String, AgentToolCall> callsById) {
   final toolName = event.toolCallId == null
       ? null
       : callsById[event.toolCallId]?.toolName;
-  final toolLabel = toolName == null ? 'the tool' : _toolLabel(toolName);
+  final toolLabel = toolName == null ? 'the tool' : toolActivityLabel(toolName);
 
   return switch (event.eventType) {
     AgentEventType.taskStarted => 'Working on your request',
@@ -207,15 +207,30 @@ String _eventLabel(AgentEvent event, Map<String, AgentToolCall> callsById) {
   };
 }
 
-String _toolLabel(String toolName) {
+/// Human-readable activity label for a tool name.
+///
+/// Known filesystem tools keep their established labels. Every other tool is
+/// humanized from its snake_case name, so future domain tools remain readable
+/// without a hardcoded entry.
+String toolActivityLabel(String toolName) {
   return switch (toolName) {
     'read_file' => 'reading a file',
     'create_file' => 'creating a file',
     'edit_file' => 'updating a file',
     'organize_files' => 'organizing files',
     'search_files' => 'searching files',
-    _ => 'using a tool',
+    _ => _humanizeToolName(toolName),
   };
+}
+
+String _humanizeToolName(String toolName) {
+  final words = toolName
+      .split(RegExp('[^A-Za-z0-9]+'))
+      .where((word) => word.isNotEmpty)
+      .map((word) => word.toLowerCase())
+      .toList(growable: false);
+  if (words.isEmpty) return 'using a tool';
+  return 'using ${words.join(' ')}';
 }
 
 String _gerund(String label) {

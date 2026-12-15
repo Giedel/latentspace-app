@@ -167,10 +167,16 @@ class AgentRunner {
       // exposes the task id and never touches execution or permission flow.
       onTaskCreated?.call(task.id);
 
-      final registry = _toolRegistryFor(fileSystem);
+      final environment = ToolEnvironment(
+        capabilities: {
+          if (fileSystem != null) ToolCapability.fileSystem,
+        },
+      );
+      final registry = _toolRegistryFor(environment);
       final confirmed = await _confirmUnderstanding(
         task: task,
         registry: registry,
+        environment: environment,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
       approvedUnderstanding = confirmed?.proposal;
@@ -216,6 +222,7 @@ class AgentRunner {
         grantedTools: confirmed.grantedTools.toList(growable: false),
         fileSystem: fileSystem,
         snapshots: snapshots,
+        environment: environment,
         policy: policy,
         executor: executor,
         taskApprovedTools: taskApprovedTools,
@@ -265,6 +272,7 @@ class AgentRunner {
   Future<_ConfirmedUnderstanding?> _confirmUnderstanding({
     required AgentTask task,
     required ToolRegistry registry,
+    required ToolEnvironment environment,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
     final corrections = <String>[];
@@ -277,6 +285,7 @@ class AgentRunner {
       final prompt = promptBuilder.buildUnderstandingPrompt(
         userRequest: task.userRequest,
         tools: registry.all,
+        environment: environment,
         userCorrections: corrections,
         parseErrorFeedback: parseErrorFeedback,
       );
@@ -335,6 +344,7 @@ class AgentRunner {
     required List<String> grantedTools,
     required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
+    required ToolEnvironment environment,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
@@ -355,6 +365,7 @@ class AgentRunner {
         grantedTools: grantedTools,
         tools: registry.all,
         observations: observations,
+        environment: environment,
         parseErrorFeedback: parseErrorFeedback,
       );
       final raw = await _generateText(task.id, prompt);
@@ -770,14 +781,8 @@ class AgentRunner {
     }
   }
 
-  ToolRegistry _toolRegistryFor(SandboxFileSystem? fileSystem) {
-    return toolRegistry.availableIn(
-      ToolEnvironment(
-        capabilities: {
-          if (fileSystem != null) ToolCapability.fileSystem,
-        },
-      ),
-    );
+  ToolRegistry _toolRegistryFor(ToolEnvironment environment) {
+    return toolRegistry.availableIn(environment);
   }
 
   Future<T> _raceWithCancel<T>(Future<T> future) async {

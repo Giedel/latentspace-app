@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_status.dart';
+import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/theme/app_theme.dart';
+import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
+import 'package:latentspace/features/chat/widgets/chat_activity_card.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  group('toolActivityLabel', () {
+    test('preserves the five filesystem labels', () {
+      expect(toolActivityLabel('read_file'), 'reading a file');
+      expect(toolActivityLabel('create_file'), 'creating a file');
+      expect(toolActivityLabel('edit_file'), 'updating a file');
+      expect(toolActivityLabel('organize_files'), 'organizing files');
+      expect(toolActivityLabel('search_files'), 'searching files');
+    });
+
+    test('humanizes domain-style tool names', () {
+      expect(toolActivityLabel('create_note'), 'using create note');
+      expect(toolActivityLabel('schedule_event'), 'using schedule event');
+      expect(toolActivityLabel('search_web'), 'using search web');
+      expect(toolActivityLabel('record_expense'), 'using record expense');
+    });
+
+    test('handles empty and malformed names safely', () {
+      expect(toolActivityLabel(''), 'using a tool');
+      expect(toolActivityLabel('___'), 'using a tool');
+      expect(toolActivityLabel('Create-Note!!'), 'using create note');
+    });
+
+    test('handles unexpected future names without exposing details', () {
+      expect(toolActivityLabel('unknown_tool_v2'), 'using unknown tool v2');
+    });
+  });
+
+  testWidgets('existing event labels remain unchanged', (tester) async {
+    final event = AgentEvent(
+      id: 'event-1',
+      taskId: 'task-1',
+      attemptNumber: 1,
+      sequence: 1,
+      eventType: AgentEventType.taskCompleted,
+      description: 'Task completed.',
+      status: AgentEventStatus.success,
+      startedAt: DateTime(2026, 1, 1),
+      completedAt: DateTime(2026, 1, 1),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: ChatActivityCard(
+            state: AgentTaskSessionState(
+              events: [event],
+              phase: AgentSessionPhase.running,
+            ),
+            onCancel: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Task finished'), findsOneWidget);
+  });
+}
