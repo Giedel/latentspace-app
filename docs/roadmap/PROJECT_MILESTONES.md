@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-15
-**Last verified against:** `origin/main` at `8b0d648` on 2026-12-15
+**Last verified against:** `origin/main` at `a3cd25a` on 2026-12-15
 
 ---
 
@@ -73,7 +73,7 @@ Statuses must reflect verified repository work, not assumptions.
 | ID | Milestone | Current status |
 |---|---|---|
 | M0 | Application Identity and Documentation | Complete |
-| M1 | General Agent Foundation | Not Started |
+| M1 | General Agent Foundation | In Progress |
 | M2 | Notes and Personal Knowledge | Not Started |
 | M3 | Scheduling and Reminders | Not Started |
 | M4 | Internet Research | Not Started |
@@ -86,7 +86,7 @@ Statuses must reflect verified repository work, not assumptions.
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
-- **M1 is Not Started.** The agent currently has a tool contract and only filesystem tools. No general tool environment or domain-service injection exists yet. See M1 for the systems that must be preserved.
+- **M1 is In Progress.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`). The general tool environment exists, but domain-service injection is not implemented yet. See M1 for the preserved systems and the task sequence.
 - **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
@@ -163,6 +163,14 @@ This is an architectural foundation, not a replacement for the current agent.
 7. Ensure tools can be added by future capabilities without changing the core agent.
 8. Preserve permission checks and execution approval.
 9. Add suitable tests for tool selection, execution, failures, and results.
+
+### Task progress
+
+- [x] **M1-T1 — General tool availability.** Complete in PR #18 (merge commit `a3cd25a`). Added `ToolCapability`, `ToolAvailability`, `ToolEnvironment`, `ToolRegistry.availableIn`, a nullable `ToolContext.fileSystem` guarded by `requireFileSystem()`, filesystem capability declarations on all five filesystem tools, and capability-based filtering in `AgentRunner`. Verification: `flutter test` → 362 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (not a new failure).
+- [ ] **M1-T2 — Generalize the prompt and activity labels.** Next task.
+- [ ] **M1-T3 through M1-T6.** Not started.
+
+M1 remains In Progress until every task is complete and merged.
 
 ### Existing systems to preserve (verified 2026-12-15)
 
@@ -590,12 +598,11 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M1 — General Agent Foundation.
 
-M0 is complete: PR #16 was merged as `8b0d648`, reconciling the architecture documentation with the implementation. M1 remains Not Started until its investigation and planning begin.
+M1 is In Progress: the investigation and proposal are complete, and M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`). The next task is M1-T2 (generalize the prompt and activity labels).
 
-1. Investigate M1 without changing the working agent loop.
-2. Present the proposed architecture for review.
-3. Implement M1 in small, tested steps.
-4. Start M2 only after M1 is accepted.
+1. Implement M1-T2 in small, tested steps.
+2. Continue the remaining M1 tasks in roadmap order.
+3. Start M2 only after M1 is accepted.
 
 Do not skip ahead to later capabilities unless a documented dependency or user decision requires it.
 
@@ -626,6 +633,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | M1-T1 complete: PR #18 merged as `a3cd25a`. M1 In Progress; next is M1-T2. |
 | 2026-12-15 | M0 complete: PR #16 merged as `8b0d648`. Next priority is M1 (Not Started). |
 | 2026-12-15 | M0 progress: architecture documentation reconciliation prepared on `docs/m0-architecture-reconciliation` (in review, not merged). M0 remains In Progress. |
 | 2026-12-15 | Roadmap established at `docs/roadmap/PROJECT_MILESTONES.md`. Statuses verified against `origin/main` (`141a232`): M0 In Progress (identity rename merged, documentation reconciliation pending); M1–M7 Not Started. |
