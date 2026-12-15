@@ -10,6 +10,9 @@ import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 
 class _EchoTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
   _EchoTool({
     this.name = 'echo',
     this.risk = ToolRisk.safe,

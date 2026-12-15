@@ -58,6 +58,9 @@ Stream<String> _emitText(String text) => Stream.fromIterable([text]);
 
 class _SensitiveTool implements AgentTool {
   @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
   String get name => 'sensitive_probe';
 
   @override
@@ -84,6 +87,9 @@ class _SensitiveTool implements AgentTool {
 
 class _ExternalTool implements AgentTool {
   @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
   String get name => 'external_probe';
 
   @override
@@ -109,6 +115,9 @@ class _ExternalTool implements AgentTool {
 }
 
 class _DelayedTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
   final Completer<void> started = Completer<void>();
   final Completer<void> release = Completer<void>();
 
@@ -138,6 +147,40 @@ class _DelayedTool implements AgentTool {
     }
     await release.future;
     return const ToolResult({'ok': true});
+  }
+}
+
+class _WorkspaceFreeTool implements AgentTool {
+  int executions = 0;
+  bool? sawFileSystem;
+
+  @override
+  String get name => 'workspace_free_probe';
+
+  @override
+  String get description => 'A non-filesystem probe tool.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    executions++;
+    sawFileSystem = context.fileSystem != null;
+    return const ToolResult({'executed': true});
   }
 }
 
@@ -370,6 +413,40 @@ void main() {
       maxUnderstandingParseRetries: maxUnderstandingParseRetries,
     );
   }
+
+  test('workspace-free task runs a non-filesystem tool', () async {
+    final tool = _WorkspaceFreeTool();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Run the probe",'
+        '"proposed_actions":["Run workspace_free_probe"],'
+        '"allowed_tools":["workspace_free_probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Probe finished"}'),
+    ]);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()..register(tool),
+    );
+
+    final result = await runner.runTask(
+      userRequest: 'Run the probe',
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Probe finished');
+    expect(tool.executions, 1);
+    expect(tool.sawFileSystem, isFalse);
+    expect(engine.prompts.first, contains('workspace_free_probe'));
+    expect(engine.prompts[1], contains('workspace_free_probe'));
+    expect(engine.prompts.first, isNot(contains('read_file')));
+    expect(engine.prompts[1], isNot(contains('read_file')));
+  });
 
   test('cancelling understanding prevents any tool execution', () async {
     final engine = _ScriptedInferenceEngine([

@@ -6,6 +6,11 @@ import '../../../filesystem/workspace_path.dart';
 import 'agent_tool.dart';
 import 'tool_exceptions.dart';
 
+/// Availability shared by every filesystem tool.
+const filesystemToolAvailability = ToolAvailability(
+  requiredCapabilities: {ToolCapability.fileSystem},
+);
+
 /// Maps filesystem and snapshot failures to [ToolExecutionException].
 Future<T> runSandbox<T>(Future<T> Function() action) async {
   try {

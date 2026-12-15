@@ -47,6 +47,9 @@ class OrganizeFilesTool implements AgentTool {
   };
 
   @override
+  ToolAvailability get availability => filesystemToolAvailability;
+
+  @override
   Future<ToolResult> execute(
     ToolContext context,
     Map<String, Object?> arguments,
