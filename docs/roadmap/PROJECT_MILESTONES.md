@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-15
-**Last verified against:** `origin/main` at `a3cd25a` on 2026-12-15
+**Last verified against:** `origin/main` at `128cac5` on 2026-12-15
 
 ---
 
@@ -86,7 +86,7 @@ Statuses must reflect verified repository work, not assumptions.
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
-- **M1 is In Progress.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`). The general tool environment exists, but domain-service injection is not implemented yet. See M1 for the preserved systems and the task sequence.
+- **M1 is In Progress.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), and M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`). The general tool environment exists and the agent prompts/activity labels are no longer filesystem-specific, but domain-service injection and a structured tool execution result contract are not implemented yet. See M1 for the preserved systems and the task sequence.
 - **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
@@ -167,8 +167,9 @@ This is an architectural foundation, not a replacement for the current agent.
 ### Task progress
 
 - [x] **M1-T1 — General tool availability.** Complete in PR #18 (merge commit `a3cd25a`). Added `ToolCapability`, `ToolAvailability`, `ToolEnvironment`, `ToolRegistry.availableIn`, a nullable `ToolContext.fileSystem` guarded by `requireFileSystem()`, filesystem capability declarations on all five filesystem tools, and capability-based filtering in `AgentRunner`. Verification: `flutter test` → 362 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (not a new failure).
-- [ ] **M1-T2 — Generalize the prompt and activity labels.** Next task.
-- [ ] **M1-T3 through M1-T6.** Not started.
+- [x] **M1-T2 — Generalize the prompt and activity labels.** Complete in PR #20 (merge commit `128cac5`). Prompts now use general personal-assistant wording with environment-aware filesystem guidance, `AgentRunner` computes `ToolEnvironment` once and shares it across registry filtering and both prompts, and activity labels are human-readable for unknown tools while preserving the five filesystem labels. Verification: `flutter test` → 371 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (not a new failure).
+- [ ] **M1-T3 — Structured Tool Execution Outcomes.** Next task.
+- [ ] **M1-T4 through M1-T6.** Not started.
 
 M1 remains In Progress until every task is complete and merged.
 
@@ -598,9 +599,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M1 — General Agent Foundation.
 
-M1 is In Progress: the investigation and proposal are complete, and M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`). The next task is M1-T2 (generalize the prompt and activity labels).
+M1 is In Progress: the investigation and proposal are complete, M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`), and M1-T2 (general prompts and activity labels) is merged as PR #20 (merge commit `128cac5`). The next task is M1-T3 (structured tool execution outcomes).
 
-1. Implement M1-T2 in small, tested steps.
+1. Implement M1-T3 in small, tested steps.
 2. Continue the remaining M1 tasks in roadmap order.
 3. Start M2 only after M1 is accepted.
 
@@ -633,6 +634,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | M1-T2 complete: PR #20 merged as `128cac5` (371 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`). M1 In Progress; next is M1-T3. |
 | 2026-12-15 | M1-T1 complete: PR #18 merged as `a3cd25a`. M1 In Progress; next is M1-T2. |
 | 2026-12-15 | M0 complete: PR #16 merged as `8b0d648`. Next priority is M1 (Not Started). |
 | 2026-12-15 | M0 progress: architecture documentation reconciliation prepared on `docs/m0-architecture-reconciliation` (in review, not merged). M0 remains In Progress. |
