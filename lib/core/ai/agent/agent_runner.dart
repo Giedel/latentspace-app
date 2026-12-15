@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/app_database.dart';
@@ -21,6 +22,7 @@ import 'tools/agent_tool.dart';
 import 'tools/tool_arguments.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
+import 'tools/tool_outcome.dart';
 import 'tools/tool_permissions.dart';
 import 'tools/tool_registry.dart';
 
@@ -247,6 +249,15 @@ class AgentRunner {
         createdTaskId,
         attempt,
         error.toString(),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
+    } on _PermissionRequestFailure catch (_) {
+      if (createdTaskId == null || _completionCommitted) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        _PermissionRequestFailure.userMessage,
         stepsUsed: stepsUsed,
         understanding: approvedUnderstanding,
       );
@@ -495,6 +506,7 @@ class AgentRunner {
     _throwIfCancelled();
     final toolCallId = _uuid.v4();
     final tool = registry.find(call.toolName);
+    final safeToolName = sanitizeToolNameForMessage(call.toolName);
     final risk = tool?.risk ?? 'unknown';
     final startedAt = DateTime.now();
 
@@ -513,7 +525,7 @@ class AgentRunner {
       taskId: task.id,
       attemptNumber: attempt,
       eventType: AgentEventType.toolStarted,
-      description: 'Running ${call.toolName}',
+      description: 'Running $safeToolName',
       status: AgentEventStatus.running,
       toolCallId: toolCallId,
       startedAt: startedAt,
@@ -610,35 +622,48 @@ class AgentRunner {
       );
       rethrow;
     } on _PermissionRequestFailure catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          'Permission request failed for ${call.toolName}: ${error.cause}',
+        );
+      }
       final failedAt = DateTime.now();
       await toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
       await toolCallDao.complete(
         toolCallId,
-        errorDetails: error.toString(),
+        errorDetails: _PermissionRequestFailure.userMessage,
         completedAt: failedAt,
       );
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '${call.toolName} failed: permission request error',
+        description:
+            '$safeToolName failed: ${_PermissionRequestFailure.userMessage}',
         status: AgentEventStatus.failed,
         toolCallId: toolCallId,
         completedAt: failedAt,
       );
       rethrow;
-    } on ToolException catch (error) {
+    } on ToolException catch (error, stackTrace) {
+      final outcome = toolOutcomeFromException(
+        error,
+        toolName: call.toolName,
+        stackTrace: stackTrace,
+      );
+      _logToolDiagnostic(call.toolName, outcome.diagnostic);
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
-        errorDetails: error.message,
+        resultJson: jsonEncode(outcome.toAuditJson()),
+        errorDetails: outcome.userMessage,
         completedAt: completedAt,
       );
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '${call.toolName} failed: ${error.message}',
+        description: '$safeToolName failed: ${outcome.userMessage}',
         status: AgentEventStatus.failed,
         toolCallId: toolCallId,
         completedAt: completedAt,
@@ -646,7 +671,7 @@ class AgentRunner {
       return AgentStepObservation(
         toolName: call.toolName,
         arguments: call.arguments,
-        output: {'error': error.message},
+        output: outcome.toModelObservation(),
         isError: true,
       );
     }
@@ -835,6 +860,23 @@ class AgentRunner {
     }
   }
 
+  /// Logs internal failure details for debugging.
+  ///
+  /// The diagnostic message and stack trace stay in the console; they are never
+  /// persisted, shown to the user, or sent to the model. Logging is limited to
+  /// debug builds so release output cannot expose them.
+  void _logToolDiagnostic(String toolName, ToolDiagnostic? diagnostic) {
+    if (diagnostic == null || !kDebugMode) return;
+    debugPrint(
+      'Tool "$toolName" failed: '
+      '${diagnostic.exceptionType}: ${diagnostic.message}',
+    );
+    final stackTrace = diagnostic.stackTrace;
+    if (stackTrace != null) {
+      debugPrint(stackTrace.toString());
+    }
+  }
+
   Future<AgentRunResult> _cancelTask(
     String taskId,
     int attempt, {
@@ -1020,6 +1062,8 @@ class _TaskCancelledSignal implements Exception {
 /// not mistaken for a tool failure or a user cancellation.
 class _PermissionRequestFailure implements Exception {
   const _PermissionRequestFailure(this.cause);
+
+  static const userMessage = 'Permission request could not be completed';
 
   final Object cause;
 
