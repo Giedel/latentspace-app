@@ -1,8 +1,8 @@
 # LatentSpace Phase C4.1 — Unified Assistant Architecture
 
-**Version:** 1.0
-**Status:** Approved product and architecture direction; implementation not started
-**Scope:** Phase C4.1 documentation only (no application code)
+**Version:** 1.1
+**Status:** First text Chat release implemented; systemwide retention policy remains approved-only
+**Scope:** Phase C4.1 product and architecture direction, reconciled 2026-12-15 against `main` (`d873284`)
 **Related documents:** `APPLICATION_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `AI_RUNTIME_DESIGN.md`, `README.md`
 
 ---
@@ -17,43 +17,43 @@ migration, and retention policy consistent across the project.
 It distinguishes three things throughout:
 
 - **Implemented:** behavior that exists in the code on `main`.
-- **Approved direction:** decisions accepted for C4.1 but not yet implemented.
+- **Approved direction:** decisions accepted for C4.1; most are now implemented, and remaining items are marked as such.
 - **Proposed / future:** designs that are not part of the C4.1 first-release scope.
 
 The actual implementation on `main` is the source of truth for current behavior. This
-document does not claim that planned C4.1 features already exist.
+document distinguishes shipped behavior from remaining approved work and does not claim
+that unbuilt features already exist.
 
 ---
 
-## 2. Verified Current Baseline
+## 2. Verified Current Baseline (2026-12-15)
 
-The following was verified against the repository before this document was written:
+The following was verified against the repository on `main` (`d873284`):
 
-- The current database schema version is **3** with **8 agent-centric tables**
-  (`workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
-  `file_snapshots`, `local_models`, `app_settings`). There are no conversation tables.
-- The application currently exposes a **separate Agent Task screen** plus a task
-  history view. There is no unified Chat interface. A responsive shell, Home dashboard,
-  and Settings screen exist.
-- `AgentRunner.runTask` currently **requires** a `workspaceId` and a
-  `SandboxFileSystem`. The C3 flow provisions a single app-private development
-  workspace using a temporary-directory backend.
-- `AgentRunner` calls the `InferenceEngine` directly. There is no application-level
-  shared inference coordinator.
-- Task-scoped tool permissions are implemented: model-proposed `allowed_tools`, an
-  explicit user-granted task scope, automatic execution for safe tools (and for scoped
-  destructive tools in autonomous task mode), and mandatory per-call approval for
-  `sensitive` and `external` tools.
-- There is no soft-delete or retention mechanism. Deleting an Agent Task currently
-  cascades to its events, tool calls, artifacts, and file snapshots at the database
-  level.
+- The database schema version is **4** with **10 tables**, including `conversations` and
+  `conversation_messages` alongside the eight earlier agent/config tables. See
+  [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.1–§1.2.
+- The application exposes a **unified text Chat** through a global Assistant overlay,
+  with conversations and messages persisted locally. Task History and Task Detail remain
+  available as audit views; approval and permission UI live in the Assistant overlay.
+- `AgentRunner.runTask` accepts **optional** `workspaceId`/`fileSystem`. When no
+  filesystem is supplied, filesystem tools are excluded from the tool registry.
+- Chat and Agent Tasks generate through the shared application
+  `InferenceCoordinator`. The runtime test currently owns a separate coordinator and
+  engine instance (see §14).
+- Task-scoped tool permissions are implemented, including the persisted Permission
+  Prompt Mode (`ask_every_time`, `ask_destructive` default, `never_ask`), model-proposed
+  `allowed_tools`, an explicit user-granted task scope, and mandatory per-call approval
+  for `sensitive` and `external` tools.
+- Conversations and messages have nullable `deleted_at` columns; conversations can be
+  soft-deleted and restored. Agent tables still use hard-delete cascades, and retention
+  durations are undecided.
 
-These facts define the gap that C4.1 must close. They are documented as conflicts where
-relevant below.
+These facts replace the earlier baseline recorded before C4.1 implementation.
 
 ---
 
-## 3. Unified Assistant Interface (Approved)
+## 3. Unified Assistant Interface (Implemented for Text Chat)
 
 Chat and Agent Tasks must not be presented as separate user-facing products.
 
@@ -67,11 +67,12 @@ The user interacts with **one unified Chat interface**. The same conversation sh
 - Errors and cancellation states.
 
 **Agent Tasks remain an internal execution and audit mechanism.** The user should not
-need to open a separate Agent Task screen to manage normal assistant work.
+need a separate task-management surface to manage normal assistant work.
 
-The existing Agent Task and history screens may remain available during migration as
-internal or audit views, but they must not remain the primary product surface once the
-unified Chat ships.
+Task History and Task Detail remain available as audit views. Understanding review and
+permission prompts are rendered inside the Assistant overlay, not on separate pages. The
+unified text Chat is implemented through that overlay. Attachments and voice remain out
+of scope for the first release.
 
 ---
 
@@ -92,11 +93,12 @@ not be a requirement for Chat or Agent execution.
 Existing workspace and filesystem code must **not be deleted** as part of C4.1. Its
 future role must be reviewed separately.
 
-**Current conflict:** `AgentRunner.runTask` requires a workspace and filesystem, and the
-C3 interface provisions an app-private development workspace before running a task. This
-is acceptable for the current filesystem-tool implementation but conflicts with the
-approved target of not requiring a coding workspace for Chat or Agent execution.
-Resolving it is planned work, not part of this documentation task.
+**Current state:** the earlier conflict is resolved. `AgentRunner.runTask` accepts
+optional `workspaceId`/`fileSystem`, and `AgentCoordinator` only loads a workspace when
+the caller explicitly enables filesystem access. Without one, filesystem tools are
+excluded from the registry. Workspace-backed filesystem execution remains available for
+tasks that need it, and the existing workspace/filesystem code has not been deleted. Its
+future role is still an open question.
 
 ---
 
@@ -115,19 +117,20 @@ These services work together behind the unified assistant interface. They must n
 collapsed into one component, and they must not duplicate the existing
 `InferenceEngine`, `AgentRunner`, or `ToolExecutor` responsibilities.
 
-The existing `AgentRunner` is the starting point for the Agent Coordinator role. The
-existing `ToolExecutor` and `ToolPermissionPolicy` remain the tool execution and
-authorization foundation.
+The implemented pieces are `ConversationManager` (conversations and messages),
+`AgentCoordinator` (orchestration over `AgentRunner`), `InferenceCoordinator` (shared
+runtime access), and `ToolExecutor`/`ToolPermissionPolicy` (tool execution and
+authorization). `AgentRunner` remains the execution loop behind the coordinator.
 
 ---
 
-## 6. Tool Permission Model (Approved)
+## 6. Tool Permission Model (Implemented)
 
 The user approves the assistant's understanding of the requested task. The agent can then
 use available tools without requiring the user to manually select every tool.
 
-The approved direction adds a **Permission Prompt Mode** dropdown to the Settings screen.
-The selected mode controls when action approval prompts appear. It does not disable
+The implemented **Permission Prompt Mode** setting (shown in Settings as a permission
+preset) controls when action approval prompts appear. It does not disable
 validation, authorization, task-scope enforcement, or system safety rules.
 
 ### 6.1 Permission Prompt Modes
@@ -173,31 +176,27 @@ All three settings must respect these rules:
 - The model must not decide its own action risk classification. Use trusted tool metadata
   and policy.
 
-### 6.4 Current Implementation vs Approved Direction
+### 6.4 Current Implementation
 
-**Current implementation (C2/C3):**
+**Implemented (verified 2026-12-15):**
 
-- Safe actions run automatically.
-- Destructive tools can also run automatically when they are within the explicitly
-  user-approved task scope and autonomous task execution is active.
+- Settings exposes a three-option **Permission preset**: "Ask every time", "Ask before
+  sensitive operations" (default), and "Auto". They persist `ask_every_time`,
+  `ask_destructive`, and `never_ask` through `SettingsRepository`.
+- `AgentRunner` reads the persisted mode for each task and builds the tool permission
+  policy from it.
+- `ask_every_time` auto-approves nothing.
+- `ask_destructive` auto-approves safe tools and honors task-level approvals for
+  destructive tools.
+- `never_ask` auto-approves safe tools and explicitly task-approved destructive tools,
+  blocks `sensitive`/`external` tools, and blocks unapproved destructive actions.
 - Actions outside the approved task scope must not run automatically.
-- Existing `sensitive` and `external` tools still require per-call approval.
 - Explicit denial always blocks the action.
-- Existing permission checks remain accurately documented and must not be weakened.
-
-**Approved C4.1 direction (not implemented):**
-
-- Add the Permission Prompt Mode dropdown to Settings.
-- The selected mode controls when action approval prompts appear.
 - Risk classifications, task scope, validation, and non-bypassable safety rules remain in
   force in every mode.
 
-The new Settings dropdown is not implemented. Permission requests currently appear in the
-separate Agent Task screen and must be integrated into the unified Chat experience.
-
-**Implementation note:** how the existing `sensitive` and `external` classifications map
-to the three prompt modes must be defined during implementation using trusted tool
-metadata and policy. The mapping must not weaken validation, task scope, or safety checks.
+Permission requests appear inside the unified Chat (Assistant overlay). Task History and
+Task Detail remain available as audit views.
 
 ---
 
@@ -230,43 +229,45 @@ Document these activity states:
 Internal tool identifiers should remain available for debugging and audit records, but
 they should not be the default user-facing descriptions.
 
-**Current mapping:** Progress events are persisted and rendered by the existing progress
-timeline. The events currently include structured types and descriptions; the unified
-Chat must present them as human-readable activity and must not surface raw tool names by
-default.
+**Current mapping (implemented):** progress events are persisted with structured types
+and descriptions. `ChatActivityCard` renders the live Agent Task inside Chat and
+translates raw tool identifiers into user-facing activity labels; the task detail view
+keeps the full timeline, risk, and approval data for audit. The activity states are
+represented by the agent task status and session phase (waiting, in progress, waiting for
+permission, completed, failed, cancelled).
 
 ---
 
-## 8. Conversation and Agent Data Model (Approved Summary)
+## 8. Conversation and Agent Data Model (Implemented Summary)
 
-The approved C4.1 database direction is:
+The C4.1 database direction is implemented in schemaVersion 4:
 
-- Add a `conversations` table.
-- Add a `conversation_messages` table.
-- Preserve the approved message lifecycle: `generating`, `completed`, `cancelled`,
+- `conversations` table.
+- `conversation_messages` table.
+- The approved message lifecycle is preserved: `generating`, `completed`, `cancelled`,
   `failed`.
-- Save user messages as `completed`.
-- Create assistant messages as `generating` before inference starts.
-- Preserve partial assistant content when generation fails or is cancelled.
-- Include only `completed` messages in the normal AI context.
-- Use buffered or throttled database updates instead of writing every token.
-- Add an optional nullable `conversation_id` link on Agent Tasks.
+- User messages are saved as `completed`.
+- Assistant messages are created as `generating` before inference starts.
+- Partial assistant content is preserved when generation fails or is cancelled.
+- Only `completed` messages are included in the normal AI context.
+- Database updates are buffered or throttled instead of writing every token.
+- An optional nullable `conversation_id` link exists on Agent Tasks.
 
 The relationship connects a task to the conversation that started it. Task audit
 history remains separate from conversation messages. **Deleting a conversation must not
 automatically delete its Agent Tasks or audit records.**
 
-The approved fields and required indexes are recorded in
+The implemented fields and indexes are recorded in
 [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.2, including the unique composite index on
 `(conversation_id, sequence)`. Optional proposed extensions, such as message
-`error_details` or `updated_at`, are explicitly labeled there and require separate
-approval before implementation.
+`error_details` or `updated_at`, are explicitly labeled there and remain unimplemented
+pending separate approval.
 
 ---
 
-## 9. Shared Inference Coordinator (Approved Summary)
+## 9. Shared Inference Coordinator (Implemented)
 
-Chat and `AgentRunner` must use **one application-level Inference Coordinator**.
+Chat and `AgentRunner` use **one application-level `InferenceCoordinator`**.
 
 The coordinator must document and enforce:
 
@@ -282,14 +283,20 @@ The existing `InferenceEngine` remains the low-level runtime interface. The coor
 sits above it and does not replace it.
 
 Detailed behavior is recorded in [`AI_RUNTIME_DESIGN.md`](AI_RUNTIME_DESIGN.md)
-§13. **Current state:** no coordinator exists; `AgentRunner` uses `InferenceEngine`
-directly. This is planned C4.1 work.
+§13. **Current state (implemented):** `lib/core/ai/runtime/inference_coordinator.dart`
+serializes access with a FIFO queue and one active generation, tracks owner operations
+(chat, agent task, runtime test), scopes cancellation to the owner, guards model
+load/unload while generation is active or queued, and cancels active work on disposal.
+Chat and `AgentRunner` use it through `inferenceCoordinatorProvider`. The runtime test
+screen currently constructs its own `InferenceCoordinator` (and its own `LiteRtEngine`
+when none is injected), so it does not share this instance; whether that isolation is
+intentional is an open question (§14).
 
 ---
 
-## 10. Migration (Approved)
+## 10. Migration (Implemented)
 
-The approved migration direction is **database version 3 to version 4**.
+The migration **database version 3 to version 4** is implemented.
 
 Version 4 introduces:
 
@@ -299,7 +306,9 @@ Version 4 introduces:
 Existing Agent Tasks must be preserved. The migration must be additive and must not
 rewrite or discard existing audit history.
 
-**Current state:** schema version 3; migration not implemented.
+**Current state:** schema version 4. The upgrade creates the two tables, adds
+`agent_tasks.conversation_id`, and creates the conversation message indexes. It does not
+rewrite or discard existing Agent Task audit history.
 
 ---
 
@@ -317,21 +326,28 @@ The approved systemwide policy is:
 The policy applies to conversations, messages, Agent Tasks, audit records, notes,
 schedules, finance records, AI memories, files, and other user-created information.
 
-**Current implementation conflicts (not changed by this documentation task):**
+**Current implementation (verified 2026-12-15):**
 
-- No implemented table has soft-delete columns.
-- Agent Task deletion currently cascades to events, tool calls, artifacts, and file
-  snapshots through foreign-key `ON DELETE CASCADE` rules, which is a hard-delete
-  behavior.
-- There is no restore path for deleted records.
-- Conversation tables do not exist yet.
+- `conversations` and `conversation_messages` have `deleted_at` columns.
+- `ConversationManager` implements soft delete and restore for conversations.
+- Message soft delete exists only at the `ConversationDao` level; no UI or restore path
+  is exposed.
+- Agent Task deletion still cascades to events, tool calls, artifacts, and file snapshots
+  through foreign-key `ON DELETE CASCADE` rules, which is hard-delete behavior.
+- Retention durations and the eventual permanent-purge rule are undecided.
 
-These conflicts must be addressed in a later approved implementation phase. No source
-code is changed by this document.
+Reconciling the agent-table cascades with the retention policy remains a later approved
+implementation phase. No source code is changed by this document.
 
 ---
 
 ## 12. C4 First-Release Scope (Approved)
+
+**Status (2026-12-15):** the unified Chat interface, text conversations and messages,
+local persistence, streaming responses, stop, generation error states, human-readable
+activity, understanding approval, permission requests, the Permission Prompt Mode
+setting, and explicitly starting Agent Tasks from Chat are implemented. **Continue
+generation is not implemented** (only stop exists). The excluded items remain excluded.
 
 ### Included in the first Chat release
 
@@ -367,24 +383,25 @@ feature.
 | :--- | :--- | :--- |
 | Agent execution loop and audit records | Implemented | `AgentRunner`, task/event/tool-call persistence. |
 | Task-scoped tool permissions | Implemented | C2/C3 policy; `sensitive`/`external` per-call. |
-| Configurable Permission Prompt Mode | Approved, not implemented | Settings dropdown; default **Ask Only for Destructive Actions**. |
-| Separate Agent Task approval UI | Implemented | To be integrated into unified Chat. |
-| Task history and detail views | Implemented | Remains an audit view. |
-| Unified Chat interface | Approved, not implemented | Primary C4.1 UI goal. |
-| Conversation Manager | Approved, not implemented | C4.1 service. |
-| Agent Coordinator | Approved, not implemented | Builds on `AgentRunner`. |
-| Shared Inference Coordinator | Approved, not implemented | See `AI_RUNTIME_DESIGN.md` §13. |
-| Conversation tables and `conversation_id` | Approved, not implemented | Migration 3 → 4. |
-| Human-readable activity in Chat | Approved, not implemented | Structured events already exist. |
-| Systemwide soft delete and retention | Approved policy, not implemented | Retention durations undecided. |
+| Configurable Permission Prompt Mode | Implemented | Settings "Permission preset"; default `ask_destructive`. |
+| Approval and permission UI in Assistant overlay | Implemented | `UnderstandingReviewCard` and `_PermissionPrompt` in `assistant_overlay.dart`. |
+| Task history and detail views | Implemented | Audit view; opens from Home and Settings. |
+| Unified Chat interface | Implemented | First text release through the Assistant overlay. |
+| Conversation Manager | Implemented | `ConversationManager` over `ConversationDao`. |
+| Agent Coordinator | Implemented | `AgentCoordinator` over `AgentRunner`. |
+| Shared Inference Coordinator | Implemented | `InferenceCoordinator`; see `AI_RUNTIME_DESIGN.md` §13. |
+| Conversation tables and `conversation_id` | Implemented | Migration 3 → 4 applied. |
+| Human-readable activity in Chat | Implemented | `ChatActivityCard` translates tool identifiers. |
+| Continue generation | Not implemented | Stop exists; continue behavior is undefined. |
+| Systemwide soft delete and retention | Partial | `deleted_at` columns and conversation restore exist; retention undecided. |
 | Attachments, voice input/output, voice commands, AI memory, cloud inference | Future / excluded | Not in first C4.1 Chat release. |
 
 ---
 
 ## 14. Open Questions and Decisions Needed
 
-These items require project-owner confirmation before or during implementation. They are
-recorded here instead of being silently assumed:
+These items require project-owner confirmation where they remain open. They are recorded
+here instead of being silently assumed:
 
 1. **Optional conversation extensions.** `DATABASE_DESIGN.md` §1.2 labels
    `conversation_messages.error_details`, `conversation_messages.updated_at`, and
@@ -395,14 +412,25 @@ recorded here instead of being silently assumed:
    it to C4.1 scope.
 4. **Future role of the workspace/filesystem code** in a general-purpose assistant must
    be reviewed separately.
-5. **Legacy Agent Task/History screens** must become internal audit views or be removed
-   after the unified Chat ships; the transition policy is not decided.
+5. **Legacy audit views:** Task History and Task Detail remain audit views. Decide
+   whether they stay permanently, are redesigned, or are removed; there is no separate
+   Agent Task approval screen to transition.
 6. **Permanent purge behavior:** whether `conversation_messages` cascade on permanent
    conversation deletion after retention, or use a different archival rule.
 7. **Long-conversation context policy** (window limits, summarization) is not specified.
-8. **Partial-save throttling interval** for streaming assistant messages is not
-   specified.
-9. **Permission Prompt Mode mapping and persistence.** Persisting the selected mode is an
-   implementation detail. The mapping of existing `sensitive`/`external` classifications
-   to the three modes must be defined during implementation without weakening the
-   security rules. Per-task or workspace-wide overrides are not approved.
+8. **Partial-save throttling interval:** currently 500 ms in `StreamingMessageBuffer`;
+   it may be tuned later.
+9. **Permission Prompt Mode mapping and persistence:** implemented through the
+   `permission_prompt_mode` setting and `AgentRunner`'s policy mapping. Per-task or
+   workspace-wide overrides remain unapproved.
+10. **Continue-generation behavior:** the first-release scope included continue behavior,
+    but only stop is implemented. Decide whether "continue" resumes a cancelled or failed
+    assistant message or starts a new generation from the current context.
+11. **Runtime Test coordinator ownership:** the runtime test currently creates its own
+    `InferenceCoordinator` and `LiteRtEngine` instead of using
+    `inferenceCoordinatorProvider`. Decide whether this isolation is intentional for
+    runtime benchmarking or whether it should share the application coordinator.
+12. **User-facing retry for interrupted tasks:** failed and interrupted tasks are
+    classified as retryable and surfaced in History and Today's Focus, but there is no
+    retry action. Decide whether to add one and what safety checks (fresh approval,
+    attempt counting, permission scope) it requires.

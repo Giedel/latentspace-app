@@ -1,7 +1,7 @@
 # LatentSpace AI Runtime Technical Architecture & Implementation Plan
 
-**Version:** 1.4.0 (Reconciled with the Phase C4.1 shared inference direction)
-**Status:** Runtime implemented; real-device benchmarking pending (see Current status)
+**Version:** 1.4.1 (Reconciled with the implemented Phase C4.1 shared inference coordinator)
+**Status:** Runtime and shared inference coordinator implemented; real-device benchmarking pending (see Current status)
 **Target Platform:** Android (ARM64-v8a)  
 **Primary Hardware:** Xiaomi Pad 8 (Snapdragon 8s Gen 4)  
 **Minimum Baseline Hardware:** Realme RMX3085 (MediaTek Helio G95)  
@@ -414,9 +414,13 @@ Based on the empirical benchmark data from Phases 1 and 2, select the final prod
 
 ---
 
-## 13. Shared Inference Coordinator (Phase C4.1 Approved Direction)
+## 13. Shared Inference Coordinator (Implemented)
 
-Chat and `AgentRunner` must share one **application-level Inference Coordinator**. The
+**Status:** Implemented in `lib/core/ai/runtime/inference_coordinator.dart`. Chat and
+Agent Tasks use it through `inferenceCoordinatorProvider`; the runtime test currently
+owns a separate coordinator and engine instance.
+
+Chat and `AgentRunner` share one **application-level Inference Coordinator**. The
 coordinator sits above the existing `InferenceEngine`; it does not replace or duplicate
 the low-level runtime contract.
 
@@ -444,11 +448,21 @@ the low-level runtime contract.
   policy, or conversation storage; those belong to their respective services.
 - The first C4.1 release does not add cloud inference. Inference remains on-device.
 
-### 13.3 Current state
+### 13.3 Current state (implemented)
 
-No shared coordinator is implemented. `AgentRunner` currently calls `InferenceEngine`
-directly for generation and cancellation. The C4.1 coordinator is planned work; the
-existing engine and agent loop must be reused rather than duplicated.
+`InferenceCoordinator` queues requests first-in, first-out, allows one active generation
+at a time, identifies the owning operation (`chat`, `agentTask`, or `runtimeTest`),
+cancels only the owner's request, rejects model load/unload while work is active or
+queued, and cancels active work on disposal. Chat and `AgentRunner` share the instance
+from `inferenceCoordinatorProvider`. The runtime test screen also generates through an
+`InferenceCoordinator`, but `AiRuntimeTestNotifier` constructs its own instance (with its
+own `LiteRtEngine` when none is injected) instead of reading the application provider.
+Whether that isolation is intentional is tracked in `C4_UNIFIED_ASSISTANT.md` §14.
+
+**Code cleanup follow-up:** the class doc comment in
+`lib/core/ai/runtime/inference_coordinator.dart` says Chat, Agent Tasks, and AI Runtime
+Test all generate through this service. That is inaccurate for the runtime test's
+separate instance and should be corrected in a future code change, not during M0.
 
 ---
 

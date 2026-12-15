@@ -6,6 +6,10 @@
 
 This document records what Phase A actually implements so it is not confused with the broader target architecture in `APPLICATION_ARCHITECTURE.md` and `DATABASE_DESIGN.md`. The existing model import and LiteRT inference flow is intentionally unchanged.
 
+> **Later evolution (2026-12-15):** this is a historical Phase A record. The current
+> database is schemaVersion 4 with 10 tables and 8 DAOs, and startup recovery is now
+> invoked from `main()`. See `DATABASE_DESIGN.md` §1.1 for the current schema.
+
 ---
 
 ## 1. What Was Added
@@ -54,7 +58,7 @@ Pragmas: `foreign_keys = ON`, `journal_mode = WAL`, `synchronous = NORMAL`, `bus
 3. Appends a `TASK_INTERRUPTED` event under the current `attempt_count`.
 4. Runs per task inside a Drift transaction; a second pass is idempotent because only active tasks are selected.
 
-It is provided through `recoveryServiceProvider` but is **not yet called at app startup**. Wiring it belongs to the background-execution phase, where the real agent loop exists.
+It is provided through `recoveryServiceProvider` and is now called from `main()` during app startup (wired in a later phase). A recovery failure is logged without blocking startup.
 
 ## 5. Dependency Injection
 
@@ -67,7 +71,7 @@ Not implemented in Phase A:
 - Agent loop, prompt construction, response parsing.
 - Tool contracts, registry, execution, permissions, snapshots/rollback.
 - Chat, activity timeline, History, Settings UI.
-- Foreground service, startup recovery invocation.
+- Foreground service. (Startup recovery invocation was added later in `main()`.)
 - Model registry usage by existing model management.
 - SQLCipher encryption.
 

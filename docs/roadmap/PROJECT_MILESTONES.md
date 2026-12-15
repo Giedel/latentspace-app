@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-15
-**Last verified against:** `origin/main` at `141a232` on 2026-12-15
+**Last verified against:** `origin/main` at `d873284` on 2026-12-15
 
 ---
 
@@ -85,7 +85,7 @@ Statuses must reflect verified repository work, not assumptions.
 
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
-- **M0 remains In Progress.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`). Architecture documentation reconciliation is not finished: `docs/architecture/DATABASE_DESIGN.md` and `docs/architecture/APPLICATION_ARCHITECTURE.md` still describe the implemented database as schemaVersion 3 with 8 tables, while `README.md` describes schema version 4 with 10 tables; `docs/architecture/C4_UNIFIED_ASSISTANT.md` still says "implementation not started" while `README.md` and the code describe the first C4.1 Chat release as implemented.
+- **M0 remains In Progress.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`). The architecture documentation reconciliation is prepared on `docs/m0-architecture-reconciliation` (2026-12-15) but is not merged; M0 stays In Progress until that work is reviewed and merged.
 - **M1 is Not Started.** The agent currently has a tool contract and only filesystem tools. No general tool environment or domain-service injection exists yet. See M1 for the systems that must be preserved.
 - **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
@@ -115,6 +115,7 @@ Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, a
 - **Recorded in `CHANGELOG.md` (`1.3.0-dev.12`):** `flutter analyze` had no new issues; 353 tests passed; the debug APK built and its application ID was verified with `apkanalyzer`. iOS, macOS, Windows, and Linux builds were not run on the Linux host.
 - **Data migration risk documented:** Android treats the new application ID as a separate app; data under `/data/user/0/com.example.latentspace/` is not inherited and no automatic migration is implemented (`CHANGELOG.md`, `README.md`).
 - **Remaining:** architecture documentation reconciliation (scope items 6–7), plus a final review that every architecture document matches the merged implementation.
+- **In review (not merged):** the architecture documentation reconciliation was prepared on branch `docs/m0-architecture-reconciliation` on 2026-12-15. M0 remains In Progress until that work is reviewed and merged.
 
 The test and build results above are what the merged changelog records. They were not re-run while establishing this roadmap.
 
@@ -590,12 +591,14 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M0.
 
-The application identity rename is merged (PR #14). The remaining M0 task is to reconcile the architecture documentation with the merged implementation:
+The application identity rename is merged (PR #14). The architecture documentation reconciliation has been prepared on `docs/m0-architecture-reconciliation`; it is still uncommitted and unmerged. The next steps are:
 
-1. Update `docs/architecture/DATABASE_DESIGN.md` and `docs/architecture/APPLICATION_ARCHITECTURE.md` so the implemented schema details match the code (schema version 4, 10 tables).
-2. Update `docs/architecture/C4_UNIFIED_ASSISTANT.md` so its status reflects the implemented first Chat release.
-3. Review the remaining architecture documents for other stale implementation references.
-4. Verify the result and merge it through the normal review process.
+1. Final review of the documentation diff.
+2. Commit the changes on the branch.
+3. Open a pull request.
+4. Merge through the normal review process.
+
+M0 remains In Progress until that pull request is merged.
 
 After M0 is complete:
 
@@ -633,6 +636,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | M0 progress: architecture documentation reconciliation prepared on `docs/m0-architecture-reconciliation` (in review, not merged). M0 remains In Progress. |
 | 2026-12-15 | Roadmap established at `docs/roadmap/PROJECT_MILESTONES.md`. Statuses verified against `origin/main` (`141a232`): M0 In Progress (identity rename merged, documentation reconciliation pending); M1–M7 Not Started. |
 
 ---

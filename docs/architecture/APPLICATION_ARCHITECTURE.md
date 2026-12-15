@@ -1,11 +1,11 @@
 # LatentSpace Application Architecture & Technical Specification
 
-**Version:** 1.4.1
-**Status:** Approved Architectural Specification (Reconciled with Database Design v2.4.1 and the Phase C4.1 direction; review corrections applied)
+**Version:** 1.5.0
+**Status:** Architectural Specification (reconciled 2026-12-15 with the implemented C4.1 text Chat release and `DATABASE_DESIGN.md`)
 **Target Platform:** Android (ARM64-v8a) — Primary: Xiaomi Pad 8 (Snapdragon 8s Gen 4), Baseline: Realme RMX3085 (Helio G95)  
 **Framework:** Flutter (Dart 3.x) with Riverpod (3.x) State Management  
 **Inference Engine:** On-device LiteRT-LM (Gemma 4 E2B IT) via Android Platform Channels  
-**Local Database:** Embedded SQLite 3.x with WAL mode (implemented: schemaVersion 3, 8 agent-centric tables; C4.1 target: version 4 adds conversation tables)
+**Local Database:** Embedded SQLite 3.x with WAL mode (implemented: schemaVersion 4, 10 tables including conversations and conversation messages)
 
 ---
 
@@ -18,9 +18,9 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3 model: safe actions may run automatically, while `sensitive` or `external` actions require per-call approval. The approved C4.1 Permission Prompt Mode is a separate setting and is not implemented. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3/C4.1 model: the persisted Permission Prompt Mode selects the policy, `sensitive` or `external` actions require per-call approval, and validation, task scope, and safety rules always apply. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
-4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. (Current code uses the separate agent tables described in §2; the unified surface is the approved C4.1 direction.)
+4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. The unified text Chat surface is implemented; the agent tables described in §2 remain the execution records behind it.
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
 6. **Feature-Based Modular Architecture:** Strict decoupling between UI components, Riverpod business logic, domain repositories, and the underlying native inference engine.
 7. **Predictable Resource Footprint:** Adherence to physical hardware boundaries (Snapdragon 8s Gen 4 and Helio G95), dynamic RAM inspection, and zero memory leaks.
@@ -34,28 +34,44 @@ document keeps implemented functionality separate from approved future direction
 
 **Implemented today**
 
-- Responsive application shell (phone bottom navigation and tablet navigation rail),
-  Home dashboard, and Settings (theme and text size).
-- Separate Agent Task approval screen and task history/detail views (Phase C3).
+- Responsive application shell with four embedded destinations (Home, Planner, Library,
+  Finances), a global Assistant overlay, and Settings (theme, text size, permission
+  preset) reached from the account action.
+- Unified text Chat (C4.1): conversations and messages persisted locally, streaming
+  responses with a 500 ms persist throttle, stop, generation error states, understanding
+  approval, permission prompts, human-readable activity, and explicitly starting Agent
+  Tasks from Chat.
+- Agent Task approval UI (understanding review and tool permission requests) rendered
+  inside the Assistant overlay; Task History and Task Detail remain available as audit
+  views (Phase C3). History opens from Home and Settings.
 - Agent execution loop (`AgentRunner`) with understanding approval, bounded tool
   execution, cancellation, and persisted task/event/tool-call audit records (Phase C1).
-- Task-scoped tool permissions with model-proposed `allowed_tools`, per-task scope, and
-  per-call approval for `sensitive`/`external` tools (Phase C2).
+- `AgentCoordinator` orchestrating tasks started from Chat. Workspace and filesystem are
+  optional; filesystem tools are excluded from the registry when no filesystem is
+  supplied.
+- Task-scoped tool permissions with model-proposed `allowed_tools`, per-task scope,
+  per-call approval for `sensitive`/`external` tools, and the persisted Permission
+  Prompt Mode (`ask_every_time`, `ask_destructive` default, `never_ask`) (Phase
+  C2/C4.1).
 - Sandboxed filesystem tools with path safety, snapshots, and rollback (Phase B).
-- On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM).
-- Drift/SQLite schema **version 3** with 8 agent-centric tables (Phases A/C).
+- On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM). Chat and
+  Agent Tasks share the application-level `InferenceCoordinator`; the AI Runtime Test
+  currently owns a separate coordinator and engine instance.
+- Drift/SQLite schema **version 4** with 10 tables, including conversations and
+  conversation messages (Phases A/C/C4.1).
+- Startup recovery of interrupted Agent Tasks (`RecoveryService` called from `main()`).
 - Idempotent app-private development workspace bootstrap (temporary-directory backend).
 
-**Approved Phase C4.1 direction (not implemented)**
+**Approved direction still not implemented**
 
-- One unified Chat interface replacing the separate Agent Task surface.
-- Conversation Manager, Agent Coordinator, Shared Inference Coordinator, and Tool
-  Execution System working behind the unified assistant.
-- `conversations`, `conversation_messages`, and nullable `agent_tasks.conversation_id`
-  (migration schemaVersion 3 → 4).
-- Human-readable agent activity inside Chat.
-- Configurable **Permission Prompt Mode** setting (default: **Ask Only for Destructive Actions**).
-- Systemwide soft delete and retention.
+- Systemwide soft delete and retention. Conversation and message `deleted_at` columns
+  exist and conversations can be soft-deleted and restored, but retention durations,
+  message restore UI, and reconcilement of the agent-table hard-delete cascades are
+  pending.
+- The remaining C4.1 refinements recorded as open questions in
+  [`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md), including continue-generation
+  behavior, long-conversation context policy, permanent purge behavior, and the
+  transition policy for the legacy audit screens.
 
 **Long-term proposed**
 
@@ -122,8 +138,8 @@ The codebase is organized by business feature rather than technical type.
 
 > **Note:** The tree below is the long-term target layout. The implemented layout today
 > is described in `README.md` §Architecture and uses
-> `lib/features/{shell,home,settings,agent,history}` plus `lib/core/ai/agent`,
-> `lib/core/ai/runtime`, and `lib/core/database`.
+> `lib/features/{shell,home,chat,agent,history,settings,testing,planner,library,finances}`
+> plus `lib/core/{ai,database,conversations,filesystem,preferences,services,theme,constants}`.
 
 ```
 lib/
@@ -152,7 +168,80 @@ lib/
 
 ## 5. Riverpod State Management & Data Flow
 
-### Provider Taxonomy & Best Practices
+### 5.1 Implemented Dependency Flow (Verified 2026-12-15)
+
+This is the graph the application actually wires today. It is assembled in
+`lib/main.dart`, `lib/core/database/database_providers.dart`,
+`lib/core/services/service_providers.dart`, and
+`lib/core/services/agent_workspace_providers.dart`.
+
+```
+main()
+├── AppDatabase.open() ──► appDatabaseProvider (overridden in ProviderScope)
+│   ├── 8 DAOs ──► 5 repositories + ConversationManager
+│   └── RecoveryService.recoverInterruptedTasks()
+├── SettingsRepository(settingsDao) ──► AppPreferences ──► theme / text-scale overrides
+└── ProviderScope ──► LatentSpaceApp ──► AppShell
+
+inferenceEngineProvider (LiteRtEngine)
+└── inferenceCoordinatorProvider (InferenceCoordinator)
+    ├── AgentRunner
+    └── ChatController
+
+toolRegistryProvider (filesystem tools)
+└── AgentRunner
+
+agentTaskRepositoryProvider ─┐
+agentEventRepositoryProvider ├──► AgentRunner ──► AgentCoordinator
+agentToolCallDaoProvider ────┤                         ▲
+settingsRepositoryProvider ──┘                         │
+                                        agentWorkspaceProvider
+                                        (loaded only when filesystem access is enabled)
+```
+
+- **Database initialization:** `main()` opens one `AppDatabase` and passes it to
+  `ProviderScope` by overriding `appDatabaseProvider`. It runs
+  `RecoveryService(database).recoverInterruptedTasks()` before the first frame and loads
+  `AppPreferences` through `SettingsRepository(database.settingsDao)`. A
+  `recoveryServiceProvider` also exists, but `main()` constructs the service directly.
+- **Database providers:** `appDatabaseProvider` exposes the DAOs
+  (`workspaceDaoProvider`, `agentTaskDaoProvider`, `agentEventDaoProvider`,
+  `agentToolCallDaoProvider`, `fileSnapshotDaoProvider`, `conversationDaoProvider`,
+  `modelDaoProvider`, `settingsDaoProvider`). Repositories
+  (`workspaceRepositoryProvider`, `agentTaskRepositoryProvider`,
+  `agentEventRepositoryProvider`, `modelRepositoryProvider`,
+  `settingsRepositoryProvider`) depend on their DAOs, and
+  `conversationManagerProvider` wraps `ConversationDao`.
+- **Repositories versus services:** repositories own database queries.
+  `ConversationManager` wraps `ConversationDao` and owns conversation/message rules
+  (lifecycle, soft delete, title generation). Application services above them own
+  behavior: `InferenceCoordinator` for runtime access, `AgentRunner` for the execution
+  loop, `AgentCoordinator` for workspace loading and cancellation, and `RecoveryService`
+  for startup recovery.
+- **Inference:** `inferenceEngineProvider` creates the `LiteRtEngine`;
+  `inferenceCoordinatorProvider` wraps it. Chat replies and Agent Task generation both
+  go through this coordinator. The AI Runtime Test is the exception: its notifier
+  constructs its own coordinator and engine (see `C4_UNIFIED_ASSISTANT.md` §14).
+- **Agent wiring:** `agentRunnerProvider` injects the coordinator, tool registry,
+  task/event repositories, tool-call DAO, and settings repository.
+  `agentCoordinatorProvider` injects the runner and `agentWorkspaceProvider.future`.
+  `agentWorkspaceProvider` provisions `AgentWorkspace` from `AgentWorkspaceBootstrap`
+  (workspace repository, file-snapshot DAO, base directory) only when a task requests
+  filesystem access.
+- **Controllers and UI:** `chatControllerProvider` reads
+  `conversationManagerProvider`, `inferenceCoordinatorProvider`,
+  `agentCoordinatorProvider`, and the task/event repositories and tool-call DAO for its
+  audit streams. `assistantOverlayControllerProvider` and
+  `shellNavigationControllerProvider` drive the shell. Settings controllers read
+  `settingsRepositoryProvider`. History providers read the task/event repositories and
+  tool-call DAO.
+- **Not one linear chain:** Chat reaches the inference coordinator for plain replies and
+  the agent coordinator for Agent Tasks; audit views read repositories directly; the
+  runtime test bypasses the shared coordinator.
+
+The future General Agent Foundation (M1) is not part of this implemented graph.
+
+### 5.2 Long-Term Provider Taxonomy (Proposed)
 
 1. **`Notifier` / `AsyncNotifier` (State Controllers):**
    - Used for all mutable feature state (e.g., `TasksNotifier`, `FinanceNotifier`, `AssistantChatNotifier`, `ValidationNotifier`).
@@ -171,7 +260,7 @@ lib/
 
 LatentSpace uses Google's **Gemma 4 E2B IT** model (executed via LiteRT-LM on Android) as the on-device language model for a **general-purpose, local-first personal assistant**. The model is not limited to structured extraction and is not positioned as an open-ended chatbot product; it serves the unified Chat assistant.
 
-**Status:** The general-purpose assistant is approved C4.1 direction and is not implemented. The current repository contains a separate text-based Agent Task screen and the agent execution foundation described in §2. The extraction-oriented prompts and review workflow in §6.2 and §8 are legacy or proposed design, not the current Chat behavior.
+**Status:** The first C4.1 text Chat release is implemented (see §2). The extraction-oriented prompts and review workflow in §6.2 and §8 remain legacy or proposed design, not current Chat behavior.
 
 ### 6.2 Legacy Generative Information Extraction (GIE) Design (Not Implemented)
 
@@ -338,7 +427,8 @@ In this legacy/proposed workflow, the AI prepares a clear review report explaini
 
 > **Status note:** Sections 9.1–9.5 describe the proposed long-term domain design (the
 > 11-table schema). They are **not implemented** and are not the central assistant
-> surface. Section 9.6 is the approved C4.1 unified Chat direction, also not implemented.
+> surface. Section 9.6 is the C4.1 unified Chat direction, implemented for the first text
+> release.
 > Section 9.7 describes the currently implemented audit views.
 
 ### 9.1 Dashboard (Shell Implemented; Widgets Proposed)
@@ -362,11 +452,11 @@ In this legacy/proposed workflow, the AI prepares a clear review report explaini
 - **Responsibility:** Tracking personal expenses, income, payment accounts, and monthly category budgets.
 - **Fields:** Transaction type (`EXPENSE`, `INCOME`, `TRANSFER`), amount stored in integer minor units (`amount_minor`), currency (`PHP`), category, merchant, payment method, receipt image path, notes.
 
-### 9.6 Conversational AI Interface (Unified Chat — Approved C4.1)
+### 9.6 Conversational AI Interface (Unified Chat — Implemented C4.1 First Release)
 - **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, task understanding and approval, human-readable agent activity, permission requests governed by the selected Permission Prompt Mode, results, errors, and cancellation states in one conversation.
-- **Architecture Note:** Chat and Agent Tasks are not separate products. Agent Tasks remain internal execution and audit records. The Conversation Manager owns conversation/message state, the Agent Coordinator owns task execution, and the Shared Inference Coordinator owns runtime access. This is approved C4.1 direction and is **not implemented**; the current application still uses the separate Agent Task screen.
+- **Architecture Note:** Chat and Agent Tasks are not separate products. Agent Tasks remain internal execution and audit records. `ConversationManager` owns conversation/message state, `AgentCoordinator` owns task execution, `InferenceCoordinator` owns runtime access, and `ToolExecutor` owns tool validation, authorization, and execution. The first text release is implemented. Approval and permission UI live inside the Assistant overlay; Task History and Task Detail remain audit views. Systemwide retention is still pending.
 
-### 9.7 Profile & Task History
+### 9.7 Task History
 - **Responsibility:** Administrative audit view for past agent tasks.
 - **Features:** Lists finished tasks, chronological event timelines, tool risk/approval details, and final results. Task history is separate from conversation messages.
 - **Deletion rule:** Deleting a conversation must not delete linked Agent Tasks or their audit records (C4.1). Current code hard-deletes task-related records when a task is deleted; this must be reconciled during the soft-delete implementation.
@@ -379,10 +469,10 @@ LatentSpace uses a local **SQLite** database managed via **Drift** (type-safe Da
 
 ### 10.1 Proposed 11-Table Target Inventory
 
-> **Implementation status:** the implemented schema is **version 3** with 8 agent-centric
-> tables. The 11 tables below are the proposed long-term target, not implemented. C4.1
-> adds `conversations` and `conversation_messages` at version 4 (see
-> [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.2).
+> **Implementation status:** the implemented schema is **version 4** with 10 tables,
+> including `conversations` and `conversation_messages` (see
+> [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) §1.1–§1.2). The 11 tables below are the
+> proposed long-term target, not implemented.
 
 | # | Table Name | Category | Primary Responsibility |
 | :--- | :--- | :--- | :--- |
@@ -595,11 +685,13 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 
 > **No Uninterrupted Inference Promises:** LatentSpace **never promises uninterrupted local model inference after process termination**. Instead, LatentSpace guarantees **safe, deterministic task recovery** via persistent SQLite checkpoints.
 
-### 11.2 Startup Recovery Protocol
-1. On fresh process launch, `LatentSpaceApp` queries `core_ai_actions WHERE execution_status = 'running'`.
-2. Any matching records are atomically transitioned to `execution_status = 'interrupted'`.
-3. An accompanying milestone event `TASK_INTERRUPTED` is logged into `ai_action_events` under the active `attempt_number`.
-4. The user is notified on the Dashboard and in History, with the option to retry or discard.
+### 11.2 Startup Recovery Protocol (Implemented)
+1. `main()` calls `RecoveryService.recoverInterruptedTasks()` after opening the database and before `runApp`; failures are logged without blocking startup.
+2. Tasks in `queued`, `running`, or `waiting_permission` are transitioned to `interrupted` inside a Drift transaction, only if still active.
+3. A `TASK_INTERRUPTED` event is appended to `agent_events` under the current `attempt_count` with the next sequence number.
+4. Interrupted tasks are classified as retryable and surfaced in History and Today's
+   Focus, but there is no user-facing retry action yet (future enhancement; see
+   `C4_UNIFIED_ASSISTANT.md` §14). The recovery pass is idempotent.
 
 ### 11.3 Strengthened Retry & Idempotency Architecture
 - **In-Place Retry:** The task retains its original `id`. `core_ai_actions.attempt_count` is incremented.
@@ -612,36 +704,52 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 
 ## 12. User Interface Architecture & Navigation
 
-**Implemented today:** a responsive shell with phone bottom navigation (Home, History,
-Settings) and a center Assistant action; tablet uses a `NavigationRail`. Home and
-Settings are embedded tabs; History and the Agent Task screen open as routes.
+**Implemented today:** a responsive shell with four embedded destinations (Home,
+Planner, Library, Finances) on both the phone bottom navigation and the tablet
+`NavigationRail`, plus a global Assistant overlay triggered from the navigation. Settings
+opens from the account action; Task History and Task Detail open as routes.
+Planner, Library, and Finances are placeholder views until their domain capabilities
+exist.
 
-**Approved C4.1 direction:** the central Assistant action opens the unified Chat
-experience for text conversations and messages. Task understanding, human-readable
-activity, permissions, results, generation errors, and cancellation appear in the same
-conversation. Agent Tasks are started explicitly from Chat. The separate Agent Task
-screen becomes an internal audit view rather than the primary surface. These navigation
-changes are **not implemented**.
+**C4.1 status:** the Assistant action opens the unified Chat experience for text
+conversations and messages. Task understanding, human-readable activity, permissions,
+results, generation errors, and cancellation appear in the same conversation, and Agent
+Tasks are started explicitly from Chat. Task History and Task Detail remain as internal
+audit views. Remaining refinements (continue-generation behavior, retention, and
+the eventual fate of the legacy screens) are open questions in
+[`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md).
+
+**Approval and permission UI location:** understanding review is rendered by
+`UnderstandingReviewCard`
+(`lib/features/agent/widgets/understanding_review_card.dart`) inside `AssistantOverlay`
+(`lib/features/shell/widgets/assistant_overlay.dart`). Tool execution permission requests
+are rendered by the private `_PermissionPrompt` widget in the same file. Neither is a
+separate page. `TaskHistoryPage` and `TaskDetailPage`
+(`lib/features/history/pages/`) are the Agent Task audit routes.
 
 ---
 
 ## 13. Security, Privacy & Permission Handling
 
-### 13.1 Current Implementation (C2/C3)
+### 13.1 Current Implementation (C2/C3/C4.1)
 
 - AI-proposed actions require understanding approval and permission checks.
-- Safe actions run automatically.
-- Destructive tools can also run automatically when they are within the explicitly
-  user-approved task scope and autonomous task execution is active.
+- The persisted Permission Prompt Mode selects the tool permission policy for each task.
+- Safe actions run automatically in the default and Auto modes; Ask every time prompts
+  for every action.
+- Destructive tools can run automatically only in modes that permit it and only when
+  they are within the explicitly user-approved task scope.
 - Actions outside the approved task scope must not run automatically.
-- Existing `sensitive` and `external` tools still require per-call approval.
+- `sensitive` and `external` tools require per-call approval in Ask every time and Ask
+  before sensitive operations; in Auto (`never_ask`) they are blocked outright.
 - Explicit denial always blocks the action.
 - The agent cannot grant itself permission.
 - Tool arguments, task scope, and existing safety checks remain enforced.
 
-### 13.2 Approved C4.1 Direction (Not Implemented)
+### 13.2 Permission Prompt Mode (Implemented)
 
-Add a **Permission Prompt Mode** dropdown to Settings:
+Settings exposes a three-option **Permission preset** backed by the persisted
+Permission Prompt Mode:
 
 1. **Ask Every Time**
    - Ask the user before every tool action, including safe actions.
@@ -674,8 +782,13 @@ All three settings must respect these rules:
 - The model must not decide its own action risk classification. Use trusted tool metadata
   and policy.
 
-The setting is **not implemented**. Settings currently exposes theme, text-size, and
-shortcut controls; it does not expose Permission Prompt Mode.
+**Implemented mapping (verified 2026-12-15):** the user-facing presets are "Ask every
+time", "Ask before sensitive operations" (default), and "Auto", persisted as
+`ask_every_time`, `ask_destructive`, and `never_ask`. `ask_every_time` auto-approves
+nothing; `ask_destructive` auto-approves safe tools and honors task-level approvals;
+`never_ask` auto-approves safe tools and explicitly task-approved destructive tools while
+blocking `sensitive`/`external` tools and unapproved destructive actions. Every mode
+keeps argument validation, task-scope enforcement, and safety checks.
 
 ### 13.3 Other Security Controls
 
@@ -700,9 +813,9 @@ shortcut controls; it does not expose Permission Prompt Mode.
 
 ---
 
-## 15. Phase C4.1 Unified Assistant (Approved Direction)
+## 15. Phase C4.1 Unified Assistant (Implemented First Release)
 
-The approved C4.1 direction is documented in detail in
+The C4.1 direction and its current status are documented in detail in
 [`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md). In summary:
 
 - One unified Chat interface; Chat and Agent Tasks are not separate products.
@@ -713,11 +826,14 @@ The approved C4.1 direction is documented in detail in
 - Approval-oriented tool permissions and human-readable activity derived from structured
   events.
 - Configurable Permission Prompt Mode (default: **Ask Only for Destructive Actions**),
-  with non-bypassable validation, task-scope, authorization, and safety rules.
-- Conversation tables and a nullable Agent Task link (migration 3 → 4).
-- Systemwide soft delete and retention policy.
+  with non-bypassable validation, task-scope, authorization, and safety rules —
+  **implemented** (Settings shows it as a permission preset).
+- Conversation tables and a nullable Agent Task link (migration 3 → 4) — **implemented**.
+- Systemwide soft delete and retention policy — **partial**: `deleted_at` columns and
+  conversation soft delete/restore exist; retention and full policy are pending.
 - The first Chat release excludes attachments, voice input and output, voice commands,
   AI memory implementation, cloud AI inference, and direct Chat tool execution outside
   the Agent Coordinator.
 
-No C4.1 application code is implemented by this documentation change.
+The first C4.1 text Chat release is implemented. This document was reconciled with it on
+2026-12-15; it does not describe the General Agent Foundation (M1) as existing.
