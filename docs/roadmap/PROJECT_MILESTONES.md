@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-15
-**Last verified against:** `origin/main` at `d873284` on 2026-12-15
+**Last verified against:** `origin/main` at `8b0d648` on 2026-12-15
 
 ---
 
@@ -72,7 +72,7 @@ Statuses must reflect verified repository work, not assumptions.
 
 | ID | Milestone | Current status |
 |---|---|---|
-| M0 | Application Identity and Documentation | In Progress |
+| M0 | Application Identity and Documentation | Complete |
 | M1 | General Agent Foundation | Not Started |
 | M2 | Notes and Personal Knowledge | Not Started |
 | M3 | Scheduling and Reminders | Not Started |
@@ -85,7 +85,7 @@ Statuses must reflect verified repository work, not assumptions.
 
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
-- **M0 remains In Progress.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`). The architecture documentation reconciliation is prepared on `docs/m0-architecture-reconciliation` (2026-12-15) but is not merged; M0 stays In Progress until that work is reviewed and merged.
+- **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
 - **M1 is Not Started.** The agent currently has a tool contract and only filesystem tools. No general tool environment or domain-service injection exists yet. See M1 for the systems that must be preserved.
 - **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
@@ -114,8 +114,7 @@ Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, a
 - **Merged:** application identity rename in `0157ff3` (PR #14). Android namespace/applicationId, Kotlin package paths, iOS/macOS bundle identifiers, Linux application ID, and Windows metadata were updated.
 - **Recorded in `CHANGELOG.md` (`1.3.0-dev.12`):** `flutter analyze` had no new issues; 353 tests passed; the debug APK built and its application ID was verified with `apkanalyzer`. iOS, macOS, Windows, and Linux builds were not run on the Linux host.
 - **Data migration risk documented:** Android treats the new application ID as a separate app; data under `/data/user/0/com.example.latentspace/` is not inherited and no automatic migration is implemented (`CHANGELOG.md`, `README.md`).
-- **Remaining:** architecture documentation reconciliation (scope items 6–7), plus a final review that every architecture document matches the merged implementation.
-- **In review (not merged):** the architecture documentation reconciliation was prepared on branch `docs/m0-architecture-reconciliation` on 2026-12-15. M0 remains In Progress until that work is reviewed and merged.
+- **Complete (2026-12-15):** architecture documentation reconciliation (scope items 6–7) and the final review that every architecture document matches the merged implementation were merged as PR #16 (merge commit `8b0d648`). No M0 scope items remain.
 
 The test and build results above are what the merged changelog records. They were not re-run while establishing this roadmap.
 
@@ -128,18 +127,18 @@ The test and build results above are what the merged changelog records. They wer
 
 ### Completion requirements
 
-- [ ] Application identity is consistent across supported platform configurations.
-- [ ] Kotlin package paths and declarations are correct.
-- [ ] Tests and available builds pass.
-- [ ] Changelog is updated.
-- [ ] Changes are reviewed and merged.
-- [ ] Architecture documentation matches the merged implementation.
-- [ ] Remaining platform validation gaps are documented.
-- [ ] Data migration risks are documented.
+- [x] Application identity is consistent across supported platform configurations.
+- [x] Kotlin package paths and declarations are correct.
+- [x] Tests and available builds pass.
+- [x] Changelog is updated.
+- [x] Changes are reviewed and merged.
+- [x] Architecture documentation matches the merged implementation.
+- [x] Remaining platform validation gaps are documented.
+- [x] Data migration risks are documented.
 
 ### Notes
 
-Several requirements above already have merged evidence, but M0 is not accepted as complete until the documentation reconciliation is finished and reviewed. Checkboxes are only marked when the requirement is verified, not when it is reported.
+M0 is accepted as complete: the identity rename and the architecture documentation reconciliation are merged. Test and build evidence for the rename is the merged `CHANGELOG.md` entry `1.3.0-dev.12`; it was not re-run during M0 closeout. Remaining platform validation gaps and data migration risks are documented there and in `README.md`.
 
 **Depends on:** Existing merged application baseline.
 
@@ -589,13 +588,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is M0.
+The immediate priority is M1 — General Agent Foundation.
 
-The application identity rename is merged (PR #14). The architecture documentation reconciliation is committed as `04231d0` on `docs/m0-architecture-reconciliation`, and PR #16 is open against `main`. Merge through the normal review process.
-
-M0 remains In Progress until PR #16 is merged.
-
-After M0 is complete:
+M0 is complete: PR #16 was merged as `8b0d648`, reconciling the architecture documentation with the implementation. M1 remains Not Started until its investigation and planning begin.
 
 1. Investigate M1 without changing the working agent loop.
 2. Present the proposed architecture for review.
@@ -631,6 +626,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | M0 complete: PR #16 merged as `8b0d648`. Next priority is M1 (Not Started). |
 | 2026-12-15 | M0 progress: architecture documentation reconciliation prepared on `docs/m0-architecture-reconciliation` (in review, not merged). M0 remains In Progress. |
 | 2026-12-15 | Roadmap established at `docs/roadmap/PROJECT_MILESTONES.md`. Statuses verified against `origin/main` (`141a232`): M0 In Progress (identity rename merged, documentation reconciliation pending); M1–M7 Not Started. |
 
