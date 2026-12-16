@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/agent/agent_coordinator.dart';
 import '../ai/agent/agent_runner.dart';
-import '../ai/agent/tools/filesystem_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
+import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
@@ -30,9 +30,21 @@ final inferenceCoordinatorProvider = Provider<InferenceCoordinator>((ref) {
   return coordinator;
 });
 
-/// Registry of tools exposed to the agent runner.
+/// App-scoped registry of tools exposed to the agent runner.
+///
+/// This provider is the composition root for agent tools. When a real domain
+/// service exists, resolve it here and pass the constructed tool to the
+/// factory:
+///
+///     final notesService = ref.watch(notesServiceProvider);
+///     return createAgentToolRegistry(
+///       domainTools: [CreateNoteTool(notesService)],
+///     );
+///
+/// Services are passed through tool constructors, never through `ToolContext`
+/// or a global lookup.
 final toolRegistryProvider = Provider<ToolRegistry>(
-  (ref) => createFilesystemToolRegistry(),
+  (ref) => createAgentToolRegistry(),
 );
 
 /// Central agent loop runner.

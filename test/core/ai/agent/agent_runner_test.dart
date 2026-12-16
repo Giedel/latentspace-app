@@ -14,6 +14,7 @@ import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
@@ -937,7 +938,18 @@ void main() {
 
     final runner = container.read(agentRunnerProvider);
     expect(runner.isRunning, isFalse);
-    expect(runner.toolRegistry.contains('read_file'), isTrue);
+
+    final names = runner.toolRegistry.all
+        .map((tool) => tool.name)
+        .toList(growable: false);
+    expect(names, const [
+      'create_file',
+      'edit_file',
+      'organize_files',
+      'read_file',
+      'search_files',
+    ]);
+    expect(names, createAgentToolRegistry().all.map((tool) => tool.name));
   });
 
   test('prevents simultaneous runTask calls before first await', () async {
