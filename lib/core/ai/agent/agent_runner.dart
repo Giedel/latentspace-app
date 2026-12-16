@@ -514,7 +514,7 @@ class AgentRunner {
       AgentToolCallsCompanion.insert(
         id: toolCallId,
         taskId: task.id,
-        toolName: call.toolName,
+        toolName: safeToolName,
         riskLevel: Value(risk),
         argumentsJson: jsonEncode(call.arguments),
         approvalState: const Value(ApprovalState.pending),
@@ -589,13 +589,13 @@ class AgentRunner {
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '${call.toolName} succeeded',
+        description: '$safeToolName succeeded',
         status: AgentEventStatus.success,
         toolCallId: toolCallId,
         completedAt: completedAt,
       );
       return AgentStepObservation(
-        toolName: call.toolName,
+        toolName: safeToolName,
         arguments: call.arguments,
         output: result.toJson(),
         isError: false,
@@ -615,7 +615,7 @@ class AgentRunner {
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '${call.toolName} cancelled',
+        description: '$safeToolName cancelled',
         status: AgentEventStatus.cancelled,
         toolCallId: toolCallId,
         completedAt: cancelledAt,
@@ -624,7 +624,8 @@ class AgentRunner {
     } on _PermissionRequestFailure catch (error) {
       if (kDebugMode) {
         debugPrint(
-          'Permission request failed for ${call.toolName}: ${error.cause}',
+          'Permission request failed for $safeToolName: '
+          '${_safeLogText(error.cause.toString(), rawToolName: call.toolName, safeToolName: safeToolName)}',
         );
       }
       final failedAt = DateTime.now();
@@ -669,7 +670,7 @@ class AgentRunner {
         completedAt: completedAt,
       );
       return AgentStepObservation(
-        toolName: call.toolName,
+        toolName: safeToolName,
         arguments: call.arguments,
         output: outcome.toModelObservation(),
         isError: true,
@@ -867,14 +868,29 @@ class AgentRunner {
   /// debug builds so release output cannot expose them.
   void _logToolDiagnostic(String toolName, ToolDiagnostic? diagnostic) {
     if (diagnostic == null || !kDebugMode) return;
+    final safeToolName = sanitizeToolNameForMessage(toolName);
     debugPrint(
-      'Tool "$toolName" failed: '
-      '${diagnostic.exceptionType}: ${diagnostic.message}',
+      'Tool "$safeToolName" failed: '
+      '${diagnostic.exceptionType}: '
+      '${_safeLogText(diagnostic.message, rawToolName: toolName, safeToolName: safeToolName)}',
     );
     final stackTrace = diagnostic.stackTrace;
     if (stackTrace != null) {
       debugPrint(stackTrace.toString());
     }
+  }
+
+  /// Redacts a model-supplied tool name and flattens control characters so one
+  /// diagnostic stays on one log line.
+  String _safeLogText(
+    String text, {
+    required String rawToolName,
+    required String safeToolName,
+  }) {
+    final redacted = rawToolName.isEmpty
+        ? text
+        : text.replaceAll(rawToolName, safeToolName);
+    return redacted.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
   }
 
   Future<AgentRunResult> _cancelTask(
