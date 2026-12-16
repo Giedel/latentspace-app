@@ -626,11 +626,10 @@ void main() {
   );
 
   test(
-    'require_permission mode prompts for destructive tools and executes',
+    'ask_destructive mode prompts for destructive tools and executes',
     () async {
-      expect(
-        await settingsRepo.getTaskPermissionMode(),
-        TaskPermissionMode.requirePermission,
+      await settingsRepo.setPermissionPromptMode(
+        PermissionPromptMode.askDestructive,
       );
 
       final engine = _ScriptedInferenceEngine([
@@ -681,9 +680,51 @@ void main() {
     },
   );
 
-  test('autonomous mode auto-approves safe tools while keeping destructive and '
-      'sensitive tools behind explicit permission in C1', () async {
+  test('runner follows PermissionPromptMode and ignores legacy '
+      'TaskPermissionMode', () async {
+    // A legacy value that used to imply autonomous execution.
     await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
+    // The current setting requires a prompt even for a safe tool.
+    await settingsRepo.setPermissionPromptMode(
+      PermissionPromptMode.askEveryTime,
+    );
+    await fileSystem.writeText('read.txt', 'hello');
+
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Read read.txt","proposed_actions":["Read read.txt"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"read_file","arguments":{"path":"read.txt"}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = buildRunner(engine);
+    final prompted = <String>[];
+
+    final result = await runner.runTask(
+      userRequest: 'Read read.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+      onPermissionRequest: (request) async {
+        prompted.add(request.toolName);
+        return true;
+      },
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    // ask_every_time prompts even for safe tools; legacy autonomous would not.
+    expect(prompted, ['read_file']);
+  });
+
+  test('ask_destructive mode auto-approves safe tools while keeping '
+      'destructive and sensitive tools behind explicit permission', () async {
+    await settingsRepo.setPermissionPromptMode(
+      PermissionPromptMode.askDestructive,
+    );
     await fileSystem.writeText('read.txt', 'hello');
     final registry = createFilesystemToolRegistry()..register(_SensitiveTool());
 
@@ -1996,9 +2037,11 @@ void main() {
     expect(events.last.eventType, AgentEventType.taskCompleted);
   });
 
-  test('autonomous mode with grantedTools == null or empty prompts for proposed '
-      'destructive tools', () async {
-    await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
+  test('ask_destructive mode with grantedTools == null or empty prompts for '
+      'proposed destructive tools', () async {
+    await settingsRepo.setPermissionPromptMode(
+      PermissionPromptMode.askDestructive,
+    );
 
     for (final grantedTools in <List<String>?>[null, const <String>[]]) {
       final target = grantedTools == null ? 'null.txt' : 'empty.txt';
@@ -2091,11 +2134,11 @@ void main() {
   });
 
   test(
-    'require_permission mode prompts for destructive tools even when proposed '
+    'ask_destructive mode prompts for destructive tools even when proposed '
     'and listed in grantedTools',
     () async {
-      await settingsRepo.setTaskPermissionMode(
-        TaskPermissionMode.requirePermission,
+      await settingsRepo.setPermissionPromptMode(
+        PermissionPromptMode.askDestructive,
       );
       final engine = _ScriptedInferenceEngine([
         (_) => _emitText(
