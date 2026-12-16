@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-16
-**Last verified against:** `origin/main` at `bc4e248` on 2026-12-16
+**Last verified against:** `origin/main` at `5b9951e` on 2026-12-16
 
 ---
 
@@ -86,7 +86,7 @@ Statuses must reflect verified repository work, not assumptions.
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
-- **M1 is In Progress.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), and M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, and an explicit agent-tool composition point now exist, but no real domain service or production domain tool exists yet. See M1 for the preserved systems and the task sequence.
+- **M1 is In Progress.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), and M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, and permission/audit regression coverage for domain tools now exist, but no real domain service or production domain tool exists yet. See M1 for the preserved systems and the task sequence.
 - **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
@@ -170,8 +170,8 @@ This is an architectural foundation, not a replacement for the current agent.
 - [x] **M1-T2 — Generalize the prompt and activity labels.** Complete in PR #20 (merge commit `128cac5`). Prompts now use general personal-assistant wording with environment-aware filesystem guidance, `AgentRunner` computes `ToolEnvironment` once and shares it across registry filtering and both prompts, and activity labels are human-readable for unknown tools while preserving the five filesystem labels. Verification: `flutter test` → 371 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287` (not a new failure).
 - [x] **M1-T3 — Structured Tool Execution Outcomes.** Complete in PR #22 (merge commit `d226aef`, final implementation commit `5eebc7c`). Added `ToolErrorCode`, `ToolDiagnostic`, and `ToolExecutionOutcome`, mapped tool failures to stable codes, and persisted structured failure data for ordinary tool execution failures, while keeping permission-request failures, cancellation, and inference failures on their separate control paths. Model-supplied tool names are sanitized before persistence, events, model observations, debug logs, and display. Verification: `flutter test` → 402 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean.
 - [x] **M1-T4 — Domain Service Injection Seam.** Complete in PR #24 (merge commit `bc4e248`, final implementation commit `dabab2b`). Added `createAgentToolRegistry`, the app-scoped agent-tool composition factory, and switched `toolRegistryProvider` to it. Domain tools receive app-scoped services through tool constructors; `ToolContext` remains per-call data, not a service locator. Test-only doubles prove constructor injection, filesystem-free execution, audit persistence, success events, and model observations. No real domain service or production domain tool was added. Verification: `flutter test` → 415 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean.
-- [ ] **M1-T5 — Permission and Audit Regression Matrix.** Next task.
-- [ ] **M1-T6 — Architecture Documentation Update After Implementation.** Not started.
+- [x] **M1-T5 — Permission and Audit Regression Matrix.** Complete in PR #26 (merge commit `5b9951e`, implementation commit `5d2a4f2`). Added a domain-tool permission and audit regression matrix covering all three permission modes across `safe`, `destructive`, `sensitive`, and `external` risks, task-level approval caching, denial/permission-failure/cancellation control paths, invalid arguments, execution failures, cancellation during execution, and unavailable tools. Corrected stale legacy-mode tests and added a regression proving `PermissionPromptMode` is authoritative over `TaskPermissionMode`. Test-only change; no production code, schema, migration, or permission-policy change. Verification: `flutter test` → 457 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean.
+- [ ] **M1-T6 — Architecture Documentation Update After Implementation.** Next task.
 
 M1 remains In Progress until every task is complete and merged.
 
@@ -601,9 +601,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M1 — General Agent Foundation.
 
-M1 is In Progress: the investigation and proposal are complete, M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged as PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged as PR #22 (merge commit `d226aef`), and M1-T4 (domain service injection seam) is merged as PR #24 (merge commit `bc4e248`). The next task is M1-T5 (permission and audit regression matrix).
+M1 is In Progress: the investigation and proposal are complete, M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged as PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged as PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged as PR #24 (merge commit `bc4e248`), and M1-T5 (permission and audit regression matrix) is merged as PR #26 (merge commit `5b9951e`). The next task is M1-T6 (architecture documentation update after implementation).
 
-1. Implement M1-T5 in small, tested steps.
+1. Implement M1-T6 in small, tested steps.
 2. Continue the remaining M1 tasks in roadmap order.
 3. Start M2 only after M1 is accepted.
 
@@ -636,6 +636,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | M1-T5 complete: PR #26 merged as `5b9951e` (implementation commit `5d2a4f2`; 457 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`; `git diff --check` clean). M1 In Progress; next is M1-T6 (architecture documentation update after implementation). |
 | 2026-12-16 | M1-T4 complete: PR #24 merged as `bc4e248` (final implementation commit `dabab2b`; 415 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`; `git diff --check` clean). M1 In Progress; next is M1-T5 (permission and audit regression matrix). |
 | 2026-12-16 | M1-T3 complete: PR #22 merged as `d226aef` (final implementation commit `5eebc7c`; 402 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`; `git diff --check` clean). M1 In Progress; next is M1-T4 (domain service injection seam). |
 | 2026-12-15 | M1-T2 complete: PR #20 merged as `128cac5` (371 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`). M1 In Progress; next is M1-T3. |
