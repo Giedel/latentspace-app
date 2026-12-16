@@ -175,13 +175,12 @@ class AgentRunner {
         },
       );
       final registry = _toolRegistryFor(environment);
-      final confirmed = await _confirmUnderstanding(
+      approvedUnderstanding = await _confirmUnderstanding(
         task: task,
         registry: registry,
         environment: environment,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
-      approvedUnderstanding = confirmed?.proposal;
       if (_cancelRequested) {
         return await _cancelTask(
           task.id,
@@ -190,7 +189,7 @@ class AgentRunner {
           understanding: approvedUnderstanding,
         );
       }
-      if (confirmed == null || approvedUnderstanding == null) {
+      if (approvedUnderstanding == null) {
         return await _failTask(
           task.id,
           attempt,
@@ -211,7 +210,6 @@ class AgentRunner {
       final taskApprovedTools = <String>{};
       final policy = _policyForMode(
         permissionMode,
-        approvedTools: confirmed.grantedTools,
         taskApprovedTools: taskApprovedTools,
       );
       final executor = ToolExecutor(registry: registry, policy: policy);
@@ -221,7 +219,6 @@ class AgentRunner {
         registry: registry,
         attempt: attempt,
         approvedUnderstanding: approvedUnderstanding,
-        grantedTools: confirmed.grantedTools.toList(growable: false),
         fileSystem: fileSystem,
         snapshots: snapshots,
         environment: environment,
@@ -280,7 +277,7 @@ class AgentRunner {
     }
   }
 
-  Future<_ConfirmedUnderstanding?> _confirmUnderstanding({
+  Future<UnderstandingProposal?> _confirmUnderstanding({
     required AgentTask task,
     required ToolRegistry registry,
     required ToolEnvironment environment,
@@ -327,15 +324,7 @@ class AgentRunner {
 
       switch (decision.action) {
         case UnderstandingAction.approve:
-          final proposed = proposal.allowedTools.toSet();
-          final granted = (decision.grantedTools ?? const <String>[])
-              .map((tool) => tool.trim())
-              .where((tool) => tool.isNotEmpty && proposed.contains(tool))
-              .toSet();
-          return _ConfirmedUnderstanding(
-            proposal: proposal,
-            grantedTools: Set.unmodifiable(granted),
-          );
+          return proposal;
         case UnderstandingAction.cancel:
           _cancelRequested = true;
           return null;
@@ -352,7 +341,6 @@ class AgentRunner {
     required ToolRegistry registry,
     required int attempt,
     required UnderstandingProposal approvedUnderstanding,
-    required List<String> grantedTools,
     required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
     required ToolEnvironment environment,
@@ -373,7 +361,6 @@ class AgentRunner {
       final prompt = promptBuilder.buildExecutionPrompt(
         userRequest: task.userRequest,
         approvedUnderstanding: approvedUnderstanding,
-        grantedTools: grantedTools,
         tools: registry.all,
         observations: observations,
         environment: environment,
@@ -775,28 +762,23 @@ class AgentRunner {
     return resolved;
   }
 
-  /// Derives the runtime permission policy from the persisted permission mode,
-  /// the structured tools approved in the understanding step, and any per-task
-  /// approvals granted during execution.
+  /// Derives the runtime permission policy from the persisted permission mode
+  /// and any per-task approvals granted during execution.
   ///
-  /// Even in `autonomous` mode, only `safe` tools and `destructive` tools
-  /// explicitly listed in [approvedTools] are auto-approved; `sensitive` and
-  /// `external` tools always require explicit per-call user approval.
+  /// `neverAsk` (Auto) auto-approves every risk level, including `sensitive`
+  /// and `external`; the other modes keep `sensitive` and `external` behind
+  /// explicit per-call approval.
   ToolPermissionPolicy _policyForMode(
     String mode, {
-    Set<String> approvedTools = const {},
     Set<String> taskApprovedTools = const {},
   }) {
     switch (mode) {
       case PermissionPromptMode.askEveryTime:
         return const ToolPermissionPolicy(autoApproveRiskLevels: {});
       case PermissionPromptMode.neverAsk:
-        return ToolPermissionPolicy(
-          autoApproveRiskLevels: const {ToolRisk.safe},
-          scopedAutoApproveTools: approvedTools,
-          scopedAutoApproveRiskLevels: const {ToolRisk.destructive},
-          blockedRiskLevels: const {ToolRisk.sensitive, ToolRisk.external},
-          blockedUnapprovedRiskLevels: const {ToolRisk.destructive},
+        return const ToolPermissionPolicy(
+          autoApproveRiskLevels: ToolRisk.all,
+          explicitApprovalRiskLevels: {},
         );
       case PermissionPromptMode.askDestructive:
       default:
@@ -1058,16 +1040,6 @@ class AgentRunner {
       completedAt: completedAt,
     );
   }
-}
-
-class _ConfirmedUnderstanding {
-  const _ConfirmedUnderstanding({
-    required this.proposal,
-    required this.grantedTools,
-  });
-
-  final UnderstandingProposal proposal;
-  final Set<String> grantedTools;
 }
 
 class _TaskCancelledSignal implements Exception {

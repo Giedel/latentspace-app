@@ -17,9 +17,10 @@ class PermissionDecision {
 /// approved task scope whose risk is in [scopedAutoApproveRiskLevels] (by
 /// default `safe` and `destructive`) also run without prompting. Per-task cached
 /// approvals in [taskApprovedTools] allow repeated destructive calls without
-/// re-prompting. `sensitive` and `external` tools always require explicit
-/// per-call user approval regardless of policy sets. A missing or `denied`
-/// state blocks execution.
+/// re-prompting. Risks in [explicitApprovalRiskLevels] (by default `sensitive`
+/// and `external`) always require explicit per-call user approval regardless of
+/// the other policy sets; Auto mode configures this set empty. A missing or
+/// `denied` state blocks execution.
 class ToolPermissionPolicy {
   const ToolPermissionPolicy({
     this.autoApproveRiskLevels = const {ToolRisk.safe},
@@ -31,12 +32,20 @@ class ToolPermissionPolicy {
     this.taskApprovedTools = const {},
     this.blockedRiskLevels = const {},
     this.blockedUnapprovedRiskLevels = const {},
+    this.explicitApprovalRiskLevels = const {
+      ToolRisk.sensitive,
+      ToolRisk.external,
+    },
   });
 
   final Set<String> autoApproveRiskLevels;
   final Set<String> scopedAutoApproveTools;
   final Set<String> scopedAutoApproveRiskLevels;
   final Set<String> taskApprovedTools;
+
+  /// Risks that always require an explicit per-call user approval, regardless
+  /// of the auto-approve sets. Defaults to `sensitive` and `external`.
+  final Set<String> explicitApprovalRiskLevels;
 
   /// Risks that can never run under the current permission mode without a
   /// future approved policy change (for example, prompts are disabled).
@@ -65,7 +74,7 @@ class ToolPermissionPolicy {
         reason: '$risk tools require a user decision that this mode blocks',
       );
     }
-    if (risk == ToolRisk.sensitive || risk == ToolRisk.external) {
+    if (explicitApprovalRiskLevels.contains(risk)) {
       if (requestedState == ApprovalState.approved) {
         return const PermissionDecision(
           state: ApprovalState.approved,

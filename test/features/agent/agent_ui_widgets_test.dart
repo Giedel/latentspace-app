@@ -41,6 +41,12 @@ void main() {
     // Tools are no longer user-selectable; execution is gated by permission
     // mode instead.
     expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+    expect(
+      find.textContaining('does not grant tool permissions'),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField), 'Use a different name');
     await tester.tap(find.text('Approve'));

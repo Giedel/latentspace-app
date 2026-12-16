@@ -2037,47 +2037,43 @@ void main() {
     expect(events.last.eventType, AgentEventType.taskCompleted);
   });
 
-  test('ask_destructive mode with grantedTools == null or empty prompts for '
-      'proposed destructive tools', () async {
+  test('understanding approval does not grant tool permissions', () async {
     await settingsRepo.setPermissionPromptMode(
       PermissionPromptMode.askDestructive,
     );
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Create file","proposed_actions":["Create approved.txt"],"allowed_tools":["create_file"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"create_file","arguments":{"path":"approved.txt","content":"ok"}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = buildRunner(engine);
+    final promptedTools = <String>[];
 
-    for (final grantedTools in <List<String>?>[null, const <String>[]]) {
-      final target = grantedTools == null ? 'null.txt' : 'empty.txt';
-      final engine = _ScriptedInferenceEngine([
-        (_) => _emitText(
-          '{"understanding":"Create file","proposed_actions":["Create $target"],"allowed_tools":["create_file"]}',
-        ),
-        (_) => _emitText(
-          '{"type":"tool_call","tool":"create_file","arguments":{"path":"$target","content":"ok"}}',
-        ),
-        (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
-      ]);
-      final runner = buildRunner(engine);
-      final promptedTools = <String>[];
+    final result = await runner.runTask(
+      userRequest: 'Create approved.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+      onPermissionRequest: (request) async {
+        promptedTools.add(request.toolName);
+        return true;
+      },
+    );
 
-      final result = await runner.runTask(
-        userRequest: 'Create $target',
-        workspaceId: workspaceId,
-        fileSystem: fileSystem,
-        snapshots: snapshots,
-        onUnderstandingConfirmation: (_) async =>
-            UnderstandingDecision.approve(grantedTools: grantedTools),
-        onPermissionRequest: (request) async {
-          promptedTools.add(request.toolName);
-          return true;
-        },
-      );
-
-      expect(result.status, AgentTaskStatus.completed);
-      expect(promptedTools, ['create_file']);
-      expect(await fileSystem.readText(target), 'ok');
-    }
+    expect(result.status, AgentTaskStatus.completed);
+    // The model proposed create_file, but approving the understanding is not
+    // a tool permission: the destructive tool still prompts.
+    expect(promptedTools, ['create_file']);
+    expect(await fileSystem.readText('approved.txt'), 'ok');
   });
 
-  test('never-ask mode runs granted proposed destructive tools without a prompt '
-      'and blocks unproposed, sensitive, and external tools', () async {
+  test('never-ask mode runs every risk level without a prompt', () async {
     await settingsRepo.setPermissionPromptMode(PermissionPromptMode.neverAsk);
     await fileSystem.writeText('note.txt', 'v1');
     final registry = createFilesystemToolRegistry()
@@ -2086,7 +2082,7 @@ void main() {
 
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Create file and probe","proposed_actions":["Create auto.txt","Edit note.txt","Run sensitive_probe","Run external_probe"],"allowed_tools":["create_file","sensitive_probe","external_probe"]}',
+        '{"understanding":"Create file and probe","proposed_actions":["Create auto.txt","Edit note.txt","Run sensitive_probe","Run external_probe"],"allowed_tools":["create_file"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"create_file","arguments":{"path":"auto.txt","content":"ok"}}',
@@ -2111,14 +2107,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(
-            grantedTools: [
-              'create_file',
-              'edit_file', // not proposed in allowed_tools -> must be excluded
-              'sensitive_probe',
-              'external_probe',
-            ],
-          ),
+          const UnderstandingDecision.approve(),
       onPermissionRequest: (request) async {
         promptedTools.add(request.toolName);
         return true;
@@ -2126,52 +2115,21 @@ void main() {
     );
 
     expect(result.status, AgentTaskStatus.completed);
-    // Prompts are disabled in this mode; sensitive and external tools are
-    // blocked rather than silently approved.
+    // Auto mode shows no permission prompts for any risk level.
     expect(promptedTools, isEmpty);
     expect(await fileSystem.readText('auto.txt'), 'ok');
-    expect(await fileSystem.readText('note.txt'), 'v1');
+    expect(await fileSystem.readText('note.txt'), 'v2');
+
+    final calls = await database.agentToolCallDao.getForTask(result.taskId);
+    expect(calls, hasLength(4));
+    expect(
+      calls.every((call) => call.approvalState == ApprovalState.notRequired),
+      isTrue,
+    );
   });
 
   test(
-    'ask_destructive mode prompts for destructive tools even when proposed '
-    'and listed in grantedTools',
-    () async {
-      await settingsRepo.setPermissionPromptMode(
-        PermissionPromptMode.askDestructive,
-      );
-      final engine = _ScriptedInferenceEngine([
-        (_) => _emitText(
-          '{"understanding":"Create file","proposed_actions":["Create a.txt"],"allowed_tools":["create_file"]}',
-        ),
-        (_) => _emitText(
-          '{"type":"tool_call","tool":"create_file","arguments":{"path":"a.txt","content":"hello"}}',
-        ),
-        (_) => _emitText('{"type":"final_answer","answer":"Created"}'),
-      ]);
-      final runner = buildRunner(engine);
-      final promptedTools = <String>[];
-
-      final result = await runner.runTask(
-        userRequest: 'Create a.txt',
-        workspaceId: workspaceId,
-        fileSystem: fileSystem,
-        snapshots: snapshots,
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(grantedTools: ['create_file']),
-        onPermissionRequest: (request) async {
-          promptedTools.add(request.toolName);
-          return true;
-        },
-      );
-
-      expect(result.status, AgentTaskStatus.completed);
-      expect(promptedTools, ['create_file']);
-    },
-  );
-
-  test(
-    'allowForTask and grantedTools do not leak approvals to a subsequent task',
+    'allowForTask does not leak approvals to a subsequent task',
     () async {
       final firstEngine = _ScriptedInferenceEngine([
         (_) => _emitText(
@@ -2193,7 +2151,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(grantedTools: ['create_file']),
+            const UnderstandingDecision.approve(),
         onPermissionDecision: (request) async {
           task1Prompts.add(request.toolName);
           return ToolPermissionGrant.allowForTask;

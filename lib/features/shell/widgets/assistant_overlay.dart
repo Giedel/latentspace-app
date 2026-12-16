@@ -1,21 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/ai/agent/agent_runner_models.dart';
-import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/app_surface.dart';
-import '../../../shared/widgets/status_chip.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/widgets/understanding_review_card.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/models/chat_state.dart';
 import '../../chat/widgets/chat_activity_card.dart';
 import '../../chat/widgets/chat_message_bubble.dart';
+import '../../settings/controllers/permission_mode_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'assistant_composer.dart';
+import 'permission_prompt_card.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -47,6 +45,9 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider);
     final chat = ref.read(chatControllerProvider.notifier);
+    final permissionMode = ref
+        .watch(permissionModeControllerProvider)
+        .maybeWhen(data: (mode) => mode, orElse: () => null);
     ref.listen(
       chatControllerProvider.select((state) => state.agent.permissionRequest),
       (previous, next) {
@@ -66,8 +67,9 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
           ),
         Expanded(child: _buildTimeline(state, chat)),
         if (state.agent.permissionRequest != null)
-          _PermissionPrompt(
+          PermissionPromptCard(
             request: state.agent.permissionRequest!,
+            permissionMode: permissionMode,
             onResolve: chat.resolvePermission,
           ),
         const AssistantComposer(),
@@ -149,99 +151,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         curve: AppMotion.standard,
       );
     });
-  }
-}
-
-class _PermissionPrompt extends StatelessWidget {
-  const _PermissionPrompt({required this.request, required this.onResolve});
-
-  final ToolPermissionRequest request;
-  final ValueChanged<ToolPermissionGrant> onResolve;
-
-  bool get _canApproveForTask =>
-      request.risk != ToolRisk.sensitive && request.risk != ToolRisk.external;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.sm,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: colors.tertiaryContainer.withValues(alpha: 0.62),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: colors.tertiary.withValues(alpha: 0.22)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Symbols.gpp_maybe_rounded,
-                  size: AppSizes.iconMd,
-                  color: colors.onTertiaryContainer,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Permission required',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: colors.onTertiaryContainer,
-                    ),
-                  ),
-                ),
-                StatusChip(
-                  label: toolRiskLabel(request.risk),
-                  color: toolRiskColor(request.risk),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${request.toolName} · ${request.reason}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onTertiaryContainer.withValues(alpha: 0.85),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                TextButton(
-                  onPressed: () => onResolve(ToolPermissionGrant.deny),
-                  child: const Text('Deny'),
-                ),
-                OutlinedButton(
-                  onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
-                  child: const Text('Allow once'),
-                ),
-                if (_canApproveForTask)
-                  FilledButton(
-                    onPressed: () =>
-                        onResolve(ToolPermissionGrant.allowForTask),
-                    child: const Text('Allow for task'),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

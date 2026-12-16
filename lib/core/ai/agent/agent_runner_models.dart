@@ -4,14 +4,10 @@ import 'agent_response.dart';
 enum UnderstandingAction { approve, correct, cancel }
 
 class UnderstandingDecision {
-  const UnderstandingDecision._({
-    required this.action,
-    this.correction,
-    this.grantedTools,
-  });
+  const UnderstandingDecision._({required this.action, this.correction});
 
-  const UnderstandingDecision.approve({List<String>? grantedTools})
-    : this._(action: UnderstandingAction.approve, grantedTools: grantedTools);
+  const UnderstandingDecision.approve()
+    : this._(action: UnderstandingAction.approve);
 
   const UnderstandingDecision.cancel()
     : this._(action: UnderstandingAction.cancel);
@@ -33,11 +29,6 @@ class UnderstandingDecision {
 
   final UnderstandingAction action;
   final String? correction;
-
-  /// Explicit tool allowlist granted by the user when approving understanding.
-  /// When null or empty, no destructive tools receive scope approval.
-  /// Any tool not proposed in `UnderstandingProposal.allowedTools` is excluded.
-  final List<String>? grantedTools;
 }
 
 /// User decision for an explicit tool permission prompt.
