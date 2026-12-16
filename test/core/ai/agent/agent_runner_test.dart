@@ -28,6 +28,7 @@ import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
+import '../../../helpers/domain_tool_test_doubles.dart';
 import '../../../helpers/test_database.dart';
 
 class _ScriptedInferenceEngine implements InferenceEngine {
@@ -496,6 +497,67 @@ void main() {
     expect(tool.sawFileSystem, isFalse);
     expect(engine.prompts.first, contains('workspace_free_probe'));
     expect(engine.prompts[1], contains('workspace_free_probe'));
+    expect(engine.prompts.first, isNot(contains('read_file')));
+    expect(engine.prompts[1], isNot(contains('read_file')));
+  });
+
+  test('injected domain service tool runs without a workspace', () async {
+    final service = FakeDomainService();
+    final tool = FakeDomainTool(service);
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Store hello",'
+        '"proposed_actions":["Store hello"],'
+        '"allowed_tools":["fake_domain_write"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"fake_domain_write",'
+        '"arguments":{"value":"hello"}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Stored hello"}'),
+    ]);
+    final runner = buildRunner(
+      engine,
+      registry: createAgentToolRegistry(domainTools: [tool]),
+    );
+
+    final result = await runner.runTask(
+      userRequest: 'Store hello',
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Stored hello');
+
+    // The injected service received the model's value exactly once.
+    expect(service.calls, 1);
+    expect(service.lastValue, 'hello');
+    expect(tool.sawFileSystem, isFalse);
+
+    // The audit row mirrors the successful safe-tool call.
+    final call = (await database.agentToolCallDao.getForTask(
+      result.taskId,
+    )).single;
+    expect(call.toolName, 'fake_domain_write');
+    expect(call.riskLevel, ToolRisk.safe);
+    expect(call.approvalState, ApprovalState.notRequired);
+    expect(call.resultJson, jsonEncode({'stored': 'stored:hello'}));
+    expect(call.errorDetails, isNull);
+    expect(call.completedAt, isNotNull);
+
+    final events = await eventRepo.getForTask(result.taskId);
+    final finished = events.firstWhere(
+      (event) => event.eventType == AgentEventType.toolFinished,
+    );
+    expect(finished.description, 'fake_domain_write succeeded');
+    expect(finished.status, AgentEventStatus.success);
+
+    // The next prompt receives the tool result as an observation.
+    expect(engine.prompts[2], contains('stored:hello'));
+
+    // No filesystem capability was available for this task.
+    expect(tool.availability.requiredCapabilities, isEmpty);
     expect(engine.prompts.first, isNot(contains('read_file')));
     expect(engine.prompts[1], isNot(contains('read_file')));
   });

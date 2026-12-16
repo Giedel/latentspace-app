@@ -25,6 +25,11 @@ class FakeDomainTool implements AgentTool {
 
   final FakeDomainService service;
 
+  /// Whether the last call received a filesystem in its [ToolContext].
+  ///
+  /// Null until the tool has executed.
+  bool? sawFileSystem;
+
   @override
   String get name => 'fake_domain_write';
 
@@ -52,6 +57,7 @@ class FakeDomainTool implements AgentTool {
     ToolContext context,
     Map<String, Object?> arguments,
   ) async {
+    sawFileSystem = context.fileSystem != null;
     final value = arguments['value'] as String;
     final stored = await service.store(value);
     return ToolResult({'stored': stored});
