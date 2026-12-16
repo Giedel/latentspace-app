@@ -39,13 +39,11 @@ class ScriptedInferenceEngine implements InferenceEngine {
   void enqueueUnderstanding({
     String understanding = 'Run the domain tool',
     List<String> proposedActions = const ['Use the domain tool'],
-    List<String> allowedTools = const [],
   }) {
     enqueueText(
       jsonEncode({
         'understanding': understanding,
         'proposed_actions': proposedActions,
-        'allowed_tools': allowedTools,
       }),
     );
   }
@@ -171,7 +169,6 @@ class DomainHarness {
   Future<AgentRunResult> run({
     String userRequest = 'Run the domain tool',
     SandboxFileSystem? fileSystem,
-    List<String>? grantedTools,
     Future<bool> Function(ToolPermissionRequest)? onPermissionRequest,
     Future<ToolPermissionGrant> Function(ToolPermissionRequest)?
     onPermissionDecision,
@@ -180,7 +177,7 @@ class DomainHarness {
       userRequest: userRequest,
       fileSystem: fileSystem,
       onUnderstandingConfirmation: (_) async =>
-          UnderstandingDecision.approve(grantedTools: grantedTools),
+          const UnderstandingDecision.approve(),
       onPermissionRequest: onPermissionRequest == null
           ? null
           : (request) {
@@ -346,8 +343,6 @@ Future<_DomainScenario> _runDomainTool({
   required String risk,
   required bool approve,
   List<Map<String, Object?>> calls = const [_domainArguments],
-  List<String> allowedTools = const [_domainToolName],
-  List<String>? grantedTools,
   Future<ToolPermissionGrant> Function(ToolPermissionRequest)?
   onPermissionDecision,
   Object? executionError,
@@ -360,13 +355,12 @@ Future<_DomainScenario> _runDomainTool({
     storeError: storeError,
   );
   addTearDown(harness.close);
-  harness.engine.enqueueUnderstanding(allowedTools: allowedTools);
+  harness.engine.enqueueUnderstanding();
   for (final arguments in calls) {
     harness.engine.enqueueToolCall(_domainToolName, arguments: arguments);
   }
   harness.engine.enqueueFinalAnswer();
   final result = await harness.run(
-    grantedTools: grantedTools,
     onPermissionRequest: onPermissionDecision == null
         ? (_) async => approve
         : null,
@@ -780,7 +774,7 @@ void main() {
     final harness = await DomainHarness.create();
     addTearDown(harness.close);
     harness.engine
-      ..enqueueUnderstanding(allowedTools: ['fake_domain_write'])
+      ..enqueueUnderstanding()
       ..enqueueToolCall('fake_domain_write', arguments: {'value': 'hello'})
       ..enqueueFinalAnswer();
 
@@ -893,58 +887,17 @@ void main() {
   });
 
   group('never_ask', () {
-    test('never_ask runs safe domain tools without prompting', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.neverAsk,
-        risk: ToolRisk.safe,
-        approve: true,
-      );
+    for (final risk in _riskLevels) {
+      test('never_ask runs $risk domain tools without prompting', () async {
+        final scenario = await _runDomainTool(
+          mode: PermissionPromptMode.neverAsk,
+          risk: risk,
+          approve: true,
+        );
 
-      await _expectExecuted(scenario, prompts: 0);
-    });
-
-    test('never_ask allows granted destructive domain tools', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.neverAsk,
-        risk: ToolRisk.destructive,
-        approve: true,
-        grantedTools: const [_domainToolName],
-      );
-
-      await _expectExecuted(scenario, prompts: 0);
-    });
-
-    test('never_ask blocks ungranted destructive domain tools', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.neverAsk,
-        risk: ToolRisk.destructive,
-        approve: true,
-      );
-
-      await _expectBlocked(scenario, prompted: false);
-    });
-
-    test('never_ask blocks sensitive domain tools even when granted', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.neverAsk,
-        risk: ToolRisk.sensitive,
-        approve: true,
-        grantedTools: const [_domainToolName],
-      );
-
-      await _expectBlocked(scenario, prompted: false);
-    });
-
-    test('never_ask blocks external domain tools even when granted', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.neverAsk,
-        risk: ToolRisk.external,
-        approve: true,
-        grantedTools: const [_domainToolName],
-      );
-
-      await _expectBlocked(scenario, prompted: false);
-    });
+        await _expectExecuted(scenario, prompts: 0);
+      });
+    }
   });
 
   group('approval caching', () {
@@ -1044,7 +997,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1125,7 +1078,7 @@ void main() {
         );
         addTearDown(harness.close);
         harness.engine
-          ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+          ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
           ..enqueueFinalAnswer();
 
@@ -1208,7 +1161,7 @@ void main() {
       addTearDown(harness.close);
       runner = harness.runner;
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1272,17 +1225,22 @@ void main() {
       'unexpected argument': {'value': 'hello', 'extra': true},
     };
 
-    for (final entry in cases.entries) {
-      test('rejects ${entry.key} safely', () async {
-        final scenario = await _runDomainTool(
-          mode: PermissionPromptMode.askDestructive,
-          risk: ToolRisk.safe,
-          approve: true,
-          calls: [entry.value],
-        );
+    for (final mode in [
+      PermissionPromptMode.askDestructive,
+      PermissionPromptMode.neverAsk,
+    ]) {
+      for (final entry in cases.entries) {
+        test('$mode rejects ${entry.key} safely', () async {
+          final scenario = await _runDomainTool(
+            mode: mode,
+            risk: ToolRisk.safe,
+            approve: true,
+            calls: [entry.value],
+          );
 
-        await _expectInvalidArguments(scenario, arguments: entry.value);
-      });
+          await _expectInvalidArguments(scenario, arguments: entry.value);
+        });
+      }
     }
   });
 
@@ -1299,6 +1257,21 @@ void main() {
         scenario,
         serviceCalls: 1,
         secrets: const ['RAW_SECRET_SERVICE'],
+      );
+    });
+
+    test('Auto mode still audits a service failure safely', () async {
+      final scenario = await _runDomainTool(
+        mode: PermissionPromptMode.neverAsk,
+        risk: ToolRisk.safe,
+        approve: true,
+        storeError: StateError('RAW_SECRET_AUTO'),
+      );
+
+      await _expectExecutionFailure(
+        scenario,
+        serviceCalls: 1,
+        secrets: const ['RAW_SECRET_AUTO'],
       );
     });
 
@@ -1354,7 +1327,7 @@ void main() {
       final release = Completer<void>();
       final harness = await DomainHarness.create(
         risk: ToolRisk.safe,
-        permissionMode: PermissionPromptMode.askDestructive,
+        permissionMode: PermissionPromptMode.neverAsk,
         beforeExecute: () async {
           started.complete();
           await release.future;
@@ -1362,7 +1335,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1389,7 +1362,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1417,7 +1390,7 @@ void main() {
         );
         addTearDown(harness.close);
         harness.engine
-          ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+          ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
           ..enqueueFinalAnswer();
 
@@ -1488,6 +1461,32 @@ void main() {
       },
     );
 
+    test('Auto mode still rejects an unavailable domain tool', () async {
+      final harness = await DomainHarness.create(
+        availability: requiresFileSystem,
+        permissionMode: PermissionPromptMode.neverAsk,
+      );
+      addTearDown(harness.close);
+      harness.engine
+        ..enqueueUnderstanding()
+        ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
+        ..enqueueFinalAnswer();
+
+      final result = await harness.run();
+
+      expect(result.status, AgentTaskStatus.completed);
+      expect(harness.service.calls, 0);
+      expect(harness.permissionRequests, isEmpty);
+      final call = (await harness.toolCalls(result.taskId)).single;
+      expect(call.approvalState, ApprovalState.notRequired);
+      expect(call.resultJson, contains(ToolErrorCode.unknownTool));
+      expectObservation(
+        lastObservation(harness),
+        isError: true,
+        errorCode: ToolErrorCode.unknownTool,
+      );
+    });
+
     test('an available domain tool runs in the matching environment', () async {
       final root = await Directory.systemTemp.createTemp('m1_t5_domain_');
       addTearDown(() async {
@@ -1499,7 +1498,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 

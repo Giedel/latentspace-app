@@ -215,6 +215,54 @@ void main() {
       expect(result.toJson(), {'echo': 'x'});
     });
 
+    test('Auto policy still enforces explicit denials and hard blocks', () async {
+      const autoPolicy = ToolPermissionPolicy(
+        autoApproveRiskLevels: ToolRisk.all,
+        explicitApprovalRiskLevels: {},
+      );
+      final autoExecutor = ToolExecutor(registry: registry, policy: autoPolicy);
+      registry.register(
+        _EchoTool(name: 'sensitive_echo', risk: ToolRisk.sensitive),
+      );
+
+      final result = await autoExecutor.execute(
+        toolName: 'sensitive_echo',
+        arguments: const {'value': 'x'},
+        context: context,
+      );
+      expect(result.toJson(), {'echo': 'x'});
+
+      expect(
+        () => autoExecutor.execute(
+          toolName: 'sensitive_echo',
+          arguments: const {'value': 'x'},
+          context: context,
+          approvalState: ApprovalState.denied,
+        ),
+        throwsA(isA<ToolPermissionException>()),
+      );
+
+      registry.register(
+        _EchoTool(name: 'external_echo', risk: ToolRisk.external),
+      );
+      final blockedExecutor = ToolExecutor(
+        registry: registry,
+        policy: const ToolPermissionPolicy(
+          autoApproveRiskLevels: ToolRisk.all,
+          explicitApprovalRiskLevels: {},
+          blockedRiskLevels: {ToolRisk.external},
+        ),
+      );
+      expect(
+        () => blockedExecutor.execute(
+          toolName: 'external_echo',
+          arguments: const {'value': 'x'},
+          context: context,
+        ),
+        throwsA(isA<ToolPermissionException>()),
+      );
+    });
+
     test(
       'evaluates scoped autonomous and task-approved tool grants safely',
       () {
@@ -257,6 +305,39 @@ void main() {
         );
       },
     );
+
+    test('explicit approval risk levels can be lifted for Auto mode', () {
+      const autoPolicy = ToolPermissionPolicy(
+        autoApproveRiskLevels: ToolRisk.all,
+        explicitApprovalRiskLevels: {},
+      );
+
+      for (final risk in ToolRisk.all) {
+        final decision = autoPolicy.evaluate(risk: risk);
+        expect(
+          decision.state,
+          ApprovalState.notRequired,
+          reason: '$risk should run without a prompt in Auto mode',
+        );
+        expect(decision.allowed, isTrue);
+      }
+
+      final denied = autoPolicy.evaluate(
+        risk: ToolRisk.external,
+        requestedState: ApprovalState.denied,
+      );
+      expect(denied.state, ApprovalState.denied);
+      expect(denied.allowed, isFalse);
+
+      const hardBlockedPolicy = ToolPermissionPolicy(
+        autoApproveRiskLevels: ToolRisk.all,
+        explicitApprovalRiskLevels: {},
+        blockedRiskLevels: {ToolRisk.external},
+      );
+      final blocked = hardBlockedPolicy.evaluate(risk: ToolRisk.external);
+      expect(blocked.state, ApprovalState.denied);
+      expect(blocked.allowed, isFalse);
+    });
 
     test('never auto-approves sensitive or external tools regardless of policy sets', () {
       const permissivePolicy = ToolPermissionPolicy(

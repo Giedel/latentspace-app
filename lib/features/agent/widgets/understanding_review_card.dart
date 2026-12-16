@@ -8,10 +8,11 @@ import '../../../shared/widgets/app_surface.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Displays the model's structured understanding and lets the user either
-/// approve it or send a correction before anything runs.
+/// approve it or send a correction before the assistant starts.
 ///
-/// Approval grants every tool the model proposed; actual execution is still
-/// governed by [ToolPermissionPolicy] and the selected permission mode.
+/// Approval only confirms the understanding; it grants no tool permissions.
+/// Tool execution is governed separately by the permission policy and the
+/// selected permission mode.
 class UnderstandingReviewCard extends StatefulWidget {
   const UnderstandingReviewCard({
     super.key,
@@ -160,7 +161,7 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
             children: [
               Expanded(
                 child: Text(
-                  'Nothing runs until you approve.',
+                  'Approving confirms the plan; it does not grant tool permissions.',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     letterSpacing: 0.1,

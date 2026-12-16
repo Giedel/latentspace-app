@@ -41,7 +41,7 @@ class AgentPromptBuilder {
       ..writeln(_environmentGuidance(environment))
       ..writeln('Respond ONLY with a JSON object matching:')
       ..writeln(
-        '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...], "allowed_tools": ["<tool_name>", ...]}',
+        '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...]}',
       )
       ..writeln()
       ..writeln('Available tools:')
@@ -69,7 +69,6 @@ class AgentPromptBuilder {
   String buildExecutionPrompt({
     required String userRequest,
     required UnderstandingProposal approvedUnderstanding,
-    List<String> grantedTools = const [],
     required List<AgentTool> tools,
     required List<AgentStepObservation> observations,
     ToolEnvironment environment = const ToolEnvironment(),
@@ -107,10 +106,6 @@ class AgentPromptBuilder {
       ..writeln(
         'Approved actions: ${jsonEncode(approvedUnderstanding.proposedActions)}',
       );
-
-    if (grantedTools.isNotEmpty) {
-      buffer.writeln('Approved tools in scope: ${jsonEncode(grantedTools)}');
-    }
 
     if (observations.isNotEmpty) {
       buffer.writeln();

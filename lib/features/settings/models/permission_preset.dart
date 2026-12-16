@@ -22,7 +22,7 @@ enum PermissionPreset {
     label: 'Auto',
     shortLabel: 'Auto',
     mode: PermissionPromptMode.neverAsk,
-    description: 'Safe run automatically',
+    description: 'No approval prompts',
   );
 
   const PermissionPreset({
