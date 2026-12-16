@@ -78,14 +78,24 @@ void main() {
       }
     });
 
-    testWidgets('an unknown or Auto mode leaves the existing options intact', (
+    testWidgets('Auto mode leaves the existing options intact', (tester) async {
+      await _pump(
+        tester,
+        permissionMode: PermissionPromptMode.neverAsk,
+        risk: ToolRisk.destructive,
+      );
+
+      expect(find.text('Allow for task'), findsOneWidget);
+    });
+
+    testWidgets('a loading or unknown mode hides Allow for task', (
       tester,
     ) async {
-      for (final mode in [null, PermissionPromptMode.neverAsk]) {
-        await _pump(tester, permissionMode: mode, risk: ToolRisk.destructive);
+      await _pump(tester, permissionMode: null, risk: ToolRisk.destructive);
 
-        expect(find.text('Allow for task'), findsOneWidget);
-      }
+      expect(find.text('Allow for task'), findsNothing);
+      expect(find.text('Allow once'), findsOneWidget);
+      expect(find.text('Deny'), findsOneWidget);
     });
 
     testWidgets('resolves the grant the user chose', (tester) async {

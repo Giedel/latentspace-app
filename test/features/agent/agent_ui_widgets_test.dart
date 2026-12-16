@@ -27,7 +27,6 @@ void main() {
             proposal: const UnderstandingProposal(
               understanding: 'Create a note',
               proposedActions: ['Create note.txt'],
-              allowedTools: ['create_file', 'read_file'],
             ),
             onApprove: () => approved = true,
             onCorrect: (text) => correction = text,

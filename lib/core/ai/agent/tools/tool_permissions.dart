@@ -11,16 +11,16 @@ class PermissionDecision {
       state == ApprovalState.notRequired || state == ApprovalState.approved;
 }
 
-/// Risk-based and task-scope approval policy.
+/// Risk-based approval policy for tool execution.
 ///
-/// Safe tools run without prompting. In autonomous mode, tools within the
-/// approved task scope whose risk is in [scopedAutoApproveRiskLevels] (by
-/// default `safe` and `destructive`) also run without prompting. Per-task cached
+/// Risks in [autoApproveRiskLevels] run without prompting. Per-task cached
 /// approvals in [taskApprovedTools] allow repeated destructive calls without
 /// re-prompting. Risks in [explicitApprovalRiskLevels] (by default `sensitive`
 /// and `external`) always require explicit per-call user approval regardless of
-/// the other policy sets; Auto mode configures this set empty. A missing or
-/// `denied` state blocks execution.
+/// the other policy sets; Auto mode configures this set empty so every risk
+/// level runs automatically. [blockedRiskLevels] and
+/// [blockedUnapprovedRiskLevels] can hard-block risks for a given mode. A
+/// missing or `denied` state blocks execution.
 class ToolPermissionPolicy {
   const ToolPermissionPolicy({
     this.autoApproveRiskLevels = const {ToolRisk.safe},

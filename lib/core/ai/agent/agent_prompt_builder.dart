@@ -41,7 +41,7 @@ class AgentPromptBuilder {
       ..writeln(_environmentGuidance(environment))
       ..writeln('Respond ONLY with a JSON object matching:')
       ..writeln(
-        '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...], "allowed_tools": ["<tool_name>", ...]}',
+        '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...]}',
       )
       ..writeln()
       ..writeln('Available tools:')

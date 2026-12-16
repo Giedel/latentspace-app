@@ -472,8 +472,7 @@ void main() {
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Run the probe",'
-        '"proposed_actions":["Run workspace_free_probe"],'
-        '"allowed_tools":["workspace_free_probe"]}',
+        '"proposed_actions":["Run workspace_free_probe"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
@@ -507,8 +506,7 @@ void main() {
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Store hello",'
-        '"proposed_actions":["Store hello"],'
-        '"allowed_tools":["fake_domain_write"]}',
+        '"proposed_actions":["Store hello"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"fake_domain_write",'
@@ -2043,7 +2041,7 @@ void main() {
     );
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Create file","proposed_actions":["Create approved.txt"],"allowed_tools":["create_file"]}',
+        '{"understanding":"Create file","proposed_actions":["Create approved.txt"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"create_file","arguments":{"path":"approved.txt","content":"ok"}}',
@@ -2082,7 +2080,7 @@ void main() {
 
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Create file and probe","proposed_actions":["Create auto.txt","Edit note.txt","Run sensitive_probe","Run external_probe"],"allowed_tools":["create_file"]}',
+        '{"understanding":"Create file and probe","proposed_actions":["Create auto.txt","Edit note.txt","Run sensitive_probe","Run external_probe"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"create_file","arguments":{"path":"auto.txt","content":"ok"}}',
@@ -2133,7 +2131,7 @@ void main() {
     () async {
       final firstEngine = _ScriptedInferenceEngine([
         (_) => _emitText(
-          '{"understanding":"Create file 1","proposed_actions":["Create 1.txt"],"allowed_tools":["create_file"]}',
+          '{"understanding":"Create file 1","proposed_actions":["Create 1.txt"]}',
         ),
         (_) => _emitText(
           '{"type":"tool_call","tool":"create_file","arguments":{"path":"1.txt","content":"one"}}',
@@ -2162,7 +2160,7 @@ void main() {
 
       final secondEngine = _ScriptedInferenceEngine([
         (_) => _emitText(
-          '{"understanding":"Create file 2","proposed_actions":["Create 2.txt"],"allowed_tools":["create_file"]}',
+          '{"understanding":"Create file 2","proposed_actions":["Create 2.txt"]}',
         ),
         (_) => _emitText(
           '{"type":"tool_call","tool":"create_file","arguments":{"path":"2.txt","content":"two"}}',
@@ -2338,7 +2336,7 @@ void main() {
       );
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Run failing tool","proposed_actions":["Run failing_probe"],"allowed_tools":["failing_probe"]}',
+        '{"understanding":"Run failing tool","proposed_actions":["Run failing_probe"]}',
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"failing_probe","arguments":{}}',

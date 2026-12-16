@@ -27,6 +27,7 @@ class PermissionPromptCard extends StatelessWidget {
   final String? permissionMode;
 
   bool get _canApproveForTask =>
+      permissionMode != null &&
       permissionMode != PermissionPromptMode.askEveryTime &&
       request.risk != ToolRisk.sensitive &&
       request.risk != ToolRisk.external;

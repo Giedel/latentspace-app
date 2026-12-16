@@ -60,7 +60,6 @@ void main() {
       expect(prompt, contains('read_file'));
       expect(prompt, contains('create_note'));
       expect(prompt, isNot(contains('Filesystem tools are unavailable')));
-      expect(prompt, contains('"allowed_tools"'));
     });
 
     test('does not assume a workspace without the filesystem', () {
@@ -77,7 +76,6 @@ void main() {
       expect(prompt, contains('Filesystem tools are unavailable'));
       expect(prompt, contains('create_note'));
       expect(prompt, isNot(contains('read_file')));
-      expect(prompt, contains('"allowed_tools"'));
     });
   });
 

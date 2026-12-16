@@ -39,13 +39,11 @@ class ScriptedInferenceEngine implements InferenceEngine {
   void enqueueUnderstanding({
     String understanding = 'Run the domain tool',
     List<String> proposedActions = const ['Use the domain tool'],
-    List<String> allowedTools = const [],
   }) {
     enqueueText(
       jsonEncode({
         'understanding': understanding,
         'proposed_actions': proposedActions,
-        'allowed_tools': allowedTools,
       }),
     );
   }
@@ -345,7 +343,6 @@ Future<_DomainScenario> _runDomainTool({
   required String risk,
   required bool approve,
   List<Map<String, Object?>> calls = const [_domainArguments],
-  List<String> allowedTools = const [_domainToolName],
   Future<ToolPermissionGrant> Function(ToolPermissionRequest)?
   onPermissionDecision,
   Object? executionError,
@@ -358,7 +355,7 @@ Future<_DomainScenario> _runDomainTool({
     storeError: storeError,
   );
   addTearDown(harness.close);
-  harness.engine.enqueueUnderstanding(allowedTools: allowedTools);
+  harness.engine.enqueueUnderstanding();
   for (final arguments in calls) {
     harness.engine.enqueueToolCall(_domainToolName, arguments: arguments);
   }
@@ -777,7 +774,7 @@ void main() {
     final harness = await DomainHarness.create();
     addTearDown(harness.close);
     harness.engine
-      ..enqueueUnderstanding(allowedTools: ['fake_domain_write'])
+      ..enqueueUnderstanding()
       ..enqueueToolCall('fake_domain_write', arguments: {'value': 'hello'})
       ..enqueueFinalAnswer();
 
@@ -1000,7 +997,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1081,7 +1078,7 @@ void main() {
         );
         addTearDown(harness.close);
         harness.engine
-          ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+          ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
           ..enqueueFinalAnswer();
 
@@ -1164,7 +1161,7 @@ void main() {
       addTearDown(harness.close);
       runner = harness.runner;
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1338,7 +1335,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1365,7 +1362,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1393,7 +1390,7 @@ void main() {
         );
         addTearDown(harness.close);
         harness.engine
-          ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+          ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
           ..enqueueFinalAnswer();
 
@@ -1471,7 +1468,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1501,7 +1498,7 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding(allowedTools: const [_domainToolName])
+        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
