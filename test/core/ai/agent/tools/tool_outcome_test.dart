@@ -72,6 +72,19 @@ void main() {
       });
     });
 
+    test('failure always carries all three required values', () {
+      final outcome = ToolExecutionOutcome.failure(
+        errorCode: ToolErrorCode.permissionDenied,
+        modelMessage: 'Permission denied for "edit_file".',
+        userMessage: 'Permission was denied for "edit_file".',
+      );
+
+      expect(outcome.errorCode, isNotNull);
+      expect(outcome.modelMessage, isNotNull);
+      expect(outcome.userMessage, isNotNull);
+      expect(outcome.isError, isTrue);
+    });
+
     test('persisted diagnostic metadata is capped', () {
       final longType = 'X' * 500;
       final capped = ToolExecutionOutcome.failure(

@@ -55,6 +55,20 @@ class ToolExecutionOutcome {
       diagnostic = null;
 
   const ToolExecutionOutcome.failure({
+    required String errorCode,
+    required String modelMessage,
+    required String userMessage,
+    ToolDiagnostic? diagnostic,
+    Map<String, Object?> data = const {},
+  }) : this._failure(
+         errorCode: errorCode,
+         modelMessage: modelMessage,
+         userMessage: userMessage,
+         diagnostic: diagnostic,
+         data: data,
+       );
+
+  const ToolExecutionOutcome._failure({
     required this.errorCode,
     required this.modelMessage,
     required this.userMessage,
