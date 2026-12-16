@@ -6,12 +6,30 @@ import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 /// It records calls and stores the last received value so tests can prove that
 /// a tool reaches its service through constructor injection.
 class FakeDomainService {
+  FakeDomainService({this.storeError, this.beforeStore});
+
+  /// When set, [store] records the call and then throws this error.
+  final Object? storeError;
+
+  /// Optional gate awaited after the call is recorded and before it returns.
+  ///
+  /// Tests use it to hold a call open once the service has started.
+  final Future<void> Function()? beforeStore;
+
   int calls = 0;
   String? lastValue;
 
   Future<String> store(String value) async {
     calls++;
     lastValue = value;
+    final before = beforeStore;
+    if (before != null) {
+      await before();
+    }
+    final error = storeError;
+    if (error != null) {
+      throw error;
+    }
     return 'stored:$value';
   }
 }
@@ -21,9 +39,31 @@ class FakeDomainService {
 /// The tool declares no environmental capability and does not touch a
 /// filesystem, workspace, database, DAO, or repository.
 class FakeDomainTool implements AgentTool {
-  FakeDomainTool(this.service);
+  FakeDomainTool(
+    this.service, {
+    this.risk = ToolRisk.safe,
+    this.availability = const ToolAvailability(),
+    this.executionError,
+    this.beforeExecute,
+  });
 
   final FakeDomainService service;
+
+  /// Declared risk level, so the permission matrix can exercise every one.
+  @override
+  final String risk;
+
+  /// Environmental requirements; defaults to needing nothing.
+  @override
+  final ToolAvailability availability;
+
+  /// When set, [execute] throws this error instead of storing a value.
+  final Object? executionError;
+
+  /// Optional gate awaited before the tool does any work.
+  ///
+  /// Tests use it to hold a call open while they request cancellation.
+  final Future<void> Function()? beforeExecute;
 
   /// Whether the last call received a filesystem in its [ToolContext].
   ///
@@ -35,12 +75,6 @@ class FakeDomainTool implements AgentTool {
 
   @override
   String get description => 'Stores a value through an injected test service.';
-
-  @override
-  String get risk => ToolRisk.safe;
-
-  @override
-  ToolAvailability get availability => const ToolAvailability();
 
   @override
   Map<String, Object?> get parameterSchema => const {
@@ -58,6 +92,14 @@ class FakeDomainTool implements AgentTool {
     Map<String, Object?> arguments,
   ) async {
     sawFileSystem = context.fileSystem != null;
+    final before = beforeExecute;
+    if (before != null) {
+      await before();
+    }
+    final error = executionError;
+    if (error != null) {
+      throw error;
+    }
     final value = arguments['value'] as String;
     final stored = await service.store(value);
     return ToolResult({'stored': stored});
