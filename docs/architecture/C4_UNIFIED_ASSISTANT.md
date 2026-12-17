@@ -2,7 +2,7 @@
 
 **Version:** 1.1
 **Status:** First text Chat release implemented; systemwide retention policy remains approved-only
-**Scope:** Phase C4.1 product and architecture direction, reconciled 2026-12-15 against `main` (`d873284`)
+**Scope:** Phase C4.1 product and architecture direction, reconciled 2026-12-17 against `main` (`447d4fc`)
 **Related documents:** `APPLICATION_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `AI_RUNTIME_DESIGN.md`, `README.md`
 
 ---
@@ -26,9 +26,9 @@ that unbuilt features already exist.
 
 ---
 
-## 2. Verified Current Baseline (2026-12-15)
+## 2. Verified Current Baseline (2026-12-17)
 
-The following was verified against the repository on `main` (`d873284`):
+The following was verified against the repository on `main` (`447d4fc`):
 
 - The database schema version is **4** with **10 tables**, including `conversations` and
   `conversation_messages` alongside the eight earlier agent/config tables. See
@@ -36,8 +36,11 @@ The following was verified against the repository on `main` (`d873284`):
 - The application exposes a **unified text Chat** through a global Assistant overlay,
   with conversations and messages persisted locally. Task History and Task Detail remain
   available as audit views; approval and permission UI live in the Assistant overlay.
-- `AgentRunner.runTask` accepts **optional** `workspaceId`/`fileSystem`. When no
-  filesystem is supplied, filesystem tools are excluded from the tool registry.
+- `AgentRunner.runTask` accepts **optional** `workspaceId`/`fileSystem`. The app-scoped
+  registry is filtered for each task with `ToolRegistry.availableIn(environment)`: when no
+  filesystem is supplied, `ToolCapability.fileSystem` is absent from the environment and
+  the filesystem tools are excluded from that task's registry. The base registry is not
+  changed.
 - Chat and Agent Tasks generate through the shared application
   `InferenceCoordinator`. The runtime test currently owns a separate coordinator and
   engine instance (see §14).

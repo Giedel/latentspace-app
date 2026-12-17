@@ -89,7 +89,7 @@ Terminal commands are intentionally not implemented.
 
 `ToolArgumentValidator` supports the schema subset used by tools: object/properties/required/additionalProperties, string length, numeric range, boolean, array/items/count bounds, and enum values.
 
-`organize_files.parameterSchema` also carries a non-standard `requiredByOperation` key that only `ToolArgumentValidator` consumes. Before tool schemas are ever handed to an AI provider that enforces strict JSON Schema validation, that key must be stripped (or rewritten into standard constraints) so providers do not reject the schema. This is a prompt-integration requirement for a later phase; nothing sends schemas over the network today.
+`organize_files.parameterSchema` carries a non-standard `requiredByOperation` key that `ToolArgumentValidator` consumes. The original tool schema is not changed: `AgentPromptBuilder._sanitizeSchema()` makes a copy of each schema and removes `requiredByOperation` from that copy before tool specifications are written into the execution prompt. A provider that enforces strict JSON Schema therefore never sees the non-standard key, while the validator still reads it from the original schema.
 
 Tool availability is checked first: `ToolRegistry.availableIn(environment)` removes tools
 whose `availability` requirements are not satisfied, and `AgentTool.availability` defaults
@@ -145,7 +145,7 @@ Not implemented in Phase B:
 1. Implement `SandboxFileSystem` for a selected SAF tree; reuse `WorkspacePath` rules.
 2. Add production `SnapshotStorage` under app support storage.
 3. Construct `ToolContext` with the active task/workspace ids.
-4. Build a registry with `createFilesystemToolRegistry()` and execute through `ToolExecutor`.
+4. Build the app-level registry with `createAgentToolRegistry()` (passing constructor-injected domain tools as needed) and execute through `ToolExecutor`. The runner filters that registry per task with `ToolRegistry.availableIn(environment)`; it does not mutate the base registry.
 5. Record tool calls and approval decisions in `agent_tool_calls` from the agent loop.
 
 No tool or agent-engine rewrite is required to switch backends.
