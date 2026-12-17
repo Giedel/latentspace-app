@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-17
-**Last verified against:** `origin/main` at `1bb3697` on 2026-12-17
+**Last verified against:** `origin/main` at `5350982` on 2026-12-17
 
 ---
 
@@ -86,8 +86,8 @@ Statuses must reflect verified repository work, not assumptions.
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
-- **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, but no production domain tool exists yet. See M1 for the preserved systems and the task sequence.
-- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), and M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`). The notes table, DAO, and domain service exist, but no Notes agent tool, provider wiring, or Library UI exists yet. M2-T4 is next.
+- **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, and production domain tools were added later under M2. See M1 for the preserved systems and the task sequence.
+- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`), and M2-T4a (Notes providers and safe read tools) is merged in PR #37 (implementation commit `da90284`, merge commit `5350982`). The notes table, DAO, domain service, Notes providers, and three safe read tools (`list_notes`, `search_notes`, `read_note`) exist, but no destructive Notes tools, normal Chat knowledge retrieval, or Library UI exists yet. M2-T4b is next.
 - **M3 through M7 are Not Started.** No scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The broader 11-table domain schema in the architecture documents remains a proposed design; the Notes table is now implemented.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
@@ -253,8 +253,9 @@ Do not implement every future feature immediately. Start with a reliable core.
 
 - [x] **M2-T1 — Notes database schema.** Complete in PR #32 (merge commit `02ec1e4`).
 - [x] **M2-T2 — Notes DAO.** Complete in PR #33 (merge commit `bcb9b63`).
-- [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Provider wiring, Notes agent tools, and Library UI remain pending.
-- [ ] **M2-T4.** Next task (not yet started).
+- [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Destructive Notes tools, normal Chat knowledge retrieval, and Library UI remain pending.
+- [x] **M2-T4a — Notes providers and safe read tools.** Complete in PR #37 (implementation commit `da90284`, merge commit `5350982`). Added Notes DAO and service providers; registered `list_notes`, `search_notes`, and `read_note` through the existing agent tool factory; added bounded outputs and untrusted saved-note notices; added Notes activity labels; and added provider, tool, validation, and activity-label tests.
+- [ ] **M2-T4b.** Next task (not yet started). Planned scope: destructive `create_note`, `update_note`, and `delete_note` tools using the existing permission, audit, validation, cancellation, and structured error systems.
 
 M2 remains In Progress until every task is complete and merged.
 
@@ -612,9 +613,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M2 — Notes and Personal Knowledge.
 
-M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), and M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`). The next task is M2-T4.
+M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), and M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`). The next task is M2-T4b (destructive Notes tools).
 
-1. Implement M2-T4 in small, tested steps.
+1. Implement M2-T4b in small, tested steps.
 2. Continue the remaining M2 tasks in roadmap order.
 3. Start M3 only after M2 is accepted.
 
@@ -647,6 +648,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | M2-T4a complete: PR #37 merged as `5350982` (implementation commit `da90284`; Notes providers, safe read tools, registry integration, bounded outputs, untrusted-note notices, activity labels, and tests). M2 In Progress; next is M2-T4b (destructive Notes tools). |
 | 2026-12-17 | M2-T3 complete: PR #35 merged as `1bb3697` (Notes domain service and tests). M2 In Progress; next is M2-T4. |
 | 2026-12-17 | M2-T1 and M2-T2 complete: PR #32 merged as `02ec1e4` (Notes database schema) and PR #33 merged as `bcb9b63` (Notes DAO). M2 In Progress; next is M2-T3 (Notes domain service). |
 | 2026-12-17 | M1 complete: M1-T6 (architecture documentation) merged as PR #30 (merge commit `76c8d3b`; documentation commit `3e2b40a`; documentation-only change, no Flutter tests run; `git diff --check` clean). M1 marked Complete; next is M2 (Notes and Personal Knowledge), not started. |
