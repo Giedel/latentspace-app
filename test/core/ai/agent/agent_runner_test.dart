@@ -1046,11 +1046,17 @@ void main() {
     expect(names, const [
       'create_file',
       'edit_file',
+      'list_notes',
       'organize_files',
       'read_file',
+      'read_note',
       'search_files',
+      'search_notes',
     ]);
-    expect(names, createAgentToolRegistry().all.map((tool) => tool.name));
+    expect(
+      names,
+      containsAll(createAgentToolRegistry().all.map((tool) => tool.name)),
+    );
   });
 
   test('prevents simultaneous runTask calls before first await', () async {

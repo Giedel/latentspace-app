@@ -219,6 +219,9 @@ String toolActivityLabel(String toolName) {
     'edit_file' => 'updating a file',
     'organize_files' => 'organizing files',
     'search_files' => 'searching files',
+    'list_notes' => 'listing notes',
+    'search_notes' => 'searching notes',
+    'read_note' => 'reading a note',
     _ => _humanizeToolName(toolName),
   };
 }

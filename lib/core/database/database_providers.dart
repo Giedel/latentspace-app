@@ -8,6 +8,7 @@ import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
+import 'daos/notes_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'repositories/agent_event_repository.dart';
@@ -55,6 +56,10 @@ final modelDaoProvider = Provider<ModelDao>(
 
 final settingsDaoProvider = Provider<SettingsDao>(
   (ref) => ref.watch(appDatabaseProvider).settingsDao,
+);
+
+final notesDaoProvider = Provider<NotesDao>(
+  (ref) => ref.watch(appDatabaseProvider).notesDao,
 );
 
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>(
