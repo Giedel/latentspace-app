@@ -1,0 +1,59 @@
+import '../../../../notes/notes_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import 'notes_tool_support.dart';
+
+/// Creates a new note and returns a bounded summary.
+class CreateNoteTool implements AgentTool {
+  CreateNoteTool(this._notes);
+
+  final NotesService _notes;
+
+  @override
+  String get name => 'create_note';
+
+  @override
+  String get description =>
+      'Create a new note. The title is optional and is derived from the first '
+      'content line when omitted. Always creates a new note. Returns a bounded '
+      'summary, never the full content.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'content': {
+        'type': 'string',
+        'maxLength': NotesToolSupport.maxWriteContentLength,
+      },
+      'title': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': NotesService.maxTitleLength,
+      },
+    },
+    'required': ['content'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) {
+    final content = ToolArguments.requireString(arguments, 'content');
+    final title = ToolArguments.optionalString(arguments, 'title');
+
+    return NotesToolSupport.guard(() async {
+      final note = await _notes.createNote(title: title, content: content);
+      return ToolResult(NotesToolSupport.createdResult(note));
+    });
+  }
+}

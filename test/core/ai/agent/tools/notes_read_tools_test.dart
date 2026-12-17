@@ -280,15 +280,18 @@ void main() {
     });
   });
 
-  test('createNotesTools returns only the three safe read tools', () {
+  test('createNotesTools keeps the three safe read tools', () {
     final tools = createNotesTools(service);
+    final readTools = tools.where(
+      (tool) => ['list_notes', 'search_notes', 'read_note'].contains(tool.name),
+    );
 
-    expect(tools.map((tool) => tool.name), [
+    expect(readTools.map((tool) => tool.name), [
       'list_notes',
       'search_notes',
       'read_note',
     ]);
-    expect(tools.map((tool) => tool.risk), everyElement('safe'));
+    expect(readTools.map((tool) => tool.risk), everyElement('safe'));
     expect(
       tools.map((tool) => tool.availability.requiredCapabilities),
       everyElement(isEmpty),
