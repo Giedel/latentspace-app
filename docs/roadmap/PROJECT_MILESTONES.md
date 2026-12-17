@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-17
-**Last verified against:** `origin/main` at `76c8d3b` on 2026-12-17
+**Last verified against:** `origin/main` at `bcb9b63` on 2026-12-17
 
 ---
 
@@ -74,20 +74,21 @@ Statuses must reflect verified repository work, not assumptions.
 |---|---|---|
 | M0 | Application Identity and Documentation | Complete |
 | M1 | General Agent Foundation | Complete |
-| M2 | Notes and Personal Knowledge | Not Started |
+| M2 | Notes and Personal Knowledge | In Progress |
 | M3 | Scheduling and Reminders | Not Started |
 | M4 | Internet Research | Not Started |
 | M5 | Personal Finance | Not Started |
 | M6 | Shared Memory | Not Started |
 | M7 | Integration, Reliability and Release Readiness | Not Started |
 
-### Verified status notes (2026-12-16)
+### Verified status notes (2026-12-17)
 
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
-- **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, but no real domain service or production domain tool exists yet. M2 is next and has not started. See M1 for the preserved systems and the task sequence.
-- **M2 through M7 are Not Started.** No notes, scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
+- **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, but no real domain service or production domain tool exists yet. See M1 for the preserved systems and the task sequence.
+- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), and M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`). The notes table and DAO exist, but no notes domain service, agent tool, or Library UI exists yet. M2-T3 (Notes domain service) is next.
+- **M3 through M7 are Not Started.** No scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The 11-table domain schema in the architecture documents is a proposed design, not implemented code.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
 
@@ -247,6 +248,14 @@ This is the first real domain capability built on the General Agent Foundation.
 - Knowledge retrieval across different capabilities.
 
 Do not implement every future feature immediately. Start with a reliable core.
+
+### Task progress
+
+- [x] **M2-T1 — Notes database schema.** Complete in PR #32 (merge commit `02ec1e4`).
+- [x] **M2-T2 — Notes DAO.** Complete in PR #33 (merge commit `bcb9b63`).
+- [ ] **M2-T3 — Notes domain service.** Next task.
+
+M2 remains In Progress until every task is complete and merged.
 
 ### Completion requirements
 
@@ -602,9 +611,9 @@ Do not rely on conversation history as the only record of an architectural decis
 
 The immediate priority is M2 — Notes and Personal Knowledge.
 
-M1 is Complete: M1-T1 (general tool availability) is merged as PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged as PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged as PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged as PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged as PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged as PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged as PR #30 (merge commit `76c8d3b`). M2 has not started.
+M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), and M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`). The next task is M2-T3 (Notes domain service).
 
-1. Implement M2 in small, tested steps.
+1. Implement M2-T3 in small, tested steps.
 2. Continue the remaining M2 tasks in roadmap order.
 3. Start M3 only after M2 is accepted.
 
@@ -637,6 +646,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | M2-T1 and M2-T2 complete: PR #32 merged as `02ec1e4` (Notes database schema) and PR #33 merged as `bcb9b63` (Notes DAO). M2 In Progress; next is M2-T3 (Notes domain service). |
 | 2026-12-17 | M1 complete: M1-T6 (architecture documentation) merged as PR #30 (merge commit `76c8d3b`; documentation commit `3e2b40a`; documentation-only change, no Flutter tests run; `git diff --check` clean). M1 marked Complete; next is M2 (Notes and Personal Knowledge), not started. |
 | 2026-12-17 | M1-T6a complete: PR #28 merged as `fba3227` (implementation commits `ec81791` and `17f26f9`; 467 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`; `git diff --check` clean). M1 In Progress; next is M1-T6 (architecture documentation update after implementation). |
 | 2026-12-16 | M1-T5 complete: PR #26 merged as `5b9951e` (implementation commit `5d2a4f2`; 457 tests passed; one pre-existing analyzer info issue in `conversation_manager.dart:287`; `git diff --check` clean). M1 In Progress; next is M1-T6 (architecture documentation update after implementation). |
