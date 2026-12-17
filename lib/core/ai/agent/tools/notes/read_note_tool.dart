@@ -1,0 +1,60 @@
+import '../../../../notes/notes_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+import 'notes_tool_support.dart';
+
+/// Reads one active note with bounded content.
+class ReadNoteTool implements AgentTool {
+  ReadNoteTool(this._notes);
+
+  static const int maxIdLength = 64;
+
+  final NotesService _notes;
+
+  @override
+  String get name => 'read_note';
+
+  @override
+  String get description =>
+      'Read one active note by id. Returns bounded content and indicates when '
+      'the note was truncated.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {'type': 'string', 'minLength': 1, 'maxLength': maxIdLength},
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) {
+    final id = ToolArguments.requireString(arguments, 'id').trim();
+    if (id.isEmpty) {
+      throw const ToolValidationException('id must not be blank');
+    }
+
+    return NotesToolSupport.guard(() async {
+      final note = await _notes.getActiveNote(id);
+      if (note == null) {
+        throw const ToolExecutionException(
+          'Note not found or no longer active',
+        );
+      }
+      return ToolResult(NotesToolSupport.detail(note));
+    });
+  }
+}

@@ -16,6 +16,12 @@ void main() {
       expect(toolActivityLabel('search_files'), 'searching files');
     });
 
+    test('uses explicit labels for Notes read tools', () {
+      expect(toolActivityLabel('list_notes'), 'listing notes');
+      expect(toolActivityLabel('search_notes'), 'searching notes');
+      expect(toolActivityLabel('read_note'), 'reading a note');
+    });
+
     test('humanizes domain-style tool names', () {
       expect(toolActivityLabel('create_note'), 'using create note');
       expect(toolActivityLabel('schedule_event'), 'using schedule event');
