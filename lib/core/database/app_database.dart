@@ -11,6 +11,7 @@ import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
+import 'daos/notes_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'tables/agent_events_table.dart';
@@ -55,6 +56,7 @@ part 'app_database.g.dart';
     ModelDao,
     SettingsDao,
     ConversationDao,
+    NotesDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
