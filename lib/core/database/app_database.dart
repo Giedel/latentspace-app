@@ -21,6 +21,7 @@ import 'tables/conversation_messages_table.dart';
 import 'tables/conversations_table.dart';
 import 'tables/file_snapshots_table.dart';
 import 'tables/local_models_table.dart';
+import 'tables/notes_table.dart';
 import 'tables/task_artifacts_table.dart';
 import 'tables/workspaces_table.dart';
 
@@ -43,6 +44,7 @@ part 'app_database.g.dart';
     AppSettings,
     Conversations,
     ConversationMessages,
+    Notes,
   ],
   daos: [
     WorkspaceDao,
@@ -62,7 +64,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -71,6 +73,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
         await _createSnapshotOrderTrigger();
         await _createConversationIndexes();
+        await _createNotesIndexes();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
@@ -93,6 +96,10 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(conversationMessages);
           await m.addColumn(agentTasks, agentTasks.conversationId);
           await _createConversationIndexes();
+        }
+        if (from < 5) {
+          await m.createTable(notes);
+          await _createNotesIndexes();
         }
       },
       beforeOpen: (details) async {
@@ -117,6 +124,15 @@ class AppDatabase extends _$AppDatabase {
         WHERE id = NEW.id;
       END
     ''');
+  }
+
+  Future<void> _createNotesIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes (updated_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_notes_deleted_at ON notes (deleted_at)',
+    );
   }
 
   Future<void> _createConversationIndexes() async {

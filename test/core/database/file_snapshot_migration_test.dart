@@ -26,9 +26,13 @@ void main() {
 
   /// Rebuilds an older schema shape on a database created at the current
   /// version, so reopening exercises the real upgrade path. This removes the
-  /// schema v4 additions as well as the columns introduced after [version].
+  /// schema v5 and v4 additions as well as the columns introduced after
+  /// [version].
   Future<void> downgradeTo(AppDatabase database, int version) async {
     await database.customStatement('PRAGMA foreign_keys = OFF');
+    if (version < 5) {
+      await database.customStatement('DROP TABLE IF EXISTS notes');
+    }
     await database.customStatement(
       'DROP TABLE IF EXISTS conversation_messages',
     );
@@ -89,7 +93,7 @@ void main() {
     await downgradeTo(versionOne, 1);
     await closeDatabase(versionOne);
 
-    // Reopening runs the registered version 1 to version 4 migration.
+    // Reopening runs the registered version 1 to version 5 migration.
     final upgraded = openDatabase();
 
     final migrated = await upgraded.fileSnapshotDao.findById('legacy-snapshot');
@@ -122,7 +126,7 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 4);
+    expect(userVersion.data['user_version'], 5);
   });
 
   test(
@@ -187,7 +191,7 @@ void main() {
       final userVersion = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.data['user_version'], 4);
+      expect(userVersion.data['user_version'], 5);
     },
   );
 }
