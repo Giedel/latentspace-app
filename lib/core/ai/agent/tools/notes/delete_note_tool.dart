@@ -1,0 +1,67 @@
+import '../../../../notes/notes_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+import 'notes_tool_support.dart';
+
+/// Soft-deletes an active note.
+class DeleteNoteTool implements AgentTool {
+  DeleteNoteTool(this._notes);
+
+  final NotesService _notes;
+
+  @override
+  String get name => 'delete_note';
+
+  @override
+  String get description =>
+      'Soft-delete an active note by id. The note remains stored and '
+      'recoverable; this tool never permanently deletes it.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': NotesToolSupport.maxIdLength,
+      },
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) {
+    final id = ToolArguments.requireString(arguments, 'id').trim();
+    if (id.isEmpty) {
+      throw const ToolValidationException('id must not be blank');
+    }
+
+    return NotesToolSupport.guard(() async {
+      final note = await _notes.getActiveNote(id);
+      if (note == null) {
+        throw const ToolExecutionException(
+          'Note not found or no longer active',
+        );
+      }
+      await _notes.softDeleteNote(id);
+      return ToolResult({
+        'id': note.id,
+        'title': note.title,
+        'deleted': true,
+      });
+    });
+  }
+}

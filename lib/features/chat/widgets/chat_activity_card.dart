@@ -222,6 +222,9 @@ String toolActivityLabel(String toolName) {
     'list_notes' => 'listing notes',
     'search_notes' => 'searching notes',
     'read_note' => 'reading a note',
+    'create_note' => 'creating a note',
+    'update_note' => 'updating a note',
+    'delete_note' => 'deleting a note',
     _ => _humanizeToolName(toolName),
   };
 }

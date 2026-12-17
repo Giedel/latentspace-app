@@ -1,0 +1,73 @@
+import '../../../../notes/notes_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+import 'notes_tool_support.dart';
+
+/// Updates an active note and returns a bounded summary.
+class UpdateNoteTool implements AgentTool {
+  UpdateNoteTool(this._notes);
+
+  final NotesService _notes;
+
+  @override
+  String get name => 'update_note';
+
+  @override
+  String get description =>
+      'Update an active note by id. Supply at least one of title or content. '
+      'Returns a bounded summary, never the full content.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': NotesToolSupport.maxIdLength,
+      },
+      'title': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': NotesService.maxTitleLength,
+      },
+      'content': {
+        'type': 'string',
+        'maxLength': NotesToolSupport.maxWriteContentLength,
+      },
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) {
+    final id = ToolArguments.requireString(arguments, 'id').trim();
+    if (id.isEmpty) {
+      throw const ToolValidationException('id must not be blank');
+    }
+    final title = ToolArguments.optionalString(arguments, 'title');
+    final content = ToolArguments.optionalString(arguments, 'content');
+    if (title == null && content == null) {
+      throw const ToolValidationException(
+        'At least one of title or content must be provided',
+      );
+    }
+
+    return NotesToolSupport.guard(() async {
+      final note = await _notes.updateNote(id, title: title, content: content);
+      return ToolResult(NotesToolSupport.updatedResult(note));
+    });
+  }
+}

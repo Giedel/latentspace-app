@@ -1045,6 +1045,8 @@ void main() {
         .toList(growable: false);
     expect(names, const [
       'create_file',
+      'create_note',
+      'delete_note',
       'edit_file',
       'list_notes',
       'organize_files',
@@ -1052,6 +1054,7 @@ void main() {
       'read_note',
       'search_files',
       'search_notes',
+      'update_note',
     ]);
     expect(
       names,
