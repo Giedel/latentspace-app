@@ -7,10 +7,12 @@
 
 The temporary-directory backend is a development and test backend. It is not the final Android workspace implementation. Android SAF support is still deferred; the permission-review UI was added in later phases.
 
-> **Later evolution (2026-12-15):** Phase B remains the filesystem tool layer. The
+> **Later evolution (2026-12-17):** Phase B remains the filesystem tool layer. The
 > temporary-directory backend is still the only backend. The agent now integrates these
-> tools, and C2/C3/C4.1 added permission review, task-scoped approvals, and the
-> Permission Prompt Mode. The non-goals below describe Phase B's original scope.
+> tools; C2/C3/C4.1 added permission review and the Permission Prompt Mode, and M1
+> generalized the tool layer (capabilities/availability, optional `ToolContext`
+> dependencies, structured failure outcomes, and the app-scoped registry factory). The
+> non-goals below describe Phase B's original scope.
 
 ---
 
@@ -26,11 +28,15 @@ lib/core/filesystem/
   file_snapshot_service.dart      Capture, checksum, restore
 
 lib/core/ai/agent/tools/
-  agent_tool.dart                 Tool contract, ToolContext, ToolResult
+  agent_tool.dart                 Tool contract, ToolContext, ToolResult,
+                                  ToolCapability/ToolAvailability/ToolEnvironment
   tool_arguments.dart             JSON-schema-subset validator + typed accessors
-  tool_registry.dart              Registration and lookup
-  tool_permissions.dart           Risk-based policy
+  tool_exceptions.dart            Tool failure exception hierarchy
+  tool_registry.dart              Registration, lookup, environment filtering
+  tool_registry_factory.dart      App-scoped tool composition point
+  tool_permissions.dart           Risk-based approval policy
   tool_executor.dart              Validate -> authorize -> execute
+  tool_outcome.dart               Structured tool failure outcomes
   filesystem_tool_support.dart    Error mapping + snapshot helpers
   filesystem_tools.dart           Registry with the five filesystem tools
   filesystem/read_file_tool.dart
@@ -44,7 +50,7 @@ lib/core/ai/agent/tools/
 
 `SandboxFileSystem` exposes stat/exists/list/read/write/create-directory/move/copy/delete over workspace-relative paths. It does not expose the workspace's absolute path, so a SAF backend can implement it without leaking Android document URIs into tools.
 
-`ToolContext` supplies the backend plus optional snapshot service and task identifiers. Tools never construct storage themselves.
+`ToolContext` carries per-call dependencies: an optional `SandboxFileSystem`, an optional `FileSnapshotService`, and optional task, workspace, and tool-call identifiers. Tools never construct storage themselves. They call `requireFileSystem()`, `requireTaskId()`, or `requireSnapshots()`, which throw a clear `ToolExecutionException` when a dependency is missing. General-domain tools can run without any workspace filesystem.
 
 ### Path safety
 
@@ -83,16 +89,29 @@ Terminal commands are intentionally not implemented.
 
 `ToolArgumentValidator` supports the schema subset used by tools: object/properties/required/additionalProperties, string length, numeric range, boolean, array/items/count bounds, and enum values.
 
-`organize_files.parameterSchema` also carries a non-standard `requiredByOperation` key that only `ToolArgumentValidator` consumes. Before tool schemas are ever handed to an AI provider that enforces strict JSON Schema validation, that key must be stripped (or rewritten into standard constraints) so providers do not reject the schema. This is a prompt-integration requirement for a later phase; nothing sends schemas over the network today.
+`organize_files.parameterSchema` carries a non-standard `requiredByOperation` key that `ToolArgumentValidator` consumes. The original tool schema is not changed: `AgentPromptBuilder._sanitizeSchema()` makes a copy of each schema and removes `requiredByOperation` from that copy before tool specifications are written into the execution prompt. A provider that enforces strict JSON Schema therefore never sees the non-standard key, while the validator still reads it from the original schema.
 
-`ToolExecutor` always validates before authorization and execution. `ToolPermissionPolicy`:
+Tool availability is checked first: `ToolRegistry.availableIn(environment)` removes tools
+whose `availability` requirements are not satisfied, and `AgentTool.availability` defaults
+to no requirements.
 
-- auto-approves safe tools,
-- requires an `approved` decision for destructive, sensitive, or external tools,
-- treats an explicit `denied` decision as final, even for safe tools,
-- rejects unknown risk values.
+`ToolExecutor` always validates arguments before authorization and execution.
+`ToolPermissionPolicy` is risk-based and configured per permission mode:
 
-The executor preserves `ToolException` subclasses and wraps unexpected errors in `ToolExecutionException`.
+- in Ask-every-time, nothing is auto-approved and no task-level approval is cached;
+- in Ask-for-risky (default), safe tools are auto-approved, destructive tools require
+  approval and may use `Allow for task`, and sensitive/external tools require per-call
+  approval;
+- in Auto (`never_ask`), all four risk levels are auto-approved and no prompts are shown;
+- an explicit `denied` decision is final in every mode, configured hard blocks still
+  apply, and unknown risk values are rejected.
+
+The executor preserves `ToolException` subclasses and wraps unexpected errors in
+`ToolExecutionException`. Ordinary execution failures are converted to a
+`ToolExecutionOutcome`: a stable `ToolErrorCode` (`unknown_tool`, `invalid_arguments`,
+`permission_denied`, `execution_failed`), a safe model message, a user message, and an
+internal diagnostic. Permission-request failures, cancellation, and inference failures
+use separate control paths and are not represented as structured tool outcomes.
 
 ## 5. Snapshots and Rollback
 
@@ -126,7 +145,7 @@ Not implemented in Phase B:
 1. Implement `SandboxFileSystem` for a selected SAF tree; reuse `WorkspacePath` rules.
 2. Add production `SnapshotStorage` under app support storage.
 3. Construct `ToolContext` with the active task/workspace ids.
-4. Build a registry with `createFilesystemToolRegistry()` and execute through `ToolExecutor`.
+4. Build the app-level registry with `createAgentToolRegistry()` (passing constructor-injected domain tools as needed) and execute through `ToolExecutor`. The runner filters that registry per task with `ToolRegistry.availableIn(environment)`; it does not mutate the base registry.
 5. Record tool calls and approval decisions in `agent_tool_calls` from the agent loop.
 
 No tool or agent-engine rewrite is required to switch backends.

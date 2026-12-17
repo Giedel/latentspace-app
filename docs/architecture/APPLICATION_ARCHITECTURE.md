@@ -18,7 +18,7 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval before consequential actions. Tool permissions follow the implemented C2/C3/C4.1 model: the persisted Permission Prompt Mode selects the policy, `sensitive` or `external` actions require per-call approval except in `never_ask`, where they are blocked outright, and validation, task scope, and safety rules always apply. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval of that understanding before acting. Understanding approval grants no tool permissions. Tool permissions follow the persisted Permission Prompt Mode: Ask-every-time prompts before every tool action, Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive, and external tools, and Auto runs all four risk levels without prompts. Validation, tool availability, explicit denial, hard blocks, cancellation, audit records, and safety rules apply in every mode. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
 4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. The unified text Chat surface is implemented; the agent tables described in §2 remain the execution records behind it.
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
@@ -49,11 +49,15 @@ document keeps implemented functionality separate from approved future direction
 - `AgentCoordinator` orchestrating tasks started from Chat. Workspace and filesystem are
   optional; filesystem tools are excluded from the registry when no filesystem is
   supplied.
-- Task-scoped tool permissions with model-proposed `allowed_tools`, per-task scope,
-  and the persisted Permission Prompt Mode (`ask_every_time`, `ask_destructive`
-  default, `never_ask`) (Phase C2/C4.1). `ask_every_time` and `ask_destructive` use
-  their documented approval rules; `never_ask` blocks `sensitive` and `external` tools
-  outright.
+- Risk-based tool permissions through the persisted Permission Prompt Mode
+  (`ask_every_time`, `ask_destructive` default, `never_ask`) (Phase C2/C4.1).
+  Understanding approval grants no tools. Ask-every-time prompts for every call,
+  Ask-for-risky runs safe tools automatically and prompts for the other risk levels,
+  and Auto runs all four risk levels without prompts.
+- General agent tool foundation (M1): tool capability/availability/environment
+  filtering, an optional filesystem and snapshot service in `ToolContext`, structured
+  outcomes for ordinary tool failures, and an app-scoped `createAgentToolRegistry`
+  composition point for constructor-injected domain tools.
 - Sandboxed filesystem tools with path safety, snapshots, and rollback (Phase B).
 - On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM). Chat and
   Agent Tasks share the application-level `InferenceCoordinator`; the AI Runtime Test
@@ -319,6 +323,28 @@ In that design, missing essential information triggered a clarification request.
 - Observable milestones are persisted as structured events. The current agent uses `agent_events`; the older target design named `ai_action_events` (see §10.1).
 - **No Per-Token Logging:** Tokens emitted over the Flutter `EventChannel` are streamed directly into UI state; they are **never written to disk per token**.
 - **No Hidden Chain-of-Thought:** Internal model reasoning is omitted. Only observable progress and final output are logged.
+
+### 6.4 Agent Tool Foundation (M1, Implemented)
+
+The tool layer is general rather than filesystem-specific:
+
+- `AgentTool` exposes `availability` (`ToolAvailability`) declaring required
+  `ToolCapability` values. `ToolEnvironment` describes the capabilities available for one
+  task, and `ToolRegistry.availableIn(environment)` filters the registry.
+- `ToolCapability.fileSystem` is the only capability currently defined. The five
+  filesystem tools declare it; domain tools do not.
+- `ToolContext` carries per-call dependencies: optional `fileSystem`, optional
+  `snapshots`, and task, workspace, and tool-call identifiers. Tools call
+  `requireFileSystem()`, `requireTaskId()`, or `requireSnapshots()` and fail with a clear
+  `ToolExecutionException` when a dependency is missing.
+- `createAgentToolRegistry` is the single app-scoped composition point. Domain tools
+  receive services through constructors; tools never look up providers, repositories, or
+  the database.
+- `ToolExecutor` validates arguments before policy evaluation and execution. Ordinary
+  tool failures produce a `ToolExecutionOutcome` with a stable `ToolErrorCode`
+  (`unknown_tool`, `invalid_arguments`, `permission_denied`, `execution_failed`), a safe
+  model message, a user message, and an internal `ToolDiagnostic`. Audit JSON persists
+  only the status, code, safe message, and capped exception type.
 
 ---
 
@@ -724,9 +750,10 @@ the eventual fate of the legacy screens) are open questions in
 `UnderstandingReviewCard`
 (`lib/features/agent/widgets/understanding_review_card.dart`) inside `AssistantOverlay`
 (`lib/features/shell/widgets/assistant_overlay.dart`). Tool execution permission requests
-are rendered by the private `_PermissionPrompt` widget in the same file. Neither is a
-separate page. `TaskHistoryPage` and `TaskDetailPage`
-(`lib/features/history/pages/`) are the Agent Task audit routes.
+are rendered by `PermissionPromptCard`
+(`lib/features/shell/widgets/permission_prompt_card.dart`). Neither is a separate page.
+`TaskHistoryPage` and `TaskDetailPage` (`lib/features/history/pages/`) are the Agent Task
+audit routes.
 
 ---
 
@@ -734,18 +761,19 @@ separate page. `TaskHistoryPage` and `TaskDetailPage`
 
 ### 13.1 Current Implementation (C2/C3/C4.1)
 
-- AI-proposed actions require understanding approval and permission checks.
+- AI-proposed actions require understanding approval; tool execution is separately
+  governed by the permission policy. Understanding approval grants no tool permissions.
 - The persisted Permission Prompt Mode selects the tool permission policy for each task.
-- Safe actions run automatically in the default and Auto modes; Ask every time prompts
-  for every action.
-- Destructive tools can run automatically only in modes that permit it and only when
-  they are within the explicitly user-approved task scope.
-- Actions outside the approved task scope must not run automatically.
-- `sensitive` and `external` tools require per-call approval in Ask every time and Ask
-  before sensitive operations; in Auto (`never_ask`) they are blocked outright.
-- Explicit denial always blocks the action.
+- Ask-every-time prompts before every tool action and caches no task-level approval.
+- Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive, and
+  external tools. `Allow for task` is available for destructive tools only.
+- Auto (`never_ask`) runs all four risk levels without prompts; it does not block a tool
+  just because of its risk level.
+- Explicit denial always blocks the action, and configured hard blocks still apply in
+  every mode.
 - The agent cannot grant itself permission.
-- Tool arguments, task scope, and existing safety checks remain enforced.
+- Tool arguments, tool availability, and existing safety checks remain enforced in every
+  mode.
 
 ### 13.2 Permission Prompt Mode (Implemented)
 
@@ -754,42 +782,49 @@ Permission Prompt Mode:
 
 1. **Ask Every Time**
    - Ask the user before every tool action, including safe actions.
-   - Each action requires its own approval.
+   - Each action requires its own approval; no task-level approval is cached.
 
 2. **Ask Only for Destructive Actions** (default)
-   - Safe and normal actions run automatically within the approved task.
-   - Ask before destructive actions, such as deleting or overwriting user data.
+   - Safe tools run automatically.
+   - Ask before destructive tools, such as deleting or overwriting user data.
+     `Allow for task` is available for destructive tools.
+   - `sensitive` and `external` tools require approval on every call.
 
-3. **Never Ask**
+3. **Never Ask / Auto**
    - Do not show action permission prompts.
-   - Actions may run automatically only when they pass all validation, authorization,
-     task-scope, and safety checks.
-   - If an action cannot proceed without a user decision, block it and explain why.
-   - Never silently expand the approved task scope.
+   - All four risk levels (`safe`, `destructive`, `sensitive`, `external`) run
+     automatically.
+   - Do not block a tool only because of its risk level.
+   - Validation, tool availability, explicit denial, configured hard blocks,
+     cancellation, audit records, and error handling still apply.
 
-When a permission prompt appears, the decisions remain **Allow once**, **Allow for this
-task**, and **Deny**. A task-level permission must not become a permanent or
-workspace-wide permission.
+When a permission prompt appears, the decisions remain **Allow once**,
+**Allow for task**, and **Deny**. `Allow for task` is offered only for destructive tools in
+Ask-for-risky mode; it is hidden in Ask-every-time, and `sensitive` or `external` tools
+never offer it. A task-level permission must not become a permanent or workspace-wide
+permission.
 
 All three settings must respect these rules:
 
 - The agent cannot change its own permission settings.
 - The agent cannot grant itself permission.
+- Understanding approval grants no tool permissions; the assistant selects tools and the
+  application evaluates each call.
 - Tool arguments must still be validated.
-- Actions must remain within the approved task scope.
+- Tool availability must still be checked.
 - Operating-system permissions must still be respected.
 - Actions blocked by system safety rules must never execute.
 - Disabling permission prompts must not disable security checks.
 - The model must not decide its own action risk classification. Use trusted tool metadata
   and policy.
 
-**Implemented mapping (verified 2026-12-15):** the user-facing presets are "Ask every
+**Implemented mapping (verified 2026-12-17):** the user-facing presets are "Ask every
 time", "Ask before sensitive operations" (default), and "Auto", persisted as
 `ask_every_time`, `ask_destructive`, and `never_ask`. `ask_every_time` auto-approves
-nothing; `ask_destructive` auto-approves safe tools and honors task-level approvals;
-`never_ask` auto-approves safe tools and explicitly task-approved destructive tools while
-blocking `sensitive`/`external` tools and unapproved destructive actions. Every mode
-keeps argument validation, task-scope enforcement, and safety checks.
+nothing and caches nothing; `ask_destructive` auto-approves safe tools and honors
+`Allow for task` for destructive tools; `never_ask` auto-approves all four risk levels and
+shows no prompts. Every mode keeps argument validation, tool availability filtering,
+explicit denial, hard blocks, cancellation, audit records, and structured error handling.
 
 ### 13.3 Other Security Controls
 
@@ -827,7 +862,7 @@ The C4.1 direction and its current status are documented in detail in
 - Approval-oriented tool permissions and human-readable activity derived from structured
   events.
 - Configurable Permission Prompt Mode (default: **Ask Only for Destructive Actions**),
-  with non-bypassable validation, task-scope, authorization, and safety rules —
+  with non-bypassable validation, tool availability, authorization, and safety rules —
   **implemented** (Settings shows it as a permission preset).
 - Conversation tables and a nullable Agent Task link (migration 3 → 4) — **implemented**.
 - Systemwide soft delete and retention policy — **partial**: `deleted_at` columns and
