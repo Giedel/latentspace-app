@@ -253,7 +253,7 @@ Do not implement every future feature immediately. Start with a reliable core.
 
 - [x] **M2-T1 — Notes database schema.** Complete in PR #32 (merge commit `02ec1e4`).
 - [x] **M2-T2 — Notes DAO.** Complete in PR #33 (merge commit `bcb9b63`).
-- [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Provider wiring, Notes agent tools, and Library UI remain pending.
+- [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Destructive Notes tools, normal Chat knowledge retrieval, and Library UI remain pending.
 - [x] **M2-T4a — Notes providers and safe read tools.** Complete in PR #37 (implementation commit `da90284`, merge commit `5350982`). Added Notes DAO and service providers; registered `list_notes`, `search_notes`, and `read_note` through the existing agent tool factory; added bounded outputs and untrusted saved-note notices; added Notes activity labels; and added provider, tool, validation, and activity-label tests.
 - [ ] **M2-T4b.** Next task (not yet started). Planned scope: destructive `create_note`, `update_note`, and `delete_note` tools using the existing permission, audit, validation, cancellation, and structured error systems.
 
