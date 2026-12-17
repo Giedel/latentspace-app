@@ -58,6 +58,12 @@ that every table below is implemented.
   `conversations` are `ON DELETE SET NULL`; `agent_events`, `agent_tool_calls`,
   `task_artifacts`, and `file_snapshots` cascade from `agent_tasks`;
   `conversation_messages` cascades from `conversations`.
+- **Tool-call audit writes:** `agent_tool_calls` stores the JSON result in
+  `result_json`, a safe summary in `error_details`, and the permission decision in
+  `approval_state` (`pending` on insert, then `not_required`, `approved`, or `denied`).
+  Auto mode records `not_required` for every risk level. Ordinary tool execution failures
+  persist structured audit JSON in `result_json`; permission-request failures and
+  cancellation write `error_details` but no `result_json`. M1 required no schema change.
 - The existing agent tables use hard-delete cascades. Conversation and message rows have
   nullable `deleted_at` columns, but there is no retention mechanism yet.
 - The 11-table domain model described later in this document (finance ledger, admin
