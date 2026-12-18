@@ -786,6 +786,28 @@ class $AgentTasksTable extends AgentTasks
       'REFERENCES conversations (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _userMessageIdMeta = const VerificationMeta(
+    'userMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> userMessageId = GeneratedColumn<String>(
+    'user_message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _assistantMessageIdMeta =
+      const VerificationMeta('assistantMessageId');
+  @override
+  late final GeneratedColumn<String> assistantMessageId =
+      GeneratedColumn<String>(
+        'assistant_message_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
@@ -912,6 +934,8 @@ class $AgentTasksTable extends AgentTasks
     workspaceId,
     workspaceLabel,
     conversationId,
+    userMessageId,
+    assistantMessageId,
     title,
     userRequest,
     status,
@@ -965,6 +989,24 @@ class $AgentTasksTable extends AgentTasks
         conversationId.isAcceptableOrUnknown(
           data['conversation_id']!,
           _conversationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('user_message_id')) {
+      context.handle(
+        _userMessageIdMeta,
+        userMessageId.isAcceptableOrUnknown(
+          data['user_message_id']!,
+          _userMessageIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('assistant_message_id')) {
+      context.handle(
+        _assistantMessageIdMeta,
+        assistantMessageId.isAcceptableOrUnknown(
+          data['assistant_message_id']!,
+          _assistantMessageIdMeta,
         ),
       );
     }
@@ -1084,6 +1126,14 @@ class $AgentTasksTable extends AgentTasks
         DriftSqlType.string,
         data['${effectivePrefix}conversation_id'],
       ),
+      userMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_message_id'],
+      ),
+      assistantMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assistant_message_id'],
+      ),
       title: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}title'],
@@ -1146,6 +1196,14 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
   /// Chat. Deleting a conversation sets this link to null and keeps the task
   /// audit record intact.
   final String? conversationId;
+
+  /// Conversation messages that belong to this task, when it started from
+  /// Chat.
+  ///
+  /// Plain ids without a foreign key: the task must outlive message state
+  /// changes, and cleanup validates ownership before deleting anything.
+  final String? userMessageId;
+  final String? assistantMessageId;
   final String? title;
   final String userRequest;
 
@@ -1166,6 +1224,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     this.workspaceId,
     this.workspaceLabel,
     this.conversationId,
+    this.userMessageId,
+    this.assistantMessageId,
     this.title,
     required this.userRequest,
     required this.status,
@@ -1190,6 +1250,12 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     }
     if (!nullToAbsent || conversationId != null) {
       map['conversation_id'] = Variable<String>(conversationId);
+    }
+    if (!nullToAbsent || userMessageId != null) {
+      map['user_message_id'] = Variable<String>(userMessageId);
+    }
+    if (!nullToAbsent || assistantMessageId != null) {
+      map['assistant_message_id'] = Variable<String>(assistantMessageId);
     }
     if (!nullToAbsent || title != null) {
       map['title'] = Variable<String>(title);
@@ -1229,6 +1295,12 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       conversationId: conversationId == null && nullToAbsent
           ? const Value.absent()
           : Value(conversationId),
+      userMessageId: userMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userMessageId),
+      assistantMessageId: assistantMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assistantMessageId),
       title: title == null && nullToAbsent
           ? const Value.absent()
           : Value(title),
@@ -1265,6 +1337,10 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       workspaceId: serializer.fromJson<String?>(json['workspaceId']),
       workspaceLabel: serializer.fromJson<String?>(json['workspaceLabel']),
       conversationId: serializer.fromJson<String?>(json['conversationId']),
+      userMessageId: serializer.fromJson<String?>(json['userMessageId']),
+      assistantMessageId: serializer.fromJson<String?>(
+        json['assistantMessageId'],
+      ),
       title: serializer.fromJson<String?>(json['title']),
       userRequest: serializer.fromJson<String>(json['userRequest']),
       status: serializer.fromJson<String>(json['status']),
@@ -1286,6 +1362,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       'workspaceId': serializer.toJson<String?>(workspaceId),
       'workspaceLabel': serializer.toJson<String?>(workspaceLabel),
       'conversationId': serializer.toJson<String?>(conversationId),
+      'userMessageId': serializer.toJson<String?>(userMessageId),
+      'assistantMessageId': serializer.toJson<String?>(assistantMessageId),
       'title': serializer.toJson<String?>(title),
       'userRequest': serializer.toJson<String>(userRequest),
       'status': serializer.toJson<String>(status),
@@ -1305,6 +1383,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     Value<String?> workspaceId = const Value.absent(),
     Value<String?> workspaceLabel = const Value.absent(),
     Value<String?> conversationId = const Value.absent(),
+    Value<String?> userMessageId = const Value.absent(),
+    Value<String?> assistantMessageId = const Value.absent(),
     Value<String?> title = const Value.absent(),
     String? userRequest,
     String? status,
@@ -1325,6 +1405,12 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     conversationId: conversationId.present
         ? conversationId.value
         : this.conversationId,
+    userMessageId: userMessageId.present
+        ? userMessageId.value
+        : this.userMessageId,
+    assistantMessageId: assistantMessageId.present
+        ? assistantMessageId.value
+        : this.assistantMessageId,
     title: title.present ? title.value : this.title,
     userRequest: userRequest ?? this.userRequest,
     status: status ?? this.status,
@@ -1351,6 +1437,12 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       conversationId: data.conversationId.present
           ? data.conversationId.value
           : this.conversationId,
+      userMessageId: data.userMessageId.present
+          ? data.userMessageId.value
+          : this.userMessageId,
+      assistantMessageId: data.assistantMessageId.present
+          ? data.assistantMessageId.value
+          : this.assistantMessageId,
       title: data.title.present ? data.title.value : this.title,
       userRequest: data.userRequest.present
           ? data.userRequest.value
@@ -1386,6 +1478,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
           ..write('workspaceId: $workspaceId, ')
           ..write('workspaceLabel: $workspaceLabel, ')
           ..write('conversationId: $conversationId, ')
+          ..write('userMessageId: $userMessageId, ')
+          ..write('assistantMessageId: $assistantMessageId, ')
           ..write('title: $title, ')
           ..write('userRequest: $userRequest, ')
           ..write('status: $status, ')
@@ -1407,6 +1501,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     workspaceId,
     workspaceLabel,
     conversationId,
+    userMessageId,
+    assistantMessageId,
     title,
     userRequest,
     status,
@@ -1427,6 +1523,8 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
           other.workspaceId == this.workspaceId &&
           other.workspaceLabel == this.workspaceLabel &&
           other.conversationId == this.conversationId &&
+          other.userMessageId == this.userMessageId &&
+          other.assistantMessageId == this.assistantMessageId &&
           other.title == this.title &&
           other.userRequest == this.userRequest &&
           other.status == this.status &&
@@ -1445,6 +1543,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
   final Value<String?> workspaceId;
   final Value<String?> workspaceLabel;
   final Value<String?> conversationId;
+  final Value<String?> userMessageId;
+  final Value<String?> assistantMessageId;
   final Value<String?> title;
   final Value<String> userRequest;
   final Value<String> status;
@@ -1462,6 +1562,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     this.workspaceId = const Value.absent(),
     this.workspaceLabel = const Value.absent(),
     this.conversationId = const Value.absent(),
+    this.userMessageId = const Value.absent(),
+    this.assistantMessageId = const Value.absent(),
     this.title = const Value.absent(),
     this.userRequest = const Value.absent(),
     this.status = const Value.absent(),
@@ -1480,6 +1582,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     this.workspaceId = const Value.absent(),
     this.workspaceLabel = const Value.absent(),
     this.conversationId = const Value.absent(),
+    this.userMessageId = const Value.absent(),
+    this.assistantMessageId = const Value.absent(),
     this.title = const Value.absent(),
     required String userRequest,
     this.status = const Value.absent(),
@@ -1500,6 +1604,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     Expression<String>? workspaceId,
     Expression<String>? workspaceLabel,
     Expression<String>? conversationId,
+    Expression<String>? userMessageId,
+    Expression<String>? assistantMessageId,
     Expression<String>? title,
     Expression<String>? userRequest,
     Expression<String>? status,
@@ -1518,6 +1624,9 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
       if (workspaceId != null) 'workspace_id': workspaceId,
       if (workspaceLabel != null) 'workspace_label': workspaceLabel,
       if (conversationId != null) 'conversation_id': conversationId,
+      if (userMessageId != null) 'user_message_id': userMessageId,
+      if (assistantMessageId != null)
+        'assistant_message_id': assistantMessageId,
       if (title != null) 'title': title,
       if (userRequest != null) 'user_request': userRequest,
       if (status != null) 'status': status,
@@ -1538,6 +1647,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     Value<String?>? workspaceId,
     Value<String?>? workspaceLabel,
     Value<String?>? conversationId,
+    Value<String?>? userMessageId,
+    Value<String?>? assistantMessageId,
     Value<String?>? title,
     Value<String>? userRequest,
     Value<String>? status,
@@ -1556,6 +1667,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
       workspaceId: workspaceId ?? this.workspaceId,
       workspaceLabel: workspaceLabel ?? this.workspaceLabel,
       conversationId: conversationId ?? this.conversationId,
+      userMessageId: userMessageId ?? this.userMessageId,
+      assistantMessageId: assistantMessageId ?? this.assistantMessageId,
       title: title ?? this.title,
       userRequest: userRequest ?? this.userRequest,
       status: status ?? this.status,
@@ -1585,6 +1698,12 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     }
     if (conversationId.present) {
       map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (userMessageId.present) {
+      map['user_message_id'] = Variable<String>(userMessageId.value);
+    }
+    if (assistantMessageId.present) {
+      map['assistant_message_id'] = Variable<String>(assistantMessageId.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -1632,6 +1751,8 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
           ..write('workspaceId: $workspaceId, ')
           ..write('workspaceLabel: $workspaceLabel, ')
           ..write('conversationId: $conversationId, ')
+          ..write('userMessageId: $userMessageId, ')
+          ..write('assistantMessageId: $assistantMessageId, ')
           ..write('title: $title, ')
           ..write('userRequest: $userRequest, ')
           ..write('status: $status, ')
@@ -3563,6 +3684,50 @@ class $FileSnapshotsTable extends FileSnapshots
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _actionMeta = const VerificationMeta('action');
+  @override
+  late final GeneratedColumn<String> action = GeneratedColumn<String>(
+    'action',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('modify'),
+  );
+  static const VerificationMeta _priorExistedMeta = const VerificationMeta(
+    'priorExisted',
+  );
+  @override
+  late final GeneratedColumn<int> priorExisted = GeneratedColumn<int>(
+    'prior_existed',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _expectedExistsMeta = const VerificationMeta(
+    'expectedExists',
+  );
+  @override
+  late final GeneratedColumn<int> expectedExists = GeneratedColumn<int>(
+    'expected_exists',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expectedChecksumMeta = const VerificationMeta(
+    'expectedChecksum',
+  );
+  @override
+  late final GeneratedColumn<String> expectedChecksum = GeneratedColumn<String>(
+    'expected_checksum',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
   late final GeneratedColumn<String> kind = GeneratedColumn<String>(
@@ -3616,6 +3781,10 @@ class $FileSnapshotsTable extends FileSnapshots
     originalPath,
     snapshotPath,
     checksum,
+    action,
+    priorExisted,
+    expectedExists,
+    expectedChecksum,
     kind,
     createdAt,
     creationOrder,
@@ -3692,6 +3861,39 @@ class $FileSnapshotsTable extends FileSnapshots
         checksum.isAcceptableOrUnknown(data['checksum']!, _checksumMeta),
       );
     }
+    if (data.containsKey('action')) {
+      context.handle(
+        _actionMeta,
+        action.isAcceptableOrUnknown(data['action']!, _actionMeta),
+      );
+    }
+    if (data.containsKey('prior_existed')) {
+      context.handle(
+        _priorExistedMeta,
+        priorExisted.isAcceptableOrUnknown(
+          data['prior_existed']!,
+          _priorExistedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expected_exists')) {
+      context.handle(
+        _expectedExistsMeta,
+        expectedExists.isAcceptableOrUnknown(
+          data['expected_exists']!,
+          _expectedExistsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expected_checksum')) {
+      context.handle(
+        _expectedChecksumMeta,
+        expectedChecksum.isAcceptableOrUnknown(
+          data['expected_checksum']!,
+          _expectedChecksumMeta,
+        ),
+      );
+    }
     if (data.containsKey('kind')) {
       context.handle(
         _kindMeta,
@@ -3758,6 +3960,22 @@ class $FileSnapshotsTable extends FileSnapshots
         DriftSqlType.string,
         data['${effectivePrefix}checksum'],
       ),
+      action: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action'],
+      )!,
+      priorExisted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}prior_existed'],
+      )!,
+      expectedExists: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expected_exists'],
+      ),
+      expectedChecksum: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expected_checksum'],
+      ),
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
@@ -3796,6 +4014,22 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
   final String snapshotPath;
   final String? checksum;
 
+  /// `create`, `modify`, or `delete`, describing the mutation this snapshot
+  /// protects.
+  final String action;
+
+  /// Whether the path existed before the action.
+  final int priorExisted;
+
+  /// Expected existence after the action.
+  ///
+  /// Null for legacy rows whose expected state is unknown; such rows must
+  /// never be reversed automatically.
+  final int? expectedExists;
+
+  /// Expected content checksum after the action, or null when unknown.
+  final String? expectedChecksum;
+
   /// Snapshot entry type: `file`, `directory`, or `symlink`.
   final String kind;
   final DateTime createdAt;
@@ -3811,6 +4045,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     required this.originalPath,
     required this.snapshotPath,
     this.checksum,
+    required this.action,
+    required this.priorExisted,
+    this.expectedExists,
+    this.expectedChecksum,
     required this.kind,
     required this.createdAt,
     required this.creationOrder,
@@ -3831,6 +4069,14 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     map['snapshot_path'] = Variable<String>(snapshotPath);
     if (!nullToAbsent || checksum != null) {
       map['checksum'] = Variable<String>(checksum);
+    }
+    map['action'] = Variable<String>(action);
+    map['prior_existed'] = Variable<int>(priorExisted);
+    if (!nullToAbsent || expectedExists != null) {
+      map['expected_exists'] = Variable<int>(expectedExists);
+    }
+    if (!nullToAbsent || expectedChecksum != null) {
+      map['expected_checksum'] = Variable<String>(expectedChecksum);
     }
     map['kind'] = Variable<String>(kind);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -3856,6 +4102,14 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       checksum: checksum == null && nullToAbsent
           ? const Value.absent()
           : Value(checksum),
+      action: Value(action),
+      priorExisted: Value(priorExisted),
+      expectedExists: expectedExists == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expectedExists),
+      expectedChecksum: expectedChecksum == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expectedChecksum),
       kind: Value(kind),
       createdAt: Value(createdAt),
       creationOrder: Value(creationOrder),
@@ -3878,6 +4132,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       originalPath: serializer.fromJson<String>(json['originalPath']),
       snapshotPath: serializer.fromJson<String>(json['snapshotPath']),
       checksum: serializer.fromJson<String?>(json['checksum']),
+      action: serializer.fromJson<String>(json['action']),
+      priorExisted: serializer.fromJson<int>(json['priorExisted']),
+      expectedExists: serializer.fromJson<int?>(json['expectedExists']),
+      expectedChecksum: serializer.fromJson<String?>(json['expectedChecksum']),
       kind: serializer.fromJson<String>(json['kind']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       creationOrder: serializer.fromJson<int>(json['creationOrder']),
@@ -3895,6 +4153,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
       'originalPath': serializer.toJson<String>(originalPath),
       'snapshotPath': serializer.toJson<String>(snapshotPath),
       'checksum': serializer.toJson<String?>(checksum),
+      'action': serializer.toJson<String>(action),
+      'priorExisted': serializer.toJson<int>(priorExisted),
+      'expectedExists': serializer.toJson<int?>(expectedExists),
+      'expectedChecksum': serializer.toJson<String?>(expectedChecksum),
       'kind': serializer.toJson<String>(kind),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'creationOrder': serializer.toJson<int>(creationOrder),
@@ -3910,6 +4172,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     String? originalPath,
     String? snapshotPath,
     Value<String?> checksum = const Value.absent(),
+    String? action,
+    int? priorExisted,
+    Value<int?> expectedExists = const Value.absent(),
+    Value<String?> expectedChecksum = const Value.absent(),
     String? kind,
     DateTime? createdAt,
     int? creationOrder,
@@ -3922,6 +4188,14 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     originalPath: originalPath ?? this.originalPath,
     snapshotPath: snapshotPath ?? this.snapshotPath,
     checksum: checksum.present ? checksum.value : this.checksum,
+    action: action ?? this.action,
+    priorExisted: priorExisted ?? this.priorExisted,
+    expectedExists: expectedExists.present
+        ? expectedExists.value
+        : this.expectedExists,
+    expectedChecksum: expectedChecksum.present
+        ? expectedChecksum.value
+        : this.expectedChecksum,
     kind: kind ?? this.kind,
     createdAt: createdAt ?? this.createdAt,
     creationOrder: creationOrder ?? this.creationOrder,
@@ -3944,6 +4218,16 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           ? data.snapshotPath.value
           : this.snapshotPath,
       checksum: data.checksum.present ? data.checksum.value : this.checksum,
+      action: data.action.present ? data.action.value : this.action,
+      priorExisted: data.priorExisted.present
+          ? data.priorExisted.value
+          : this.priorExisted,
+      expectedExists: data.expectedExists.present
+          ? data.expectedExists.value
+          : this.expectedExists,
+      expectedChecksum: data.expectedChecksum.present
+          ? data.expectedChecksum.value
+          : this.expectedChecksum,
       kind: data.kind.present ? data.kind.value : this.kind,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       creationOrder: data.creationOrder.present
@@ -3965,6 +4249,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           ..write('originalPath: $originalPath, ')
           ..write('snapshotPath: $snapshotPath, ')
           ..write('checksum: $checksum, ')
+          ..write('action: $action, ')
+          ..write('priorExisted: $priorExisted, ')
+          ..write('expectedExists: $expectedExists, ')
+          ..write('expectedChecksum: $expectedChecksum, ')
           ..write('kind: $kind, ')
           ..write('createdAt: $createdAt, ')
           ..write('creationOrder: $creationOrder, ')
@@ -3982,6 +4270,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
     originalPath,
     snapshotPath,
     checksum,
+    action,
+    priorExisted,
+    expectedExists,
+    expectedChecksum,
     kind,
     createdAt,
     creationOrder,
@@ -3998,6 +4290,10 @@ class FileSnapshot extends DataClass implements Insertable<FileSnapshot> {
           other.originalPath == this.originalPath &&
           other.snapshotPath == this.snapshotPath &&
           other.checksum == this.checksum &&
+          other.action == this.action &&
+          other.priorExisted == this.priorExisted &&
+          other.expectedExists == this.expectedExists &&
+          other.expectedChecksum == this.expectedChecksum &&
           other.kind == this.kind &&
           other.createdAt == this.createdAt &&
           other.creationOrder == this.creationOrder &&
@@ -4012,6 +4308,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
   final Value<String> originalPath;
   final Value<String> snapshotPath;
   final Value<String?> checksum;
+  final Value<String> action;
+  final Value<int> priorExisted;
+  final Value<int?> expectedExists;
+  final Value<String?> expectedChecksum;
   final Value<String> kind;
   final Value<DateTime> createdAt;
   final Value<int> creationOrder;
@@ -4025,6 +4325,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     this.originalPath = const Value.absent(),
     this.snapshotPath = const Value.absent(),
     this.checksum = const Value.absent(),
+    this.action = const Value.absent(),
+    this.priorExisted = const Value.absent(),
+    this.expectedExists = const Value.absent(),
+    this.expectedChecksum = const Value.absent(),
     this.kind = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.creationOrder = const Value.absent(),
@@ -4039,6 +4343,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     required String originalPath,
     required String snapshotPath,
     this.checksum = const Value.absent(),
+    this.action = const Value.absent(),
+    this.priorExisted = const Value.absent(),
+    this.expectedExists = const Value.absent(),
+    this.expectedChecksum = const Value.absent(),
     this.kind = const Value.absent(),
     required DateTime createdAt,
     this.creationOrder = const Value.absent(),
@@ -4057,6 +4365,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     Expression<String>? originalPath,
     Expression<String>? snapshotPath,
     Expression<String>? checksum,
+    Expression<String>? action,
+    Expression<int>? priorExisted,
+    Expression<int>? expectedExists,
+    Expression<String>? expectedChecksum,
     Expression<String>? kind,
     Expression<DateTime>? createdAt,
     Expression<int>? creationOrder,
@@ -4071,6 +4383,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
       if (originalPath != null) 'original_path': originalPath,
       if (snapshotPath != null) 'snapshot_path': snapshotPath,
       if (checksum != null) 'checksum': checksum,
+      if (action != null) 'action': action,
+      if (priorExisted != null) 'prior_existed': priorExisted,
+      if (expectedExists != null) 'expected_exists': expectedExists,
+      if (expectedChecksum != null) 'expected_checksum': expectedChecksum,
       if (kind != null) 'kind': kind,
       if (createdAt != null) 'created_at': createdAt,
       if (creationOrder != null) 'creation_order': creationOrder,
@@ -4087,6 +4403,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     Value<String>? originalPath,
     Value<String>? snapshotPath,
     Value<String?>? checksum,
+    Value<String>? action,
+    Value<int>? priorExisted,
+    Value<int?>? expectedExists,
+    Value<String?>? expectedChecksum,
     Value<String>? kind,
     Value<DateTime>? createdAt,
     Value<int>? creationOrder,
@@ -4101,6 +4421,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
       originalPath: originalPath ?? this.originalPath,
       snapshotPath: snapshotPath ?? this.snapshotPath,
       checksum: checksum ?? this.checksum,
+      action: action ?? this.action,
+      priorExisted: priorExisted ?? this.priorExisted,
+      expectedExists: expectedExists ?? this.expectedExists,
+      expectedChecksum: expectedChecksum ?? this.expectedChecksum,
       kind: kind ?? this.kind,
       createdAt: createdAt ?? this.createdAt,
       creationOrder: creationOrder ?? this.creationOrder,
@@ -4133,6 +4457,18 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
     if (checksum.present) {
       map['checksum'] = Variable<String>(checksum.value);
     }
+    if (action.present) {
+      map['action'] = Variable<String>(action.value);
+    }
+    if (priorExisted.present) {
+      map['prior_existed'] = Variable<int>(priorExisted.value);
+    }
+    if (expectedExists.present) {
+      map['expected_exists'] = Variable<int>(expectedExists.value);
+    }
+    if (expectedChecksum.present) {
+      map['expected_checksum'] = Variable<String>(expectedChecksum.value);
+    }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
@@ -4161,6 +4497,10 @@ class FileSnapshotsCompanion extends UpdateCompanion<FileSnapshot> {
           ..write('originalPath: $originalPath, ')
           ..write('snapshotPath: $snapshotPath, ')
           ..write('checksum: $checksum, ')
+          ..write('action: $action, ')
+          ..write('priorExisted: $priorExisted, ')
+          ..write('expectedExists: $expectedExists, ')
+          ..write('expectedChecksum: $expectedChecksum, ')
           ..write('kind: $kind, ')
           ..write('createdAt: $createdAt, ')
           ..write('creationOrder: $creationOrder, ')
@@ -5786,6 +6126,1588 @@ class NotesCompanion extends UpdateCompanion<Note> {
   }
 }
 
+class $DomainActionJournalTable extends DomainActionJournal
+    with TableInfo<$DomainActionJournalTable, DomainActionJournalEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DomainActionJournalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES agent_tasks (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _toolCallIdMeta = const VerificationMeta(
+    'toolCallId',
+  );
+  @override
+  late final GeneratedColumn<String> toolCallId = GeneratedColumn<String>(
+    'tool_call_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _domainMeta = const VerificationMeta('domain');
+  @override
+  late final GeneratedColumn<String> domain = GeneratedColumn<String>(
+    'domain',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionMeta = const VerificationMeta('action');
+  @override
+  late final GeneratedColumn<String> action = GeneratedColumn<String>(
+    'action',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priorStateJsonMeta = const VerificationMeta(
+    'priorStateJson',
+  );
+  @override
+  late final GeneratedColumn<String> priorStateJson = GeneratedColumn<String>(
+    'prior_state_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expectedStateJsonMeta = const VerificationMeta(
+    'expectedStateJson',
+  );
+  @override
+  late final GeneratedColumn<String> expectedStateJson =
+      GeneratedColumn<String>(
+        'expected_state_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "status IN ('pending', 'reversing', 'failed', 'skipped')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _creationOrderMeta = const VerificationMeta(
+    'creationOrder',
+  );
+  @override
+  late final GeneratedColumn<int> creationOrder = GeneratedColumn<int>(
+    'creation_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resolvedAtMeta = const VerificationMeta(
+    'resolvedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> resolvedAt = GeneratedColumn<DateTime>(
+    'resolved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorDetailsMeta = const VerificationMeta(
+    'errorDetails',
+  );
+  @override
+  late final GeneratedColumn<String> errorDetails = GeneratedColumn<String>(
+    'error_details',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    toolCallId,
+    domain,
+    action,
+    targetId,
+    priorStateJson,
+    expectedStateJson,
+    status,
+    attempts,
+    creationOrder,
+    createdAt,
+    updatedAt,
+    resolvedAt,
+    errorDetails,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'domain_action_journal';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DomainActionJournalEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('tool_call_id')) {
+      context.handle(
+        _toolCallIdMeta,
+        toolCallId.isAcceptableOrUnknown(
+          data['tool_call_id']!,
+          _toolCallIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('domain')) {
+      context.handle(
+        _domainMeta,
+        domain.isAcceptableOrUnknown(data['domain']!, _domainMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_domainMeta);
+    }
+    if (data.containsKey('action')) {
+      context.handle(
+        _actionMeta,
+        action.isAcceptableOrUnknown(data['action']!, _actionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('prior_state_json')) {
+      context.handle(
+        _priorStateJsonMeta,
+        priorStateJson.isAcceptableOrUnknown(
+          data['prior_state_json']!,
+          _priorStateJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expected_state_json')) {
+      context.handle(
+        _expectedStateJsonMeta,
+        expectedStateJson.isAcceptableOrUnknown(
+          data['expected_state_json']!,
+          _expectedStateJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_expectedStateJsonMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('creation_order')) {
+      context.handle(
+        _creationOrderMeta,
+        creationOrder.isAcceptableOrUnknown(
+          data['creation_order']!,
+          _creationOrderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('resolved_at')) {
+      context.handle(
+        _resolvedAtMeta,
+        resolvedAt.isAcceptableOrUnknown(data['resolved_at']!, _resolvedAtMeta),
+      );
+    }
+    if (data.containsKey('error_details')) {
+      context.handle(
+        _errorDetailsMeta,
+        errorDetails.isAcceptableOrUnknown(
+          data['error_details']!,
+          _errorDetailsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DomainActionJournalEntry map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DomainActionJournalEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      toolCallId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tool_call_id'],
+      ),
+      domain: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}domain'],
+      )!,
+      action: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      priorStateJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prior_state_json'],
+      ),
+      expectedStateJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expected_state_json'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      creationOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}creation_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      resolvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}resolved_at'],
+      ),
+      errorDetails: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_details'],
+      ),
+    );
+  }
+
+  @override
+  $DomainActionJournalTable createAlias(String alias) {
+    return $DomainActionJournalTable(attachedDatabase, alias);
+  }
+}
+
+class DomainActionJournalEntry extends DataClass
+    implements Insertable<DomainActionJournalEntry> {
+  final String id;
+  final String taskId;
+  final String? toolCallId;
+
+  /// Domain that owns the reversed action, for example `notes`.
+  final String domain;
+
+  /// Domain action, for example `create`, `update`, or `delete`.
+  final String action;
+
+  /// Primary key of the affected domain record.
+  final String targetId;
+
+  /// State before the action, JSON encoded. Null for a create.
+  final String? priorStateJson;
+
+  /// State the action produced, JSON encoded, used to detect newer changes.
+  final String expectedStateJson;
+
+  /// One of `pending`, `reversing`, `failed`, or `skipped`.
+  final String status;
+  final int attempts;
+
+  /// Monotonic insertion sequence assigned by SQLite, used to reverse
+  /// newest-first deterministically.
+  final int creationOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? resolvedAt;
+  final String? errorDetails;
+  const DomainActionJournalEntry({
+    required this.id,
+    required this.taskId,
+    this.toolCallId,
+    required this.domain,
+    required this.action,
+    required this.targetId,
+    this.priorStateJson,
+    required this.expectedStateJson,
+    required this.status,
+    required this.attempts,
+    required this.creationOrder,
+    required this.createdAt,
+    required this.updatedAt,
+    this.resolvedAt,
+    this.errorDetails,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    if (!nullToAbsent || toolCallId != null) {
+      map['tool_call_id'] = Variable<String>(toolCallId);
+    }
+    map['domain'] = Variable<String>(domain);
+    map['action'] = Variable<String>(action);
+    map['target_id'] = Variable<String>(targetId);
+    if (!nullToAbsent || priorStateJson != null) {
+      map['prior_state_json'] = Variable<String>(priorStateJson);
+    }
+    map['expected_state_json'] = Variable<String>(expectedStateJson);
+    map['status'] = Variable<String>(status);
+    map['attempts'] = Variable<int>(attempts);
+    map['creation_order'] = Variable<int>(creationOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt);
+    }
+    if (!nullToAbsent || errorDetails != null) {
+      map['error_details'] = Variable<String>(errorDetails);
+    }
+    return map;
+  }
+
+  DomainActionJournalCompanion toCompanion(bool nullToAbsent) {
+    return DomainActionJournalCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      toolCallId: toolCallId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toolCallId),
+      domain: Value(domain),
+      action: Value(action),
+      targetId: Value(targetId),
+      priorStateJson: priorStateJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priorStateJson),
+      expectedStateJson: Value(expectedStateJson),
+      status: Value(status),
+      attempts: Value(attempts),
+      creationOrder: Value(creationOrder),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+      errorDetails: errorDetails == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorDetails),
+    );
+  }
+
+  factory DomainActionJournalEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DomainActionJournalEntry(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      toolCallId: serializer.fromJson<String?>(json['toolCallId']),
+      domain: serializer.fromJson<String>(json['domain']),
+      action: serializer.fromJson<String>(json['action']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      priorStateJson: serializer.fromJson<String?>(json['priorStateJson']),
+      expectedStateJson: serializer.fromJson<String>(json['expectedStateJson']),
+      status: serializer.fromJson<String>(json['status']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      creationOrder: serializer.fromJson<int>(json['creationOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      resolvedAt: serializer.fromJson<DateTime?>(json['resolvedAt']),
+      errorDetails: serializer.fromJson<String?>(json['errorDetails']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'toolCallId': serializer.toJson<String?>(toolCallId),
+      'domain': serializer.toJson<String>(domain),
+      'action': serializer.toJson<String>(action),
+      'targetId': serializer.toJson<String>(targetId),
+      'priorStateJson': serializer.toJson<String?>(priorStateJson),
+      'expectedStateJson': serializer.toJson<String>(expectedStateJson),
+      'status': serializer.toJson<String>(status),
+      'attempts': serializer.toJson<int>(attempts),
+      'creationOrder': serializer.toJson<int>(creationOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'resolvedAt': serializer.toJson<DateTime?>(resolvedAt),
+      'errorDetails': serializer.toJson<String?>(errorDetails),
+    };
+  }
+
+  DomainActionJournalEntry copyWith({
+    String? id,
+    String? taskId,
+    Value<String?> toolCallId = const Value.absent(),
+    String? domain,
+    String? action,
+    String? targetId,
+    Value<String?> priorStateJson = const Value.absent(),
+    String? expectedStateJson,
+    String? status,
+    int? attempts,
+    int? creationOrder,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> resolvedAt = const Value.absent(),
+    Value<String?> errorDetails = const Value.absent(),
+  }) => DomainActionJournalEntry(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    toolCallId: toolCallId.present ? toolCallId.value : this.toolCallId,
+    domain: domain ?? this.domain,
+    action: action ?? this.action,
+    targetId: targetId ?? this.targetId,
+    priorStateJson: priorStateJson.present
+        ? priorStateJson.value
+        : this.priorStateJson,
+    expectedStateJson: expectedStateJson ?? this.expectedStateJson,
+    status: status ?? this.status,
+    attempts: attempts ?? this.attempts,
+    creationOrder: creationOrder ?? this.creationOrder,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+    errorDetails: errorDetails.present ? errorDetails.value : this.errorDetails,
+  );
+  DomainActionJournalEntry copyWithCompanion(
+    DomainActionJournalCompanion data,
+  ) {
+    return DomainActionJournalEntry(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      toolCallId: data.toolCallId.present
+          ? data.toolCallId.value
+          : this.toolCallId,
+      domain: data.domain.present ? data.domain.value : this.domain,
+      action: data.action.present ? data.action.value : this.action,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      priorStateJson: data.priorStateJson.present
+          ? data.priorStateJson.value
+          : this.priorStateJson,
+      expectedStateJson: data.expectedStateJson.present
+          ? data.expectedStateJson.value
+          : this.expectedStateJson,
+      status: data.status.present ? data.status.value : this.status,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      creationOrder: data.creationOrder.present
+          ? data.creationOrder.value
+          : this.creationOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      resolvedAt: data.resolvedAt.present
+          ? data.resolvedAt.value
+          : this.resolvedAt,
+      errorDetails: data.errorDetails.present
+          ? data.errorDetails.value
+          : this.errorDetails,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DomainActionJournalEntry(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('domain: $domain, ')
+          ..write('action: $action, ')
+          ..write('targetId: $targetId, ')
+          ..write('priorStateJson: $priorStateJson, ')
+          ..write('expectedStateJson: $expectedStateJson, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('creationOrder: $creationOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('errorDetails: $errorDetails')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    toolCallId,
+    domain,
+    action,
+    targetId,
+    priorStateJson,
+    expectedStateJson,
+    status,
+    attempts,
+    creationOrder,
+    createdAt,
+    updatedAt,
+    resolvedAt,
+    errorDetails,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DomainActionJournalEntry &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.toolCallId == this.toolCallId &&
+          other.domain == this.domain &&
+          other.action == this.action &&
+          other.targetId == this.targetId &&
+          other.priorStateJson == this.priorStateJson &&
+          other.expectedStateJson == this.expectedStateJson &&
+          other.status == this.status &&
+          other.attempts == this.attempts &&
+          other.creationOrder == this.creationOrder &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.resolvedAt == this.resolvedAt &&
+          other.errorDetails == this.errorDetails);
+}
+
+class DomainActionJournalCompanion
+    extends UpdateCompanion<DomainActionJournalEntry> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String?> toolCallId;
+  final Value<String> domain;
+  final Value<String> action;
+  final Value<String> targetId;
+  final Value<String?> priorStateJson;
+  final Value<String> expectedStateJson;
+  final Value<String> status;
+  final Value<int> attempts;
+  final Value<int> creationOrder;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> resolvedAt;
+  final Value<String?> errorDetails;
+  final Value<int> rowid;
+  const DomainActionJournalCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.toolCallId = const Value.absent(),
+    this.domain = const Value.absent(),
+    this.action = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.priorStateJson = const Value.absent(),
+    this.expectedStateJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.creationOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DomainActionJournalCompanion.insert({
+    required String id,
+    required String taskId,
+    this.toolCallId = const Value.absent(),
+    required String domain,
+    required String action,
+    required String targetId,
+    this.priorStateJson = const Value.absent(),
+    required String expectedStateJson,
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.creationOrder = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.resolvedAt = const Value.absent(),
+    this.errorDetails = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       domain = Value(domain),
+       action = Value(action),
+       targetId = Value(targetId),
+       expectedStateJson = Value(expectedStateJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<DomainActionJournalEntry> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? toolCallId,
+    Expression<String>? domain,
+    Expression<String>? action,
+    Expression<String>? targetId,
+    Expression<String>? priorStateJson,
+    Expression<String>? expectedStateJson,
+    Expression<String>? status,
+    Expression<int>? attempts,
+    Expression<int>? creationOrder,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? resolvedAt,
+    Expression<String>? errorDetails,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (toolCallId != null) 'tool_call_id': toolCallId,
+      if (domain != null) 'domain': domain,
+      if (action != null) 'action': action,
+      if (targetId != null) 'target_id': targetId,
+      if (priorStateJson != null) 'prior_state_json': priorStateJson,
+      if (expectedStateJson != null) 'expected_state_json': expectedStateJson,
+      if (status != null) 'status': status,
+      if (attempts != null) 'attempts': attempts,
+      if (creationOrder != null) 'creation_order': creationOrder,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+      if (errorDetails != null) 'error_details': errorDetails,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DomainActionJournalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String?>? toolCallId,
+    Value<String>? domain,
+    Value<String>? action,
+    Value<String>? targetId,
+    Value<String?>? priorStateJson,
+    Value<String>? expectedStateJson,
+    Value<String>? status,
+    Value<int>? attempts,
+    Value<int>? creationOrder,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? resolvedAt,
+    Value<String?>? errorDetails,
+    Value<int>? rowid,
+  }) {
+    return DomainActionJournalCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      toolCallId: toolCallId ?? this.toolCallId,
+      domain: domain ?? this.domain,
+      action: action ?? this.action,
+      targetId: targetId ?? this.targetId,
+      priorStateJson: priorStateJson ?? this.priorStateJson,
+      expectedStateJson: expectedStateJson ?? this.expectedStateJson,
+      status: status ?? this.status,
+      attempts: attempts ?? this.attempts,
+      creationOrder: creationOrder ?? this.creationOrder,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      errorDetails: errorDetails ?? this.errorDetails,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (toolCallId.present) {
+      map['tool_call_id'] = Variable<String>(toolCallId.value);
+    }
+    if (domain.present) {
+      map['domain'] = Variable<String>(domain.value);
+    }
+    if (action.present) {
+      map['action'] = Variable<String>(action.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (priorStateJson.present) {
+      map['prior_state_json'] = Variable<String>(priorStateJson.value);
+    }
+    if (expectedStateJson.present) {
+      map['expected_state_json'] = Variable<String>(expectedStateJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (creationOrder.present) {
+      map['creation_order'] = Variable<int>(creationOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt.value);
+    }
+    if (errorDetails.present) {
+      map['error_details'] = Variable<String>(errorDetails.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DomainActionJournalCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('toolCallId: $toolCallId, ')
+          ..write('domain: $domain, ')
+          ..write('action: $action, ')
+          ..write('targetId: $targetId, ')
+          ..write('priorStateJson: $priorStateJson, ')
+          ..write('expectedStateJson: $expectedStateJson, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('creationOrder: $creationOrder, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('errorDetails: $errorDetails, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReversalFailureReportsTable extends ReversalFailureReports
+    with TableInfo<$ReversalFailureReportsTable, ReversalFailureReport> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReversalFailureReportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _domainMeta = const VerificationMeta('domain');
+  @override
+  late final GeneratedColumn<String> domain = GeneratedColumn<String>(
+    'domain',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionMeta = const VerificationMeta('action');
+  @override
+  late final GeneratedColumn<String> action = GeneratedColumn<String>(
+    'action',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _outcomeMeta = const VerificationMeta(
+    'outcome',
+  );
+  @override
+  late final GeneratedColumn<String> outcome = GeneratedColumn<String>(
+    'outcome',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reasonCodeMeta = const VerificationMeta(
+    'reasonCode',
+  );
+  @override
+  late final GeneratedColumn<String> reasonCode = GeneratedColumn<String>(
+    'reason_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _safeMessageMeta = const VerificationMeta(
+    'safeMessage',
+  );
+  @override
+  late final GeneratedColumn<String> safeMessage = GeneratedColumn<String>(
+    'safe_message',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _resolvedAtMeta = const VerificationMeta(
+    'resolvedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> resolvedAt = GeneratedColumn<DateTime>(
+    'resolved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    conversationId,
+    domain,
+    action,
+    targetId,
+    outcome,
+    reasonCode,
+    safeMessage,
+    createdAt,
+    resolvedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reversal_failure_reports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReversalFailureReport> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('domain')) {
+      context.handle(
+        _domainMeta,
+        domain.isAcceptableOrUnknown(data['domain']!, _domainMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_domainMeta);
+    }
+    if (data.containsKey('action')) {
+      context.handle(
+        _actionMeta,
+        action.isAcceptableOrUnknown(data['action']!, _actionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('outcome')) {
+      context.handle(
+        _outcomeMeta,
+        outcome.isAcceptableOrUnknown(data['outcome']!, _outcomeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_outcomeMeta);
+    }
+    if (data.containsKey('reason_code')) {
+      context.handle(
+        _reasonCodeMeta,
+        reasonCode.isAcceptableOrUnknown(data['reason_code']!, _reasonCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonCodeMeta);
+    }
+    if (data.containsKey('safe_message')) {
+      context.handle(
+        _safeMessageMeta,
+        safeMessage.isAcceptableOrUnknown(
+          data['safe_message']!,
+          _safeMessageMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_safeMessageMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('resolved_at')) {
+      context.handle(
+        _resolvedAtMeta,
+        resolvedAt.isAcceptableOrUnknown(data['resolved_at']!, _resolvedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReversalFailureReport map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReversalFailureReport(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      ),
+      domain: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}domain'],
+      )!,
+      action: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      outcome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outcome'],
+      )!,
+      reasonCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason_code'],
+      )!,
+      safeMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}safe_message'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      resolvedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}resolved_at'],
+      ),
+    );
+  }
+
+  @override
+  $ReversalFailureReportsTable createAlias(String alias) {
+    return $ReversalFailureReportsTable(attachedDatabase, alias);
+  }
+}
+
+class ReversalFailureReport extends DataClass
+    implements Insertable<ReversalFailureReport> {
+  final String id;
+
+  /// Correlation id of the original task. Intentionally not a foreign key.
+  final String taskId;
+
+  /// Correlation id of the conversation. Intentionally not a foreign key.
+  final String? conversationId;
+  final String domain;
+  final String action;
+  final String targetId;
+
+  /// `failed`, `skipped`, or `unresolved`.
+  final String outcome;
+
+  /// Fixed machine-readable category, never raw exception text.
+  final String reasonCode;
+
+  /// Capped, user-safe explanation.
+  final String safeMessage;
+  final DateTime createdAt;
+  final DateTime? resolvedAt;
+  const ReversalFailureReport({
+    required this.id,
+    required this.taskId,
+    this.conversationId,
+    required this.domain,
+    required this.action,
+    required this.targetId,
+    required this.outcome,
+    required this.reasonCode,
+    required this.safeMessage,
+    required this.createdAt,
+    this.resolvedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    if (!nullToAbsent || conversationId != null) {
+      map['conversation_id'] = Variable<String>(conversationId);
+    }
+    map['domain'] = Variable<String>(domain);
+    map['action'] = Variable<String>(action);
+    map['target_id'] = Variable<String>(targetId);
+    map['outcome'] = Variable<String>(outcome);
+    map['reason_code'] = Variable<String>(reasonCode);
+    map['safe_message'] = Variable<String>(safeMessage);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt);
+    }
+    return map;
+  }
+
+  ReversalFailureReportsCompanion toCompanion(bool nullToAbsent) {
+    return ReversalFailureReportsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      conversationId: conversationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(conversationId),
+      domain: Value(domain),
+      action: Value(action),
+      targetId: Value(targetId),
+      outcome: Value(outcome),
+      reasonCode: Value(reasonCode),
+      safeMessage: Value(safeMessage),
+      createdAt: Value(createdAt),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+    );
+  }
+
+  factory ReversalFailureReport.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReversalFailureReport(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      conversationId: serializer.fromJson<String?>(json['conversationId']),
+      domain: serializer.fromJson<String>(json['domain']),
+      action: serializer.fromJson<String>(json['action']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      outcome: serializer.fromJson<String>(json['outcome']),
+      reasonCode: serializer.fromJson<String>(json['reasonCode']),
+      safeMessage: serializer.fromJson<String>(json['safeMessage']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      resolvedAt: serializer.fromJson<DateTime?>(json['resolvedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'conversationId': serializer.toJson<String?>(conversationId),
+      'domain': serializer.toJson<String>(domain),
+      'action': serializer.toJson<String>(action),
+      'targetId': serializer.toJson<String>(targetId),
+      'outcome': serializer.toJson<String>(outcome),
+      'reasonCode': serializer.toJson<String>(reasonCode),
+      'safeMessage': serializer.toJson<String>(safeMessage),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'resolvedAt': serializer.toJson<DateTime?>(resolvedAt),
+    };
+  }
+
+  ReversalFailureReport copyWith({
+    String? id,
+    String? taskId,
+    Value<String?> conversationId = const Value.absent(),
+    String? domain,
+    String? action,
+    String? targetId,
+    String? outcome,
+    String? reasonCode,
+    String? safeMessage,
+    DateTime? createdAt,
+    Value<DateTime?> resolvedAt = const Value.absent(),
+  }) => ReversalFailureReport(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    conversationId: conversationId.present
+        ? conversationId.value
+        : this.conversationId,
+    domain: domain ?? this.domain,
+    action: action ?? this.action,
+    targetId: targetId ?? this.targetId,
+    outcome: outcome ?? this.outcome,
+    reasonCode: reasonCode ?? this.reasonCode,
+    safeMessage: safeMessage ?? this.safeMessage,
+    createdAt: createdAt ?? this.createdAt,
+    resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+  );
+  ReversalFailureReport copyWithCompanion(
+    ReversalFailureReportsCompanion data,
+  ) {
+    return ReversalFailureReport(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      domain: data.domain.present ? data.domain.value : this.domain,
+      action: data.action.present ? data.action.value : this.action,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      reasonCode: data.reasonCode.present
+          ? data.reasonCode.value
+          : this.reasonCode,
+      safeMessage: data.safeMessage.present
+          ? data.safeMessage.value
+          : this.safeMessage,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      resolvedAt: data.resolvedAt.present
+          ? data.resolvedAt.value
+          : this.resolvedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReversalFailureReport(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('domain: $domain, ')
+          ..write('action: $action, ')
+          ..write('targetId: $targetId, ')
+          ..write('outcome: $outcome, ')
+          ..write('reasonCode: $reasonCode, ')
+          ..write('safeMessage: $safeMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    conversationId,
+    domain,
+    action,
+    targetId,
+    outcome,
+    reasonCode,
+    safeMessage,
+    createdAt,
+    resolvedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReversalFailureReport &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.conversationId == this.conversationId &&
+          other.domain == this.domain &&
+          other.action == this.action &&
+          other.targetId == this.targetId &&
+          other.outcome == this.outcome &&
+          other.reasonCode == this.reasonCode &&
+          other.safeMessage == this.safeMessage &&
+          other.createdAt == this.createdAt &&
+          other.resolvedAt == this.resolvedAt);
+}
+
+class ReversalFailureReportsCompanion
+    extends UpdateCompanion<ReversalFailureReport> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String?> conversationId;
+  final Value<String> domain;
+  final Value<String> action;
+  final Value<String> targetId;
+  final Value<String> outcome;
+  final Value<String> reasonCode;
+  final Value<String> safeMessage;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> resolvedAt;
+  final Value<int> rowid;
+  const ReversalFailureReportsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.domain = const Value.absent(),
+    this.action = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.reasonCode = const Value.absent(),
+    this.safeMessage = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReversalFailureReportsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.conversationId = const Value.absent(),
+    required String domain,
+    required String action,
+    required String targetId,
+    required String outcome,
+    required String reasonCode,
+    required String safeMessage,
+    required DateTime createdAt,
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       domain = Value(domain),
+       action = Value(action),
+       targetId = Value(targetId),
+       outcome = Value(outcome),
+       reasonCode = Value(reasonCode),
+       safeMessage = Value(safeMessage),
+       createdAt = Value(createdAt);
+  static Insertable<ReversalFailureReport> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? conversationId,
+    Expression<String>? domain,
+    Expression<String>? action,
+    Expression<String>? targetId,
+    Expression<String>? outcome,
+    Expression<String>? reasonCode,
+    Expression<String>? safeMessage,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? resolvedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (domain != null) 'domain': domain,
+      if (action != null) 'action': action,
+      if (targetId != null) 'target_id': targetId,
+      if (outcome != null) 'outcome': outcome,
+      if (reasonCode != null) 'reason_code': reasonCode,
+      if (safeMessage != null) 'safe_message': safeMessage,
+      if (createdAt != null) 'created_at': createdAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReversalFailureReportsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String?>? conversationId,
+    Value<String>? domain,
+    Value<String>? action,
+    Value<String>? targetId,
+    Value<String>? outcome,
+    Value<String>? reasonCode,
+    Value<String>? safeMessage,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? resolvedAt,
+    Value<int>? rowid,
+  }) {
+    return ReversalFailureReportsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      conversationId: conversationId ?? this.conversationId,
+      domain: domain ?? this.domain,
+      action: action ?? this.action,
+      targetId: targetId ?? this.targetId,
+      outcome: outcome ?? this.outcome,
+      reasonCode: reasonCode ?? this.reasonCode,
+      safeMessage: safeMessage ?? this.safeMessage,
+      createdAt: createdAt ?? this.createdAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (domain.present) {
+      map['domain'] = Variable<String>(domain.value);
+    }
+    if (action.present) {
+      map['action'] = Variable<String>(action.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>(outcome.value);
+    }
+    if (reasonCode.present) {
+      map['reason_code'] = Variable<String>(reasonCode.value);
+    }
+    if (safeMessage.present) {
+      map['safe_message'] = Variable<String>(safeMessage.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<DateTime>(resolvedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReversalFailureReportsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('domain: $domain, ')
+          ..write('action: $action, ')
+          ..write('targetId: $targetId, ')
+          ..write('outcome: $outcome, ')
+          ..write('reasonCode: $reasonCode, ')
+          ..write('safeMessage: $safeMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5801,6 +7723,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ConversationMessagesTable conversationMessages =
       $ConversationMessagesTable(this);
   late final $NotesTable notes = $NotesTable(this);
+  late final $DomainActionJournalTable domainActionJournal =
+      $DomainActionJournalTable(this);
+  late final $ReversalFailureReportsTable reversalFailureReports =
+      $ReversalFailureReportsTable(this);
   late final Index idxAgentTasksStatus = Index(
     'idx_agent_tasks_status',
     'CREATE INDEX idx_agent_tasks_status ON agent_tasks (status)',
@@ -5821,6 +7747,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_file_snapshots_task',
     'CREATE INDEX idx_file_snapshots_task ON file_snapshots (task_id)',
   );
+  late final Index idxDomainActionJournalTask = Index(
+    'idx_domain_action_journal_task',
+    'CREATE INDEX idx_domain_action_journal_task ON domain_action_journal (task_id, creation_order)',
+  );
+  late final Index idxDomainActionJournalStatus = Index(
+    'idx_domain_action_journal_status',
+    'CREATE INDEX idx_domain_action_journal_status ON domain_action_journal (status)',
+  );
+  late final Index idxReversalFailureReportsCreated = Index(
+    'idx_reversal_failure_reports_created',
+    'CREATE INDEX idx_reversal_failure_reports_created ON reversal_failure_reports (created_at)',
+  );
+  late final Index idxReversalFailureReportsTask = Index(
+    'idx_reversal_failure_reports_task',
+    'CREATE INDEX idx_reversal_failure_reports_task ON reversal_failure_reports (task_id)',
+  );
   late final WorkspaceDao workspaceDao = WorkspaceDao(this as AppDatabase);
   late final AgentTaskDao agentTaskDao = AgentTaskDao(this as AppDatabase);
   late final AgentEventDao agentEventDao = AgentEventDao(this as AppDatabase);
@@ -5836,6 +7778,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final NotesDao notesDao = NotesDao(this as AppDatabase);
+  late final DomainActionJournalDao domainActionJournalDao =
+      DomainActionJournalDao(this as AppDatabase);
+  late final ReversalFailureReportDao reversalFailureReportDao =
+      ReversalFailureReportDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5852,11 +7798,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appSettings,
     conversationMessages,
     notes,
+    domainActionJournal,
+    reversalFailureReports,
     idxAgentTasksStatus,
     idxAgentTasksCreated,
     idxAgentEventsTaskSequence,
     idxAgentToolCallsTask,
     idxFileSnapshotsTask,
+    idxDomainActionJournalTask,
+    idxDomainActionJournalStatus,
+    idxReversalFailureReportsCreated,
+    idxReversalFailureReportsTask,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -6728,6 +8680,8 @@ typedef $$AgentTasksTableCreateCompanionBuilder = AgentTasksCompanion Function({
   Value<String?> workspaceId,
   Value<String?> workspaceLabel,
   Value<String?> conversationId,
+  Value<String?> userMessageId,
+  Value<String?> assistantMessageId,
   Value<String?> title,
   required String userRequest,
   Value<String> status,
@@ -6746,6 +8700,8 @@ typedef $$AgentTasksTableUpdateCompanionBuilder = AgentTasksCompanion Function({
   Value<String?> workspaceId,
   Value<String?> workspaceLabel,
   Value<String?> conversationId,
+  Value<String?> userMessageId,
+  Value<String?> assistantMessageId,
   Value<String?> title,
   Value<String> userRequest,
   Value<String> status,
@@ -6870,6 +8826,30 @@ final class $$AgentTasksTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $DomainActionJournalTable,
+    List<DomainActionJournalEntry>
+  >
+  _domainActionJournalRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.domainActionJournal,
+        aliasName: 'agent_tasks__id__domain_action_journal__task_id',
+      );
+
+  $$DomainActionJournalTableProcessedTableManager get domainActionJournalRefs {
+    final manager = $$DomainActionJournalTableTableManager(
+      $_db,
+      $_db.domainActionJournal,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _domainActionJournalRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$AgentTasksTableFilterComposer
@@ -6888,6 +8868,16 @@ class $$AgentTasksTableFilterComposer
 
   ColumnFilters<String> get workspaceLabel => $composableBuilder(
     column: $table.workspaceLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userMessageId => $composableBuilder(
+    column: $table.userMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assistantMessageId => $composableBuilder(
+    column: $table.assistantMessageId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7091,6 +9081,31 @@ class $$AgentTasksTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> domainActionJournalRefs(
+    Expression<bool> Function($$DomainActionJournalTableFilterComposer f) f,
+  ) {
+    final $$DomainActionJournalTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.domainActionJournal,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DomainActionJournalTableFilterComposer(
+            $db: $db,
+            $table: $db.domainActionJournal,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AgentTasksTableOrderingComposer
@@ -7109,6 +9124,16 @@ class $$AgentTasksTableOrderingComposer
 
   ColumnOrderings<String> get workspaceLabel => $composableBuilder(
     column: $table.workspaceLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userMessageId => $composableBuilder(
+    column: $table.userMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assistantMessageId => $composableBuilder(
+    column: $table.assistantMessageId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -7228,6 +9253,16 @@ class $$AgentTasksTableAnnotationComposer
 
   GeneratedColumn<String> get workspaceLabel => $composableBuilder(
     column: $table.workspaceLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get userMessageId => $composableBuilder(
+    column: $table.userMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get assistantMessageId => $composableBuilder(
+    column: $table.assistantMessageId,
     builder: (column) => column,
   );
 
@@ -7423,6 +9458,32 @@ class $$AgentTasksTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> domainActionJournalRefs<T extends Object>(
+    Expression<T> Function($$DomainActionJournalTableAnnotationComposer a) f,
+  ) {
+    final $$DomainActionJournalTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.domainActionJournal,
+          getReferencedColumn: (t) => t.taskId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DomainActionJournalTableAnnotationComposer(
+                $db: $db,
+                $table: $db.domainActionJournal,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$AgentTasksTableTableManager
@@ -7445,6 +9506,7 @@ class $$AgentTasksTableTableManager
             bool agentToolCallsRefs,
             bool taskArtifactsRefs,
             bool fileSnapshotsRefs,
+            bool domainActionJournalRefs,
           })
         > {
   $$AgentTasksTableTableManager(_$AppDatabase db, $AgentTasksTable table)
@@ -7464,6 +9526,8 @@ class $$AgentTasksTableTableManager
                 Value<String?> workspaceId = const Value.absent(),
                 Value<String?> workspaceLabel = const Value.absent(),
                 Value<String?> conversationId = const Value.absent(),
+                Value<String?> userMessageId = const Value.absent(),
+                Value<String?> assistantMessageId = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String> userRequest = const Value.absent(),
                 Value<String> status = const Value.absent(),
@@ -7481,6 +9545,8 @@ class $$AgentTasksTableTableManager
                 workspaceId: workspaceId,
                 workspaceLabel: workspaceLabel,
                 conversationId: conversationId,
+                userMessageId: userMessageId,
+                assistantMessageId: assistantMessageId,
                 title: title,
                 userRequest: userRequest,
                 status: status,
@@ -7500,6 +9566,8 @@ class $$AgentTasksTableTableManager
                 Value<String?> workspaceId = const Value.absent(),
                 Value<String?> workspaceLabel = const Value.absent(),
                 Value<String?> conversationId = const Value.absent(),
+                Value<String?> userMessageId = const Value.absent(),
+                Value<String?> assistantMessageId = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 required String userRequest,
                 Value<String> status = const Value.absent(),
@@ -7517,6 +9585,8 @@ class $$AgentTasksTableTableManager
                 workspaceId: workspaceId,
                 workspaceLabel: workspaceLabel,
                 conversationId: conversationId,
+                userMessageId: userMessageId,
+                assistantMessageId: assistantMessageId,
                 title: title,
                 userRequest: userRequest,
                 status: status,
@@ -7546,6 +9616,7 @@ class $$AgentTasksTableTableManager
                 agentToolCallsRefs = false,
                 taskArtifactsRefs = false,
                 fileSnapshotsRefs = false,
+                domainActionJournalRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7554,6 +9625,7 @@ class $$AgentTasksTableTableManager
                     if (agentToolCallsRefs) db.agentToolCalls,
                     if (taskArtifactsRefs) db.taskArtifacts,
                     if (fileSnapshotsRefs) db.fileSnapshots,
+                    if (domainActionJournalRefs) db.domainActionJournal,
                   ],
                   addJoins:
                       <
@@ -7678,6 +9750,26 @@ class $$AgentTasksTableTableManager
                           referencedColumn: 'task_id',
                           typedResults: items,
                         ),
+                      if (domainActionJournalRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AgentTask,
+                          $AgentTasksTable,
+                          DomainActionJournalEntry,
+                          $DomainActionJournalTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AgentTasksTableReferences
+                              ._domainActionJournalRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AgentTasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).domainActionJournalRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7705,6 +9797,7 @@ typedef $$AgentTasksTableProcessedTableManager =
         bool agentToolCallsRefs,
         bool taskArtifactsRefs,
         bool fileSnapshotsRefs,
+        bool domainActionJournalRefs,
       })
     >;
 typedef $$AgentEventsTableCreateCompanionBuilder =
@@ -8959,6 +11052,10 @@ typedef $$FileSnapshotsTableCreateCompanionBuilder =
       required String originalPath,
       required String snapshotPath,
       Value<String?> checksum,
+      Value<String> action,
+      Value<int> priorExisted,
+      Value<int?> expectedExists,
+      Value<String?> expectedChecksum,
       Value<String> kind,
       required DateTime createdAt,
       Value<int> creationOrder,
@@ -8974,6 +11071,10 @@ typedef $$FileSnapshotsTableUpdateCompanionBuilder =
       Value<String> originalPath,
       Value<String> snapshotPath,
       Value<String?> checksum,
+      Value<String> action,
+      Value<int> priorExisted,
+      Value<int?> expectedExists,
+      Value<String?> expectedChecksum,
       Value<String> kind,
       Value<DateTime> createdAt,
       Value<int> creationOrder,
@@ -9055,6 +11156,26 @@ class $$FileSnapshotsTableFilterComposer
 
   ColumnFilters<String> get checksum => $composableBuilder(
     column: $table.checksum,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get priorExisted => $composableBuilder(
+    column: $table.priorExisted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expectedExists => $composableBuilder(
+    column: $table.expectedExists,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expectedChecksum => $composableBuilder(
+    column: $table.expectedChecksum,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9159,6 +11280,26 @@ class $$FileSnapshotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get priorExisted => $composableBuilder(
+    column: $table.priorExisted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expectedExists => $composableBuilder(
+    column: $table.expectedExists,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expectedChecksum => $composableBuilder(
+    column: $table.expectedChecksum,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnOrderings(column),
@@ -9255,6 +11396,24 @@ class $$FileSnapshotsTableAnnotationComposer
 
   GeneratedColumn<String> get checksum =>
       $composableBuilder(column: $table.checksum, builder: (column) => column);
+
+  GeneratedColumn<String> get action =>
+      $composableBuilder(column: $table.action, builder: (column) => column);
+
+  GeneratedColumn<int> get priorExisted => $composableBuilder(
+    column: $table.priorExisted,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get expectedExists => $composableBuilder(
+    column: $table.expectedExists,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get expectedChecksum => $composableBuilder(
+    column: $table.expectedChecksum,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
@@ -9354,6 +11513,10 @@ class $$FileSnapshotsTableTableManager
                 Value<String> originalPath = const Value.absent(),
                 Value<String> snapshotPath = const Value.absent(),
                 Value<String?> checksum = const Value.absent(),
+                Value<String> action = const Value.absent(),
+                Value<int> priorExisted = const Value.absent(),
+                Value<int?> expectedExists = const Value.absent(),
+                Value<String?> expectedChecksum = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> creationOrder = const Value.absent(),
@@ -9367,6 +11530,10 @@ class $$FileSnapshotsTableTableManager
                 originalPath: originalPath,
                 snapshotPath: snapshotPath,
                 checksum: checksum,
+                action: action,
+                priorExisted: priorExisted,
+                expectedExists: expectedExists,
+                expectedChecksum: expectedChecksum,
                 kind: kind,
                 createdAt: createdAt,
                 creationOrder: creationOrder,
@@ -9382,6 +11549,10 @@ class $$FileSnapshotsTableTableManager
                 required String originalPath,
                 required String snapshotPath,
                 Value<String?> checksum = const Value.absent(),
+                Value<String> action = const Value.absent(),
+                Value<int> priorExisted = const Value.absent(),
+                Value<int?> expectedExists = const Value.absent(),
+                Value<String?> expectedChecksum = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> creationOrder = const Value.absent(),
@@ -9395,6 +11566,10 @@ class $$FileSnapshotsTableTableManager
                 originalPath: originalPath,
                 snapshotPath: snapshotPath,
                 checksum: checksum,
+                action: action,
+                priorExisted: priorExisted,
+                expectedExists: expectedExists,
+                expectedChecksum: expectedChecksum,
                 kind: kind,
                 createdAt: createdAt,
                 creationOrder: creationOrder,
@@ -10490,6 +12665,896 @@ typedef $$NotesTableProcessedTableManager =
       Note,
       PrefetchHooks Function()
     >;
+typedef $$DomainActionJournalTableCreateCompanionBuilder =
+    DomainActionJournalCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> toolCallId,
+      required String domain,
+      required String action,
+      required String targetId,
+      Value<String?> priorStateJson,
+      required String expectedStateJson,
+      Value<String> status,
+      Value<int> attempts,
+      Value<int> creationOrder,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> resolvedAt,
+      Value<String?> errorDetails,
+      Value<int> rowid,
+    });
+typedef $$DomainActionJournalTableUpdateCompanionBuilder =
+    DomainActionJournalCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> toolCallId,
+      Value<String> domain,
+      Value<String> action,
+      Value<String> targetId,
+      Value<String?> priorStateJson,
+      Value<String> expectedStateJson,
+      Value<String> status,
+      Value<int> attempts,
+      Value<int> creationOrder,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> resolvedAt,
+      Value<String?> errorDetails,
+      Value<int> rowid,
+    });
+
+final class $$DomainActionJournalTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $DomainActionJournalTable,
+          DomainActionJournalEntry
+        > {
+  $$DomainActionJournalTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AgentTasksTable _taskIdTable(_$AppDatabase db) => db.agentTasks
+      .createAlias('domain_action_journal__task_id__agent_tasks__id');
+
+  $$AgentTasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$AgentTasksTableTableManager(
+      $_db,
+      $_db.agentTasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DomainActionJournalTableFilterComposer
+    extends Composer<_$AppDatabase, $DomainActionJournalTable> {
+  $$DomainActionJournalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priorStateJson => $composableBuilder(
+    column: $table.priorStateJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expectedStateJson => $composableBuilder(
+    column: $table.expectedStateJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get creationOrder => $composableBuilder(
+    column: $table.creationOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AgentTasksTableFilterComposer get taskId {
+    final $$AgentTasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableFilterComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DomainActionJournalTableOrderingComposer
+    extends Composer<_$AppDatabase, $DomainActionJournalTable> {
+  $$DomainActionJournalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priorStateJson => $composableBuilder(
+    column: $table.priorStateJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expectedStateJson => $composableBuilder(
+    column: $table.expectedStateJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get creationOrder => $composableBuilder(
+    column: $table.creationOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AgentTasksTableOrderingComposer get taskId {
+    final $$AgentTasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DomainActionJournalTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DomainActionJournalTable> {
+  $$DomainActionJournalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get toolCallId => $composableBuilder(
+    column: $table.toolCallId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get domain =>
+      $composableBuilder(column: $table.domain, builder: (column) => column);
+
+  GeneratedColumn<String> get action =>
+      $composableBuilder(column: $table.action, builder: (column) => column);
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get priorStateJson => $composableBuilder(
+    column: $table.priorStateJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get expectedStateJson => $composableBuilder(
+    column: $table.expectedStateJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<int> get creationOrder => $composableBuilder(
+    column: $table.creationOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorDetails => $composableBuilder(
+    column: $table.errorDetails,
+    builder: (column) => column,
+  );
+
+  $$AgentTasksTableAnnotationComposer get taskId {
+    final $$AgentTasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.agentTasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AgentTasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.agentTasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DomainActionJournalTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DomainActionJournalTable,
+          DomainActionJournalEntry,
+          $$DomainActionJournalTableFilterComposer,
+          $$DomainActionJournalTableOrderingComposer,
+          $$DomainActionJournalTableAnnotationComposer,
+          $$DomainActionJournalTableCreateCompanionBuilder,
+          $$DomainActionJournalTableUpdateCompanionBuilder,
+          (DomainActionJournalEntry, $$DomainActionJournalTableReferences),
+          DomainActionJournalEntry,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$DomainActionJournalTableTableManager(
+    _$AppDatabase db,
+    $DomainActionJournalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DomainActionJournalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DomainActionJournalTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DomainActionJournalTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String?> toolCallId = const Value.absent(),
+                Value<String> domain = const Value.absent(),
+                Value<String> action = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String?> priorStateJson = const Value.absent(),
+                Value<String> expectedStateJson = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int> creationOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DomainActionJournalCompanion(
+                id: id,
+                taskId: taskId,
+                toolCallId: toolCallId,
+                domain: domain,
+                action: action,
+                targetId: targetId,
+                priorStateJson: priorStateJson,
+                expectedStateJson: expectedStateJson,
+                status: status,
+                attempts: attempts,
+                creationOrder: creationOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                resolvedAt: resolvedAt,
+                errorDetails: errorDetails,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<String?> toolCallId = const Value.absent(),
+                required String domain,
+                required String action,
+                required String targetId,
+                Value<String?> priorStateJson = const Value.absent(),
+                required String expectedStateJson,
+                Value<String> status = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int> creationOrder = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> resolvedAt = const Value.absent(),
+                Value<String?> errorDetails = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DomainActionJournalCompanion.insert(
+                id: id,
+                taskId: taskId,
+                toolCallId: toolCallId,
+                domain: domain,
+                action: action,
+                targetId: targetId,
+                priorStateJson: priorStateJson,
+                expectedStateJson: expectedStateJson,
+                status: status,
+                attempts: attempts,
+                creationOrder: creationOrder,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                resolvedAt: resolvedAt,
+                errorDetails: errorDetails,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $DomainActionJournalTable,
+                    DomainActionJournalEntry
+                  >(table),
+                  $$DomainActionJournalTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$DomainActionJournalTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$DomainActionJournalTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DomainActionJournalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DomainActionJournalTable,
+      DomainActionJournalEntry,
+      $$DomainActionJournalTableFilterComposer,
+      $$DomainActionJournalTableOrderingComposer,
+      $$DomainActionJournalTableAnnotationComposer,
+      $$DomainActionJournalTableCreateCompanionBuilder,
+      $$DomainActionJournalTableUpdateCompanionBuilder,
+      (DomainActionJournalEntry, $$DomainActionJournalTableReferences),
+      DomainActionJournalEntry,
+      PrefetchHooks Function({bool taskId})
+    >;
+typedef $$ReversalFailureReportsTableCreateCompanionBuilder =
+    ReversalFailureReportsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> conversationId,
+      required String domain,
+      required String action,
+      required String targetId,
+      required String outcome,
+      required String reasonCode,
+      required String safeMessage,
+      required DateTime createdAt,
+      Value<DateTime?> resolvedAt,
+      Value<int> rowid,
+    });
+typedef $$ReversalFailureReportsTableUpdateCompanionBuilder =
+    ReversalFailureReportsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> conversationId,
+      Value<String> domain,
+      Value<String> action,
+      Value<String> targetId,
+      Value<String> outcome,
+      Value<String> reasonCode,
+      Value<String> safeMessage,
+      Value<DateTime> createdAt,
+      Value<DateTime?> resolvedAt,
+      Value<int> rowid,
+    });
+
+class $$ReversalFailureReportsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReversalFailureReportsTable> {
+  $$ReversalFailureReportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reasonCode => $composableBuilder(
+    column: $table.reasonCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get safeMessage => $composableBuilder(
+    column: $table.safeMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReversalFailureReportsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReversalFailureReportsTable> {
+  $$ReversalFailureReportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reasonCode => $composableBuilder(
+    column: $table.reasonCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get safeMessage => $composableBuilder(
+    column: $table.safeMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReversalFailureReportsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReversalFailureReportsTable> {
+  $$ReversalFailureReportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get domain =>
+      $composableBuilder(column: $table.domain, builder: (column) => column);
+
+  GeneratedColumn<String> get action =>
+      $composableBuilder(column: $table.action, builder: (column) => column);
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<String> get reasonCode => $composableBuilder(
+    column: $table.reasonCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get safeMessage => $composableBuilder(
+    column: $table.safeMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ReversalFailureReportsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReversalFailureReportsTable,
+          ReversalFailureReport,
+          $$ReversalFailureReportsTableFilterComposer,
+          $$ReversalFailureReportsTableOrderingComposer,
+          $$ReversalFailureReportsTableAnnotationComposer,
+          $$ReversalFailureReportsTableCreateCompanionBuilder,
+          $$ReversalFailureReportsTableUpdateCompanionBuilder,
+          (
+            ReversalFailureReport,
+            BaseReferences<
+              _$AppDatabase,
+              $ReversalFailureReportsTable,
+              ReversalFailureReport
+            >,
+          ),
+          ReversalFailureReport,
+          PrefetchHooks Function()
+        > {
+  $$ReversalFailureReportsTableTableManager(
+    _$AppDatabase db,
+    $ReversalFailureReportsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReversalFailureReportsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ReversalFailureReportsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReversalFailureReportsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String?> conversationId = const Value.absent(),
+                Value<String> domain = const Value.absent(),
+                Value<String> action = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> outcome = const Value.absent(),
+                Value<String> reasonCode = const Value.absent(),
+                Value<String> safeMessage = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReversalFailureReportsCompanion(
+                id: id,
+                taskId: taskId,
+                conversationId: conversationId,
+                domain: domain,
+                action: action,
+                targetId: targetId,
+                outcome: outcome,
+                reasonCode: reasonCode,
+                safeMessage: safeMessage,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<String?> conversationId = const Value.absent(),
+                required String domain,
+                required String action,
+                required String targetId,
+                required String outcome,
+                required String reasonCode,
+                required String safeMessage,
+                required DateTime createdAt,
+                Value<DateTime?> resolvedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReversalFailureReportsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                conversationId: conversationId,
+                domain: domain,
+                action: action,
+                targetId: targetId,
+                outcome: outcome,
+                reasonCode: reasonCode,
+                safeMessage: safeMessage,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ReversalFailureReportsTable,
+                    ReversalFailureReport
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReversalFailureReportsTable,
+                    ReversalFailureReport
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReversalFailureReportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReversalFailureReportsTable,
+      ReversalFailureReport,
+      $$ReversalFailureReportsTableFilterComposer,
+      $$ReversalFailureReportsTableOrderingComposer,
+      $$ReversalFailureReportsTableAnnotationComposer,
+      $$ReversalFailureReportsTableCreateCompanionBuilder,
+      $$ReversalFailureReportsTableUpdateCompanionBuilder,
+      (
+        ReversalFailureReport,
+        BaseReferences<
+          _$AppDatabase,
+          $ReversalFailureReportsTable,
+          ReversalFailureReport
+        >,
+      ),
+      ReversalFailureReport,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10516,4 +13581,11 @@ class $AppDatabaseManager {
       $$ConversationMessagesTableTableManager(_db, _db.conversationMessages);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
+  $$DomainActionJournalTableTableManager get domainActionJournal =>
+      $$DomainActionJournalTableTableManager(_db, _db.domainActionJournal);
+  $$ReversalFailureReportsTableTableManager get reversalFailureReports =>
+      $$ReversalFailureReportsTableTableManager(
+        _db,
+        _db.reversalFailureReports,
+      );
 }

@@ -31,6 +31,15 @@ class AgentTasks extends Table {
     onDelete: KeyAction.setNull,
   )();
 
+  /// Conversation messages that belong to this task, when it started from
+  /// Chat.
+  ///
+  /// Plain ids without a foreign key: the task must outlive message state
+  /// changes, and cleanup validates ownership before deleting anything.
+  TextColumn get userMessageId => text().nullable()();
+
+  TextColumn get assistantMessageId => text().nullable()();
+
   TextColumn get title => text().nullable()();
 
   TextColumn get userRequest => text()();

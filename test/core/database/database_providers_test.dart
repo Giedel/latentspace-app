@@ -119,5 +119,35 @@ void main() {
         expect(await database.select(database.fileSnapshots).get(), isEmpty);
       },
     );
+
+    test('deleting a conversation nulls the task link but keeps the task',
+        () async {
+      final workspaces = container.read(workspaceRepositoryProvider);
+      final tasks = container.read(agentTaskRepositoryProvider);
+      final workspace = await workspaces.add(
+        name: 'Workspace',
+        rootUri: 'content://tree/workspace',
+      );
+      await database.conversationDao.insertConversation(
+        ConversationsCompanion.insert(
+          id: 'conversation-1',
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+      );
+      final task = await tasks.create(
+        userRequest: 'Chat task',
+        workspaceId: workspace.id,
+        conversationId: 'conversation-1',
+      );
+
+      await (database.delete(
+        database.conversations,
+      )..where((t) => t.id.equals('conversation-1'))).go();
+
+      final stored = await tasks.findById(task.id);
+      expect(stored, isNotNull);
+      expect(stored!.conversationId, isNull);
+    });
   });
 }

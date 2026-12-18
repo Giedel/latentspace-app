@@ -46,6 +46,27 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Records the expected post-action state used for safe reversal.
+  ///
+  /// Legacy rows keep null expected fields and must never be reversed
+  /// automatically.
+  Future<int> setExpectedState(
+    String id, {
+    required String action,
+    required int priorExisted,
+    required int expectedExists,
+    String? expectedChecksum,
+  }) {
+    return (update(fileSnapshots)..where((t) => t.id.equals(id))).write(
+      FileSnapshotsCompanion(
+        action: Value(action),
+        priorExisted: Value(priorExisted),
+        expectedExists: Value(expectedExists),
+        expectedChecksum: Value(expectedChecksum),
+      ),
+    );
+  }
+
   Future<int> deleteForTask(String taskId) {
     return (delete(fileSnapshots)..where((t) => t.taskId.equals(taskId))).go();
   }

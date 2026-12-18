@@ -8,6 +8,8 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v6_downgrade.dart';
+
 void main() {
   late Directory directory;
   late File databaseFile;
@@ -26,10 +28,13 @@ void main() {
 
   /// Rebuilds an older schema shape on a database created at the current
   /// version, so reopening exercises the real upgrade path. This removes the
-  /// schema v5 and v4 additions as well as the columns introduced after
+  /// schema v6, v5, and v4 additions as well as the columns introduced after
   /// [version].
   Future<void> downgradeTo(AppDatabase database, int version) async {
     await database.customStatement('PRAGMA foreign_keys = OFF');
+    if (version < 6) {
+      await downgradeSchemaV6(database);
+    }
     if (version < 5) {
       await database.customStatement('DROP TABLE IF EXISTS notes');
     }
@@ -126,7 +131,7 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 5);
+    expect(userVersion.data['user_version'], 6);
   });
 
   test(
@@ -191,7 +196,7 @@ void main() {
       final userVersion = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.data['user_version'], 5);
+      expect(userVersion.data['user_version'], 6);
     },
   );
 }
