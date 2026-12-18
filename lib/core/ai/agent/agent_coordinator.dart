@@ -54,9 +54,10 @@ class AgentCoordinator {
     );
   }
 
-  Future<void> cancelActiveTask() async {
+  Future<void> cancelActiveTask({String? expectedTaskId}) async {
+    if (expectedTaskId != null && expectedTaskId != runner.activeTaskId) return;
     _cancelRequested = true;
-    await runner.cancelActiveTask();
+    await runner.cancelActiveTask(expectedTaskId: expectedTaskId);
   }
 }
 

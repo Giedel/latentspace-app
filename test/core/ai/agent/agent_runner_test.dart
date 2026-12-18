@@ -11,6 +11,7 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_cancellation.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
@@ -166,6 +167,46 @@ class _DelayedTool implements AgentTool {
       started.complete();
     }
     await release.future;
+    return const ToolResult({'ok': true});
+  }
+}
+
+class _TokenProbeTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  ToolCancellation? token;
+  bool? disposedWhileRunning;
+
+  @override
+  String get name => 'token_probe';
+
+  @override
+  String get description => 'Captures the task cancellation token.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    token = context.cancellation;
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await release.future;
+    disposedWhileRunning = token?.isDisposed;
     return const ToolResult({'ok': true});
   }
 }
@@ -992,6 +1033,99 @@ void main() {
       expect(events[3].status, AgentEventStatus.cancelled);
     },
   );
+
+  test(
+    'tools receive a per-task token that stays live until they settle',
+    () async {
+      final tool = _TokenProbeTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run token probe","proposed_actions":["Run token_probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"token_probe","arguments":{}}',
+        ),
+      ]);
+      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+
+      final future = runner.runTask(
+        userRequest: 'Run token probe',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await tool.started.future;
+      final token = tool.token;
+      expect(token, isNotNull);
+      expect(token!.isCancelled, isFalse);
+      expect(token.isDisposed, isFalse);
+
+      await runner.cancelActiveTask();
+      expect(token.isCancelled, isTrue);
+      // The tool is still running, so the runner must not have disposed it.
+      expect(token.isDisposed, isFalse);
+
+      tool.release.complete();
+      final result = await future;
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(tool.disposedWhileRunning, isFalse);
+      expect(token.isDisposed, isTrue);
+    },
+  );
+
+  test('a late cancellation for an old task does not cancel a newer task', () async {
+    final gate = Completer<UnderstandingDecision>();
+    final understandingStarted = Completer<void>();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"First","proposed_actions":["Do first"]}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"First done"}'),
+      (_) => _emitText(
+        '{"understanding":"Second","proposed_actions":["Do second"]}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Second done"}'),
+    ]);
+    final runner = buildRunner(engine);
+
+    final first = await runner.runTask(
+      userRequest: 'First',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+    expect(first.status, AgentTaskStatus.completed);
+
+    final secondFuture = runner.runTask(
+      userRequest: 'Second',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) {
+        if (!understandingStarted.isCompleted) {
+          understandingStarted.complete();
+        }
+        return gate.future;
+      },
+    );
+    await understandingStarted.future;
+
+    // A stale cancellation for the finished task must be ignored.
+    await runner.cancelActiveTask(expectedTaskId: first.taskId);
+    gate.complete(const UnderstandingDecision.approve());
+
+    final second = await secondFuture;
+    expect(second.status, AgentTaskStatus.completed);
+    expect(second.finalAnswer, 'Second done');
+    expect(runner.isRunning, isFalse);
+  });
 
   test('prevents multiple active tasks concurrently', () async {
     final gate = Completer<UnderstandingDecision>();

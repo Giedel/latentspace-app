@@ -24,3 +24,13 @@ class ToolPermissionException extends ToolException {
 class ToolExecutionException extends ToolException {
   const ToolExecutionException(super.message);
 }
+
+/// Thrown by a tool that observed cooperative cancellation.
+///
+/// It is a [ToolException] so existing tool error handling can recognize it.
+/// Dedicated cancellation handling will be added to AgentRunner in T2.
+class ToolCancelledException extends ToolException {
+  const ToolCancelledException([
+    super.message = 'Tool execution was cancelled',
+  ]);
+}

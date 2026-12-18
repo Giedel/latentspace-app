@@ -248,11 +248,14 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> cancelAgentTask() async {
     if (!state.hasActiveAgent) return;
+    final taskId = state.agent.taskId;
     state = state.copyWith(
       agent: state.agent.copyWith(phase: AgentSessionPhase.cancelling),
     );
     _resolvePendingPromptsAsCancelled();
-    await ref.read(agentCoordinatorProvider).cancelActiveTask();
+    await ref
+        .read(agentCoordinatorProvider)
+        .cancelActiveTask(expectedTaskId: taskId);
   }
 
   void approveUnderstanding() {
