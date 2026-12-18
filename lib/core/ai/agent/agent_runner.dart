@@ -538,6 +538,8 @@ class AgentRunner {
         stackTrace: stackTrace,
       );
       _logToolDiagnostic(call.toolName, outcome.diagnostic);
+      final cancelledAtSettlement =
+          _activeCancellation?.isCancelled ?? false;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
@@ -545,6 +547,8 @@ class AgentRunner {
         errorDetails: outcome.userMessage,
         completedAt: completedAt,
       );
+      final cancellationObservedAtPersistenceCheckpoint =
+          _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -552,6 +556,11 @@ class AgentRunner {
         description: '$safeToolName failed: ${outcome.userMessage}',
         status: AgentEventStatus.failed,
         toolCallId: toolCallId,
+        metadataJson: _toolOutcomeMetadata(
+          outcome: AgentEventMetadata.failed,
+          cancelledAtSettlement: cancelledAtSettlement,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+        ),
         completedAt: completedAt,
       );
       return AgentStepObservation(
@@ -610,12 +619,15 @@ class AgentRunner {
         ),
         approvalState: approvalState,
       );
+      final cancelledAtSettlement = _activeCancellation?.isCancelled ?? false;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
         resultJson: jsonEncode(result.toJson()),
         completedAt: completedAt,
       );
+      final cancellationObservedAtPersistenceCheckpoint =
+          _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -623,6 +635,11 @@ class AgentRunner {
         description: '$safeToolName succeeded',
         status: AgentEventStatus.success,
         toolCallId: toolCallId,
+        metadataJson: _toolOutcomeMetadata(
+          outcome: AgentEventMetadata.completed,
+          cancelledAtSettlement: cancelledAtSettlement,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+        ),
         completedAt: completedAt,
       );
       return AgentStepObservation(
@@ -694,6 +711,8 @@ class AgentRunner {
         errorDetails: 'Cancelled before the tool completed',
         completedAt: cancelledAt,
       );
+      final cancellationObservedAtPersistenceCheckpoint =
+          _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -701,6 +720,11 @@ class AgentRunner {
         description: '$safeToolName cancelled',
         status: AgentEventStatus.cancelled,
         toolCallId: toolCallId,
+        metadataJson: _toolOutcomeMetadata(
+          outcome: AgentEventMetadata.cancelled,
+          cancelledAtSettlement: true,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+        ),
         completedAt: cancelledAt,
       );
       throw const _TaskCancelledSignal();
@@ -838,19 +862,30 @@ class AgentRunner {
   }
 
   Future<T> _raceWithCancel<T>(Future<T> future) async {
-    _throwIfCancelled();
     final cancelCompleter = _cancelCompleter;
     if (cancelCompleter == null) {
+      _throwIfCancelled();
       return future;
     }
+    // Always observe [future]'s error, even when cancellation wins: a losing
+    // future must never surface as an unhandled async error.
     final outcome = await Future.any<Object?>([
-      future,
+      future.then<Object?>(
+        (value) => _RaceOutcome<T>.value(value),
+        onError: (Object error, StackTrace stackTrace) =>
+            _RaceOutcome<T>.error(error, stackTrace),
+      ),
       cancelCompleter.future.then((_) => const _TaskCancelledSignal()),
     ]);
     if (outcome is _TaskCancelledSignal || _cancelRequested) {
       throw const _TaskCancelledSignal();
     }
-    return outcome as T;
+    final settled = outcome as _RaceOutcome<T>;
+    final error = settled.error;
+    if (error != null) {
+      Error.throwWithStackTrace(error, settled.stackTrace!);
+    }
+    return settled.value as T;
   }
 
   Future<String> _generateText(String taskId, String prompt) async {
@@ -885,6 +920,28 @@ class AgentRunner {
     if (_cancelRequested) {
       throw const _TaskCancelledSignal();
     }
+  }
+
+  /// Builds cancellation metadata for a `TOOL_FINISHED` event.
+  ///
+  /// Settlement is checked before persistence, so a cancellation that was
+  /// already requested when the tool settled is never relabeled as a later
+  /// one. The second label marks the checkpoint after persistence; it does not
+  /// prove the cancellation happened while persistence was running.
+  String? _toolOutcomeMetadata({
+    required String outcome,
+    required bool cancelledAtSettlement,
+    required bool cancellationObservedAtPersistenceCheckpoint,
+  }) {
+    if (!cancelledAtSettlement && !cancellationObservedAtPersistenceCheckpoint) {
+      return null;
+    }
+    return jsonEncode({
+      AgentEventMetadata.cancellation: cancelledAtSettlement
+          ? AgentEventMetadata.observedAtToolSettlement
+          : AgentEventMetadata.observedAtResultPersistenceCheckpoint,
+      AgentEventMetadata.toolOutcome: outcome,
+    });
   }
 
   /// Logs internal failure details for debugging.
@@ -1088,6 +1145,18 @@ class AgentRunner {
 
 class _TaskCancelledSignal implements Exception {
   const _TaskCancelledSignal();
+}
+
+/// Captures a raced future's value or error without losing the error when
+/// cancellation wins the race.
+class _RaceOutcome<T> {
+  const _RaceOutcome.value(this.value) : error = null, stackTrace = null;
+
+  const _RaceOutcome.error(this.error, this.stackTrace) : value = null;
+
+  final T? value;
+  final Object? error;
+  final StackTrace? stackTrace;
 }
 
 /// Wraps an unexpected failure raised while obtaining tool permission so it is

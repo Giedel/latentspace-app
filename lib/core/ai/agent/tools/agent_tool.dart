@@ -122,13 +122,15 @@ abstract interface class AgentTool {
 
   /// Runs the tool.
   ///
-  /// Cooperative cancellation contract: a tool may call
-  /// [ToolContext.throwIfCancelled] only at a safe point, before starting
-  /// irreversible work. Once a side effect has begun, it must run to
-  /// completion and return the real result rather than reporting
-  /// cancellation for work that may already have happened. A tool must not
-  /// throw [ToolCancelledException] unless the owning task's token is
-  /// actually cancelled.
+  /// Cooperative cancellation contract:
+  /// - Check cancellation before each side-effect boundary.
+  /// - Check between separate logical operations when stopping there is safe.
+  /// - Never report an already-completed side effect as cancelled.
+  /// - Return the real outcome of completed work.
+  /// - Stop before starting another operation once cancellation is detected.
+  ///
+  /// A tool must not throw [ToolCancelledException] unless the owning task's
+  /// token is actually cancelled.
   Future<ToolResult> execute(
     ToolContext context,
     Map<String, Object?> arguments,

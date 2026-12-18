@@ -62,6 +62,28 @@ abstract final class AgentEventStatus {
   static const all = <String>{running, success, failed, cancelled};
 }
 
+/// Stable keys and values for structured event metadata.
+///
+/// Cancellation metadata records only what the runner actually observed; it
+/// never claims an exact cancellation time.
+abstract final class AgentEventMetadata {
+  static const cancellation = 'cancellation';
+  static const toolOutcome = 'tool_outcome';
+
+  /// Cancellation was already requested when the tool Future settled.
+  static const observedAtToolSettlement = 'observed_at_tool_settlement';
+
+  /// Cancellation was first observed at the checkpoint after the tool settled
+  /// and its result or audit had been persisted. It may have happened during
+  /// persistence or just after it completed.
+  static const observedAtResultPersistenceCheckpoint =
+      'observed_at_result_persistence_checkpoint';
+
+  static const completed = 'completed';
+  static const failed = 'failed';
+  static const cancelled = 'cancelled';
+}
+
 /// Risk classification used by the permission policy.
 abstract final class ToolRisk {
   static const safe = 'safe';
