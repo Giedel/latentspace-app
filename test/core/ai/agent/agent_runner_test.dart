@@ -279,6 +279,42 @@ class _SpuriousCancellationTool implements AgentTool {
   }
 }
 
+class _DelayedFailingTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+
+  @override
+  String get name => 'delayed_failing_tool';
+
+  @override
+  String get description => 'Fails after a gate.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await release.future;
+    throw const ToolExecutionException('delayed tool failure');
+  }
+}
+
 class _FailingTool implements AgentTool {
   _FailingTool(this.error);
 
@@ -360,6 +396,42 @@ class _CancellingToolCallDao extends AgentToolCallDao {
       await onSetApprovalState(approvalState);
     }
     return rows;
+  }
+}
+
+class _GatedCompleteToolCallDao extends AgentToolCallDao {
+  _GatedCompleteToolCallDao(super.db, {required this.onComplete});
+
+  final Future<void> Function(String id) onComplete;
+
+  @override
+  Future<int> complete(
+    String id, {
+    String? resultJson,
+    String? errorDetails,
+    DateTime? completedAt,
+  }) async {
+    await onComplete(id);
+    return super.complete(
+      id,
+      resultJson: resultJson,
+      errorDetails: errorDetails,
+      completedAt: completedAt,
+    );
+  }
+}
+
+class _FailingCompleteToolCallDao extends AgentToolCallDao {
+  _FailingCompleteToolCallDao(super.db);
+
+  @override
+  Future<int> complete(
+    String id, {
+    String? resultJson,
+    String? errorDetails,
+    DateTime? completedAt,
+  }) {
+    throw StateError('simulated tool-call audit failure');
   }
 }
 
@@ -563,13 +635,14 @@ void main() {
     ToolRegistry? registry,
     int maxSteps = 10,
     int maxUnderstandingParseRetries = 3,
+    AgentToolCallDao? toolCallDao,
   }) {
     return AgentRunner(
       inferenceEngine: engine,
       toolRegistry: registry ?? createFilesystemToolRegistry(),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
-      toolCallDao: database.agentToolCallDao,
+      toolCallDao: toolCallDao ?? database.agentToolCallDao,
       settingsRepository: settingsRepo,
       maxSteps: maxSteps,
       maxUnderstandingParseRetries: maxUnderstandingParseRetries,
@@ -1073,9 +1146,14 @@ void main() {
 
       await tool.started.future;
       await runner.cancelActiveTask();
+      var settled = false;
+      unawaited(future.then((_) => settled = true));
+      await pumpEventQueue();
+      expect(settled, isFalse);
       tool.release.complete();
 
       final result = await future;
+      expect(settled, isTrue);
       expect(result.status, AgentTaskStatus.cancelled);
       expect(result.stepsUsed, 1);
       expect(runner.isRunning, isFalse);
@@ -1098,6 +1176,14 @@ void main() {
         AgentEventType.taskCancelled,
       ]);
       expect(events[2].status, AgentEventStatus.success);
+      expect(
+        jsonDecode(events[2].metadataJson!) as Map<String, Object?>,
+        {
+          AgentEventMetadata.cancellation:
+              AgentEventMetadata.observedAtToolSettlement,
+          AgentEventMetadata.toolOutcome: AgentEventMetadata.completed,
+        },
+      );
       expect(events[3].status, AgentEventStatus.cancelled);
     },
   );
@@ -1242,6 +1328,14 @@ void main() {
       ]);
       expect(events[2].status, AgentEventStatus.cancelled);
       expect(
+        jsonDecode(events[2].metadataJson!) as Map<String, Object?>,
+        {
+          AgentEventMetadata.cancellation:
+              AgentEventMetadata.observedAtToolSettlement,
+          AgentEventMetadata.toolOutcome: AgentEventMetadata.cancelled,
+        },
+      );
+      expect(
         events.where((event) => event.eventType == AgentEventType.taskFailed),
         isEmpty,
       );
@@ -1327,6 +1421,265 @@ void main() {
       isEmpty,
     );
     expect(engine.prompts, hasLength(3));
+  });
+
+  test(
+    'a tool failure after cancellation keeps its failure audit',
+    () async {
+      final tool = _DelayedFailingTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run failing tool","proposed_actions":["Run delayed_failing_tool"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"delayed_failing_tool","arguments":{}}',
+        ),
+      ]);
+      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+
+      final future = runner.runTask(
+        userRequest: 'Run failing tool',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await tool.started.future;
+      await runner.cancelActiveTask();
+      tool.release.complete();
+      final result = await future;
+
+      expect(result.status, AgentTaskStatus.cancelled);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.single.errorDetails, isNotNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((event) => event.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events[2].status, AgentEventStatus.failed);
+      expect(
+        jsonDecode(events[2].metadataJson!) as Map<String, Object?>,
+        {
+          AgentEventMetadata.cancellation:
+              AgentEventMetadata.observedAtToolSettlement,
+          AgentEventMetadata.toolOutcome: AgentEventMetadata.failed,
+        },
+      );
+      expect(engine.prompts, hasLength(2));
+    },
+  );
+
+  test(
+    'cancellation after the tool returned is observed during persistence',
+    () async {
+      final completeStarted = Completer<void>();
+      final releaseComplete = Completer<void>();
+      final gatedDao = _GatedCompleteToolCallDao(
+        database,
+        onComplete: (_) async {
+          if (!completeStarted.isCompleted) {
+            completeStarted.complete();
+          }
+          await releaseComplete.future;
+        },
+      );
+      final tool = _DelayedTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run delayed tool","proposed_actions":["Run delayed_tool"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"delayed_tool","arguments":{}}',
+        ),
+      ]);
+      final runner = buildRunner(
+        engine,
+        registry: registry,
+        maxSteps: 1,
+        toolCallDao: gatedDao,
+      );
+
+      final future = runner.runTask(
+        userRequest: 'Run delayed tool',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await tool.started.future;
+      tool.release.complete();
+      await completeStarted.future;
+      await runner.cancelActiveTask();
+      releaseComplete.complete();
+
+      final result = await future;
+      expect(result.status, AgentTaskStatus.cancelled);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.single.resultJson, jsonEncode({'ok': true}));
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events[2].status, AgentEventStatus.success);
+      expect(
+        jsonDecode(events[2].metadataJson!) as Map<String, Object?>,
+        {
+          AgentEventMetadata.cancellation:
+              AgentEventMetadata.observedDuringResultPersistence,
+          AgentEventMetadata.toolOutcome: AgentEventMetadata.completed,
+        },
+      );
+    },
+  );
+
+  test(
+    'a tool-call persistence failure does not claim the side effect was cancelled',
+    () async {
+      final tool = _WorkspaceFreeTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run probe","proposed_actions":["Run workspace_free_probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
+      ]);
+      final runner = buildRunner(
+        engine,
+        registry: registry,
+        maxSteps: 1,
+        toolCallDao: _FailingCompleteToolCallDao(database),
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Run probe',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      // The tool actually ran; a failed task is not proof that it did not.
+      expect(tool.executions, 1);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.errorDetails, contains('simulated tool-call audit failure'));
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.single.completedAt, isNull);
+      expect(calls.single.resultJson, isNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((event) => event.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.taskFailed,
+      ]);
+      expect(
+        events.where(
+          (event) => event.eventType == AgentEventType.taskCancelled,
+        ),
+        isEmpty,
+      );
+      expect(
+        events.where((event) => event.eventType == AgentEventType.toolFinished),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'a permission handler that cancels and then throws still ends cancelled',
+    () async {
+      late AgentRunner runner;
+      final registry = ToolRegistry()..register(_SensitiveTool());
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run sensitive","proposed_actions":["Run sensitive_probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"sensitive_probe","arguments":{}}',
+        ),
+      ]);
+      runner = buildRunner(engine, registry: registry);
+
+      final result = await runner.runTask(
+        userRequest: 'Run sensitive',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionDecision: (_) async {
+          await runner.cancelActiveTask();
+          throw StateError('permission UI crashed');
+        },
+      );
+
+      expect(result.status, AgentTaskStatus.cancelled);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(
+        events.where((event) => event.eventType == AgentEventType.taskFailed),
+        isEmpty,
+      );
+      expect(
+        events.where((event) => event.eventType == AgentEventType.taskCancelled),
+        isNotEmpty,
+      );
+    },
+  );
+
+  test('no next tool starts after a non-interruptible tool is cancelled', () async {
+    final delayed = _DelayedTool();
+    final next = _WorkspaceFreeTool();
+    final registry = ToolRegistry()
+      ..register(delayed)
+      ..register(next);
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Run two tools","proposed_actions":["Run delayed_tool","Run workspace_free_probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"delayed_tool","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
+    ]);
+    final runner = buildRunner(engine, registry: registry);
+
+    final future = runner.runTask(
+      userRequest: 'Run two tools',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    await delayed.started.future;
+    await runner.cancelActiveTask();
+    delayed.release.complete();
+    final result = await future;
+
+    expect(result.status, AgentTaskStatus.cancelled);
+    expect(next.executions, 0);
+    expect(engine.prompts, hasLength(2));
   });
 
   test('prevents multiple active tasks concurrently', () async {
@@ -1575,6 +1928,7 @@ void main() {
     () async {
       await fileSystem.writeText('notes.txt', 'hello');
       final step2Controller = StreamController<String>();
+      final secondStepStarted = Completer<void>();
       final engine = _ScriptedInferenceEngine([
         (_) => _emitText(
           '{"understanding":"Read","proposed_actions":["Read notes.txt"]}',
@@ -1582,7 +1936,10 @@ void main() {
         (_) => _emitText(
           '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
         ),
-        (_) => step2Controller.stream,
+        (_) {
+          secondStepStarted.complete();
+          return step2Controller.stream;
+        },
       ]);
       final runner = buildRunner(engine);
 
@@ -1595,7 +1952,7 @@ void main() {
             const UnderstandingDecision.approve(),
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await secondStepStarted.future;
       await runner.cancelActiveTask();
       await step2Controller.close();
 
