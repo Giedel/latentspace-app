@@ -20,6 +20,7 @@ import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_arguments.dart';
+import 'tools/tool_cancellation.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
 import 'tools/tool_outcome.dart';
@@ -86,6 +87,7 @@ class AgentRunner {
   bool _isGenerating = false;
   bool _completionCommitted = false;
   Completer<void>? _cancelCompleter;
+  ToolCancellation? _activeCancellation;
 
   bool get isRunning => _isBusy || _activeTaskId != null;
   String? get activeTaskId => _activeTaskId;
@@ -95,9 +97,11 @@ class AgentRunner {
   /// Unblocks pending understanding/permission/completion operations
   /// immediately and forwards cancellation to [inferenceEngine] when generation
   /// is active. Once completion has been committed, cancellation is a no-op.
-  Future<void> cancelActiveTask() async {
+  Future<void> cancelActiveTask({String? expectedTaskId}) async {
+    if (expectedTaskId != null && expectedTaskId != _activeTaskId) return;
     if ((!_isBusy && _activeTaskId == null) || _completionCommitted) return;
     _cancelRequested = true;
+    _activeCancellation?.cancel();
     final completer = _cancelCompleter;
     if (completer != null && !completer.isCompleted) {
       completer.complete();
@@ -140,6 +144,7 @@ class AgentRunner {
     _cancelRequested = false;
     _completionCommitted = false;
     _cancelCompleter = Completer<void>();
+    _activeCancellation = ToolCancellation();
 
     String? createdTaskId;
     var attempt = 1;
@@ -274,6 +279,8 @@ class AgentRunner {
       _cancelRequested = false;
       _completionCommitted = false;
       _cancelCompleter = null;
+      _activeCancellation?.dispose();
+      _activeCancellation = null;
     }
   }
 
@@ -327,6 +334,7 @@ class AgentRunner {
           return proposal;
         case UnderstandingAction.cancel:
           _cancelRequested = true;
+          _activeCancellation?.cancel();
           return null;
         case UnderstandingAction.correct:
           corrections.add(decision.correction!);
@@ -563,6 +571,7 @@ class AgentRunner {
           taskId: task.id,
           workspaceId: task.workspaceId,
           toolCallId: toolCallId,
+          cancellation: _activeCancellation,
         ),
         approvalState: approvalState,
       );

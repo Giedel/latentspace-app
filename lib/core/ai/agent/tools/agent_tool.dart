@@ -1,5 +1,6 @@
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
+import 'tool_cancellation.dart';
 import 'tool_exceptions.dart';
 
 /// A capability a tool may require from the execution environment.
@@ -38,6 +39,7 @@ class ToolContext {
     this.taskId,
     this.workspaceId,
     this.toolCallId,
+    this.cancellation,
   });
 
   final SandboxFileSystem? fileSystem;
@@ -45,6 +47,20 @@ class ToolContext {
   final String? taskId;
   final String? workspaceId;
   final String? toolCallId;
+
+  /// Cancellation signal for the owning task, when one is available.
+  ///
+  /// Tools may check it before starting irreversible work. It is null in
+  /// contexts that are not driven by an agent task.
+  final ToolCancellation? cancellation;
+
+  bool get isCancelled => cancellation?.isCancelled ?? false;
+
+  /// Throws [ToolCancelledException] when the owning task was cancelled.
+  void throwIfCancelled() => cancellation?.throwIfCancelled();
+
+  /// Rejects a cancelled or disposed cancellation token.
+  void throwIfUnavailable() => cancellation?.throwIfUnavailable();
 
   SandboxFileSystem requireFileSystem() {
     final fileSystem = this.fileSystem;
