@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../database/app_database.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/notes_dao.dart';
+import 'note_state.dart';
 
 /// Trusted ownership data for journaling a Notes mutation.
 ///
@@ -15,6 +16,24 @@ class JournalContext {
   const JournalContext({required this.taskId});
 
   final String taskId;
+}
+
+/// Outcome of one journaled Notes reversal.
+///
+/// Expected conflicts are outcomes, not exceptions: only an unverifiable write
+/// throws.
+enum NoteReversalOutcome {
+  /// The prior state was written and verified.
+  restored,
+
+  /// The note already had the state reversal would produce.
+  alreadyReversed,
+
+  /// The note no longer matches the state the task recorded.
+  stateChanged,
+
+  /// The note no longer exists.
+  targetMissing,
 }
 
 /// Owns Notes business rules; persistence stays in [NotesDao].
@@ -205,6 +224,90 @@ class NotesService {
     }
   }
 
+  /// Reverses a journaled create by permanently deleting the note.
+  ///
+  /// The note must still match [expected] exactly. The check, deletion, and
+  /// post-delete verification run in one transaction.
+  Future<NoteReversalOutcome> reverseCreatedNote(
+    String id, {
+    required NoteState expected,
+  }) {
+    return _dao.transaction(() async {
+      final note = await _dao.findById(id);
+      if (note == null) return NoteReversalOutcome.targetMissing;
+      if (!expected.matches(note)) return NoteReversalOutcome.stateChanged;
+      final rows = await _dao.permanentlyDeleteNote(id);
+      if (rows != 1) {
+        throw StateError('Note $id could not be permanently deleted');
+      }
+      if (await _dao.findById(id) != null) {
+        throw StateError('Note $id still exists after reversal');
+      }
+      return NoteReversalOutcome.restored;
+    });
+  }
+
+  /// Restores the state recorded before a journaled update.
+  ///
+  /// The note must still match [expected] exactly; a note that already matches
+  /// [prior] is reported as [NoteReversalOutcome.alreadyReversed]. The check,
+  /// restore, and post-restore verification run in one transaction, and the
+  /// prior `updatedAt` is restored exactly.
+  Future<NoteReversalOutcome> reverseUpdatedNote(
+    String id, {
+    required NoteState expected,
+    required NoteState prior,
+  }) {
+    return _dao.transaction(() async {
+      final note = await _dao.findById(id);
+      if (note == null) return NoteReversalOutcome.targetMissing;
+      if (prior.matches(note)) return NoteReversalOutcome.alreadyReversed;
+      if (!expected.matches(note)) return NoteReversalOutcome.stateChanged;
+      final rows = await _dao.updateNote(
+        id,
+        title: Value(prior.title),
+        content: Value(prior.content),
+        updatedAt: prior.updatedAt,
+      );
+      if (rows != 1) {
+        throw StateError('Note $id could not be restored');
+      }
+      final restored = await _dao.findById(id);
+      if (restored == null || !prior.matches(restored)) {
+        throw StateError('Note $id failed post-restore verification');
+      }
+      return NoteReversalOutcome.restored;
+    });
+  }
+
+  /// Restores the state recorded before a journaled soft delete.
+  ///
+  /// The note must still match [expected] exactly; a note that already matches
+  /// [prior] is reported as [NoteReversalOutcome.alreadyReversed]. The check,
+  /// restore, and post-restore verification run in one transaction, and the
+  /// prior `updatedAt` is restored exactly.
+  Future<NoteReversalOutcome> reverseDeletedNote(
+    String id, {
+    required NoteState expected,
+    required NoteState prior,
+  }) {
+    return _dao.transaction(() async {
+      final note = await _dao.findById(id);
+      if (note == null) return NoteReversalOutcome.targetMissing;
+      if (prior.matches(note)) return NoteReversalOutcome.alreadyReversed;
+      if (!expected.matches(note)) return NoteReversalOutcome.stateChanged;
+      final rows = await _dao.restoreNote(id, updatedAt: prior.updatedAt);
+      if (rows != 1) {
+        throw StateError('Note $id could not be restored');
+      }
+      final restored = await _dao.findById(id);
+      if (restored == null || !prior.matches(restored)) {
+        throw StateError('Note $id failed post-restore verification');
+      }
+      return NoteReversalOutcome.restored;
+    });
+  }
+
   /// Writes the journal entry inside the caller's transaction.
   ///
   /// It runs only after the mutation was verified. A failure here aborts the
@@ -240,14 +343,7 @@ class NotesService {
   }
 
   /// Complete persisted state used to detect newer changes during reversal.
-  Map<String, Object?> _stateOf(Note note) => {
-    'id': note.id,
-    'title': note.title,
-    'content': note.content,
-    'deletedAt': note.deletedAt?.toUtc().toIso8601String(),
-    'createdAt': note.createdAt.toUtc().toIso8601String(),
-    'updatedAt': note.updatedAt.toUtc().toIso8601String(),
-  };
+  Map<String, Object?> _stateOf(Note note) => NoteState.fromNote(note).toJson();
 
   /// Drift stores DateTimes as Unix seconds, so sub-second differences are
   /// not persisted. Compare instants at that resolution, never by object

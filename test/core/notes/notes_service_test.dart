@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/daos/domain_action_journal_dao.dart';
 import 'package:latentspace/core/database/daos/notes_dao.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
+import 'package:latentspace/core/notes/note_state.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 
 import '../../helpers/test_database.dart';
@@ -682,6 +683,348 @@ void main() {
 
       expect((await database.notesDao.findById(note.id))?.deletedAt, isNull);
       expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
+    });
+  });
+
+  group('journaled reversal', () {
+    late NotesService journalService;
+    late NotesService seeder;
+    late String taskId;
+    late DateTime currentTime;
+
+    setUp(() async {
+      currentTime = DateTime.utc(2026, 1, 1, 12);
+      final workspace = await WorkspaceRepository(database.workspaceDao)
+          .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+      final task = await AgentTaskRepository(database.agentTaskDao)
+          .create(userRequest: 'Reversal test', workspaceId: workspace.id);
+      taskId = task.id;
+      journalService = NotesService(
+        database.notesDao,
+        journal: database.domainActionJournalDao,
+        clock: () => currentTime,
+      );
+      seeder = NotesService(database.notesDao, clock: () => currentTime);
+    });
+
+    JournalContext context() => JournalContext(taskId: taskId);
+
+    void advance() => currentTime = currentTime.add(const Duration(minutes: 1));
+
+    Future<DomainActionJournalEntry> latestEntry() async {
+      final entries = await database.domainActionJournalDao.getForTask(taskId);
+      return entries.last;
+    }
+
+    NoteState stateOf(String? json) =>
+        NoteState.fromJson(jsonDecode(json!) as Map<String, Object?>);
+
+    group('reverseCreatedNote', () {
+      test('permanently deletes the task-created note', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+
+        final outcome = await journalService.reverseCreatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.restored);
+        expect(await database.notesDao.findById(note.id), isNull);
+      });
+
+      test('reports a missing note as target missing', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        await database.notesDao.permanentlyDeleteNote(note.id);
+
+        final outcome = await journalService.reverseCreatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.targetMissing);
+      });
+
+      test('keeps a note the user changed', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        advance();
+        await seeder.updateNote(note.id, content: 'User changed');
+
+        final outcome = await journalService.reverseCreatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.stateChanged);
+        expect(
+          (await database.notesDao.findById(note.id))?.content,
+          'User changed',
+        );
+      });
+    });
+
+    group('reverseUpdatedNote', () {
+      test('restores the complete prior state', () async {
+        final note = await journalService.createNote(
+          title: 'Before',
+          content: 'Old',
+          journal: context(),
+        );
+        advance();
+        final updated = await journalService.updateNote(
+          note.id,
+          title: 'After',
+          content: 'New',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        final prior = stateOf(entry.priorStateJson);
+        final expected = stateOf(entry.expectedStateJson);
+        expect(expected.matches(updated), isTrue);
+
+        final outcome = await journalService.reverseUpdatedNote(
+          note.id,
+          expected: expected,
+          prior: prior,
+        );
+
+        expect(outcome, NoteReversalOutcome.restored);
+        final restored = (await database.notesDao.findById(note.id))!;
+        expect(prior.matches(restored), isTrue);
+        expect(restored.title, 'Before');
+        expect(restored.content, 'Old');
+        expect(
+          restored.createdAt.millisecondsSinceEpoch,
+          note.createdAt.millisecondsSinceEpoch,
+        );
+      });
+
+      test('keeps a newer user change', () async {
+        final note = await journalService.createNote(
+          content: 'Before',
+          journal: context(),
+        );
+        advance();
+        await journalService.updateNote(
+          note.id,
+          content: 'After',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        advance();
+        await seeder.updateNote(note.id, content: 'User edit');
+
+        final outcome = await journalService.reverseUpdatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: stateOf(entry.priorStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.stateChanged);
+        expect(
+          (await database.notesDao.findById(note.id))?.content,
+          'User edit',
+        );
+      });
+
+      test('reports an already restored note as already reversed', () async {
+        final note = await journalService.createNote(
+          content: 'Before',
+          journal: context(),
+        );
+        advance();
+        await journalService.updateNote(
+          note.id,
+          content: 'After',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        final prior = stateOf(entry.priorStateJson);
+        await database.notesDao.updateNote(
+          note.id,
+          title: Value(prior.title),
+          content: Value(prior.content),
+          updatedAt: prior.updatedAt,
+        );
+
+        final outcome = await journalService.reverseUpdatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: prior,
+        );
+
+        expect(outcome, NoteReversalOutcome.alreadyReversed);
+      });
+
+      test('reports a missing note as target missing', () async {
+        final note = await journalService.createNote(
+          content: 'Before',
+          journal: context(),
+        );
+        advance();
+        await journalService.updateNote(
+          note.id,
+          content: 'After',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        await database.notesDao.softDeleteNote(note.id, deletedAt: currentTime);
+        await database.notesDao.permanentlyDeleteNote(note.id);
+
+        final outcome = await journalService.reverseUpdatedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: stateOf(entry.priorStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.targetMissing);
+      });
+
+      test('rolls back when post-restore verification fails', () async {
+        final note = await journalService.createNote(
+          content: 'Before',
+          journal: context(),
+        );
+        advance();
+        await journalService.updateNote(
+          note.id,
+          content: 'After',
+          journal: context(),
+        );
+        final entry = await latestEntry();
+        final prior = stateOf(entry.priorStateJson);
+        final expected = stateOf(entry.expectedStateJson);
+        final tampering = NotesService(
+          _TamperingNotesDao(
+            database,
+            tamper: (current) => Note(
+              id: current.id,
+              title: current.title,
+              content: 'tampered',
+              createdAt: current.createdAt,
+              updatedAt: current.updatedAt,
+            ),
+          ),
+        );
+
+        await expectLater(
+          tampering.reverseUpdatedNote(
+            note.id,
+            expected: expected,
+            prior: prior,
+          ),
+          throwsStateError,
+        );
+
+        final stored = (await database.notesDao.findById(note.id))!;
+        expect(expected.matches(stored), isTrue);
+      });
+    });
+
+    group('reverseDeletedNote', () {
+      test('restores the complete prior state', () async {
+        final note = await journalService.createNote(
+          title: 'Keep',
+          content: 'Body',
+          journal: context(),
+        );
+        advance();
+        await journalService.softDeleteNote(note.id, journal: context());
+        final entry = await latestEntry();
+        final prior = stateOf(entry.priorStateJson);
+        final expected = stateOf(entry.expectedStateJson);
+        expect(expected.deletedAt, isNotNull);
+
+        final outcome = await journalService.reverseDeletedNote(
+          note.id,
+          expected: expected,
+          prior: prior,
+        );
+
+        expect(outcome, NoteReversalOutcome.restored);
+        final restored = (await database.notesDao.findById(note.id))!;
+        expect(prior.matches(restored), isTrue);
+        expect(restored.deletedAt, isNull);
+        expect(restored.title, 'Keep');
+      });
+
+      test('keeps a newer user change', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        advance();
+        await journalService.softDeleteNote(note.id, journal: context());
+        final entry = await latestEntry();
+        advance();
+        await seeder.restoreNote(note.id);
+        await seeder.updateNote(note.id, content: 'User edit');
+
+        final outcome = await journalService.reverseDeletedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: stateOf(entry.priorStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.stateChanged);
+        expect(
+          (await database.notesDao.findById(note.id))?.content,
+          'User edit',
+        );
+      });
+
+      test('reports an already restored note as already reversed', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        advance();
+        await journalService.softDeleteNote(note.id, journal: context());
+        final entry = await latestEntry();
+        final prior = stateOf(entry.priorStateJson);
+        await database.notesDao.restoreNote(
+          note.id,
+          updatedAt: prior.updatedAt,
+        );
+
+        final outcome = await journalService.reverseDeletedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: prior,
+        );
+
+        expect(outcome, NoteReversalOutcome.alreadyReversed);
+      });
+
+      test('reports a missing note as target missing', () async {
+        final note = await journalService.createNote(
+          content: 'Body',
+          journal: context(),
+        );
+        advance();
+        await journalService.softDeleteNote(note.id, journal: context());
+        final entry = await latestEntry();
+        await database.notesDao.permanentlyDeleteNote(note.id);
+
+        final outcome = await journalService.reverseDeletedNote(
+          note.id,
+          expected: stateOf(entry.expectedStateJson),
+          prior: stateOf(entry.priorStateJson),
+        );
+
+        expect(outcome, NoteReversalOutcome.targetMissing);
+      });
     });
   });
 }
