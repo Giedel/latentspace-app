@@ -547,7 +547,7 @@ class AgentRunner {
         errorDetails: outcome.userMessage,
         completedAt: completedAt,
       );
-      final cancelledDuringPersistence =
+      final cancellationObservedAtPersistenceCheckpoint =
           _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
@@ -559,7 +559,7 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.failed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancelledDuringPersistence: cancelledDuringPersistence,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -626,7 +626,7 @@ class AgentRunner {
         resultJson: jsonEncode(result.toJson()),
         completedAt: completedAt,
       );
-      final cancelledDuringPersistence =
+      final cancellationObservedAtPersistenceCheckpoint =
           _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
@@ -638,7 +638,7 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.completed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancelledDuringPersistence: cancelledDuringPersistence,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -711,7 +711,7 @@ class AgentRunner {
         errorDetails: 'Cancelled before the tool completed',
         completedAt: cancelledAt,
       );
-      final cancelledDuringPersistence =
+      final cancellationObservedAtPersistenceCheckpoint =
           _activeCancellation?.isCancelled ?? false;
       await eventRepository.append(
         taskId: task.id,
@@ -723,7 +723,7 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.cancelled,
           cancelledAtSettlement: true,
-          cancelledDuringPersistence: cancelledDuringPersistence,
+          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: cancelledAt,
       );
@@ -931,9 +931,9 @@ class AgentRunner {
   String? _toolOutcomeMetadata({
     required String outcome,
     required bool cancelledAtSettlement,
-    required bool cancelledDuringPersistence,
+    required bool cancellationObservedAtPersistenceCheckpoint,
   }) {
-    if (!cancelledAtSettlement && !cancelledDuringPersistence) {
+    if (!cancelledAtSettlement && !cancellationObservedAtPersistenceCheckpoint) {
       return null;
     }
     return jsonEncode({
