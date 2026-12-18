@@ -925,7 +925,9 @@ class AgentRunner {
   /// Builds cancellation metadata for a `TOOL_FINISHED` event.
   ///
   /// Settlement is checked before persistence, so a cancellation that was
-  /// already requested when the tool settled is never relabeled as a later one.
+  /// already requested when the tool settled is never relabeled as a later
+  /// one. The second label marks the checkpoint after persistence; it does not
+  /// prove the cancellation happened while persistence was running.
   String? _toolOutcomeMetadata({
     required String outcome,
     required bool cancelledAtSettlement,
@@ -937,7 +939,7 @@ class AgentRunner {
     return jsonEncode({
       AgentEventMetadata.cancellation: cancelledAtSettlement
           ? AgentEventMetadata.observedAtToolSettlement
-          : AgentEventMetadata.observedDuringResultPersistence,
+          : AgentEventMetadata.observedAtResultPersistenceCheckpoint,
       AgentEventMetadata.toolOutcome: outcome,
     });
   }

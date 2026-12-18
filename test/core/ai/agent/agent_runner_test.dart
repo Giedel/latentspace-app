@@ -1537,7 +1537,7 @@ void main() {
         jsonDecode(events[2].metadataJson!) as Map<String, Object?>,
         {
           AgentEventMetadata.cancellation:
-              AgentEventMetadata.observedDuringResultPersistence,
+              AgentEventMetadata.observedAtResultPersistenceCheckpoint,
           AgentEventMetadata.toolOutcome: AgentEventMetadata.completed,
         },
       );

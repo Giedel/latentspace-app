@@ -73,10 +73,11 @@ abstract final class AgentEventMetadata {
   /// Cancellation was already requested when the tool Future settled.
   static const observedAtToolSettlement = 'observed_at_tool_settlement';
 
-  /// Cancellation was first observed after the tool settled, while its result
-  /// or audit was being persisted.
-  static const observedDuringResultPersistence =
-      'observed_during_result_persistence';
+  /// Cancellation was first observed at the checkpoint after the tool settled
+  /// and its result or audit had been persisted. It may have happened during
+  /// persistence or just after it completed.
+  static const observedAtResultPersistenceCheckpoint =
+      'observed_at_result_persistence_checkpoint';
 
   static const completed = 'completed';
   static const failed = 'failed';
