@@ -9,9 +9,11 @@ import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
+import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
+import 'daos/reversal_failure_report_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'tables/agent_events_table.dart';
@@ -20,9 +22,11 @@ import 'tables/agent_tool_calls_table.dart';
 import 'tables/app_settings_table.dart';
 import 'tables/conversation_messages_table.dart';
 import 'tables/conversations_table.dart';
+import 'tables/domain_action_journal_table.dart';
 import 'tables/file_snapshots_table.dart';
 import 'tables/local_models_table.dart';
 import 'tables/notes_table.dart';
+import 'tables/reversal_failure_report_table.dart';
 import 'tables/task_artifacts_table.dart';
 import 'tables/workspaces_table.dart';
 
@@ -46,6 +50,8 @@ part 'app_database.g.dart';
     Conversations,
     ConversationMessages,
     Notes,
+    DomainActionJournal,
+    ReversalFailureReports,
   ],
   daos: [
     WorkspaceDao,
@@ -57,6 +63,8 @@ part 'app_database.g.dart';
     SettingsDao,
     ConversationDao,
     NotesDao,
+    DomainActionJournalDao,
+    ReversalFailureReportDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -66,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -74,8 +82,10 @@ class AppDatabase extends _$AppDatabase {
       onCreate: (m) async {
         await m.createAll();
         await _createSnapshotOrderTrigger();
+        await _createJournalOrderTrigger();
         await _createConversationIndexes();
         await _createNotesIndexes();
+        await _createJournalIndexes();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
@@ -102,6 +112,18 @@ class AppDatabase extends _$AppDatabase {
         if (from < 5) {
           await m.createTable(notes);
           await _createNotesIndexes();
+        }
+        if (from < 6) {
+          await m.addColumn(agentTasks, agentTasks.userMessageId);
+          await m.addColumn(agentTasks, agentTasks.assistantMessageId);
+          await m.addColumn(fileSnapshots, fileSnapshots.action);
+          await m.addColumn(fileSnapshots, fileSnapshots.priorExisted);
+          await m.addColumn(fileSnapshots, fileSnapshots.expectedExists);
+          await m.addColumn(fileSnapshots, fileSnapshots.expectedChecksum);
+          await m.createTable(domainActionJournal);
+          await m.createTable(reversalFailureReports);
+          await _createJournalOrderTrigger();
+          await _createJournalIndexes();
         }
       },
       beforeOpen: (details) async {
@@ -134,6 +156,42 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_notes_deleted_at ON notes (deleted_at)',
+    );
+  }
+
+  Future<void> _createJournalOrderTrigger() {
+    return customStatement('''
+      CREATE TRIGGER IF NOT EXISTS trg_domain_action_journal_creation_order
+      AFTER INSERT ON domain_action_journal
+      FOR EACH ROW
+      WHEN NEW.creation_order = 0
+      BEGIN
+        UPDATE domain_action_journal
+        SET creation_order = (
+          SELECT COALESCE(MAX(creation_order), 0) + 1
+          FROM domain_action_journal
+        )
+        WHERE id = NEW.id;
+      END
+    ''');
+  }
+
+  Future<void> _createJournalIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_domain_action_journal_task '
+      'ON domain_action_journal (task_id, creation_order)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_domain_action_journal_status '
+      'ON domain_action_journal (status)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_reversal_failure_reports_created '
+      'ON reversal_failure_reports (created_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_reversal_failure_reports_task '
+      'ON reversal_failure_reports (task_id)',
     );
   }
 

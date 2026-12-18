@@ -86,8 +86,9 @@ class ChatController extends Notifier<ChatState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
-    final conversationId = await _ensureConversation(trimmed);
-    if (conversationId == null) return;
+    final interaction = await _ensureConversation(trimmed);
+    if (interaction == null) return;
+    final conversationId = interaction.conversationId;
 
     final assistantMessage = await _manager.startAssistantMessage(
       conversationId,
@@ -192,8 +193,9 @@ class ChatController extends Notifier<ChatState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
-    final conversationId = await _ensureConversation(trimmed);
-    if (conversationId == null) return;
+    final interaction = await _ensureConversation(trimmed);
+    if (interaction == null) return;
+    final conversationId = interaction.conversationId;
 
     final assistantMessage = await _manager.startAssistantMessage(
       conversationId,
@@ -216,6 +218,8 @@ class ChatController extends Notifier<ChatState> {
           .runTask(
             userRequest: trimmed,
             conversationId: conversationId,
+            userMessageId: interaction.userMessageId,
+            assistantMessageId: assistantMessage.id,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onUnderstandingConfirmation: _handleUnderstanding,
@@ -315,12 +319,14 @@ class ChatController extends Notifier<ChatState> {
     startNewConversation();
   }
 
-  Future<String?> _ensureConversation(String text) async {
+  Future<({String conversationId, String userMessageId})?> _ensureConversation(
+    String text,
+  ) async {
     final existing = state.conversationId;
     if (existing != null) {
       try {
-        await _manager.saveUserMessage(existing, text);
-        return existing;
+        final message = await _manager.saveUserMessage(existing, text);
+        return (conversationId: existing, userMessageId: message.id);
       } catch (error) {
         _setError('Could not save the message: $error');
         return null;
@@ -328,9 +334,11 @@ class ChatController extends Notifier<ChatState> {
     }
 
     Conversation? conversation;
+    String? userMessageId;
     try {
       conversation = await _manager.createConversation();
-      await _manager.saveUserMessage(conversation.id, text);
+      final message = await _manager.saveUserMessage(conversation.id, text);
+      userMessageId = message.id;
     } catch (error) {
       if (conversation != null) {
         try {
@@ -345,7 +353,10 @@ class ChatController extends Notifier<ChatState> {
 
     state = state.copyWith(conversationId: () => conversation!.id);
     _subscribeToConversation(conversation.id);
-    return conversation.id;
+    return (
+      conversationId: conversation.id,
+      userMessageId: userMessageId,
+    );
   }
 
   void _subscribeToConversation(String conversationId) {

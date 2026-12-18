@@ -123,6 +123,8 @@ class AgentRunner {
     String? workspaceLabel,
     String? conversationId,
     String? title,
+    String? userMessageId,
+    String? assistantMessageId,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
@@ -165,6 +167,8 @@ class AgentRunner {
         workspaceLabel: workspaceLabel,
         conversationId: conversationId,
         title: title,
+        userMessageId: userMessageId,
+        assistantMessageId: assistantMessageId,
       );
       createdTaskId = task.id;
       attempt = task.attemptCount;

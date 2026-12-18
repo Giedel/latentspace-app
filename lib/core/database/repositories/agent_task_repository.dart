@@ -19,6 +19,8 @@ class AgentTaskRepository {
     String? conversationId,
     String? title,
     String? id,
+    String? userMessageId,
+    String? assistantMessageId,
   }) async {
     final trimmed = userRequest.trim();
     if (trimmed.isEmpty) {
@@ -37,6 +39,8 @@ class AgentTaskRepository {
         workspaceLabel: Value(workspaceLabel),
         conversationId: Value(conversationId),
         title: Value(title),
+        userMessageId: Value(userMessageId),
+        assistantMessageId: Value(assistantMessageId),
         userRequest: trimmed,
         status: const Value(AgentTaskStatus.queued),
         createdAt: now,

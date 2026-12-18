@@ -84,6 +84,19 @@ abstract final class AgentEventMetadata {
   static const cancelled = 'cancelled';
 }
 
+/// Lifecycle states of a domain action journal entry.
+abstract final class JournalEntryStatus {
+  static const pending = 'pending';
+  static const reversing = 'reversing';
+  static const failed = 'failed';
+  static const skipped = 'skipped';
+
+  static const all = <String>{pending, reversing, failed, skipped};
+
+  /// States that block deletion of the owning task.
+  static const blocking = <String>{pending, reversing};
+}
+
 /// Risk classification used by the permission policy.
 abstract final class ToolRisk {
   static const safe = 'safe';

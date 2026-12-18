@@ -45,6 +45,25 @@ void main() {
       expect(task.title, 'Summary');
     });
 
+    test('persists message links with the task insert', () async {
+      final linked = await repository.create(
+        userRequest: 'Linked task',
+        workspaceId: workspaceId,
+        userMessageId: 'user-message-1',
+        assistantMessageId: 'assistant-message-1',
+      );
+
+      expect(linked.userMessageId, 'user-message-1');
+      expect(linked.assistantMessageId, 'assistant-message-1');
+
+      final unlinked = await repository.create(
+        userRequest: 'Unlinked task',
+        workspaceId: workspaceId,
+      );
+      expect(unlinked.userMessageId, isNull);
+      expect(unlinked.assistantMessageId, isNull);
+    });
+
     test('rejects an empty request', () async {
       await expectLater(
         repository.create(userRequest: '   ', workspaceId: workspaceId),
