@@ -57,7 +57,10 @@ class DeleteNoteTool implements AgentTool {
         );
       }
       context.throwIfCancelled();
-      await _notes.softDeleteNote(id);
+      await _notes.softDeleteNote(
+        id,
+        journal: JournalContext(taskId: context.requireTaskId()),
+      );
       return ToolResult({
         'id': note.id,
         'title': note.title,
