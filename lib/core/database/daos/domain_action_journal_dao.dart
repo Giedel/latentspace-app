@@ -92,7 +92,16 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Deletes one entry only when it is resolved and no longer pending.
+  ///
+  /// The eligibility condition is part of the DELETE statement itself, so a
+  /// pending or unresolved entry can never be removed, even by an exact id.
   Future<int> deleteEntry(String id) {
-    return (delete(domainActionJournal)..where((t) => t.id.equals(id))).go();
+    return (delete(domainActionJournal)..where(
+      (t) =>
+          t.id.equals(id) &
+          t.resolvedAt.isNotNull() &
+          t.status.isNotIn([JournalEntryStatus.pending]),
+    )).go();
   }
 }

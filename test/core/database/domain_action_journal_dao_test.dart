@@ -153,9 +153,88 @@ void main() {
     expect(await database.agentTaskDao.findById(taskId), isNotNull);
   });
 
-  test('exact-entry deletion works once the entry is resolved', () async {
+  test('a pending entry cannot be deleted', () async {
+    await dao.insertEntry(entry('journal-1'));
+
+    expect(await dao.deleteEntry('journal-1'), 0);
+    expect(await dao.findById('journal-1'), isNotNull);
+  });
+
+  test('a reversing entry cannot be deleted without resolution', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus('journal-1', status: JournalEntryStatus.reversing);
+
+    expect(await dao.deleteEntry('journal-1'), 0);
+    expect(await dao.findById('journal-1'), isNotNull);
+  });
+
+  test('a resolved reversing entry can be deleted', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus(
+      'journal-1',
+      status: JournalEntryStatus.reversing,
+      resolvedAt: DateTime.utc(2026, 1, 3),
+    );
+
+    expect(await dao.deleteEntry('journal-1'), 1);
+    expect(await dao.findById('journal-1'), isNull);
+  });
+
+  test('a failed entry cannot be deleted without resolution', () async {
     await dao.insertEntry(entry('journal-1'));
     await dao.updateStatus('journal-1', status: JournalEntryStatus.failed);
+
+    expect(await dao.deleteEntry('journal-1'), 0);
+    expect(await dao.findById('journal-1'), isNotNull);
+  });
+
+  test('a resolved failed entry can be deleted after recording', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus(
+      'journal-1',
+      status: JournalEntryStatus.failed,
+      resolvedAt: DateTime.utc(2026, 1, 3),
+    );
+
+    expect(await dao.deleteEntry('journal-1'), 1);
+  });
+
+  test('a skipped entry cannot be deleted without resolution', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus('journal-1', status: JournalEntryStatus.skipped);
+
+    expect(await dao.deleteEntry('journal-1'), 0);
+    expect(await dao.findById('journal-1'), isNotNull);
+  });
+
+  test('a resolved skipped entry can be deleted after recording', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus(
+      'journal-1',
+      status: JournalEntryStatus.skipped,
+      resolvedAt: DateTime.utc(2026, 1, 3),
+    );
+
+    expect(await dao.deleteEntry('journal-1'), 1);
+  });
+
+  test('task deletion stays blocked while any journal entry remains', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus(
+      'journal-1',
+      status: JournalEntryStatus.failed,
+      resolvedAt: DateTime.utc(2026, 1, 3),
+    );
+
+    await expectLater(
+      database.agentTaskDao.deleteTask(taskId),
+      throwsA(
+        predicate(
+          (error) =>
+              error.toString().toUpperCase().contains('FOREIGN KEY'),
+        ),
+      ),
+    );
 
     expect(await dao.deleteEntry('journal-1'), 1);
     expect(await database.agentTaskDao.deleteTask(taskId), 1);
