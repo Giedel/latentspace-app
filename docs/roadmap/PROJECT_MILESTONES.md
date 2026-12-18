@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-18
-**Last verified against:** `origin/main` at `ac02c1e` on 2026-12-18
+**Last verified against:** `origin/main` at `d35af41` on 2026-12-18
 
 ---
 
@@ -513,11 +513,13 @@ This milestone checks the complete system rather than adding another major domai
 
   **Design boundary.** Deleting audit records is not automatically safe. Before implementation, inspect the existing persistence relationships and transaction boundaries. The implementation must guarantee no orphaned records, no partial cleanup, no accidental deletion of unrelated conversation history, no deletion of Notes or other domain data that was not created or changed by the cancelled task, and no false report that an action was undone. If existing database relationships make complete cleanup difficult, record the issue for implementation planning instead of inventing a solution.
 
-  Do not promise that every operation can be interrupted. An investigation and proposed plan were completed on 2026-12-18. T1 and T2 are merged; T3 and the remaining work have not started.
+  Do not promise that every operation can be interrupted. An investigation and proposed plan were completed on 2026-12-18. T1, T2, and T3 are merged; the remaining reversal, cleanup, recovery, and reporting work has not started.
 
-  - [x] **M7-T1 T1 — Per-task `ToolCancellation` primitive.** Complete in PR #41 (implementation commit `bb52ece`, merge commit `bc32c66`). Added a task-scoped `ToolCancellation` with separate cancellation (`whenCancelled`) and disposal (`whenDisposed`) signals, passed the token through `ToolContext`, and guarded stale cancellation requests by task ID. Verification: `flutter test` → 589 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`. M7-T1 remains In Progress: T3 (correct handling of tools that cannot be interrupted) and the remaining reversal, cleanup, recovery, and reporting work are pending.
+  - [x] **M7-T1 T1 — Per-task `ToolCancellation` primitive.** Complete in PR #41 (implementation commit `bb52ece`, merge commit `bc32c66`). Added a task-scoped `ToolCancellation` with separate cancellation (`whenCancelled`) and disposal (`whenDisposed`) signals, passed the token through `ToolContext`, and guarded stale cancellation requests by task ID. Verification: `flutter test` → 589 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`. M7-T1 remains In Progress: the remaining reversal, cleanup, recovery, and reporting work is pending.
 
-  - [x] **M7-T1 T2 — Cooperative tool cancellation and execution guards.** Complete in PR #43 (implementation commit `643377b`, merge commit `ac02c1e`; 15 files changed). `ToolExecutor` checks cancellation immediately before tool execution; `AgentRunner` distinguishes real task cancellation from ordinary tool failures using the task token; filesystem and Notes tools check cancellation at safe points; deterministic tests cover cooperative cancellation. Verification: `flutter test` → 600 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean; GitGuardian Security Checks → passed. T3 and the remaining reversal, cleanup, recovery, and reporting work are pending.
+  - [x] **M7-T1 T2 — Cooperative tool cancellation and execution guards.** Complete in PR #43 (implementation commit `643377b`, merge commit `ac02c1e`; 15 files changed). `ToolExecutor` checks cancellation immediately before tool execution; `AgentRunner` distinguishes real task cancellation from ordinary tool failures using the task token; filesystem and Notes tools check cancellation at safe points; deterministic tests cover cooperative cancellation. Verification: `flutter test` → 600 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean; GitGuardian Security Checks → passed. The remaining reversal, cleanup, recovery, and reporting work is pending.
+
+  - [x] **M7-T1 T3 — Truthful non-interruptible tool outcomes.** Complete in PR #45 (implementation commit `4ff6fd9`, merge commit `d35af41`; 4 files changed). Preserved actual tool outcomes when cancellation happens during execution, added cancellation observation metadata at tool settlement and at the result-persistence checkpoint, kept completed tool results recorded as completed instead of incorrectly marking them cancelled, preserved real failure outcomes, correctly recorded cooperative cancellation, fixed the permission cancellation race so asynchronous errors are observed, and added deterministic regression tests. Known limitation: if tool-result persistence fails after a side effect, the task ends failed (or cancelled if cancellation already committed) and the tool outcome may not be durably recorded. Verification: `flutter test test/core/ai/agent/agent_runner_test.dart` → 61 passed; related permission, executor, and cancellation tests → 81 passed; full `flutter test` → 605 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean. The remaining reversal, cleanup, recovery, and reporting work is pending.
 
 ### Completion requirements
 
@@ -658,13 +660,13 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is the early M7-T1 AgentRunner cancellation reliability task, followed by M2-T5 and the rest of M2.
+The immediate priority is the remaining M7-T1 cancellation reliability work (reversal, interaction cleanup, recovery, and reporting), followed by M2-T5 and the rest of M2.
 
 M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The next M2 task is M2-T5.
 
-M7-T1 is scheduled before M2-T5 as a Project Lead priority: cancellation requested while a tool is already executing does not currently stop the tool, and the tool call can be audited as successful while the task ends cancelled. M7-T1 is a reliability fix only; M2-T5's approved scope is unchanged.
+M7-T1 is scheduled before M2-T5 as a Project Lead priority. T1, T2, and T3 are merged: cancellation reaches tools cooperatively, new work is guarded, and non-interruptible tool outcomes are recorded truthfully. The remaining M7-T1 work is pending; M2-T5's approved scope is unchanged.
 
-1. Complete M7-T1 (AgentRunner cancellation reliability) with tests.
+1. Complete the remaining M7-T1 work (reversal, cleanup, recovery, reporting) with tests.
 2. Continue M2 with M2-T5, without changing its approved scope.
 3. Continue the remaining M2 tasks in roadmap order.
 4. Start M3 only after M2 is accepted.
@@ -698,6 +700,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | M7-T1 T3 complete: PR #45 merged as `d35af41` (implementation commit `4ff6fd9`; truthful non-interruptible tool outcomes, cancellation observation metadata, permission cancellation race fix, and deterministic regression tests). M7-T1 remains In Progress; the remaining reversal, cleanup, recovery, and reporting work is pending. 605 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M7-T1 T2 complete: PR #43 merged as `ac02c1e` (implementation commit `643377b`; cooperative tool cancellation, executor guard, runner cancellation classification, and filesystem/Notes safe-point checks). M7-T1 remains In Progress; T3 and the remaining reversal, cleanup, recovery, and reporting work are pending. 600 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M7-T1 T1 complete: PR #41 merged as `bc32c66` (implementation commit `bb52ece`; per-task `ToolCancellation` with separate cancellation/disposal signals, `ToolContext` integration, and task-ID-guarded stale cancellation). M7-T1 remains In Progress; T2 and the remaining reversal, cleanup, recovery, and reporting work are pending. 589 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M2-T4b complete: PR #39 merged as `3ad5330` (implementation commit `26426b9`; destructive Notes tools). M2 In Progress; the next M2 task is M2-T5. M7-T1 (AgentRunner cancellation reliability) recorded and scheduled early, before M2-T5, as a Project Lead priority. |
