@@ -113,7 +113,7 @@ void main() {
     );
   });
 
-  test('blocks task deletion until the entry is removed', () async {
+  test('a pending entry cannot be removed by deleting its task', () async {
     await dao.insertEntry(entry('journal-1'));
 
     await expectLater(
@@ -126,7 +126,38 @@ void main() {
       ),
     );
 
-    await dao.deleteEntry('journal-1');
+    final rows = await dao.getForTask(taskId);
+    expect(rows.map((row) => row.id), ['journal-1']);
+    expect(await database.agentTaskDao.findById(taskId), isNotNull);
+  });
+
+  test('a reversing entry cannot be removed by deleting its task', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus(
+      'journal-1',
+      status: JournalEntryStatus.reversing,
+      incrementAttempts: true,
+    );
+
+    await expectLater(
+      database.agentTaskDao.deleteTask(taskId),
+      throwsA(
+        predicate(
+          (error) =>
+              error.toString().toUpperCase().contains('FOREIGN KEY'),
+        ),
+      ),
+    );
+
+    expect(await dao.getForTask(taskId), hasLength(1));
+    expect(await database.agentTaskDao.findById(taskId), isNotNull);
+  });
+
+  test('exact-entry deletion works once the entry is resolved', () async {
+    await dao.insertEntry(entry('journal-1'));
+    await dao.updateStatus('journal-1', status: JournalEntryStatus.failed);
+
+    expect(await dao.deleteEntry('journal-1'), 1);
     expect(await database.agentTaskDao.deleteTask(taskId), 1);
   });
 

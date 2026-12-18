@@ -95,10 +95,4 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
   Future<int> deleteEntry(String id) {
     return (delete(domainActionJournal)..where((t) => t.id.equals(id))).go();
   }
-
-  Future<int> deleteForTask(String taskId) {
-    return (delete(
-      domainActionJournal,
-    )..where((t) => t.taskId.equals(taskId))).go();
-  }
 }
