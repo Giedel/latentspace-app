@@ -3,8 +3,8 @@
 **Document:** `docs/roadmap/PROJECT_MILESTONES.md`
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
-**Last updated:** 2026-12-17
-**Last verified against:** `origin/main` at `5350982` on 2026-12-17
+**Last updated:** 2026-12-18
+**Last verified against:** `origin/main` at `3ad5330` on 2026-12-18
 
 ---
 
@@ -87,7 +87,7 @@ These notes record what the repository actually shows. They are not assumptions 
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
 - **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, and production domain tools were added later under M2. See M1 for the preserved systems and the task sequence.
-- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`), and M2-T4a (Notes providers and safe read tools) is merged in PR #37 (implementation commit `da90284`, merge commit `5350982`). The notes table, DAO, domain service, Notes providers, and three safe read tools (`list_notes`, `search_notes`, `read_note`) exist, but no destructive Notes tools, normal Chat knowledge retrieval, or Library UI exists yet. M2-T4b is next.
+- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged in PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged in PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The notes table, DAO, domain service, Notes providers, safe read tools (`list_notes`, `search_notes`, `read_note`), and destructive write tools (`create_note`, `update_note`, `delete_note`) exist, but normal Chat knowledge retrieval and the Library UI do not. M2 remains In Progress; the next M2 task is M2-T5, preceded by the M7-T1 AgentRunner cancellation reliability task scheduled early as a Project Lead priority.
 - **M3 through M7 are Not Started.** No scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The broader 11-table domain schema in the architecture documents remains a proposed design; the Notes table is now implemented.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
@@ -255,7 +255,8 @@ Do not implement every future feature immediately. Start with a reliable core.
 - [x] **M2-T2 — Notes DAO.** Complete in PR #33 (merge commit `bcb9b63`).
 - [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Destructive Notes tools, normal Chat knowledge retrieval, and Library UI remain pending.
 - [x] **M2-T4a — Notes providers and safe read tools.** Complete in PR #37 (implementation commit `da90284`, merge commit `5350982`). Added Notes DAO and service providers; registered `list_notes`, `search_notes`, and `read_note` through the existing agent tool factory; added bounded outputs and untrusted saved-note notices; added Notes activity labels; and added provider, tool, validation, and activity-label tests.
-- [ ] **M2-T4b.** Next task (not yet started). Planned scope: destructive `create_note`, `update_note`, and `delete_note` tools using the existing permission, audit, validation, cancellation, and structured error systems.
+- [x] **M2-T4b — Destructive Notes tools.** Complete in PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). Added `create_note`, `update_note`, and `delete_note` using the existing permission, audit, validation, cancellation, and structured error systems. A pre-existing AgentRunner cancellation limitation reproduced during this work is recorded as M7-T1 below.
+- [ ] **M2-T5.** Next M2 task. Its approved scope is unchanged by this roadmap update. M7-T1 (AgentRunner cancellation reliability) is scheduled to run before it as a Project Lead priority.
 
 M2 remains In Progress until every task is complete and merged.
 
@@ -472,6 +473,48 @@ This milestone checks the complete system rather than adding another major domai
 9. Verify supported platform builds.
 10. Complete user-facing and developer documentation.
 
+### Task progress
+
+- [ ] **M7-T1 — AgentRunner cancellation reliability and cancelled-interaction cleanup.** **Scheduled early: before M2-T5, as a Project Lead priority (recorded 2026-12-18).** Addresses the pre-existing limitation reproduced during M2-T4b: when cancellation is requested while a tool is already executing, the tool may continue running, may complete its side effect, may be recorded as successful, and the overall task may still end as cancelled. Cancellation while waiting for permission and cancellation after approval but before execution already have regression coverage; the running-tool path does not. Required outcomes:
+  1. Receive cancellation requests.
+  2. Prevent new tool execution after cancellation.
+  3. Support cooperative cancellation for running tools.
+  4. Safely handle tools that cannot be interrupted.
+  5. Determine which real-world actions completed.
+  6. Remove the cancelled conversation and task records.
+  7. Clean up associated tool activity and audit records consistently.
+  8. Attempt reversal of completed real-world actions where safe, and keep those that cannot be reversed.
+  9. Report completed actions honestly.
+  10. Set the correct final task state.
+
+  **Cancelled interaction cleanup.** When the user presses Cancel, LatentSpace should aim to remove the cancelled interaction from its stored conversation and task history: the user's cancelled message, partial assistant responses, the cancelled task history entry, associated tool activity records, and associated temporary agent events and audit records. Use database transactions where possible so cleanup stays consistent, and never leave partially deleted interaction records.
+
+  **Reversing completed actions.** Cancellation must attempt to undo completed actions whenever they can be safely and reliably reversed:
+  - Created Notes: delete the Notes created by the cancelled task.
+  - Updated Notes: restore their previous content.
+  - Deleted Notes: restore them where possible.
+  - Created calendar events: delete the events created by the cancelled task.
+  - Updated calendar events: restore their previous details.
+  - Deleted calendar events: restore them where possible.
+  - Sent emails and completed online submissions: do not claim they can be reversed unless the external service confirms that reversal succeeded.
+
+  **Reversal safety requirements.**
+  1. Only reverse actions performed by the cancelled task.
+  2. Record enough previous state to safely restore updated or deleted data.
+  3. Do not overwrite newer user changes when attempting restoration.
+  4. Perform rollback in reverse action order where dependencies require it.
+  5. Verify each reversal before reporting success.
+  6. If reversal fails, preserve the remaining data and clearly report what could not be undone.
+  7. Never claim an action was reversed without confirmation.
+  8. Remove cancelled conversation and task history as previously specified.
+  9. Keep irreversible external actions and report them honestly.
+
+  **Important distinction.** The cancelled interaction history should be removed. Reversible actions should be undone. Irreversible actions should remain, with a clear explanation to the user. Do not assume every tool supports rollback: the implementation must inspect each tool's actual capabilities. If an operation cannot be safely interrupted, wait for its actual result before reporting the outcome.
+
+  **Design boundary.** Deleting audit records is not automatically safe. Before implementation, inspect the existing persistence relationships and transaction boundaries. The implementation must guarantee no orphaned records, no partial cleanup, no accidental deletion of unrelated conversation history, no deletion of Notes or other domain data that was not created or changed by the cancelled task, and no false report that an action was undone. If existing database relationships make complete cleanup difficult, record the issue for implementation planning instead of inventing a solution.
+
+  Do not promise that every operation can be interrupted. An investigation and proposed plan were completed on 2026-12-18; no implementation has started.
+
 ### Completion requirements
 
 - [ ] All completed capabilities work together.
@@ -611,13 +654,16 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is M2 — Notes and Personal Knowledge.
+The immediate priority is the early M7-T1 AgentRunner cancellation reliability task, followed by M2-T5 and the rest of M2.
 
-M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), and M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`). The next task is M2-T4b (destructive Notes tools).
+M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The next M2 task is M2-T5.
 
-1. Implement M2-T4b in small, tested steps.
-2. Continue the remaining M2 tasks in roadmap order.
-3. Start M3 only after M2 is accepted.
+M7-T1 is scheduled before M2-T5 as a Project Lead priority: cancellation requested while a tool is already executing does not currently stop the tool, and the tool call can be audited as successful while the task ends cancelled. M7-T1 is a reliability fix only; M2-T5's approved scope is unchanged.
+
+1. Complete M7-T1 (AgentRunner cancellation reliability) with tests.
+2. Continue M2 with M2-T5, without changing its approved scope.
+3. Continue the remaining M2 tasks in roadmap order.
+4. Start M3 only after M2 is accepted.
 
 Do not skip ahead to later capabilities unless a documented dependency or user decision requires it.
 
@@ -648,6 +694,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | M2-T4b complete: PR #39 merged as `3ad5330` (implementation commit `26426b9`; destructive Notes tools). M2 In Progress; the next M2 task is M2-T5. M7-T1 (AgentRunner cancellation reliability) recorded and scheduled early, before M2-T5, as a Project Lead priority. |
 | 2026-12-17 | M2-T4a complete: PR #37 merged as `5350982` (implementation commit `da90284`; Notes providers, safe read tools, registry integration, bounded outputs, untrusted-note notices, activity labels, and tests). M2 In Progress; next is M2-T4b (destructive Notes tools). |
 | 2026-12-17 | M2-T3 complete: PR #35 merged as `1bb3697` (Notes domain service and tests). M2 In Progress; next is M2-T4. |
 | 2026-12-17 | M2-T1 and M2-T2 complete: PR #32 merged as `02ec1e4` (Notes database schema) and PR #33 merged as `bcb9b63` (Notes DAO). M2 In Progress; next is M2-T3 (Notes domain service). |
