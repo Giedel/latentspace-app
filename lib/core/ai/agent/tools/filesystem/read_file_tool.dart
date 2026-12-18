@@ -6,6 +6,7 @@ import '../agent_tool.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
 
 class ReadFileTool implements AgentTool {
   static const defaultMaxBytes = 100 * 1024;
@@ -19,6 +20,9 @@ class ReadFileTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => {

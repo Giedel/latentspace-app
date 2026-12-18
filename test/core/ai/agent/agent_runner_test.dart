@@ -16,6 +16,7 @@ import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
@@ -91,6 +92,9 @@ class _SensitiveTool implements AgentTool {
   String get risk => ToolRisk.sensitive;
 
   @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
   Map<String, Object?> get parameterSchema => const {
     'type': 'object',
     'properties': <String, Object?>{},
@@ -118,6 +122,9 @@ class _ExternalTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.external;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => const {
@@ -150,6 +157,9 @@ class _DelayedTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => const {
@@ -188,6 +198,9 @@ class _TokenProbeTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => const {
@@ -229,6 +242,9 @@ class _CooperativeTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
   Map<String, Object?> get parameterSchema => const {
     'type': 'object',
     'properties': <String, Object?>{},
@@ -264,6 +280,9 @@ class _SpuriousCancellationTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
   Map<String, Object?> get parameterSchema => const {
     'type': 'object',
     'properties': <String, Object?>{},
@@ -294,6 +313,9 @@ class _DelayedFailingTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => const {
@@ -333,6 +355,9 @@ class _FailingTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
   Map<String, Object?> get parameterSchema => const {
     'type': 'object',
     'properties': <String, Object?>{},
@@ -360,6 +385,9 @@ class _WorkspaceFreeTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   ToolAvailability get availability => const ToolAvailability();

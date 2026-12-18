@@ -5,6 +5,7 @@ import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 
 /// A tool from a hypothetical non-filesystem domain.
 ///
@@ -19,6 +20,9 @@ class _FakeDomainTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   ToolAvailability get availability => const ToolAvailability();

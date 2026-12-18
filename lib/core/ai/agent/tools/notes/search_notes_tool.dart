@@ -2,6 +2,7 @@ import '../../../../notes/notes_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
+import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Searches active notes and returns bounded excerpts.
@@ -20,6 +21,9 @@ class SearchNotesTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => {
