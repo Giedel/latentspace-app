@@ -6,6 +6,7 @@ import 'package:latentspace/core/ai/agent/tools/notes/delete_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/notes_tool_support.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/notes_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/update_note_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_cancellation.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
@@ -401,6 +402,54 @@ void main() {
       await expectInvalid(tool, const {'id': 'x', 'extra': true});
     });
   });
+
+  group('cancellation', () {
+    test('create_note does not write after cancellation', () async {
+      final token = ToolCancellation()..cancel();
+
+      await expectLater(
+        CreateNoteTool(service).execute(
+          ToolContext(cancellation: token),
+          const {'content': 'Not written'},
+        ),
+        throwsA(isA<ToolCancelledException>()),
+      );
+      expect(await database.notesDao.getActiveNotes(), isEmpty);
+    });
+
+    test('update_note does not write after cancellation', () async {
+      final note = await service.createNote(content: 'Original');
+      final token = ToolCancellation()..cancel();
+
+      await expectLater(
+        UpdateNoteTool(service).execute(ToolContext(cancellation: token), {
+          'id': note.id,
+          'content': 'Changed',
+        }),
+        throwsA(isA<ToolCancelledException>()),
+      );
+      expect((await database.notesDao.findById(note.id))?.content, 'Original');
+    });
+
+    test('delete_note stops between reading and deleting', () async {
+      final note = await service.createNote(content: 'Keep me');
+      final token = ToolCancellation();
+      final cancellingService = _CancellingNotesService(
+        database.notesDao,
+        onRead: token.cancel,
+        clock: () => now,
+      );
+
+      await expectLater(
+        DeleteNoteTool(cancellingService).execute(
+          ToolContext(cancellation: token),
+          {'id': note.id},
+        ),
+        throwsA(isA<ToolCancelledException>()),
+      );
+      expect((await database.notesDao.findById(note.id))?.deletedAt, isNull);
+    });
+  });
 }
 
 /// Counts calls so tests can prove an invalid update never reaches the service.
@@ -413,5 +462,20 @@ class _CountingNotesService extends NotesService {
   Future<Note> updateNote(String id, {String? title, String? content}) {
     updateCalls++;
     return super.updateNote(id, title: title, content: content);
+  }
+}
+
+/// Runs [onRead] after a successful active read, so a test can cancel exactly
+/// between the read and the following delete.
+class _CancellingNotesService extends NotesService {
+  _CancellingNotesService(super.dao, {required this.onRead, super.clock});
+
+  final void Function() onRead;
+
+  @override
+  Future<Note?> getActiveNote(String id) async {
+    final note = await super.getActiveNote(id);
+    onRead();
+    return note;
   }
 }

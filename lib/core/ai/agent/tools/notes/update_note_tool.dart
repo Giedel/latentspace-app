@@ -66,6 +66,7 @@ class UpdateNoteTool implements AgentTool {
     }
 
     return NotesToolSupport.guard(() async {
+      context.throwIfCancelled();
       final note = await _notes.updateNote(id, title: title, content: content);
       return ToolResult(NotesToolSupport.updatedResult(note));
     });

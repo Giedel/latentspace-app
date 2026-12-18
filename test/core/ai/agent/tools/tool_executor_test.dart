@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_cancellation.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_permissions.dart';
@@ -37,6 +38,8 @@ class _EchoTool implements AgentTool {
 
   final Object? error;
 
+  int executions = 0;
+
   @override
   String get description => 'Echo tool for tests';
 
@@ -48,6 +51,7 @@ class _EchoTool implements AgentTool {
     ToolContext context,
     Map<String, Object?> arguments,
   ) async {
+    executions++;
     if (error != null) {
       throw error!;
     }
@@ -173,6 +177,38 @@ void main() {
         ),
         throwsA(isA<UnknownToolException>()),
       );
+    });
+
+    test('refuses to invoke a tool after cancellation', () async {
+      final probe = _EchoTool(name: 'probe');
+      registry.register(probe);
+      final token = ToolCancellation()..cancel();
+
+      await expectLater(
+        executor.execute(
+          toolName: 'probe',
+          arguments: const {'value': 'x'},
+          context: ToolContext(cancellation: token),
+        ),
+        throwsA(isA<ToolCancelledException>()),
+      );
+      expect(probe.executions, 0);
+    });
+
+    test('refuses to invoke a tool after disposal', () async {
+      final probe = _EchoTool(name: 'probe');
+      registry.register(probe);
+      final token = ToolCancellation()..dispose();
+
+      await expectLater(
+        executor.execute(
+          toolName: 'probe',
+          arguments: const {'value': 'x'},
+          context: ToolContext(cancellation: token),
+        ),
+        throwsA(isA<ToolExecutionException>()),
+      );
+      expect(probe.executions, 0);
     });
 
     test('rejects invalid arguments before execution', () async {

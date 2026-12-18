@@ -211,6 +211,74 @@ class _TokenProbeTool implements AgentTool {
   }
 }
 
+class _CooperativeTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+  int sideEffects = 0;
+
+  @override
+  String get name => 'cooperative_probe';
+
+  @override
+  String get description => 'Stops cooperatively when the task is cancelled.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await release.future;
+    context.throwIfCancelled();
+    sideEffects++;
+    return const ToolResult({'ok': true});
+  }
+}
+
+class _SpuriousCancellationTool implements AgentTool {
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  String get name => 'spurious_cancellation_probe';
+
+  @override
+  String get description => 'Throws a cancellation exception on its own.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  Map<String, Object?> get parameterSchema => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    throw const ToolCancelledException();
+  }
+}
+
 class _FailingTool implements AgentTool {
   _FailingTool(this.error);
 
@@ -1125,6 +1193,140 @@ void main() {
     expect(second.status, AgentTaskStatus.completed);
     expect(second.finalAnswer, 'Second done');
     expect(runner.isRunning, isFalse);
+  });
+
+  test(
+    'cooperative tool cancellation is audited as cancelled, not failed',
+    () async {
+      final tool = _CooperativeTool();
+      final registry = ToolRegistry()..register(tool);
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Run cooperative","proposed_actions":["Run cooperative_probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"cooperative_probe","arguments":{}}',
+        ),
+      ]);
+      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+
+      final future = runner.runTask(
+        userRequest: 'Run cooperative',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      await tool.started.future;
+      await runner.cancelActiveTask();
+      tool.release.complete();
+      final result = await future;
+
+      expect(result.status, AgentTaskStatus.cancelled);
+      expect(tool.sideEffects, 0);
+
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.single.resultJson, isNull);
+      expect(calls.single.errorDetails, contains('Cancelled'));
+      expect(calls.single.completedAt, isNotNull);
+
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(events.map((event) => event.eventType), [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCancelled,
+      ]);
+      expect(events[2].status, AgentEventStatus.cancelled);
+      expect(
+        events.where((event) => event.eventType == AgentEventType.taskFailed),
+        isEmpty,
+      );
+      expect(engine.prompts, hasLength(2));
+    },
+  );
+
+  test('no next tool or inference starts after cooperative cancellation', () async {
+    final cooperative = _CooperativeTool();
+    final next = _WorkspaceFreeTool();
+    final registry = ToolRegistry()
+      ..register(cooperative)
+      ..register(next);
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Run two tools","proposed_actions":["Run cooperative_probe","Run workspace_free_probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"cooperative_probe","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
+    ]);
+    final runner = buildRunner(engine, registry: registry);
+
+    final future = runner.runTask(
+      userRequest: 'Run two tools',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    await cooperative.started.future;
+    await runner.cancelActiveTask();
+    cooperative.release.complete();
+    final result = await future;
+
+    expect(result.status, AgentTaskStatus.cancelled);
+    expect(next.executions, 0);
+    expect(engine.prompts, hasLength(2));
+  });
+
+  test('a tool cannot cancel its task by throwing ToolCancelledException', () async {
+    final registry = ToolRegistry()..register(_SpuriousCancellationTool());
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Run spurious","proposed_actions":["Run spurious_cancellation_probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"spurious_cancellation_probe","arguments":{}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
+    ]);
+    final runner = buildRunner(engine, registry: registry);
+
+    final result = await runner.runTask(
+      userRequest: 'Run spurious',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Recovered');
+
+    final calls = await database.agentToolCallDao.getForTask(result.taskId);
+    expect(calls, hasLength(1));
+    expect(calls.single.resultJson, isNotNull);
+    expect(calls.single.errorDetails, isNotNull);
+
+    final events = await eventRepo.getForTask(result.taskId);
+    final toolFinished = events.firstWhere(
+      (event) => event.eventType == AgentEventType.toolFinished,
+    );
+    expect(toolFinished.status, AgentEventStatus.failed);
+    expect(
+      events.where((event) => event.eventType == AgentEventType.taskCancelled),
+      isEmpty,
+    );
+    expect(engine.prompts, hasLength(3));
   });
 
   test('prevents multiple active tasks concurrently', () async {
