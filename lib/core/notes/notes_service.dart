@@ -1,39 +1,84 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:uuid/uuid.dart';
 
 import '../database/app_database.dart';
+import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/notes_dao.dart';
 
+/// Trusted ownership data for journaling a Notes mutation.
+///
+/// The task id must come from `ToolContext.requireTaskId()`, never from
+/// model-generated tool arguments.
+class JournalContext {
+  const JournalContext({required this.taskId});
+
+  final String taskId;
+}
+
 /// Owns Notes business rules; persistence stays in [NotesDao].
+///
+/// The write methods run in one database transaction. When a [JournalContext]
+/// is supplied, the domain action journal entry is written in that same
+/// transaction, after the mutation has been verified: the note change and its
+/// journal entry succeed or roll back together.
 class NotesService {
-  NotesService(this._dao, {Uuid? uuid, DateTime Function()? clock})
-    : _uuid = uuid ?? const Uuid(),
-      _clock = clock ?? DateTime.now;
+  NotesService(
+    this._dao, {
+    DomainActionJournalDao? journal,
+    Uuid? uuid,
+    DateTime Function()? clock,
+  }) : _journal = journal, // ignore: prefer_initializing_formals
+       _uuid = uuid ?? const Uuid(),
+       _clock = clock ?? DateTime.now;
 
   static const int maxTitleLength = 200;
 
   final NotesDao _dao;
+  final DomainActionJournalDao? _journal;
   final Uuid _uuid;
   final DateTime Function() _clock;
 
-  Future<Note> createNote({String? title, required String content}) async {
-    final resolvedTitle = _resolveTitle(title, content);
-    final now = _clock();
-    final id = _uuid.v4();
-    await _dao.insertNote(
-      NotesCompanion.insert(
+  Future<Note> createNote({
+    String? title,
+    required String content,
+    JournalContext? journal,
+  }) {
+    return _dao.transaction(() async {
+      final resolvedTitle = _resolveTitle(title, content);
+      final now = _clock();
+      final id = _uuid.v4();
+      await _dao.insertNote(
+        NotesCompanion.insert(
+          id: id,
+          title: resolvedTitle,
+          content: content,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      final created = await _dao.findById(id);
+      if (created == null) {
+        throw StateError('Failed to read back created note $id');
+      }
+      _verifyCreated(
+        created,
         id: id,
         title: resolvedTitle,
         content: content,
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    final created = await _dao.findById(id);
-    if (created == null) {
-      throw StateError('Failed to read back created note $id');
-    }
-    return created;
+        now: now,
+      );
+      await _recordJournal(
+        journal: journal,
+        action: 'create',
+        targetId: id,
+        priorState: null,
+        expectedState: _stateOf(created),
+        now: now,
+      );
+      return created;
+    });
   }
 
   Future<Note?> getActiveNote(String id) async {
@@ -56,44 +101,85 @@ class NotesService {
     return _dao.searchActiveNotes(term, limit: limit);
   }
 
-  Future<Note> updateNote(String id, {String? title, String? content}) async {
-    if (title == null && content == null) {
-      throw ArgumentError('At least one of title or content must be provided');
-    }
-    final note = await _requireNote(id);
-    if (note.deletedAt != null) {
-      throw StateError('Note $id is deleted');
-    }
-    final normalizedTitle = title == null ? null : _validateTitle(title);
-    final now = _clock();
-    final rows = await _dao.updateNote(
-      id,
-      title: normalizedTitle == null
-          ? const Value.absent()
-          : Value(normalizedTitle),
-      content: content == null ? const Value.absent() : Value(content),
-      updatedAt: now,
-    );
-    if (rows == 0) {
-      throw StateError('Note $id could not be updated');
-    }
-    final updated = await _dao.findById(id);
-    if (updated == null) {
-      throw StateError('Failed to read back updated note $id');
-    }
-    return updated;
+  Future<Note> updateNote(
+    String id, {
+    String? title,
+    String? content,
+    JournalContext? journal,
+  }) {
+    return _dao.transaction(() async {
+      if (title == null && content == null) {
+        throw ArgumentError(
+          'At least one of title or content must be provided',
+        );
+      }
+      final note = await _requireNote(id);
+      if (note.deletedAt != null) {
+        throw StateError('Note $id is deleted');
+      }
+      final normalizedTitle = title == null ? null : _validateTitle(title);
+      final now = _clock();
+      final rows = await _dao.updateNote(
+        id,
+        title: normalizedTitle == null
+            ? const Value.absent()
+            : Value(normalizedTitle),
+        content: content == null ? const Value.absent() : Value(content),
+        updatedAt: now,
+      );
+      if (rows == 0) {
+        throw StateError('Note $id could not be updated');
+      }
+      final updated = await _dao.findById(id);
+      final expectedTitle = normalizedTitle ?? note.title;
+      final expectedContent = content ?? note.content;
+      if (updated == null) {
+        throw StateError('Failed to read back updated note $id');
+      }
+      _verifyUpdated(
+        updated,
+        note,
+        title: expectedTitle,
+        content: expectedContent,
+        now: now,
+      );
+      await _recordJournal(
+        journal: journal,
+        action: 'update',
+        targetId: id,
+        priorState: _stateOf(note),
+        expectedState: _stateOf(updated),
+        now: now,
+      );
+      return updated;
+    });
   }
 
-  Future<void> softDeleteNote(String id) async {
-    final note = await _requireNote(id);
-    if (note.deletedAt != null) {
-      throw StateError('Note $id is already deleted');
-    }
-    final now = _clock();
-    final rows = await _dao.softDeleteNote(id, deletedAt: now);
-    if (rows == 0) {
-      throw StateError('Note $id could not be deleted');
-    }
+  Future<void> softDeleteNote(String id, {JournalContext? journal}) {
+    return _dao.transaction(() async {
+      final note = await _requireNote(id);
+      if (note.deletedAt != null) {
+        throw StateError('Note $id is already deleted');
+      }
+      final now = _clock();
+      final rows = await _dao.softDeleteNote(id, deletedAt: now);
+      if (rows == 0) {
+        throw StateError('Note $id could not be deleted');
+      }
+      final deleted = await _dao.findById(id);
+      if (deleted == null) {
+        throw StateError('Failed to read back deleted note $id');
+      }
+      _verifyDeleted(deleted, note, now: now);
+      await _recordJournal(
+        journal: journal,
+        action: 'delete',
+        targetId: id,
+        priorState: _stateOf(note),
+        expectedState: _stateOf(deleted),
+        now: now,
+      );
+    });
   }
 
   Future<void> restoreNote(String id) async {
@@ -116,6 +202,102 @@ class NotesService {
     final rows = await _dao.permanentlyDeleteNote(id);
     if (rows == 0) {
       throw StateError('Note $id could not be permanently deleted');
+    }
+  }
+
+  /// Writes the journal entry inside the caller's transaction.
+  ///
+  /// It runs only after the mutation was verified. A failure here aborts the
+  /// transaction and rolls the mutation back.
+  Future<void> _recordJournal({
+    required JournalContext? journal,
+    required String action,
+    required String targetId,
+    required Map<String, Object?>? priorState,
+    required Map<String, Object?> expectedState,
+    required DateTime now,
+  }) async {
+    if (journal == null) return;
+    final journalDao = _journal;
+    if (journalDao == null) {
+      throw StateError('A journal context requires a journal DAO');
+    }
+    await journalDao.insertEntry(
+      DomainActionJournalCompanion.insert(
+        id: _uuid.v4(),
+        taskId: journal.taskId,
+        domain: 'notes',
+        action: action,
+        targetId: targetId,
+        priorStateJson: Value(
+          priorState == null ? null : jsonEncode(priorState),
+        ),
+        expectedStateJson: jsonEncode(expectedState),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  /// Complete persisted state used to detect newer changes during reversal.
+  Map<String, Object?> _stateOf(Note note) => {
+    'id': note.id,
+    'title': note.title,
+    'content': note.content,
+    'deletedAt': note.deletedAt?.toUtc().toIso8601String(),
+    'createdAt': note.createdAt.toUtc().toIso8601String(),
+    'updatedAt': note.updatedAt.toUtc().toIso8601String(),
+  };
+
+  /// Drift stores DateTimes as Unix seconds, so sub-second differences are
+  /// not persisted. Compare instants at that resolution, never by object
+  /// equality.
+  bool _sameStoredInstant(DateTime a, DateTime b) =>
+      a.millisecondsSinceEpoch ~/ 1000 == b.millisecondsSinceEpoch ~/ 1000;
+
+  void _verifyCreated(
+    Note note, {
+    required String id,
+    required String title,
+    required String content,
+    required DateTime now,
+  }) {
+    if (note.id != id ||
+        note.title != title ||
+        note.content != content ||
+        note.deletedAt != null ||
+        !_sameStoredInstant(note.createdAt, now) ||
+        !_sameStoredInstant(note.updatedAt, now)) {
+      throw StateError('Note $id failed post-create verification');
+    }
+  }
+
+  void _verifyUpdated(
+    Note note,
+    Note prior, {
+    required String title,
+    required String content,
+    required DateTime now,
+  }) {
+    if (note.id != prior.id ||
+        note.title != title ||
+        note.content != content ||
+        note.deletedAt != null ||
+        !note.createdAt.isAtSameMomentAs(prior.createdAt) ||
+        !_sameStoredInstant(note.updatedAt, now)) {
+      throw StateError('Note ${prior.id} failed post-update verification');
+    }
+  }
+
+  void _verifyDeleted(Note note, Note prior, {required DateTime now}) {
+    if (note.id != prior.id ||
+        note.title != prior.title ||
+        note.content != prior.content ||
+        note.deletedAt == null ||
+        !_sameStoredInstant(note.deletedAt!, now) ||
+        !_sameStoredInstant(note.updatedAt, now) ||
+        !note.createdAt.isAtSameMomentAs(prior.createdAt)) {
+      throw StateError('Note ${prior.id} failed post-delete verification');
     }
   }
 

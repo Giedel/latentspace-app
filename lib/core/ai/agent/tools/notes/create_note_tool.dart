@@ -53,7 +53,11 @@ class CreateNoteTool implements AgentTool {
 
     return NotesToolSupport.guard(() async {
       context.throwIfCancelled();
-      final note = await _notes.createNote(title: title, content: content);
+      final note = await _notes.createNote(
+        title: title,
+        content: content,
+        journal: JournalContext(taskId: context.requireTaskId()),
+      );
       return ToolResult(NotesToolSupport.createdResult(note));
     });
   }

@@ -11,6 +11,8 @@ import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
+import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 
 import '../../../../helpers/test_database.dart';
@@ -19,11 +21,25 @@ void main() {
   late AppDatabase database;
   late NotesService service;
   late DateTime now;
+  late String taskId;
 
-  setUp(() {
+  setUp(() async {
     database = createTestDatabase();
     now = DateTime.utc(2026, 1, 1, 12);
-    service = NotesService(database.notesDao, clock: () => now);
+    service = NotesService(
+      database.notesDao,
+      journal: database.domainActionJournalDao,
+      clock: () => now,
+    );
+    final workspace = await WorkspaceRepository(database.workspaceDao).add(
+      name: 'Workspace',
+      rootUri: 'content://tree/workspace',
+    );
+    final task = await AgentTaskRepository(database.agentTaskDao).create(
+      userRequest: 'Notes tool test',
+      workspaceId: workspace.id,
+    );
+    taskId = task.id;
   });
 
   tearDown(() async {
@@ -38,7 +54,7 @@ void main() {
       executorWith(tool).execute(
         toolName: tool.name,
         arguments: arguments,
-        context: const ToolContext(),
+        context: ToolContext(taskId: taskId),
       ),
       throwsA(isA<ToolValidationException>()),
     );
@@ -47,7 +63,7 @@ void main() {
   group('create_note', () {
     test('creates a note and returns a bounded summary', () async {
       final result = await CreateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         const {'title': '  Groceries  ', 'content': 'Milk and eggs'},
       );
       final output = result.toJson();
@@ -67,7 +83,7 @@ void main() {
 
     test('derives the title from the first content line', () async {
       final result = await CreateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         const {'content': 'Shopping list\nMilk'},
       );
 
@@ -76,11 +92,11 @@ void main() {
 
     test('creates separate notes for identical content', () async {
       final first = await CreateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         const {'title': 'Same', 'content': 'Duplicate body'},
       );
       final second = await CreateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         const {'title': 'Same', 'content': 'Duplicate body'},
       );
 
@@ -90,7 +106,7 @@ void main() {
 
     test('accepts empty content when an explicit title is supplied', () async {
       final result = await CreateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         const {'title': 'Title only', 'content': ''},
       );
 
@@ -100,7 +116,7 @@ void main() {
     test('rejects empty content without a title', () async {
       await expectLater(
         CreateNoteTool(service).execute(
-          const ToolContext(),
+          ToolContext(taskId: taskId),
           const {'content': ''},
         ),
         throwsA(isA<ToolValidationException>()),
@@ -113,7 +129,7 @@ void main() {
       await executorWith(tool).execute(
         toolName: tool.name,
         arguments: {'title': 'a' * 200, 'content': 'Body'},
-        context: const ToolContext(),
+        context: ToolContext(taskId: taskId),
         approvalState: ApprovalState.approved,
       );
       await expectInvalid(tool, {'title': 'a' * 201, 'content': 'Body'});
@@ -122,7 +138,7 @@ void main() {
     test('rejects a blank title', () async {
       await expectLater(
         CreateNoteTool(service).execute(
-          const ToolContext(),
+          ToolContext(taskId: taskId),
           const {'title': '   ', 'content': 'Body'},
         ),
         throwsA(isA<ToolValidationException>()),
@@ -137,7 +153,7 @@ void main() {
           'title': 'Long',
           'content': 'x' * NotesToolSupport.maxWriteContentLength,
         },
-        context: const ToolContext(),
+        context: ToolContext(taskId: taskId),
         approvalState: ApprovalState.approved,
       );
       await expectInvalid(tool, {
@@ -164,7 +180,7 @@ void main() {
 
     test('updates the title only', () async {
       final result = await UpdateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         {'id': note.id, 'title': '  New  '},
       );
       final output = result.toJson();
@@ -180,7 +196,7 @@ void main() {
 
     test('updates the content only', () async {
       final result = await UpdateNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         {'id': note.id, 'content': 'New body'},
       );
 
@@ -190,7 +206,7 @@ void main() {
     });
 
     test('updates title and content together', () async {
-      await UpdateNoteTool(service).execute(const ToolContext(), {
+      await UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
         'id': note.id,
         'title': 'Both',
         'content': 'Both body',
@@ -202,7 +218,7 @@ void main() {
     });
 
     test('accepts empty content to clear the note', () async {
-      await UpdateNoteTool(service).execute(const ToolContext(), {
+      await UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
         'id': note.id,
         'content': '',
       });
@@ -212,11 +228,14 @@ void main() {
     });
 
     test('rejects an update with no fields before calling the service', () async {
-      final counting = _CountingNotesService(database.notesDao);
+      final counting = _CountingNotesService(
+        database.notesDao,
+        journal: database.domainActionJournalDao,
+      );
       expect(
         () => UpdateNoteTool(
           counting,
-        ).execute(const ToolContext(), {'id': note.id}),
+        ).execute(ToolContext(taskId: taskId), {'id': note.id}),
         throwsA(isA<ToolValidationException>()),
       );
       expect(counting.updateCalls, 0);
@@ -225,7 +244,7 @@ void main() {
     test('rejects missing and deleted notes safely', () async {
       await expectLater(
         UpdateNoteTool(service).execute(
-          const ToolContext(),
+          ToolContext(taskId: taskId),
           {'id': 'missing', 'title': 'Title'},
         ),
         throwsA(
@@ -240,7 +259,7 @@ void main() {
       await service.softDeleteNote(note.id);
       await expectLater(
         UpdateNoteTool(service).execute(
-          const ToolContext(),
+          ToolContext(taskId: taskId),
           {'id': note.id, 'title': 'Title'},
         ),
         throwsA(isA<ToolExecutionException>()),
@@ -249,7 +268,7 @@ void main() {
 
     test('rejects a blank title and leaves the note unchanged', () async {
       await expectLater(
-        UpdateNoteTool(service).execute(const ToolContext(), {
+        UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
           'id': note.id,
           'title': '   ',
         }),
@@ -272,7 +291,7 @@ void main() {
       expect(
         () => UpdateNoteTool(
           service,
-        ).execute(const ToolContext(), {'id': '   ', 'title': 'x'}),
+        ).execute(ToolContext(taskId: taskId), {'id': '   ', 'title': 'x'}),
         throwsA(isA<ToolValidationException>()),
       );
     });
@@ -285,7 +304,7 @@ void main() {
           'id': note.id,
           'content': 'x' * NotesToolSupport.maxWriteContentLength,
         },
-        context: const ToolContext(),
+        context: ToolContext(taskId: taskId),
         approvalState: ApprovalState.approved,
       );
       await expectInvalid(tool, {
@@ -338,7 +357,7 @@ void main() {
       final note = await service.createNote(title: 'Temp', content: 'Body');
 
       final result = await DeleteNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         {'id': note.id},
       );
 
@@ -356,7 +375,7 @@ void main() {
 
     test('rejects a missing note with a clear message', () async {
       await expectLater(
-        DeleteNoteTool(service).execute(const ToolContext(), {'id': 'missing'}),
+        DeleteNoteTool(service).execute(ToolContext(taskId: taskId), {'id': 'missing'}),
         throwsA(
           isA<ToolExecutionException>().having(
             (error) => error.message,
@@ -370,13 +389,13 @@ void main() {
     test('rejects an already-deleted note and repeated deletion', () async {
       final note = await service.createNote(title: 'Temp', content: 'Body');
       await DeleteNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         {'id': note.id},
       );
 
       await expectLater(
         DeleteNoteTool(service).execute(
-          const ToolContext(),
+          ToolContext(taskId: taskId),
           {'id': note.id},
         ),
         throwsA(isA<ToolExecutionException>()),
@@ -387,7 +406,7 @@ void main() {
     test('never permanently deletes', () async {
       final note = await service.createNote(title: 'Keep', content: 'Body');
       await DeleteNoteTool(service).execute(
-        const ToolContext(),
+        ToolContext(taskId: taskId),
         {'id': note.id},
       );
 
@@ -409,7 +428,7 @@ void main() {
 
       await expectLater(
         CreateNoteTool(service).execute(
-          ToolContext(cancellation: token),
+          ToolContext(taskId: taskId, cancellation: token),
           const {'content': 'Not written'},
         ),
         throwsA(isA<ToolCancelledException>()),
@@ -422,7 +441,7 @@ void main() {
       final token = ToolCancellation()..cancel();
 
       await expectLater(
-        UpdateNoteTool(service).execute(ToolContext(cancellation: token), {
+        UpdateNoteTool(service).execute(ToolContext(taskId: taskId, cancellation: token), {
           'id': note.id,
           'content': 'Changed',
         }),
@@ -437,12 +456,13 @@ void main() {
       final cancellingService = _CancellingNotesService(
         database.notesDao,
         onRead: token.cancel,
+        journal: database.domainActionJournalDao,
         clock: () => now,
       );
 
       await expectLater(
         DeleteNoteTool(cancellingService).execute(
-          ToolContext(cancellation: token),
+          ToolContext(taskId: taskId, cancellation: token),
           {'id': note.id},
         ),
         throwsA(isA<ToolCancelledException>()),
@@ -454,21 +474,36 @@ void main() {
 
 /// Counts calls so tests can prove an invalid update never reaches the service.
 class _CountingNotesService extends NotesService {
-  _CountingNotesService(super.dao);
+  _CountingNotesService(super.dao, {super.journal});
 
   int updateCalls = 0;
 
   @override
-  Future<Note> updateNote(String id, {String? title, String? content}) {
+  Future<Note> updateNote(
+    String id, {
+    String? title,
+    String? content,
+    JournalContext? journal,
+  }) {
     updateCalls++;
-    return super.updateNote(id, title: title, content: content);
+    return super.updateNote(
+      id,
+      title: title,
+      content: content,
+      journal: journal,
+    );
   }
 }
 
 /// Runs [onRead] after a successful active read, so a test can cancel exactly
 /// between the read and the following delete.
 class _CancellingNotesService extends NotesService {
-  _CancellingNotesService(super.dao, {required this.onRead, super.clock});
+  _CancellingNotesService(
+    super.dao, {
+    required this.onRead,
+    super.journal,
+    super.clock,
+  });
 
   final void Function() onRead;
 

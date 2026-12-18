@@ -1831,8 +1831,11 @@ class _NotesHarness {
     NotesService Function(AppDatabase database)? serviceFactory,
   }) async {
     final database = createTestDatabase();
-    final service =
-        serviceFactory?.call(database) ?? NotesService(database.notesDao);
+    final service = serviceFactory?.call(database) ??
+        NotesService(
+          database.notesDao,
+          journal: database.domainActionJournalDao,
+        );
     final registry = createAgentToolRegistry(
       domainTools: [
         CreateNoteTool(service),
@@ -1896,7 +1899,11 @@ class _FailingNotesService extends NotesService {
   _FailingNotesService(super.dao);
 
   @override
-  Future<Note> createNote({String? title, required String content}) async {
+  Future<Note> createNote({
+    String? title,
+    required String content,
+    JournalContext? journal,
+  }) async {
     throw Exception('raw database detail: /private/path');
   }
 }

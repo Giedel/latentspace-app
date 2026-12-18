@@ -33,8 +33,14 @@ final inferenceCoordinatorProvider = Provider<InferenceCoordinator>((ref) {
 });
 
 /// Notes business rules over the shared Notes DAO.
+///
+/// The journal DAO is injected so agent-tool mutations can record their
+/// reversal metadata in the same database transaction.
 final notesServiceProvider = Provider<NotesService>(
-  (ref) => NotesService(ref.watch(notesDaoProvider)),
+  (ref) => NotesService(
+    ref.watch(notesDaoProvider),
+    journal: ref.watch(domainActionJournalDaoProvider),
+  ),
 );
 
 /// App-scoped registry of tools exposed to the agent runner.
