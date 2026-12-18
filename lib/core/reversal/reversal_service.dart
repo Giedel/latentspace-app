@@ -8,7 +8,10 @@ class ReversalSummary {
     this.skipped = 0,
     this.failed = 0,
     this.unresolved = 0,
-  });
+  }) : assert(reversed >= 0),
+       assert(skipped >= 0),
+       assert(failed >= 0),
+       assert(unresolved >= 0);
 
   final int reversed;
   final int skipped;
