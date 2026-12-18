@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-18
-**Last verified against:** `origin/main` at `91f7cf4` on 2026-12-18
+**Last verified against:** `origin/main` at `b2bdcfe` on 2026-12-18
 
 ---
 
@@ -513,7 +513,7 @@ This milestone checks the complete system rather than adding another major domai
 
   **Design boundary.** Deleting audit records is not automatically safe. Before implementation, inspect the existing persistence relationships and transaction boundaries. The implementation must guarantee no orphaned records, no partial cleanup, no accidental deletion of unrelated conversation history, no deletion of Notes or other domain data that was not created or changed by the cancelled task, and no false report that an action was undone. If existing database relationships make complete cleanup difficult, record the issue for implementation planning instead of inventing a solution.
 
-  Do not promise that every operation can be interrupted. An investigation and proposed plan were completed on 2026-12-18. T1, T2, T3, and T4 are merged; T5 and the remaining reversal, cleanup, recovery, and reporting work have not started.
+  Do not promise that every operation can be interrupted. An investigation and proposed plan were completed on 2026-12-18. T1–T5 are merged; T6 and the remaining reversal, cleanup, recovery, and reporting work have not started.
 
   - [x] **M7-T1 T1 — Per-task `ToolCancellation` primitive.** Complete in PR #41 (implementation commit `bb52ece`, merge commit `bc32c66`). Added a task-scoped `ToolCancellation` with separate cancellation (`whenCancelled`) and disposal (`whenDisposed`) signals, passed the token through `ToolContext`, and guarded stale cancellation requests by task ID. Verification: `flutter test` → 589 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`. M7-T1 remains In Progress: the remaining reversal, cleanup, recovery, and reporting work is pending.
 
@@ -521,7 +521,9 @@ This milestone checks the complete system rather than adding another major domai
 
   - [x] **M7-T1 T3 — Truthful non-interruptible tool outcomes.** Complete in PR #45 (implementation commit `4ff6fd9`, merge commit `d35af41`; 4 files changed). Preserved actual tool outcomes when cancellation happens during execution, added cancellation observation metadata at tool settlement and at the result-persistence checkpoint, kept completed tool results recorded as completed instead of incorrectly marking them cancelled, preserved real failure outcomes, correctly recorded cooperative cancellation, fixed the permission cancellation race so asynchronous errors are observed, and added deterministic regression tests. Known limitation: if tool-result persistence fails after a side effect, the task ends failed (or cancelled if cancellation already committed) and the tool outcome may not be durably recorded. Verification: `flutter test test/core/ai/agent/agent_runner_test.dart` → 61 passed; related permission, executor, and cancellation tests → 81 passed; full `flutter test` → 605 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean. The remaining reversal, cleanup, recovery, and reporting work is pending.
 
-  - [x] **M7-T1 T4 — Database schema v6 cancellation journal foundation.** Complete in PR #47 (implementation commit `5ea45d7`, merge commit `91f7cf4`). Upgraded the database schema from v5 to v6: added `domain_action_journal`, `reversal_failure_reports`, nullable user and assistant message IDs on `agent_tasks`, and action and expected-state fields on `file_snapshots`; added the required DAOs and expected-state update support; added deletion protection so unresolved journal entries cannot be deleted; and added tests for journal deletion safety and task deletion restrictions. Verification: journal DAO tests → 15 passed; database test directory → 87 passed; full `flutter test` → 636 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean. T5 and the remaining reversal, cleanup, recovery, and reporting work are pending.
+  - [x] **M7-T1 T4 — Database schema v6 cancellation journal foundation.** Complete in PR #47 (implementation commit `5ea45d7`, merge commit `91f7cf4`). Upgraded the database schema from v5 to v6: added `domain_action_journal`, `reversal_failure_reports`, nullable user and assistant message IDs on `agent_tasks`, and action and expected-state fields on `file_snapshots`; added the required DAOs and expected-state update support; added deletion protection so unresolved journal entries cannot be deleted; and added tests for journal deletion safety and task deletion restrictions. Verification: journal DAO tests → 15 passed; database test directory → 87 passed; full `flutter test` → 636 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean. The remaining reversal, cleanup, recovery, and reporting work is pending.
+
+  - [x] **M7-T1 T5 — Atomic Notes action journaling.** Complete in PR #49 (implementation commit `7075f60`, merge commit `b2bdcfe`; 9 files changed). Notes create, update, and soft-delete now run in one database transaction; each agent Notes write records its journal entry in the same transaction after post-write verification of the complete expected Note state; ownership comes from the trusted `ToolContext` task ID; a failed verification or journal insertion rolls back the Note mutation. Verification: Notes service tests → 38 passed; related Notes and agent/database tests → 169 passed; full `flutter test` → 649 passed; `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `git diff --check` → clean. T6 and the remaining reversal, cleanup, recovery, and reporting work are pending.
 
 ### Completion requirements
 
@@ -662,13 +664,13 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is M7-T1 T5 (Notes atomic journaling), followed by the remaining M7-T1 cancellation reliability work, then M2-T5 and the rest of M2.
+The immediate priority is M7-T1 T6 (reversal contract and declarations), followed by the remaining M7-T1 cancellation reliability work, then M2-T5 and the rest of M2.
 
 M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The next M2 task is M2-T5.
 
-M7-T1 is scheduled before M2-T5 as a Project Lead priority. T1–T4 are merged: cancellation reaches tools cooperatively, new work is guarded, non-interruptible tool outcomes are recorded truthfully, and the database foundation for reversal and cleanup exists. T5 and the remaining M7-T1 work are pending; M2-T5's approved scope is unchanged.
+M7-T1 is scheduled before M2-T5 as a Project Lead priority. T1–T5 are merged: cancellation reaches tools cooperatively, new work is guarded, non-interruptible tool outcomes are recorded truthfully, the database foundation for reversal and cleanup exists, and Notes mutations journal atomically. T6 and the remaining M7-T1 work are pending; M2-T5's approved scope is unchanged.
 
-1. Continue M7-T1 with T5 (Notes atomic journaling) and the remaining work, with tests.
+1. Continue M7-T1 with T6 (reversal contract and declarations) and the remaining work, with tests.
 2. Continue M2 with M2-T5, without changing its approved scope.
 3. Continue the remaining M2 tasks in roadmap order.
 4. Start M3 only after M2 is accepted.
@@ -702,6 +704,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | M7-T1 T5 complete: PR #49 merged as `b2bdcfe` (implementation commit `7075f60`; atomic Notes journaling with post-write verification and same-transaction journal entries). M7-T1 remains In Progress; T6 and the remaining work are pending. 649 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M7-T1 T4 complete: PR #47 merged as `91f7cf4` (implementation commit `5ea45d7`; database schema v6 with domain action journal, reversal failure reports, task-message links, and file snapshot expected state). M7-T1 remains In Progress; T5 and the remaining work are pending. 636 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M7-T1 T3 complete: PR #45 merged as `d35af41` (implementation commit `4ff6fd9`; truthful non-interruptible tool outcomes, cancellation observation metadata, permission cancellation race fix, and deterministic regression tests). M7-T1 remains In Progress; the remaining reversal, cleanup, recovery, and reporting work is pending. 605 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-18 | M7-T1 T2 complete: PR #43 merged as `ac02c1e` (implementation commit `643377b`; cooperative tool cancellation, executor guard, runner cancellation classification, and filesystem/Notes safe-point checks). M7-T1 remains In Progress; T3 and the remaining reversal, cleanup, recovery, and reporting work are pending. 600 tests passed; one pre-existing analyzer info remains. |
