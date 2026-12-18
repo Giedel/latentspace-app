@@ -38,6 +38,36 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  /// Atomically claims one pending entry for reversal.
+  ///
+  /// The conditional UPDATE matches only the exact [id], the owning [taskId],
+  /// and the `pending` status, so at most one competing caller can claim an
+  /// entry. On success the entry becomes `reversing`, its attempt count is
+  /// incremented by the same statement, and the claimed row is returned.
+  /// Returns null when the claim did not apply.
+  Future<DomainActionJournalEntry?> claimForReversal({
+    required String id,
+    required String taskId,
+  }) {
+    return transaction(() async {
+      final changed = await customUpdate(
+        'UPDATE domain_action_journal '
+        'SET status = ?, attempts = attempts + 1, updated_at = ? '
+        'WHERE id = ? AND task_id = ? AND status = ?',
+        variables: [
+          Variable.withString(JournalEntryStatus.reversing),
+          Variable.withDateTime(DateTime.now()),
+          Variable.withString(id),
+          Variable.withString(taskId),
+          Variable.withString(JournalEntryStatus.pending),
+        ],
+        updates: {domainActionJournal},
+      );
+      if (changed != 1) return null;
+      return findById(id);
+    });
+  }
+
   Future<List<DomainActionJournalEntry>> getByStatuses(
     Iterable<String> statuses,
   ) {
