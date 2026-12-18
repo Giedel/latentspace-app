@@ -56,6 +56,7 @@ class DeleteNoteTool implements AgentTool {
           'Note not found or no longer active',
         );
       }
+      context.throwIfCancelled();
       await _notes.softDeleteNote(id);
       return ToolResult({
         'id': note.id,

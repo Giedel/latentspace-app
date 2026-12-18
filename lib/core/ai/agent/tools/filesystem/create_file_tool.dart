@@ -74,6 +74,7 @@ class CreateFileTool implements AgentTool {
         await captureBeforeChange(context, normalized);
       }
 
+      context.throwIfCancelled();
       await fileSystem.writeText(
         normalized,
         content,

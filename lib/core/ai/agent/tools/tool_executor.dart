@@ -47,6 +47,8 @@ class ToolExecutor {
     }
 
     try {
+      // No await may separate this guard from the invocation below.
+      context.throwIfUnavailable();
       return await tool.execute(context, arguments);
     } on ToolException {
       rethrow;

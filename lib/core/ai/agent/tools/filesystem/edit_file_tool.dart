@@ -88,6 +88,7 @@ class EditFileTool implements AgentTool {
       final updated = replaceAll
           ? original.replaceAll(oldText, newText)
           : original.replaceFirst(oldText, newText);
+      context.throwIfCancelled();
       await fileSystem.writeText(normalized, updated);
 
       return ToolResult({

@@ -52,6 +52,7 @@ class CreateNoteTool implements AgentTool {
     final title = ToolArguments.optionalString(arguments, 'title');
 
     return NotesToolSupport.guard(() async {
+      context.throwIfCancelled();
       final note = await _notes.createNote(title: title, content: content);
       return ToolResult(NotesToolSupport.createdResult(note));
     });

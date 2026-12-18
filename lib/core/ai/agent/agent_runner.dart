@@ -527,6 +527,41 @@ class AgentRunner {
     );
 
     var approvalState = ApprovalState.notRequired;
+
+    Future<AgentStepObservation> recordFailure(
+      Object error,
+      StackTrace stackTrace,
+    ) async {
+      final outcome = toolOutcomeFromException(
+        error,
+        toolName: call.toolName,
+        stackTrace: stackTrace,
+      );
+      _logToolDiagnostic(call.toolName, outcome.diagnostic);
+      final completedAt = DateTime.now();
+      await toolCallDao.complete(
+        toolCallId,
+        resultJson: jsonEncode(outcome.toAuditJson()),
+        errorDetails: outcome.userMessage,
+        completedAt: completedAt,
+      );
+      await eventRepository.append(
+        taskId: task.id,
+        attemptNumber: attempt,
+        eventType: AgentEventType.toolFinished,
+        description: '$safeToolName failed: ${outcome.userMessage}',
+        status: AgentEventStatus.failed,
+        toolCallId: toolCallId,
+        completedAt: completedAt,
+      );
+      return AgentStepObservation(
+        toolName: safeToolName,
+        arguments: call.arguments,
+        output: outcome.toModelObservation(),
+        isError: true,
+      );
+    }
+
     try {
       if (tool != null) {
         final validationErrors = ToolArgumentValidator.validate(
@@ -642,35 +677,35 @@ class AgentRunner {
         completedAt: failedAt,
       );
       rethrow;
-    } on ToolException catch (error, stackTrace) {
-      final outcome = toolOutcomeFromException(
-        error,
-        toolName: call.toolName,
-        stackTrace: stackTrace,
-      );
-      _logToolDiagnostic(call.toolName, outcome.diagnostic);
-      final completedAt = DateTime.now();
+    } on ToolCancelledException catch (error, stackTrace) {
+      // The current task's token, not the mirrored flag, decides whether this
+      // is a real cancellation. A tool must not be able to cancel its task by
+      // throwing on its own.
+      if (!(_activeCancellation?.isCancelled ?? false)) {
+        return recordFailure(error, stackTrace);
+      }
+      final cancelledAt = DateTime.now();
+      final resolvedApprovalState = approvalState == ApprovalState.pending
+          ? ApprovalState.denied
+          : approvalState;
+      await toolCallDao.setApprovalState(toolCallId, resolvedApprovalState);
       await toolCallDao.complete(
         toolCallId,
-        resultJson: jsonEncode(outcome.toAuditJson()),
-        errorDetails: outcome.userMessage,
-        completedAt: completedAt,
+        errorDetails: 'Cancelled before the tool completed',
+        completedAt: cancelledAt,
       );
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '$safeToolName failed: ${outcome.userMessage}',
-        status: AgentEventStatus.failed,
+        description: '$safeToolName cancelled',
+        status: AgentEventStatus.cancelled,
         toolCallId: toolCallId,
-        completedAt: completedAt,
+        completedAt: cancelledAt,
       );
-      return AgentStepObservation(
-        toolName: safeToolName,
-        arguments: call.arguments,
-        output: outcome.toModelObservation(),
-        isError: true,
-      );
+      throw const _TaskCancelledSignal();
+    } on ToolException catch (error, stackTrace) {
+      return recordFailure(error, stackTrace);
     }
   }
 

@@ -79,6 +79,7 @@ class SearchFilesTool implements AgentTool {
         if (!entry.isFile) {
           continue;
         }
+        context.throwIfCancelled();
         final nameMatch = _contains(entry.name, query, caseSensitive);
         final contentMatches = _wantsContent(mode)
             ? await _contentMatches(

@@ -83,6 +83,7 @@ class OrganizeFilesTool implements AgentTool {
           return _move(context, path, destination, overwrite, false);
         case 'create_directory':
           final path = _requiredPath(arguments, 'path');
+          context.throwIfCancelled();
           await fileSystem.createDirectory(path, recursive: true);
           return ToolResult({
             'operation': operation,
@@ -97,6 +98,7 @@ class OrganizeFilesTool implements AgentTool {
             );
           }
           final affected = await captureBeforeChange(context, path);
+          context.throwIfCancelled();
           await fileSystem.delete(path, recursive: recursive);
           return ToolResult({
             'operation': operation,
@@ -143,6 +145,7 @@ class OrganizeFilesTool implements AgentTool {
     if (destinationExists) {
       await captureBeforeChange(context, destination);
     }
+    context.throwIfCancelled();
     await fileSystem.move(
       source,
       destination,
@@ -191,6 +194,7 @@ class OrganizeFilesTool implements AgentTool {
     if (destinationExists) {
       affected = await captureBeforeChange(context, destination);
     }
+    context.throwIfCancelled();
     await fileSystem.copy(
       source,
       destination,
