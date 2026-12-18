@@ -3,6 +3,7 @@ import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Reads one active note with bounded content.
@@ -23,6 +24,9 @@ class ReadNoteTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => {

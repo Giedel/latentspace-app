@@ -1,5 +1,6 @@
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 
 /// In-memory stand-in for a future domain service.
 ///
@@ -56,6 +57,11 @@ class FakeDomainTool implements AgentTool {
   /// Environmental requirements; defaults to needing nothing.
   @override
   final ToolAvailability availability;
+
+  /// Test double: it stores values only in memory, so it has no durable
+  /// side effects to reverse.
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   /// When set, [execute] throws this error instead of storing a value.
   final Object? executionError;

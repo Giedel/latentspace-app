@@ -2,6 +2,7 @@ import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
 import 'tool_cancellation.dart';
 import 'tool_exceptions.dart';
+import 'tool_reversibility.dart';
 
 /// A capability a tool may require from the execution environment.
 ///
@@ -111,6 +112,11 @@ abstract interface class AgentTool {
 
   /// One of the values in `ToolRisk`.
   String get risk;
+
+  /// How this tool's completed actions can be undone after cancellation.
+  ///
+  /// There is deliberately no default: every tool must decide explicitly.
+  ToolReversibility get reversibility;
 
   /// JSON-schema-like description of the accepted arguments.
   ///

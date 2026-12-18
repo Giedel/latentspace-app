@@ -4,6 +4,7 @@ import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
+import '../tool_reversibility.dart';
 
 class SearchFilesTool implements AgentTool {
   static const maxPreviewLength = 200;
@@ -19,6 +20,9 @@ class SearchFilesTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   Map<String, Object?> get parameterSchema => {

@@ -4,6 +4,7 @@ import 'package:latentspace/core/ai/agent/agent_response.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 
 class _FakeDomainTool implements AgentTool {
   @override
@@ -14,6 +15,9 @@ class _FakeDomainTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
   ToolAvailability get availability => const ToolAvailability();

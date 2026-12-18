@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_permissions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 
 class _EchoTool implements AgentTool {
@@ -33,6 +34,9 @@ class _EchoTool implements AgentTool {
 
   @override
   final String risk;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   final Map<String, Object?> schema;
 

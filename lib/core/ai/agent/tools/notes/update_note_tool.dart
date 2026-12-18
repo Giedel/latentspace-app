@@ -3,6 +3,7 @@ import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Updates an active note and returns a bounded summary.
@@ -21,6 +22,9 @@ class UpdateNoteTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.reversible;
 
   @override
   Map<String, Object?> get parameterSchema => {

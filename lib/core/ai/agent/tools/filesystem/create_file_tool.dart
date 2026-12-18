@@ -6,6 +6,7 @@ import '../agent_tool.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
 
 class CreateFileTool implements AgentTool {
   @override
@@ -18,6 +19,10 @@ class CreateFileTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility =>
+      ToolReversibility.conditionallyReversible;
 
   @override
   Map<String, Object?> get parameterSchema => {

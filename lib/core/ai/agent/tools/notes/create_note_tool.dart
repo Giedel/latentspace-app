@@ -2,6 +2,7 @@ import '../../../../notes/notes_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
+import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Creates a new note and returns a bounded summary.
@@ -21,6 +22,9 @@ class CreateNoteTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.reversible;
 
   @override
   Map<String, Object?> get parameterSchema => {

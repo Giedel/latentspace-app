@@ -6,6 +6,7 @@ import '../agent_tool.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
 
 class EditFileTool implements AgentTool {
   static const maxFileBytes = 5 * 1024 * 1024;
@@ -20,6 +21,10 @@ class EditFileTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility =>
+      ToolReversibility.conditionallyReversible;
 
   @override
   Map<String, Object?> get parameterSchema => {
