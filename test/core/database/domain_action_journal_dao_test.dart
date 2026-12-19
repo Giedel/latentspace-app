@@ -240,13 +240,22 @@ void main() {
     expect(await database.agentTaskDao.deleteTask(taskId), 1);
   });
 
-  test('reports blocking entries only for pending or reversing', () async {
-    await dao.insertEntry(entry('pending'));
-    expect(await dao.hasBlockingEntries(taskId), isTrue);
+  test(
+    'reports blocking entries for pending, reversing, or preserved failed',
+    () async {
+      await dao.insertEntry(entry('pending'));
+      expect(await dao.hasBlockingEntries(taskId), isTrue);
 
-    await dao.updateStatus('pending', status: JournalEntryStatus.failed);
-    expect(await dao.hasBlockingEntries(taskId), isFalse);
-  });
+      await dao.updateStatus('pending', status: JournalEntryStatus.reversing);
+      expect(await dao.hasBlockingEntries(taskId), isTrue);
+
+      await dao.updateStatus('pending', status: JournalEntryStatus.failed);
+      expect(await dao.hasBlockingEntries(taskId), isTrue);
+
+      await dao.updateStatus('pending', status: JournalEntryStatus.skipped);
+      expect(await dao.hasBlockingEntries(taskId), isFalse);
+    },
+  );
 
   group('claimForReversal', () {
     test('claims a pending entry and increments attempts atomically', () async {
