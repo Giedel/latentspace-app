@@ -53,22 +53,20 @@ class JournalReversalService implements ReversalService {
           continue;
         }
         if (fresh.status != JournalEntryStatus.pending) {
-          if (fresh.status == JournalEntryStatus.failed ||
-              fresh.status == JournalEntryStatus.skipped) {
+          if (fresh.status == JournalEntryStatus.skipped) {
             final resolved = await _finalizeResolvedEntry(
               entry: fresh,
               taskId: taskId,
               conversationId: conversationId,
             );
-            if (!resolved) {
-              unresolved++;
-            } else if (fresh.status == JournalEntryStatus.skipped) {
+            if (resolved) {
               skipped++;
             } else {
-              failed++;
+              unresolved++;
             }
           } else {
-            // A reversing entry is never retried automatically.
+            // Failed entries are preserved for recovery and reversing entries
+            // may be mid-reversal: neither is retried automatically.
             unresolved++;
           }
           continue;
@@ -211,11 +209,14 @@ class JournalReversalService implements ReversalService {
     }
   }
 
-  /// Saves a durable failure report, resolves the entry, and deletes it.
+  /// Saves a durable failure report and records the outcome.
   ///
-  /// The report, the resolved status, and the deletion commit together, so an
-  /// entry is never deleted unless its report was saved. A crash or database
-  /// failure leaves the entry `reversing`; it is never retried automatically.
+  /// A `skipped` outcome is resolved and deleted: the action was either
+  /// already undone or deliberately kept. A `failed` outcome writes the report
+  /// and marks the entry failed without resolving or deleting it, so its prior
+  /// and expected state JSON survives for recovery. The report and the status
+  /// change commit together. A crash or database failure leaves the entry
+  /// `reversing`; it is never retried automatically.
   Future<bool> _finalizeWithReport({
     required DomainActionJournalEntry claimed,
     required String taskId,
@@ -246,12 +247,16 @@ class JournalReversalService implements ReversalService {
           safeMessage: safeMessage,
           now: now,
         );
+        final isSkipped = outcome == JournalEntryStatus.skipped;
         await _journal.updateStatus(
           claimed.id,
           status: outcome,
-          resolvedAt: now,
+          resolvedAt: isSkipped ? now : null,
           errorDetails: 'Reversal did not complete',
         );
+        if (!isSkipped) {
+          return true;
+        }
         final deleted = await _journal.deleteEntry(claimed.id);
         if (deleted != 1) {
           throw StateError('Resolved journal entry could not be deleted');
@@ -263,10 +268,11 @@ class JournalReversalService implements ReversalService {
     }
   }
 
-  /// Saves a durable report for an already resolved entry, then deletes it.
+  /// Saves a durable report for an already resolved skipped entry, then
+  /// deletes it.
   ///
-  /// Only `failed` or `skipped` entries reach this path. The fixed reason and
-  /// message never expose earlier raw error text.
+  /// Failed entries never reach this path: they are preserved for recovery.
+  /// The fixed reason and message never expose earlier raw error text.
   Future<bool> _finalizeResolvedEntry({
     required DomainActionJournalEntry entry,
     required String taskId,
@@ -280,10 +286,7 @@ class JournalReversalService implements ReversalService {
               fresh,
               claimed: entry,
               taskId: taskId,
-              allowedStatuses: const {
-                JournalEntryStatus.failed,
-                JournalEntryStatus.skipped,
-              },
+              allowedStatuses: const {JournalEntryStatus.skipped},
             )) {
           return false;
         }

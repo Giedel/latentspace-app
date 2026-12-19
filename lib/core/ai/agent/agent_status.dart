@@ -94,7 +94,10 @@ abstract final class JournalEntryStatus {
   static const all = <String>{pending, reversing, failed, skipped};
 
   /// States that block deletion of the owning task.
-  static const blocking = <String>{pending, reversing};
+  ///
+  /// Failed entries are preserved for recovery, so they keep blocking until
+  /// recovery resolves and deletes them.
+  static const blocking = <String>{pending, reversing, failed};
 }
 
 /// Risk classification used by the permission policy.

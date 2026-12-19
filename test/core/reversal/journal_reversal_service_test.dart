@@ -119,12 +119,13 @@ void main() {
   });
 
   test(
-    'a failed reversal writes a durable report before deleting the entry',
+    'a failed reversal writes a durable report and preserves the entry',
     () async {
       final journal = database.domainActionJournalDao;
       await journal.insertEntry(
         journalEntry(id: 'entry-1', taskId: taskId, targetId: 'note-1'),
       );
+      final before = await journal.findById('entry-1');
       final handler = RecordingReversalHandler(
         'notes',
         result: const ReversalResult.failed(
@@ -136,7 +137,12 @@ void main() {
       final summary = await serviceWith([handler])
           .reverseTaskActions(taskId: taskId, conversationId: 'conversation-1');
 
-      expect(await journal.getForTask(taskId), isEmpty);
+      final preserved = await journal.findById('entry-1');
+      expect(preserved, isNotNull);
+      expect(preserved!.status, JournalEntryStatus.failed);
+      expect(preserved.resolvedAt, isNull);
+      expect(preserved.priorStateJson, before!.priorStateJson);
+      expect(preserved.expectedStateJson, before.expectedStateJson);
       expect(summary.failed, 1);
       expect(summary.reversed, 0);
       expect(summary.unresolved, 0);
@@ -155,6 +161,74 @@ void main() {
       expect(report.resolvedAt, isNull);
     },
   );
+
+  test(
+    'a second pass keeps a preserved failed entry and its single report',
+    () async {
+      final journal = database.domainActionJournalDao;
+      await journal.insertEntry(journalEntry(id: 'entry-1', taskId: taskId));
+      final handler = RecordingReversalHandler(
+        'notes',
+        result: const ReversalResult.failed(
+          reasonCode: 'state_conflict',
+          safeMessage: 'The note changed after the task.',
+        ),
+      );
+      final service = serviceWith([handler]);
+
+      await service.reverseTaskActions(taskId: taskId);
+      final second = await service.reverseTaskActions(taskId: taskId);
+
+      expect(await journal.findById('entry-1'), isNotNull);
+      expect(handler.reversedEntries, hasLength(1));
+      expect(
+        await database.reversalFailureReportDao.getForTask(taskId),
+        hasLength(1),
+      );
+      expect(second.failed, 0);
+      expect(second.unresolved, 1);
+    },
+  );
+
+  test('an unresolved failed entry blocks task deletion until recovery resolves it', () async {
+    final journal = database.domainActionJournalDao;
+    await journal.insertEntry(journalEntry(id: 'entry-1', taskId: taskId));
+    await serviceWith([
+      RecordingReversalHandler(
+        'notes',
+        result: const ReversalResult.failed(
+          reasonCode: 'state_conflict',
+          safeMessage: 'The note changed after the task.',
+        ),
+      ),
+    ]).reverseTaskActions(taskId: taskId);
+
+    expect(await journal.hasBlockingEntries(taskId), isTrue);
+    await expectLater(
+      database.agentTaskDao.deleteTask(taskId),
+      throwsA(
+        predicate(
+          (error) => error.toString().toUpperCase().contains('FOREIGN KEY'),
+        ),
+      ),
+    );
+
+    // Simulated T13 resolution: resolve the report, then resolve and delete
+    // the preserved journal entry.
+    final report = (await database.reversalFailureReportDao.getForTask(taskId))
+        .single;
+    await database.reversalFailureReportDao.markResolved(
+      report.id,
+      DateTime.utc(2026, 1, 3),
+    );
+    await journal.updateStatus(
+      'entry-1',
+      status: JournalEntryStatus.failed,
+      resolvedAt: DateTime.utc(2026, 1, 3),
+    );
+    expect(await journal.deleteEntry('entry-1'), 1);
+    expect(await database.agentTaskDao.deleteTask(taskId), 1);
+  });
 
   test(
     'a missing handler is reported as skipped and the entry is deleted',
@@ -180,7 +254,7 @@ void main() {
   );
 
   test(
-    'a resolved failed entry gets a durable report before deletion',
+    'a previously failed entry is preserved and not reported again',
     () async {
       final journal = database.domainActionJournalDao;
       await journal.insertEntry(
@@ -196,15 +270,13 @@ void main() {
       final summary = await serviceWith([RecordingReversalHandler('notes')])
           .reverseTaskActions(taskId: taskId);
 
-      expect(await journal.getForTask(taskId), isEmpty);
-      expect(summary.failed, 1);
-      expect(summary.unresolved, 0);
-      final report = (await database.reversalFailureReportDao.getForTask(
-        taskId,
-      )).single;
-      expect(report.outcome, 'failed');
-      expect(report.reasonCode, 'prior_resolution');
-      expect(report.safeMessage, isNotEmpty);
+      expect(await journal.findById('entry-1'), isNotNull);
+      expect(
+        await database.reversalFailureReportDao.getForTask(taskId),
+        isEmpty,
+      );
+      expect(summary.failed, 0);
+      expect(summary.unresolved, 1);
     },
   );
 
@@ -277,26 +349,24 @@ void main() {
       expect(summary.unresolved, 1);
     });
 
-    test(
-      'resolves an earlier failed entry that has no resolution time',
-      () async {
-        final journal = database.domainActionJournalDao;
-        await journal.insertEntry(
-          journalEntry(
-            id: 'entry',
-            taskId: taskId,
-            status: JournalEntryStatus.failed,
-            attempts: 1,
-          ),
-        );
+    test('leaves an earlier failed entry for recovery', () async {
+      final journal = database.domainActionJournalDao;
+      await journal.insertEntry(
+        journalEntry(
+          id: 'entry',
+          taskId: taskId,
+          status: JournalEntryStatus.failed,
+          attempts: 1,
+        ),
+      );
 
-        final summary = await serviceWith([RecordingReversalHandler('notes')])
-            .reverseTaskActions(taskId: taskId);
+      final summary = await serviceWith([RecordingReversalHandler('notes')])
+          .reverseTaskActions(taskId: taskId);
 
-        expect(await journal.getForTask(taskId), isEmpty);
-        expect(summary.failed, 1);
-      },
-    );
+      expect(await journal.findById('entry'), isNotNull);
+      expect(summary.failed, 0);
+      expect(summary.unresolved, 1);
+    });
 
     test('one failed entry does not prevent other safe reversals', () async {
       final journal = database.domainActionJournalDao;
@@ -316,7 +386,9 @@ void main() {
           .reverseTaskActions(taskId: taskId);
 
       expect(succeeding.reversedEntries, hasLength(1));
-      expect(await journal.getForTask(taskId), isEmpty);
+      final remaining = await journal.getForTask(taskId);
+      expect(remaining.single.id, 'newest');
+      expect(remaining.single.status, JournalEntryStatus.failed);
       expect(summary.reversed, 1);
       expect(summary.failed, 1);
       expect(summary.unresolved, 0);
@@ -359,33 +431,36 @@ void main() {
       },
     );
 
-    test('a failed journal deletion rolls back the report', () async {
-      final journal = database.domainActionJournalDao;
-      await journal.insertEntry(journalEntry(id: 'entry', taskId: taskId));
-      final service = JournalReversalService(
-        journal: _NonDeletingJournalDao(database),
-        reports: database.reversalFailureReportDao,
-        handlers: ReversalHandlerRegistry([
-          RecordingReversalHandler(
-            'notes',
-            result: const ReversalResult.failed(
-              reasonCode: 'state_conflict',
-              safeMessage: 'The note changed after the task.',
+    test(
+      'a failed journal deletion for a skipped entry rolls back the report',
+      () async {
+        final journal = database.domainActionJournalDao;
+        await journal.insertEntry(journalEntry(id: 'entry', taskId: taskId));
+        final service = JournalReversalService(
+          journal: _NonDeletingJournalDao(database),
+          reports: database.reversalFailureReportDao,
+          handlers: ReversalHandlerRegistry([
+            RecordingReversalHandler(
+              'notes',
+              result: const ReversalResult.skipped(
+                reasonCode: 'already_gone',
+                safeMessage: 'The note was already removed.',
+              ),
             ),
-          ),
-        ]),
-      );
+          ]),
+        );
 
-      final summary = await service.reverseTaskActions(taskId: taskId);
+        final summary = await service.reverseTaskActions(taskId: taskId);
 
-      expect(
-        await database.reversalFailureReportDao.getForTask(taskId),
-        isEmpty,
-      );
-      final stored = await journal.findById('entry');
-      expect(stored!.status, JournalEntryStatus.reversing);
-      expect(summary.unresolved, 1);
-    });
+        expect(
+          await database.reversalFailureReportDao.getForTask(taskId),
+          isEmpty,
+        );
+        final stored = await journal.findById('entry');
+        expect(stored!.status, JournalEntryStatus.reversing);
+        expect(summary.unresolved, 1);
+      },
+    );
 
     test('never touches another task\'s entries or reports', () async {
       final otherTask = await AgentTaskRepository(database.agentTaskDao)
