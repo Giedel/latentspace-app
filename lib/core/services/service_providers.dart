@@ -10,6 +10,7 @@ import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
+import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
@@ -102,6 +103,16 @@ final cancellationCleanupProvider =
         snapshotStorage: workspace.snapshots.storage,
       );
     });
+
+/// Reads durable reversal reports for one task as safe, UI-ready reasons.
+///
+/// Chat never reads the report DAO or raw rows directly; a read failure
+/// returns no reasons so the report falls back to verified counts.
+final cancellationReportReaderProvider = Provider<CancellationReportReader>(
+  (ref) => DurableCancellationReportReader(
+    ref.watch(reversalFailureReportDaoProvider),
+  ),
+);
 
 /// Coordinates agent tasks initiated from Chat or the legacy task page.
 final agentCoordinatorProvider = Provider<AgentCoordinator>(

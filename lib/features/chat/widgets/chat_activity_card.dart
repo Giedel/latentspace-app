@@ -8,6 +8,7 @@ import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/models/agent_task_session_state.dart';
+import '../../agent/models/cancellation_report.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -117,6 +118,61 @@ class ChatActivityCard extends StatelessWidget {
               ),
             ),
           ],
+          if (state.cancellationReport != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _CancellationReportSection(report: state.cancellationReport!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Safe, plain-language summary of a cancelled run's cleanup outcome.
+class _CancellationReportSection extends StatelessWidget {
+  const _CancellationReportSection({required this.report});
+
+  final CancellationReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = switch (report.tone) {
+      CancellationReportTone.info => theme.colorScheme.onSurfaceVariant,
+      CancellationReportTone.warning => Colors.orange,
+      CancellationReportTone.problem => theme.colorScheme.error,
+    };
+    final icon = switch (report.tone) {
+      CancellationReportTone.info => Symbols.info_rounded,
+      CancellationReportTone.warning => Symbols.warning_amber_rounded,
+      CancellationReportTone.problem => Symbols.error_outline_rounded,
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: AppSizes.iconSm, color: color),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  report.headline,
+                  style: theme.textTheme.titleSmall?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+          for (final line in report.lines)
+            Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.xxs,
+                left: AppSizes.iconSm + AppSpacing.xs,
+              ),
+              child: Text(line, style: theme.textTheme.bodySmall),
+            ),
         ],
       ),
     );

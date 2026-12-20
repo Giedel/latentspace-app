@@ -8,11 +8,13 @@ import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
+import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
+import '../../agent/models/cancellation_report.dart';
 import '../services/chat_prompt_builder.dart';
 import '../models/chat_state.dart';
 
@@ -32,7 +34,6 @@ class ChatController extends Notifier<ChatState> {
   InferenceOperation? _chatOperation;
   Completer<UnderstandingDecision>? _understandingCompleter;
   Completer<ToolPermissionGrant>? _permissionCompleter;
-  String? _agentAssistantMessageId;
   bool _disposed = false;
   bool _cancelChatRequested = false;
   int _runSerial = 0;
@@ -199,13 +200,12 @@ class ChatController extends Notifier<ChatState> {
     final conversationId = interaction.conversationId;
 
     final run = ++_runSerial;
-    // Reset the previous run before starting this one: the reset clears the
-    // assistant message id, so it must never run after the new id is stored.
+    // Reset the previous run before starting this one so its subscriptions and
+    // pending prompts never leak into the new run.
     _resetAgentState();
     final assistantMessage = await _manager.startAssistantMessage(
       conversationId,
     );
-    _agentAssistantMessageId = assistantMessage.id;
     state = state.copyWith(
       isStartingAgent: true,
       errorMessage: () => null,
@@ -229,10 +229,16 @@ class ChatController extends Notifier<ChatState> {
             onPermissionDecision: _handlePermissionDecision,
           );
       if (_disposed || run != _runSerial) return;
-      await _finishAgentRun(result);
+      await _finishAgentRun(
+        result,
+        run: run,
+        assistantMessageId: assistantMessage.id,
+      );
     } on AgentTaskStartCancelledException {
       await _finishAgentRun(
         const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
+        run: run,
+        assistantMessageId: assistantMessage.id,
       );
     } on AgentRunnerBusyException catch (error) {
       await _finishAgentRun(
@@ -241,6 +247,8 @@ class ChatController extends Notifier<ChatState> {
           status: AgentTaskStatus.failed,
           errorDetails: error.message,
         ),
+        run: run,
+        assistantMessageId: assistantMessage.id,
       );
     } catch (error) {
       await _finishAgentRun(
@@ -249,6 +257,8 @@ class ChatController extends Notifier<ChatState> {
           status: AgentTaskStatus.failed,
           errorDetails: 'Failed to start task: $error',
         ),
+        run: run,
+        assistantMessageId: assistantMessage.id,
       );
     }
   }
@@ -483,7 +493,48 @@ class ChatController extends Notifier<ChatState> {
     return completer.future;
   }
 
-  Future<void> _finishAgentRun(AgentRunResult result) async {
+  /// Prepares the safe cancellation report without touching UI state.
+  ///
+  /// Non-cancelled runs skip the report lookup entirely. The reader never
+  /// throws, and this method additionally falls back so a lookup problem can
+  /// never prevent the normal message finalization.
+  Future<CancellationReport?> _prepareCancellationReport(
+    AgentRunResult result,
+  ) async {
+    if (result.status != AgentTaskStatus.cancelled) return null;
+
+    var reasons = const <CancellationReportReason>[];
+    if (result.taskId.isNotEmpty) {
+      try {
+        reasons = await ref
+            .read(cancellationReportReaderProvider)
+            .readForTask(result.taskId);
+      } catch (_) {
+        reasons = const [];
+      }
+    }
+    try {
+      return CancellationReport.fromRunResult(result, reasons: reasons);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _finishAgentRun(
+    AgentRunResult result, {
+    required int run,
+    required String assistantMessageId,
+  }) async {
+    if (_disposed || run != _runSerial) return;
+
+    // Prepare the report before leaving an active phase: a new task is refused
+    // while the session is busy, so it cannot start during this await.
+    final report = await _prepareCancellationReport(result);
+
+    // Re-check after the only await: a stale run or a disposed controller must
+    // never write state or finalize a message.
+    if (_disposed || run != _runSerial) return;
+
     final phase = switch (result.status) {
       AgentTaskStatus.completed => AgentSessionPhase.completed,
       AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
@@ -502,14 +553,11 @@ class ChatController extends Notifier<ChatState> {
             : null,
         proposal: () => null,
         permissionRequest: () => null,
+        cancellationReport: () => report,
       ),
     );
     _resolvePendingPromptsAsCancelled();
     _resetAgentSubscriptions();
-
-    final messageId = _agentAssistantMessageId;
-    _agentAssistantMessageId = null;
-    if (messageId == null) return;
 
     // Cleanup removes the linked messages together with the cancelled task.
     // Only `cleaned` proves this run handled them; every other status keeps
@@ -522,21 +570,24 @@ class ChatController extends Notifier<ChatState> {
     final content = result.finalAnswer?.trim();
     if (phase == AgentSessionPhase.completed) {
       await _manager.completeAssistantMessage(
-        messageId,
+        assistantMessageId,
         content: (content == null || content.isEmpty)
             ? 'Agent task completed.'
             : content,
       );
     } else if (phase == AgentSessionPhase.cancelled) {
+      final reportText = report?.messageText;
       await _manager.cancelAssistantMessage(
-        messageId,
-        content: (content == null || content.isEmpty)
+        assistantMessageId,
+        content: (reportText != null && reportText.isNotEmpty)
+            ? reportText
+            : (content == null || content.isEmpty)
             ? 'Agent task cancelled.'
             : content,
       );
     } else {
       await _manager.failAssistantMessage(
-        messageId,
+        assistantMessageId,
         content: (content == null || content.isEmpty)
             ? state.agent.errorMessage ?? 'Agent task failed.'
             : content,
@@ -562,7 +613,6 @@ class ChatController extends Notifier<ChatState> {
     _resolvePendingPromptsAsCancelled();
     _understandingCompleter = null;
     _permissionCompleter = null;
-    _agentAssistantMessageId = null;
   }
 
   void _resetAgentSubscriptions() {
