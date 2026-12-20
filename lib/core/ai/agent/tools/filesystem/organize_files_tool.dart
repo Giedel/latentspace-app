@@ -88,8 +88,29 @@ class OrganizeFilesTool implements AgentTool {
           return _move(context, path, destination, overwrite, false);
         case 'create_directory':
           final path = _requiredPath(arguments, 'path');
+          final actions = context.requireFilesystemActions();
+          final record = await actions.recordCreateDirectory(
+            taskId: context.requireTaskId(),
+            toolCallId: context.toolCallId,
+            path: path,
+          );
           context.throwIfCancelled();
-          await fileSystem.createDirectory(path, recursive: true);
+          if (record == null) {
+            await fileSystem.createDirectory(path, recursive: true);
+          } else {
+            await journalMutation(
+              actions: actions,
+              record: record,
+              failureDetails: 'The directory creation did not complete',
+              mutation: () =>
+                  fileSystem.createDirectory(path, recursive: true),
+            );
+            await verifyJournaledChange(
+              actions: actions,
+              record: record,
+              path: path,
+            );
+          }
           return ToolResult({
             'operation': operation,
             'path': path,
@@ -102,13 +123,29 @@ class OrganizeFilesTool implements AgentTool {
               'Refusing to delete the workspace root',
             );
           }
-          final affected = await captureBeforeChange(context, path);
+          final actions = context.requireFilesystemActions();
+          final record = await actions.recordDelete(
+            taskId: context.requireTaskId(),
+            toolCallId: context.toolCallId,
+            path: path,
+            recursive: recursive,
+          );
           context.throwIfCancelled();
-          await fileSystem.delete(path, recursive: recursive);
+          await journalMutation(
+            actions: actions,
+            record: record,
+            failureDetails: 'The delete did not complete',
+            mutation: () => fileSystem.delete(path, recursive: recursive),
+          );
+          await verifyJournaledChange(
+            actions: actions,
+            record: record,
+            path: path,
+          );
           return ToolResult({
             'operation': operation,
             'path': path,
-            'affected_files': affected,
+            'affected_files': record.affectedFiles,
           });
         default:
           throw ToolExecutionException('Unsupported operation: $operation');
@@ -124,6 +161,7 @@ class OrganizeFilesTool implements AgentTool {
     bool createParents,
   ) async {
     final fileSystem = context.requireFileSystem();
+    final actions = context.requireFilesystemActions();
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const ToolExecutionException('Cannot move the workspace root');
     }
@@ -146,22 +184,36 @@ class OrganizeFilesTool implements AgentTool {
     if (destinationExists && !overwrite) {
       throw ToolExecutionException('Destination already exists: $destination');
     }
-    final affected = await captureBeforeChange(context, source);
-    if (destinationExists) {
-      await captureBeforeChange(context, destination);
-    }
-    context.throwIfCancelled();
-    await fileSystem.move(
-      source,
-      destination,
+    final record = await actions.recordMove(
+      taskId: context.requireTaskId(),
+      toolCallId: context.toolCallId,
+      source: source,
+      destination: destination,
       overwrite: overwrite,
       createParents: createParents,
+    );
+    context.throwIfCancelled();
+    await journalMutation(
+      actions: actions,
+      record: record,
+      failureDetails: 'The move did not complete',
+      mutation: () => fileSystem.move(
+        source,
+        destination,
+        overwrite: overwrite,
+        createParents: createParents,
+      ),
+    );
+    await verifyJournaledChange(
+      actions: actions,
+      record: record,
+      path: destination,
     );
     return ToolResult({
       'operation': 'move',
       'source': source,
       'destination': destination,
-      'affected_files': affected,
+      'affected_files': record.affectedFiles,
     });
   }
 
@@ -173,6 +225,7 @@ class OrganizeFilesTool implements AgentTool {
     bool createParents,
   ) async {
     final fileSystem = context.requireFileSystem();
+    final actions = context.requireFilesystemActions();
     if (source == WorkspacePath.root || destination == WorkspacePath.root) {
       throw const ToolExecutionException('Cannot copy the workspace root');
     }
@@ -195,22 +248,36 @@ class OrganizeFilesTool implements AgentTool {
     if (destinationExists && !overwrite) {
       throw ToolExecutionException('Destination already exists: $destination');
     }
-    var affected = 0;
-    if (destinationExists) {
-      affected = await captureBeforeChange(context, destination);
-    }
-    context.throwIfCancelled();
-    await fileSystem.copy(
-      source,
-      destination,
+    final record = await actions.recordCopy(
+      taskId: context.requireTaskId(),
+      toolCallId: context.toolCallId,
+      source: source,
+      destination: destination,
       overwrite: overwrite,
       createParents: createParents,
+    );
+    context.throwIfCancelled();
+    await journalMutation(
+      actions: actions,
+      record: record,
+      failureDetails: 'The copy did not complete',
+      mutation: () => fileSystem.copy(
+        source,
+        destination,
+        overwrite: overwrite,
+        createParents: createParents,
+      ),
+    );
+    await verifyJournaledChange(
+      actions: actions,
+      record: record,
+      path: destination,
     );
     return ToolResult({
       'operation': 'copy',
       'source': source,
       'destination': destination,
-      'affected_files': affected,
+      'affected_files': record.affectedFiles,
     });
   }
 

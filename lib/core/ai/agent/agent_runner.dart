@@ -11,6 +11,7 @@ import '../../database/repositories/agent_event_repository.dart';
 import '../../database/repositories/agent_task_repository.dart';
 import '../../database/repositories/settings_repository.dart';
 import '../../filesystem/file_snapshot_service.dart';
+import '../../filesystem/filesystem_action_journal.dart';
 import '../../filesystem/sandbox_file_system.dart';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/interfaces/inference_engine.dart';
@@ -127,6 +128,7 @@ class AgentRunner {
     String? assistantMessageId,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
+    FilesystemActionJournal? filesystemActions,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
@@ -230,6 +232,7 @@ class AgentRunner {
         approvedUnderstanding: approvedUnderstanding,
         fileSystem: fileSystem,
         snapshots: snapshots,
+        filesystemActions: filesystemActions,
         environment: environment,
         policy: policy,
         executor: executor,
@@ -355,6 +358,7 @@ class AgentRunner {
     required UnderstandingProposal approvedUnderstanding,
     required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
+    required FilesystemActionJournal? filesystemActions,
     required ToolEnvironment environment,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
@@ -467,6 +471,7 @@ class AgentRunner {
             call: parsed,
             fileSystem: fileSystem,
             snapshots: snapshots,
+            filesystemActions: filesystemActions,
             policy: policy,
             executor: executor,
             taskApprovedTools: taskApprovedTools,
@@ -495,6 +500,7 @@ class AgentRunner {
     required ToolCallResponse call,
     required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
+    required FilesystemActionJournal? filesystemActions,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
@@ -616,6 +622,7 @@ class AgentRunner {
         context: ToolContext(
           fileSystem: fileSystem,
           snapshots: snapshots,
+          filesystemActions: filesystemActions,
           taskId: task.id,
           workspaceId: task.workspaceId,
           toolCallId: toolCallId,

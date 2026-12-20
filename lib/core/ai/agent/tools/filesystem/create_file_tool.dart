@@ -55,6 +55,7 @@ class CreateFileTool implements AgentTool {
 
     return runSandbox(() async {
       final fileSystem = context.requireFileSystem();
+      final actions = context.requireFilesystemActions();
       final normalized = WorkspacePath.normalize(path);
       await rejectSymlink(
         fileSystem,
@@ -76,14 +77,31 @@ class CreateFileTool implements AgentTool {
             'File already exists: $normalized (set overwrite to true)',
           );
         }
-        await captureBeforeChange(context, normalized);
       }
 
-      context.throwIfCancelled();
-      await fileSystem.writeText(
-        normalized,
-        content,
+      final record = await actions.recordWrite(
+        taskId: context.requireTaskId(),
+        toolCallId: context.toolCallId,
+        path: normalized,
+        content: content,
         createParents: createParents,
+      );
+
+      context.throwIfCancelled();
+      await journalMutation(
+        actions: actions,
+        record: record,
+        failureDetails: 'The file write did not complete',
+        mutation: () => fileSystem.writeText(
+          normalized,
+          content,
+          createParents: createParents,
+        ),
+      );
+      await verifyJournaledChange(
+        actions: actions,
+        record: record,
+        path: normalized,
       );
 
       return ToolResult({

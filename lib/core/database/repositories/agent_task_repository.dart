@@ -125,16 +125,25 @@ class AgentTaskRepository {
     return rows > 0;
   }
 
+  /// Marks a task cancelled.
+  ///
+  /// A completed task is terminal and can never be cancelled: completion is
+  /// the point after which its actions are final. When [onlyIfActive] is true
+  /// only queued/running/waiting tasks may change; otherwise every status
+  /// except `completed` is allowed.
   Future<bool> markCancelled(
     String id, {
     DateTime? completedAt,
     bool onlyIfActive = false,
   }) async {
+    final allowed = onlyIfActive
+        ? AgentTaskStatus.active
+        : AgentTaskStatus.all.difference({AgentTaskStatus.completed});
     final rows = await _dao.updateStatus(
       id,
       AgentTaskStatus.cancelled,
       completedAt: completedAt ?? DateTime.now(),
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
+      onlyIfStatusIn: allowed,
     );
     return rows > 0;
   }

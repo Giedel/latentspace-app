@@ -1,4 +1,6 @@
 import '../filesystem/file_snapshot_service.dart';
+import '../filesystem/filesystem_action_journal.dart';
+import '../filesystem/filesystem_task_closeout.dart';
 import '../filesystem/sandbox_file_system.dart';
 
 /// Immutable handle to an agent workspace that is ready for task execution.
@@ -13,6 +15,8 @@ class AgentWorkspace {
     required this.rootPath,
     required this.fileSystem,
     required this.snapshots,
+    required this.filesystemActions,
+    required this.taskCloseout,
   });
 
   /// Primary key of the persisted `workspaces` row.
@@ -26,4 +30,6 @@ class AgentWorkspace {
 
   final SandboxFileSystem fileSystem;
   final FileSnapshotService snapshots;
+  final FilesystemActionJournal filesystemActions;
+  final FilesystemTaskCloseout taskCloseout;
 }

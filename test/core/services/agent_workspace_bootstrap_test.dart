@@ -41,6 +41,8 @@ void main() {
     return AgentWorkspaceBootstrap(
       workspaceRepository: workspaceRepository,
       snapshotDao: database.fileSnapshotDao,
+      journalDao: database.domainActionJournalDao,
+      taskDao: database.agentTaskDao,
       baseDirectory: baseDirectory,
     );
   }
@@ -49,6 +51,7 @@ void main() {
     final workspace = await buildBootstrap().ensureWorkspace();
 
     expect(workspace.label, AgentWorkspaceBootstrap.label);
+    expect(workspace.filesystemActions.workspaceId, workspace.workspaceId);
     expect(
       await Directory(p.join(baseDirectory.path, 'workspace')).exists(),
       isTrue,
@@ -92,6 +95,8 @@ void main() {
     final bootstrap = AgentWorkspaceBootstrap(
       workspaceRepository: _FailingWorkspaceRepository(database.workspaceDao),
       snapshotDao: database.fileSnapshotDao,
+      journalDao: database.domainActionJournalDao,
+      taskDao: database.agentTaskDao,
       baseDirectory: baseDirectory,
     );
 

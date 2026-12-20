@@ -18,11 +18,17 @@ class GatedFileSystem implements SandboxFileSystem {
   /// Called after a successful text read.
   Future<void> Function(String path)? afterReadText;
 
+  /// Called after a successful text write.
+  Future<void> Function(String path)? afterWriteText;
+
   /// Called after a successful stat.
   Future<void> Function(String path)? afterStat;
 
   int textReads = 0;
   int moves = 0;
+
+  /// Ordered log of mutating calls, used to pin reversal ordering.
+  final List<String> calls = [];
 
   @override
   Future<bool> exists(String relativePath) => _inner.exists(relativePath);
@@ -66,6 +72,7 @@ class GatedFileSystem implements SandboxFileSystem {
     List<int> bytes, {
     bool createParents = false,
   }) {
+    calls.add('write:$relativePath');
     return _inner.writeBytes(
       relativePath,
       bytes,
@@ -78,21 +85,24 @@ class GatedFileSystem implements SandboxFileSystem {
     String relativePath,
     String contents, {
     bool createParents = false,
-  }) {
-    return _inner.writeText(
+  }) async {
+    await _inner.writeText(
       relativePath,
       contents,
       createParents: createParents,
     );
+    await afterWriteText?.call(relativePath);
   }
 
   @override
   Future<void> createDirectory(String relativePath, {bool recursive = true}) {
+    calls.add('mkdir:$relativePath');
     return _inner.createDirectory(relativePath, recursive: recursive);
   }
 
   @override
   Future<void> createSymlink(String relativePath, String target) {
+    calls.add('symlink:$relativePath');
     return _inner.createSymlink(relativePath, target);
   }
 
@@ -138,6 +148,7 @@ class GatedFileSystem implements SandboxFileSystem {
 
   @override
   Future<void> delete(String relativePath, {bool recursive = false}) {
+    calls.add('delete:$relativePath');
     return _inner.delete(relativePath, recursive: recursive);
   }
 }

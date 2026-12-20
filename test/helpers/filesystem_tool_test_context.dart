@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:latentspace/core/filesystem/file_snapshot_service.dart';
+import 'package:latentspace/core/filesystem/filesystem_action_journal.dart';
 import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 
@@ -21,6 +22,7 @@ class FilesystemToolTestContext {
     required this.snapshotDirectory,
     required this.fileSystem,
     required this.snapshots,
+    required this.filesystemActions,
     required this.executor,
     required this.toolContext,
     required this.taskId,
@@ -32,6 +34,7 @@ class FilesystemToolTestContext {
   final Directory snapshotDirectory;
   final TempDirectoryFileSystem fileSystem;
   final FileSnapshotService snapshots;
+  final FilesystemActionJournal filesystemActions;
   final ToolExecutor executor;
   final ToolContext toolContext;
   final String taskId;
@@ -85,16 +88,24 @@ class FilesystemToolTestContext {
       storage: storage,
       dao: database.fileSnapshotDao,
     );
+    final filesystemActions = FilesystemActionJournal(
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      journal: database.domainActionJournalDao,
+      workspaceId: workspace.id,
+    );
     return FilesystemToolTestContext._(
       database: database,
       root: root,
       snapshotDirectory: snapshotDirectory,
       fileSystem: fileSystem,
       snapshots: snapshots,
+      filesystemActions: filesystemActions,
       executor: ToolExecutor(registry: createFilesystemToolRegistry()),
       toolContext: ToolContext(
         fileSystem: fileSystem,
         snapshots: snapshots,
+        filesystemActions: filesystemActions,
         taskId: task.id,
         workspaceId: workspace.id,
       ),

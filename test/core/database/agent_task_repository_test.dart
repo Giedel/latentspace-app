@@ -130,6 +130,19 @@ void main() {
       expect((await repository.findById(task.id))?.attemptCount, 2);
     });
 
+    test('a completed task cannot be marked cancelled', () async {
+      final task = await repository.create(
+        userRequest: 'Do work',
+        workspaceId: workspaceId,
+      );
+      expect(await repository.markCompleted(task.id), isTrue);
+
+      expect(await repository.markCancelled(task.id), isFalse);
+
+      final persisted = await repository.findById(task.id);
+      expect(persisted!.status, AgentTaskStatus.completed);
+    });
+
     test('finds only active tasks', () async {
       final first = await repository.create(
         userRequest: 'First',

@@ -1,3 +1,4 @@
+import '../../../filesystem/filesystem_action_journal.dart';
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
 import 'tool_cancellation.dart';
@@ -37,6 +38,7 @@ class ToolContext {
   const ToolContext({
     this.fileSystem,
     this.snapshots,
+    this.filesystemActions,
     this.taskId,
     this.workspaceId,
     this.toolCallId,
@@ -45,6 +47,12 @@ class ToolContext {
 
   final SandboxFileSystem? fileSystem;
   final FileSnapshotService? snapshots;
+
+  /// Journal used to record filesystem mutations before they happen.
+  ///
+  /// Null only for contexts that cannot mutate the workspace; every mutation
+  /// tool requires it and stops before touching the filesystem without it.
+  final FilesystemActionJournal? filesystemActions;
   final String? taskId;
   final String? workspaceId;
   final String? toolCallId;
@@ -91,6 +99,16 @@ class ToolContext {
       );
     }
     return service;
+  }
+
+  FilesystemActionJournal requireFilesystemActions() {
+    final actions = filesystemActions;
+    if (actions == null) {
+      throw const ToolExecutionException(
+        'Filesystem action journaling is required for this operation',
+      );
+    }
+    return actions;
   }
 }
 

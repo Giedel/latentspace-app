@@ -28,6 +28,8 @@ final agentWorkspaceProvider = FutureProvider<AgentWorkspace>((ref) async {
   return AgentWorkspaceBootstrap(
     workspaceRepository: ref.watch(workspaceRepositoryProvider),
     snapshotDao: ref.watch(fileSnapshotDaoProvider),
+    journalDao: ref.watch(domainActionJournalDaoProvider),
+    taskDao: ref.watch(agentTaskDaoProvider),
     baseDirectory: baseDirectory,
   ).ensureWorkspace();
 });

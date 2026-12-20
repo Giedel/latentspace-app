@@ -24,6 +24,7 @@ void main() {
     return ToolContext(
       fileSystem: fileSystem,
       snapshots: context.snapshots,
+      filesystemActions: context.filesystemActions,
       taskId: context.taskId,
       workspaceId: context.workspaceId,
       cancellation: token,
