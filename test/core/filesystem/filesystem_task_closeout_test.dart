@@ -40,6 +40,9 @@ class _FailingStorage implements SnapshotStorage {
   Future<Uint8List> load(String locator) => _inner.load(locator);
 
   @override
+  Future<bool> exists(String locator) => _inner.exists(locator);
+
+  @override
   Future<String> save(String snapshotId, List<int> bytes) =>
       _inner.save(snapshotId, bytes);
 }

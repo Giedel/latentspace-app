@@ -52,6 +52,23 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
         .getSingleOrNull();
   }
 
+  /// Other tasks that reference [messageId] as their user or assistant message.
+  ///
+  /// The task named by [excludingTaskId] is omitted so its own links never
+  /// count as a conflict.
+  Future<List<AgentTask>> findTasksReferencingMessage(
+    String messageId, {
+    required String excludingTaskId,
+  }) {
+    return (select(agentTasks)..where(
+          (t) =>
+              t.id.equals(excludingTaskId).not() &
+              (t.userMessageId.equals(messageId) |
+                  t.assistantMessageId.equals(messageId)),
+        ))
+        .get();
+  }
+
   Future<int> updateStatus(
     String id,
     String status, {

@@ -40,6 +40,18 @@ void main() {
       await storage.delete(p.join(directory.path, 'does-not-exist'));
     });
 
+    test('reports whether a stored snapshot exists', () async {
+      final locator = await storage.save('snapshot-1', [1, 2, 3]);
+      expect(await storage.exists(locator), isTrue);
+
+      await storage.delete(locator);
+      expect(await storage.exists(locator), isFalse);
+      expect(
+        await storage.exists(p.join(directory.path, 'does-not-exist')),
+        isFalse,
+      );
+    });
+
     test('rejects invalid snapshot ids', () async {
       for (final id in ['', '.', '..', 'a/b', r'a\b']) {
         await expectLater(
@@ -65,6 +77,10 @@ void main() {
       );
       await expectLater(
         storage.delete(p.join(outside.path, 'outside')),
+        throwsA(isA<SnapshotStorageException>()),
+      );
+      await expectLater(
+        storage.exists(p.join(outside.path, 'outside')),
         throwsA(isA<SnapshotStorageException>()),
       );
       expect(

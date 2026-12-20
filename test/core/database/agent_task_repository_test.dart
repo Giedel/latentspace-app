@@ -165,5 +165,39 @@ void main() {
       expect(await repository.delete(task.id), 1);
       expect(await repository.findById(task.id), isNull);
     });
+
+    test(
+      'finds other tasks referencing a message in either link column',
+      () async {
+        final userOwner = await repository.create(
+          userRequest: 'user owner',
+          userMessageId: 'shared-message',
+        );
+        final assistantOwner = await repository.create(
+          userRequest: 'assistant owner',
+          assistantMessageId: 'shared-message',
+        );
+        final unrelated = await repository.create(
+          userRequest: 'unrelated',
+          userMessageId: 'other-message',
+        );
+
+        final references = await database.agentTaskDao
+            .findTasksReferencingMessage(
+              'shared-message',
+              excludingTaskId: userOwner.id,
+            );
+
+        expect(references.map((task) => task.id), contains(assistantOwner.id));
+        expect(
+          references.map((task) => task.id),
+          isNot(contains(userOwner.id)),
+        );
+        expect(
+          references.map((task) => task.id),
+          isNot(contains(unrelated.id)),
+        );
+      },
+    );
   });
 }
