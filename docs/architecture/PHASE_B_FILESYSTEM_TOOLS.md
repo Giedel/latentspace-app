@@ -149,3 +149,14 @@ Not implemented in Phase B:
 5. Record tool calls and approval decisions in `agent_tool_calls` from the agent loop.
 
 No tool or agent-engine rewrite is required to switch backends.
+
+## 8. Journaled Filesystem Actions and Reversal (M7-T1 T9)
+
+Every mutating filesystem tool now requires `ToolContext.filesystemActions`. When it is missing the tool throws before any filesystem access; there is no snapshot-only fallback. `AgentWorkspace` always composes a `FilesystemActionJournal`, so production tasks cannot mutate a workspace without journaling.
+
+- **Intent before mutation.** One `domain_action_journal` entry is inserted per mutating tool call with `domain = filesystem`, the action (`write`, `edit`, `move`, `copy`, `mkdir`, `delete`), the primary target path, and two JSON manifests. Each manifest lists workspace-relative paths with their kind (`missing`, `file`, `directory`, `symlink`), an FNV-1a checksum for files and raw symlink targets, and a snapshot id for every existing prior path. The expected manifest is computed **before** the mutation, so a crash can never leave a mutation without a recorded expectation.
+- **Snapshots hold prior bytes.** The journal captures them through `FileSnapshotService`; a 5 MB per-file cap applies. FNV-1a detects accidental changes only and is never cryptographic protection.
+- **Reversal.** `FilesystemReversalHandler` validates the manifests and every snapshot's ownership (task id, workspace, path, kind, checksum) before touching anything. Each path is classified as prior, expected, or other. Deleted paths are restored parents-first; overwritten content is restored only while the path still matches the expected state; created paths are removed last, children-first, and created directories only when empty. Every step is verified, and paths that escape the workspace are rejected.
+- **Outcomes.** All paths verified in prior state → `reversed` with no report (this includes a no-op after a crash before mutation). A path changed by the user → `skipped` with a durable report, user data kept. Damaged snapshot or I/O failure → `failed` with a report and the entry preserved for T13 recovery. Failed and reversing entries are never retried automatically, and `rollbackTask()` is not used for cancellation reversal.
+- **Closeout.** `FilesystemTaskCloseout` acts only on tasks persisted as `completed`. It preserves everything when a failed or reversing entry exists, deletes snapshot storage before rows with ownership re-checked, and keeps entries if cleanup fails. Cancelled or failed tasks are never closed out.
+- **Limits.** Files above 5 MB are kept and reported; directory contents are not checksummed (only existence); a third state from a partially completed write is kept, not guessed; permissions and timestamps are not restored; hard links and special files are unsupported; a TOCTOU window between verification and mutation remains.

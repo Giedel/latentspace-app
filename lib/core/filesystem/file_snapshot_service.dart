@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../database/app_database.dart';
 import '../database/daos/file_snapshot_dao.dart';
 import 'file_system_entry.dart';
+import 'fnv1a_checksum.dart';
 import 'sandbox_file_system.dart';
 import 'snapshot_storage.dart';
 import 'workspace_path.dart';
@@ -75,7 +76,7 @@ class FileSnapshotService {
           workspaceId: Value(workspaceId),
           originalPath: normalized,
           snapshotPath: snapshotPath,
-          checksum: Value(_checksum(bytes)),
+          checksum: Value(Fnv1aChecksum.ofBytes(bytes)),
           createdAt: _clock(),
         ),
       );
@@ -100,6 +101,15 @@ class FileSnapshotService {
       throw FileSnapshotException('Snapshot already restored: $snapshotId');
     }
     await _restore(snapshot);
+  }
+
+  /// Restores [snapshot] without the "already restored" guard.
+  ///
+  /// Used by reversal after the caller has verified snapshot ownership and the
+  /// live path state. Unlike [rollback] it may run again during recovery, but
+  /// it still verifies the stored checksum before touching the workspace.
+  Future<void> restoreSnapshotForReversal(FileSnapshot snapshot) {
+    return _restore(snapshot);
   }
 
   /// Restores every unrestored snapshot for [taskId], newest first so the
@@ -224,7 +234,7 @@ class FileSnapshotService {
 
   void _verifyChecksum(FileSnapshot snapshot, List<int> bytes) {
     final expected = snapshot.checksum;
-    if (expected != null && _checksum(bytes) != expected) {
+    if (expected != null && Fnv1aChecksum.ofBytes(bytes) != expected) {
       throw FileSnapshotException('Snapshot checksum mismatch: ${snapshot.id}');
     }
   }
@@ -268,18 +278,4 @@ class FileSnapshotService {
     }
   }
 
-  String _checksum(List<int> bytes) {
-    var hash = 0xcbf29ce484222325;
-    for (final byte in bytes) {
-      hash ^= byte;
-      hash = (hash * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
-    }
-    // Dart ints are signed, so a 64-bit hash with the top bit set renders as
-    // a negative number from toRadixString. Format both halves unsigned so
-    // every checksum is exactly 16 lowercase hex digits.
-    final high = (hash >> 32) & 0xffffffff;
-    final low = hash & 0xffffffff;
-    return '${high.toRadixString(16).padLeft(8, '0')}'
-        '${low.toRadixString(16).padLeft(8, '0')}';
-  }
 }

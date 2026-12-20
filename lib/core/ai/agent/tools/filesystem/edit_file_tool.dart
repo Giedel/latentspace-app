@@ -59,6 +59,7 @@ class EditFileTool implements AgentTool {
 
     return runSandbox(() async {
       final fileSystem = context.requireFileSystem();
+      final actions = context.requireFilesystemActions();
       final normalized = WorkspacePath.normalize(path);
       await rejectSymlink(
         fileSystem,
@@ -89,12 +90,28 @@ class EditFileTool implements AgentTool {
         );
       }
 
-      await captureBeforeChange(context, normalized);
       final updated = replaceAll
           ? original.replaceAll(oldText, newText)
           : original.replaceFirst(oldText, newText);
+      final record = await actions.recordEdit(
+        taskId: context.requireTaskId(),
+        toolCallId: context.toolCallId,
+        path: normalized,
+        updatedContent: updated,
+      );
+
       context.throwIfCancelled();
-      await fileSystem.writeText(normalized, updated);
+      await journalMutation(
+        actions: actions,
+        record: record,
+        failureDetails: 'The file edit did not complete',
+        mutation: () => fileSystem.writeText(normalized, updated),
+      );
+      await verifyJournaledChange(
+        actions: actions,
+        record: record,
+        path: normalized,
+      );
 
       return ToolResult({
         'path': normalized,

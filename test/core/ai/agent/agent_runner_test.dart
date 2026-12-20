@@ -26,6 +26,7 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:latentspace/core/filesystem/file_snapshot_service.dart';
+import 'package:latentspace/core/filesystem/filesystem_action_journal.dart';
 import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 import 'package:latentspace/core/services/service_providers.dart';
@@ -627,6 +628,7 @@ void main() {
   late Directory tempRoot;
   late TempDirectoryFileSystem fileSystem;
   late FileSnapshotService snapshots;
+  late FilesystemActionJournal filesystemActions;
   late String workspaceId;
   late AgentTaskRepository taskRepo;
   late AgentEventRepository eventRepo;
@@ -646,6 +648,12 @@ void main() {
     final workspace = await WorkspaceRepository(database.workspaceDao)
         .add(name: 'Test Workspace', rootUri: workspaceDir.path);
     workspaceId = workspace.id;
+    filesystemActions = FilesystemActionJournal(
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      journal: database.domainActionJournalDao,
+      workspaceId: workspaceId,
+    );
     taskRepo = AgentTaskRepository(database.agentTaskDao);
     eventRepo = AgentEventRepository(database.agentEventDao);
     settingsRepo = SettingsRepository(database.settingsDao);
@@ -782,7 +790,7 @@ void main() {
       userRequest: 'Create a.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.cancel(),
     );
@@ -815,7 +823,7 @@ void main() {
         userRequest: 'Create a note',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (proposal) async {
           proposals.add(proposal);
           if (proposals.length == 1) {
@@ -857,7 +865,7 @@ void main() {
         userRequest: 'Create hello.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionRequest: (request) async {
@@ -914,7 +922,7 @@ void main() {
       userRequest: 'Read read.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (request) async {
@@ -959,7 +967,7 @@ void main() {
       userRequest: 'Read, create, and probe',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async {
         understandingAsked = true;
         return const UnderstandingDecision.approve();
@@ -997,7 +1005,7 @@ void main() {
       userRequest: 'Read file',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1032,7 +1040,7 @@ void main() {
       userRequest: 'Summarize workspace',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1061,7 +1069,7 @@ void main() {
       userRequest: 'Read notes.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1096,7 +1104,7 @@ void main() {
         userRequest: 'Read notes.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1137,7 +1145,7 @@ void main() {
       userRequest: 'Loop forever',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1167,7 +1175,7 @@ void main() {
         userRequest: 'Run delayed tool',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1235,7 +1243,7 @@ void main() {
         userRequest: 'Run token probe',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1279,7 +1287,7 @@ void main() {
       userRequest: 'First',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1289,7 +1297,7 @@ void main() {
       userRequest: 'Second',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) {
         if (!understandingStarted.isCompleted) {
           understandingStarted.complete();
@@ -1328,7 +1336,7 @@ void main() {
         userRequest: 'Run cooperative',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1394,7 +1402,7 @@ void main() {
       userRequest: 'Run two tools',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1426,7 +1434,7 @@ void main() {
       userRequest: 'Run spurious',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1470,7 +1478,7 @@ void main() {
         userRequest: 'Run failing tool',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1541,7 +1549,7 @@ void main() {
         userRequest: 'Run delayed tool',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1596,7 +1604,7 @@ void main() {
         userRequest: 'Run probe',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -1649,7 +1657,7 @@ void main() {
         userRequest: 'Run sensitive',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionDecision: (_) async {
@@ -1695,7 +1703,7 @@ void main() {
       userRequest: 'Run two tools',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -1722,7 +1730,7 @@ void main() {
       userRequest: 'First task',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) => gate.future,
     );
 
@@ -1732,7 +1740,7 @@ void main() {
         userRequest: 'Second task',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       ),
@@ -1791,7 +1799,7 @@ void main() {
       userRequest: 'First simultaneous task',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) => gate.future,
     );
 
@@ -1800,7 +1808,7 @@ void main() {
         userRequest: 'Second simultaneous task',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       ),
@@ -1828,7 +1836,7 @@ void main() {
       userRequest: 'Create a.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (_) => permissionGate.future,
@@ -1879,7 +1887,7 @@ void main() {
       userRequest: 'Create a.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (_) async {
@@ -1937,7 +1945,7 @@ void main() {
         userRequest: 'Wait for confirmation',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) => understandingGate.future,
       );
 
@@ -1975,7 +1983,7 @@ void main() {
         userRequest: 'Read notes.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2006,7 +2014,7 @@ void main() {
         userRequest: 'Read a.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2027,7 +2035,7 @@ void main() {
       userRequest: 'Read a.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2061,7 +2069,7 @@ void main() {
       userRequest: 'Read notes',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2087,7 +2095,7 @@ void main() {
       userRequest: 'SECRET_FIRST_REQUEST',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2095,7 +2103,7 @@ void main() {
       userRequest: 'SECOND_REQUEST',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2125,7 +2133,7 @@ void main() {
         userRequest: 'Create a.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionRequest: (_) async {
@@ -2186,7 +2194,7 @@ void main() {
       userRequest: 'Create b.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (_) async => true,
@@ -2237,7 +2245,7 @@ void main() {
         userRequest: 'Create invalid.txt',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionRequest: (request) async {
@@ -2307,7 +2315,7 @@ void main() {
         userRequest: 'Answer directly',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2354,7 +2362,7 @@ void main() {
         userRequest: 'Answer directly',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2407,7 +2415,7 @@ void main() {
         userRequest: 'Answer directly',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2466,7 +2474,7 @@ void main() {
         userRequest: 'Answer directly',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2521,7 +2529,7 @@ void main() {
         userRequest: 'Answer directly',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       ),
@@ -2561,7 +2569,7 @@ void main() {
       userRequest: 'Answer directly',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2660,7 +2668,7 @@ void main() {
       userRequest: 'External cancel before fail',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2704,7 +2712,7 @@ void main() {
         userRequest: 'External interrupt before fail',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
       );
@@ -2746,7 +2754,7 @@ void main() {
       userRequest: 'External complete before fail',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );
@@ -2785,7 +2793,7 @@ void main() {
       userRequest: 'Create approved.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (request) async {
@@ -2833,7 +2841,7 @@ void main() {
       userRequest: 'Create, edit, and probe',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (request) async {
@@ -2877,7 +2885,7 @@ void main() {
         userRequest: 'Task 1',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionDecision: (request) async {
@@ -2903,7 +2911,7 @@ void main() {
         userRequest: 'Task 2',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        snapshots: snapshots,
+        snapshots: snapshots, filesystemActions: filesystemActions,
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionDecision: (request) async {
@@ -2934,7 +2942,7 @@ void main() {
       userRequest: 'Try editing protected.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionDecision: (_) async => ToolPermissionGrant.deny,
@@ -2983,7 +2991,7 @@ void main() {
       userRequest: 'Create two files and probe twice',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionDecision: (request) async {
@@ -3323,7 +3331,7 @@ void main() {
       userRequest: 'Create invalid.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (request) async {
@@ -3368,7 +3376,7 @@ void main() {
       userRequest: 'Try editing protected.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionDecision: (_) async => ToolPermissionGrant.deny,
@@ -3407,7 +3415,7 @@ void main() {
       userRequest: 'Read notes.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      snapshots: snapshots,
+      snapshots: snapshots, filesystemActions: filesystemActions,
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
     );

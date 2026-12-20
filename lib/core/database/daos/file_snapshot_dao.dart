@@ -70,4 +70,8 @@ class FileSnapshotDao extends DatabaseAccessor<AppDatabase>
   Future<int> deleteForTask(String taskId) {
     return (delete(fileSnapshots)..where((t) => t.taskId.equals(taskId))).go();
   }
+
+  Future<int> deleteById(String id) {
+    return (delete(fileSnapshots)..where((t) => t.id.equals(id))).go();
+  }
 }

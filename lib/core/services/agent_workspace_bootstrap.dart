@@ -3,9 +3,13 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
+import '../database/daos/agent_task_dao.dart';
+import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/file_snapshot_dao.dart';
 import '../database/repositories/workspace_repository.dart';
 import '../filesystem/file_snapshot_service.dart';
+import '../filesystem/filesystem_action_journal.dart';
+import '../filesystem/filesystem_task_closeout.dart';
 import '../filesystem/snapshot_storage.dart';
 import '../filesystem/temp_directory_file_system.dart';
 import 'agent_workspace.dart';
@@ -23,6 +27,8 @@ class AgentWorkspaceBootstrap {
   AgentWorkspaceBootstrap({
     required this.workspaceRepository,
     required this.snapshotDao,
+    required this.journalDao,
+    required this.taskDao,
     required this.baseDirectory,
   });
 
@@ -32,6 +38,8 @@ class AgentWorkspaceBootstrap {
 
   final WorkspaceRepository workspaceRepository;
   final FileSnapshotDao snapshotDao;
+  final DomainActionJournalDao journalDao;
+  final AgentTaskDao taskDao;
   final Directory baseDirectory;
 
   Future<AgentWorkspace> ensureWorkspace() async {
@@ -52,6 +60,18 @@ class AgentWorkspaceBootstrap {
       storage: storage,
       dao: snapshotDao,
     );
+    final filesystemActions = FilesystemActionJournal(
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      journal: journalDao,
+      workspaceId: workspace.id,
+    );
+    final taskCloseout = FilesystemTaskCloseout(
+      journal: journalDao,
+      snapshots: snapshotDao,
+      storage: storage,
+      tasks: taskDao,
+    );
 
     return AgentWorkspace(
       workspaceId: workspace.id,
@@ -59,6 +79,8 @@ class AgentWorkspaceBootstrap {
       rootPath: rootPath,
       fileSystem: fileSystem,
       snapshots: snapshots,
+      filesystemActions: filesystemActions,
+      taskCloseout: taskCloseout,
     );
   }
 

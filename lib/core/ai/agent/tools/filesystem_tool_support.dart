@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import '../../../filesystem/file_snapshot_service.dart';
+import '../../../filesystem/filesystem_action_journal.dart';
+import '../../../filesystem/filesystem_action_state.dart';
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/workspace_path.dart';
 import 'agent_tool.dart';
@@ -22,6 +24,8 @@ Future<T> runSandbox<T>(Future<T> Function() action) async {
   } on SandboxFileSystemException catch (error) {
     throw ToolExecutionException(error.message);
   } on FileSnapshotException catch (error) {
+    throw ToolExecutionException(error.message);
+  } on FilesystemActionException catch (error) {
     throw ToolExecutionException(error.message);
   } on FileSystemException catch (error) {
     throw ToolExecutionException(
@@ -50,60 +54,47 @@ Future<void> rejectSymlink(
   }
 }
 
-/// Captures a file, symbolic link, or directory tree before a destructive
-/// change.
+/// Runs a journaled filesystem mutation.
 ///
-/// Directory entries are recorded as well as their contents so empty
-/// directories can be restored. Returns the number of files and symbolic links
-/// snapshotted.
-Future<int> captureBeforeChange(ToolContext context, String path) async {
-  final fileSystem = context.requireFileSystem();
-  if (!await fileSystem.exists(path)) {
-    return 0;
-  }
-  final entry = await fileSystem.stat(path);
-  final snapshots = context.requireSnapshots();
-  final taskId = context.requireTaskId();
-
-  Future<void> capture(String entryPath, {String kind = 'file'}) {
-    return snapshots.capture(
-      taskId: taskId,
-      workspaceId: context.workspaceId,
-      toolCallId: context.toolCallId,
-      path: entryPath,
-      kind: kind,
-    );
-  }
-
-  if (entry.isSymlink) {
-    await capture(entry.relativePath, kind: 'symlink');
-    return 1;
-  }
-  if (entry.isFile) {
-    await capture(entry.relativePath);
-    return 1;
-  }
-  if (!entry.isDirectory) {
-    return 0;
-  }
-
-  await capture(entry.relativePath, kind: 'directory');
-  final entries = await fileSystem.list(
-    path,
-    recursive: true,
-    includeSymlinks: true,
-  );
-  var count = 0;
-  for (final child in entries) {
-    if (child.isSymlink) {
-      await capture(child.relativePath, kind: 'symlink');
-      count++;
-    } else if (child.isDirectory) {
-      await capture(child.relativePath, kind: 'directory');
-    } else if (child.isFile) {
-      await capture(child.relativePath);
-      count++;
+/// A cancellation keeps the entry reversible as a no-op. Any other failure
+/// marks the entry unresolved first, so later closeout can never discard a
+/// possibly partial mutation.
+Future<T> journalMutation<T>({
+  required FilesystemActionJournal actions,
+  required FilesystemActionRecord record,
+  required String failureDetails,
+  required Future<T> Function() mutation,
+}) async {
+  try {
+    return await mutation();
+  } on ToolCancelledException {
+    rethrow;
+  } catch (_) {
+    try {
+      await actions.markUnresolved(record, details: failureDetails);
+    } catch (_) {
+      // Never mask the mutation failure.
     }
+    rethrow;
   }
-  return count;
+}
+
+/// Verifies a journaled mutation and marks it unresolved when it does not match.
+Future<void> verifyJournaledChange({
+  required FilesystemActionJournal actions,
+  required FilesystemActionRecord record,
+  required String path,
+}) async {
+  if (await actions.verify(record)) {
+    return;
+  }
+  try {
+    await actions.markUnresolved(
+      record,
+      details: 'Filesystem change could not be verified',
+    );
+  } catch (_) {
+    // Never mask the verification failure.
+  }
+  throw ToolExecutionException('The change could not be verified: $path');
 }
