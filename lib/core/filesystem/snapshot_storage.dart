@@ -24,6 +24,12 @@ abstract interface class SnapshotStorage {
 
   Future<Uint8List> load(String locator);
 
+  /// Whether a snapshot exists at [locator].
+  ///
+  /// Cleanup uses this to verify a deletion really happened instead of
+  /// counting a file another cleanup already removed.
+  Future<bool> exists(String locator);
+
   Future<void> delete(String locator);
 }
 
@@ -60,6 +66,12 @@ class DirectorySnapshotStorage implements SnapshotStorage {
       throw SnapshotStorageException('Snapshot file not found: $locator');
     }
     return file.readAsBytes();
+  }
+
+  @override
+  Future<bool> exists(String locator) async {
+    await _validateLocator(locator);
+    return File(locator).exists();
   }
 
   @override

@@ -141,4 +141,12 @@ class ConversationDao extends DatabaseAccessor<AppDatabase>
       ),
     );
   }
+
+  /// Permanently removes one message by exact id.
+  ///
+  /// Ownership and lifecycle rules are the caller's responsibility; this DAO
+  /// only performs the deletion.
+  Future<int> deleteMessageById(String id) {
+    return (delete(conversationMessages)..where((t) => t.id.equals(id))).go();
+  }
 }
