@@ -1,29 +1,89 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
+import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
+import 'package:latentspace/core/services/agent_workspace_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
 import '../../helpers/test_database.dart';
 
+/// Engine that is never used by these provider tests.
+class _NoopInferenceEngine implements InferenceEngine {
+  const _NoopInferenceEngine();
+
+  @override
+  Future<void> loadModel(String modelPath) async {}
+
+  @override
+  Stream<String> generate(String prompt) => const Stream<String>.empty();
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
 void main() {
   late AppDatabase database;
   late ProviderContainer container;
+  late Directory workspaceBase;
 
-  setUp(() {
+  setUp(() async {
     database = createTestDatabase();
+    workspaceBase = await Directory.systemTemp.createTemp(
+      'latentspace_providers_',
+    );
     container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(database)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        agentWorkspaceBaseDirectoryProvider.overrideWith(
+          (ref) async => workspaceBase,
+        ),
+        inferenceEngineProvider.overrideWithValue(const _NoopInferenceEngine()),
+      ],
     );
   });
 
   tearDown(() async {
     container.dispose();
     await database.close();
+    if (await workspaceBase.exists()) {
+      await workspaceBase.delete(recursive: true);
+    }
   });
+
+  /// Persists one cancelled task with its linked conversation messages.
+  Future<AgentTask> seedCancelledTask() async {
+    final conversations = ConversationManager(database.conversationDao);
+    final conversation = await conversations.createConversation();
+    final userMessage = await conversations.saveUserMessage(
+      conversation.id,
+      'Do the thing',
+    );
+    final assistantMessage = await conversations.startAssistantMessage(
+      conversation.id,
+    );
+    final tasks = AgentTaskRepository(database.agentTaskDao);
+    final task = await tasks.create(
+      userRequest: 'Do the thing',
+      conversationId: conversation.id,
+      userMessageId: userMessage.id,
+      assistantMessageId: assistantMessage.id,
+    );
+    await tasks.markCancelled(task.id);
+    return task;
+  }
 
   test('notes DAO provider uses the shared database', () {
     expect(container.read(notesDaoProvider), same(database.notesDao));
@@ -81,5 +141,98 @@ void main() {
       ]),
     );
     expect(available, isNot(contains('read_file')));
+  });
+
+  group('cancellation cleanup providers', () {
+    test('cleans a cancelled task and reverses Notes actions', () async {
+      final task = await seedCancelledTask();
+      final note = await container
+          .read(notesServiceProvider)
+          .createNote(
+            content: 'remember me',
+            journal: JournalContext(taskId: task.id),
+          );
+
+      final ready = await container.read(cancellationCleanupProvider.future);
+      final result = await ready.cleanup.cleanUp(
+        taskId: task.id,
+        snapshotStorage: ready.snapshotStorage,
+      );
+
+      expect(result.status, CancellationCleanupStatus.cleaned);
+      expect(result.reversal.reversed, 1);
+      expect(await database.notesDao.findById(note.id), isNull);
+      expect(await database.agentTaskDao.findById(task.id), isNull);
+    });
+
+    test('writes a durable report for a skipped reversal', () async {
+      final task = await seedCancelledTask();
+      final notes = container.read(notesServiceProvider);
+      final note = await notes.createNote(
+        content: 'original',
+        journal: JournalContext(taskId: task.id),
+      );
+      await notes.updateNote(note.id, content: 'user change');
+
+      final ready = await container.read(cancellationCleanupProvider.future);
+      final result = await ready.cleanup.cleanUp(
+        taskId: task.id,
+        snapshotStorage: ready.snapshotStorage,
+      );
+
+      expect(result.status, CancellationCleanupStatus.cleaned);
+      expect(result.reversal.skipped, 1);
+      expect((await database.notesDao.findById(note.id))?.content, 'user change');
+      expect(
+        await database.reversalFailureReportDao.getForTask(task.id),
+        hasLength(1),
+      );
+    });
+
+    test('reverses filesystem actions and discards snapshots', () async {
+      final task = await seedCancelledTask();
+      final workspace = await container.read(agentWorkspaceProvider.future);
+      await workspace.fileSystem.writeText('a.txt', 'old');
+      await ToolExecutor(registry: container.read(toolRegistryProvider))
+          .execute(
+            toolName: 'edit_file',
+            arguments: {
+              'path': 'a.txt',
+              'old_text': 'old',
+              'new_text': 'new',
+            },
+            context: ToolContext(
+              fileSystem: workspace.fileSystem,
+              snapshots: workspace.snapshots,
+              filesystemActions: workspace.filesystemActions,
+              taskId: task.id,
+              workspaceId: workspace.workspaceId,
+            ),
+            approvalState: ApprovalState.approved,
+          );
+      expect(await workspace.fileSystem.readText('a.txt'), 'new');
+      final snapshots = await database.fileSnapshotDao.getForTask(task.id);
+      expect(snapshots, isNotEmpty);
+
+      final ready = await container.read(cancellationCleanupProvider.future);
+      final result = await ready.cleanup.cleanUp(
+        taskId: task.id,
+        snapshotStorage: ready.snapshotStorage,
+      );
+
+      expect(result.status, CancellationCleanupStatus.cleaned);
+      expect(result.reversal.reversed, 1);
+      expect(await workspace.fileSystem.readText('a.txt'), 'old');
+      for (final snapshot in snapshots) {
+        expect(
+          await ready.snapshotStorage.exists(snapshot.snapshotPath),
+          isFalse,
+        );
+      }
+    });
+
+    test('the agent coordinator is wired with the cleanup loader', () {
+      expect(container.read(agentCoordinatorProvider).cleanupLoader, isNotNull);
+    });
   });
 }

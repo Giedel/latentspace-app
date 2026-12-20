@@ -12,6 +12,15 @@ import '../filesystem/snapshot_storage.dart';
 import '../reversal/reversal_service.dart';
 import 'cancellation_cleanup_result.dart';
 
+/// Ready-to-use cleanup for one workspace-backed run.
+///
+/// [snapshotStorage] must be the same snapshot store the task's snapshots were
+/// written to, so discarding a snapshot file is verified against its owner.
+typedef CancellationCleanupHandle = ({
+  CancelledInteractionCleanup cleanup,
+  SnapshotStorage snapshotStorage,
+});
+
 /// One message link checked against the cancelled task that owns it.
 class _MessageOwnership {
   const _MessageOwnership.none() : messageId = null, detail = null;

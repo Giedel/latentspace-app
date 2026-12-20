@@ -7,6 +7,7 @@ import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
+import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
@@ -197,12 +198,14 @@ class ChatController extends Notifier<ChatState> {
     if (interaction == null) return;
     final conversationId = interaction.conversationId;
 
+    final run = ++_runSerial;
+    // Reset the previous run before starting this one: the reset clears the
+    // assistant message id, so it must never run after the new id is stored.
+    _resetAgentState();
     final assistantMessage = await _manager.startAssistantMessage(
       conversationId,
     );
     _agentAssistantMessageId = assistantMessage.id;
-    final run = ++_runSerial;
-    _resetAgentState();
     state = state.copyWith(
       isStartingAgent: true,
       errorMessage: () => null,
@@ -507,6 +510,14 @@ class ChatController extends Notifier<ChatState> {
     final messageId = _agentAssistantMessageId;
     _agentAssistantMessageId = null;
     if (messageId == null) return;
+
+    // Cleanup removes the linked messages together with the cancelled task.
+    // Only `cleaned` proves this run handled them; every other status keeps
+    // normal finalization.
+    if (result.cancellationCleanup?.status ==
+        CancellationCleanupStatus.cleaned) {
+      return;
+    }
 
     final content = result.finalAnswer?.trim();
     if (phase == AgentSessionPhase.completed) {

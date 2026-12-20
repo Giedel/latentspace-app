@@ -10,8 +10,13 @@ import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
+import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
+import '../filesystem/filesystem_reversal_handler.dart';
+import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
+import '../reversal/journal_reversal_service.dart';
+import '../reversal/reversal_handler_registry.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 
@@ -64,10 +69,45 @@ final agentRunnerProvider = Provider<AgentRunner>(
   ),
 );
 
+/// Workspace-backed cleanup for one cancelled agent run.
+///
+/// The filesystem reversal handler must use the same sandbox and snapshot
+/// store the task ran with, so the graph is composed against the provisioned
+/// workspace. The storage travels with the service because discarding a
+/// snapshot file must target the store that owns it.
+final cancellationCleanupProvider =
+    FutureProvider<CancellationCleanupHandle>((ref) async {
+      final workspace = await ref.watch(agentWorkspaceProvider.future);
+      final journal = ref.watch(domainActionJournalDaoProvider);
+      final reversal = JournalReversalService(
+        journal: journal,
+        reports: ref.watch(reversalFailureReportDaoProvider),
+        handlers: ReversalHandlerRegistry([
+          NotesReversalHandler(ref.watch(notesServiceProvider)),
+          FilesystemReversalHandler(
+            fileSystem: workspace.fileSystem,
+            snapshots: workspace.snapshots,
+            workspaceId: workspace.workspaceId,
+          ),
+        ]),
+      );
+      return (
+        cleanup: CancelledInteractionCleanup(
+          tasks: ref.watch(agentTaskDaoProvider),
+          messages: ref.watch(conversationDaoProvider),
+          journal: journal,
+          snapshots: ref.watch(fileSnapshotDaoProvider),
+          reversal: reversal,
+        ),
+        snapshotStorage: workspace.snapshots.storage,
+      );
+    });
+
 /// Coordinates agent tasks initiated from Chat or the legacy task page.
 final agentCoordinatorProvider = Provider<AgentCoordinator>(
   (ref) => AgentCoordinator(
     runner: ref.watch(agentRunnerProvider),
     workspaceLoader: () => ref.read(agentWorkspaceProvider.future),
+    cleanupLoader: () => ref.read(cancellationCleanupProvider.future),
   ),
 );

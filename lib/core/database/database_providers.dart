@@ -10,6 +10,7 @@ import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
+import 'daos/reversal_failure_report_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'repositories/agent_event_repository.dart';
@@ -65,6 +66,10 @@ final notesDaoProvider = Provider<NotesDao>(
 
 final domainActionJournalDaoProvider = Provider<DomainActionJournalDao>(
   (ref) => ref.watch(appDatabaseProvider).domainActionJournalDao,
+);
+
+final reversalFailureReportDaoProvider = Provider<ReversalFailureReportDao>(
+  (ref) => ref.watch(appDatabaseProvider).reversalFailureReportDao,
 );
 
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>(

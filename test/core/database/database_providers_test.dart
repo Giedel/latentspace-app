@@ -26,6 +26,10 @@ void main() {
       expect(container.read(appDatabaseProvider), same(database));
       expect(container.read(workspaceDaoProvider), same(database.workspaceDao));
       expect(container.read(agentTaskDaoProvider), same(database.agentTaskDao));
+      expect(
+        container.read(reversalFailureReportDaoProvider),
+        same(database.reversalFailureReportDao),
+      );
     });
 
     test('repositories persist through the overridden database', () async {
