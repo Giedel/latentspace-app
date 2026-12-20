@@ -7,6 +7,8 @@ import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
+import 'package:latentspace/core/cancellation/cancellation_report_reader.dart';
+import 'package:latentspace/core/cancellation/cancellation_report_reason.dart';
 import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
@@ -233,6 +235,34 @@ void main() {
 
     test('the agent coordinator is wired with the cleanup loader', () {
       expect(container.read(agentCoordinatorProvider).cleanupLoader, isNotNull);
+    });
+
+    test('the report reader is wired to the shared database', () async {
+      final task = await seedCancelledTask();
+      await database.reversalFailureReportDao.insertReport(
+        ReversalFailureReportsCompanion.insert(
+          id: 'report-1',
+          taskId: task.id,
+          domain: 'notes',
+          action: 'update',
+          targetId: 'secret-target-id',
+          outcome: 'skipped',
+          reasonCode: 'state_changed',
+          safeMessage: 'The note changed after the task, so it was kept.',
+          createdAt: DateTime.utc(2026, 1, 1),
+        ),
+      );
+
+      final reader = container.read(cancellationReportReaderProvider);
+      expect(reader, isA<DurableCancellationReportReader>());
+      final reasons = await reader.readForTask(task.id);
+
+      expect(reasons, hasLength(1));
+      expect(
+        reasons.single.message,
+        'The note changed after the task, so it was kept.',
+      );
+      expect(reasons.single.outcome, CancellationReportReasonOutcome.skipped);
     });
   });
 }

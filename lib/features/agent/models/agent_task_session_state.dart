@@ -1,6 +1,7 @@
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/database/app_database.dart';
+import 'cancellation_report.dart';
 
 /// High-level lifecycle phase of the current agent task session.
 enum AgentSessionPhase {
@@ -38,6 +39,7 @@ class AgentTaskSessionState {
     this.taskStatus,
     this.events = const [],
     this.toolCalls = const [],
+    this.cancellationReport,
   });
 
   final AgentSessionPhase phase;
@@ -53,6 +55,9 @@ class AgentTaskSessionState {
   final List<AgentEvent> events;
   final List<AgentToolCall> toolCalls;
 
+  /// Safe summary of the cancelled run's cleanup outcome, when one exists.
+  final CancellationReport? cancellationReport;
+
   AgentTaskSessionState copyWith({
     AgentSessionPhase? phase,
     String? Function()? userRequest,
@@ -64,6 +69,7 @@ class AgentTaskSessionState {
     String? Function()? taskStatus,
     List<AgentEvent>? events,
     List<AgentToolCall>? toolCalls,
+    CancellationReport? Function()? cancellationReport,
   }) {
     return AgentTaskSessionState(
       phase: phase ?? this.phase,
@@ -78,6 +84,9 @@ class AgentTaskSessionState {
       taskStatus: taskStatus != null ? taskStatus() : this.taskStatus,
       events: events ?? this.events,
       toolCalls: toolCalls ?? this.toolCalls,
+      cancellationReport: cancellationReport != null
+          ? cancellationReport()
+          : this.cancellationReport,
     );
   }
 }
