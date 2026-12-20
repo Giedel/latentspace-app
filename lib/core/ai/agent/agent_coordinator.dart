@@ -1,20 +1,36 @@
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
+import '../../cancellation/cancellation_cleanup_result.dart';
+import '../../cancellation/cancelled_interaction_cleanup.dart';
 import '../../filesystem/filesystem_task_closeout.dart';
 import '../../services/agent_workspace.dart';
 import 'agent_runner.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 
+/// Builds the workspace-scoped cleanup service for one cancelled run.
+typedef CancellationCleanupLoader =
+    Future<CancellationCleanupHandle> Function();
+
 /// Orchestrates Agent Task execution started from Chat.
 ///
 /// It reuses [AgentRunner] and only decides whether a workspace-backed
 /// filesystem is explicitly available for the task.
 class AgentCoordinator {
-  AgentCoordinator({required this.runner, required this.workspaceLoader});
+  AgentCoordinator({
+    required this.runner,
+    required this.workspaceLoader,
+    this.cleanupLoader,
+  });
 
   final AgentRunner runner;
   final Future<AgentWorkspace> Function() workspaceLoader;
+
+  /// Builds cancelled-interaction cleanup for this run, when composed.
+  ///
+  /// It is awaited only after a cancelled result, never for a completed or
+  /// failed one.
+  final CancellationCleanupLoader? cleanupLoader;
   bool _cancelRequested = false;
 
   bool get isRunning => runner.isRunning;
@@ -67,7 +83,48 @@ class AgentCoordinator {
     if (result.status == AgentTaskStatus.completed && workspace != null) {
       await runCloseout(workspace.taskCloseout.closeCompletedTask, result.taskId);
     }
+
+    // Only a persisted cancelled task is cleaned up, and only once per run.
+    // Cleanup problems never change the cancelled task result.
+    if (result.status == AgentTaskStatus.cancelled &&
+        result.taskId.isNotEmpty &&
+        cleanupLoader != null) {
+      final cleanup = await runCancellationCleanup(() async {
+        final ready = await cleanupLoader!();
+        return ready.cleanup.cleanUp(
+          taskId: result.taskId,
+          snapshotStorage: ready.snapshotStorage,
+        );
+      });
+      if (cleanup != null) {
+        return result.withCancellationCleanup(cleanup);
+      }
+    }
     return result;
+  }
+
+  /// Runs cancelled-interaction cleanup without ever changing the task result.
+  ///
+  /// A non-removed outcome or an unexpected error is logged for diagnostics;
+  /// the database keeps the preserved task, journal entries, and failure
+  /// reports for recovery.
+  @visibleForTesting
+  static Future<CancellationCleanupResult?> runCancellationCleanup(
+    Future<CancellationCleanupResult> Function() cleanup,
+  ) async {
+    try {
+      final result = await cleanup();
+      if (!result.historyRemoved) {
+        debugPrint(
+          'Cancellation cleanup for ${result.taskId} did not complete: '
+          '${result.status.name}',
+        );
+      }
+      return result;
+    } catch (error) {
+      debugPrint('Cancellation cleanup failed: $error');
+      return null;
+    }
   }
 
   /// Runs closeout without ever changing the task result.

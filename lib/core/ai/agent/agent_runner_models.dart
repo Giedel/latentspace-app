@@ -1,3 +1,4 @@
+import '../../cancellation/cancellation_cleanup_result.dart';
 import 'agent_response.dart';
 
 /// Decision returned by the user after reviewing the model's understanding.
@@ -73,6 +74,7 @@ class AgentRunResult {
     this.errorDetails,
     this.stepsUsed = 0,
     this.understanding,
+    this.cancellationCleanup,
   });
 
   final String taskId;
@@ -81,6 +83,24 @@ class AgentRunResult {
   final String? errorDetails;
   final int stepsUsed;
   final UnderstandingProposal? understanding;
+
+  /// Honest outcome of cancelled-interaction cleanup, when it was attempted.
+  ///
+  /// Null means no cleanup result exists; it never implies cleanup succeeded.
+  final CancellationCleanupResult? cancellationCleanup;
+
+  /// Returns this result with [cleanup] attached, preserving every field.
+  AgentRunResult withCancellationCleanup(CancellationCleanupResult cleanup) {
+    return AgentRunResult(
+      taskId: taskId,
+      status: status,
+      finalAnswer: finalAnswer,
+      errorDetails: errorDetails,
+      stepsUsed: stepsUsed,
+      understanding: understanding,
+      cancellationCleanup: cleanup,
+    );
+  }
 }
 
 /// Thrown when starting a task while another task is already active.
