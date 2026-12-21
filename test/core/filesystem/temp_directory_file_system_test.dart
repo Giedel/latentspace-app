@@ -26,6 +26,54 @@ void main() {
     }
   });
 
+  group('root validation', () {
+    test('accepts a root that matches the expected path', () async {
+      final canonical = await root.resolveSymbolicLinks();
+
+      final reopened = await TempDirectoryFileSystem.open(
+        root,
+        expectedCanonicalRoot: canonical,
+      );
+
+      expect(reopened.rootPath, root.path);
+    });
+
+    test('rejects a root that does not match the expected path', () async {
+      await expectLater(
+        TempDirectoryFileSystem.open(
+          root,
+          expectedCanonicalRoot: outside.path,
+        ),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+    });
+
+    test('rejects a symlinked root', () async {
+      final linked = Directory(p.join(root.path, 'linked'));
+      try {
+        Link(linked.path).createSync(outside.path);
+      } on FileSystemException {
+        return;
+      }
+
+      await expectLater(
+        TempDirectoryFileSystem.open(linked),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+    });
+
+    test('rejects a file at the root before creating anything', () async {
+      final file = File(p.join(root.path, 'root-file'))
+        ..writeAsStringSync('x');
+
+      await expectLater(
+        TempDirectoryFileSystem.open(Directory(file.path)),
+        throwsA(isA<SandboxFileSystemException>()),
+      );
+      expect(await file.readAsString(), 'x');
+    });
+  });
+
   group('basic operations', () {
     test('writes, reads, stats, and lists files', () async {
       await fileSystem.writeText('notes/a.txt', 'hello', createParents: true);

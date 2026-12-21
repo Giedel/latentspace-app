@@ -23,6 +23,71 @@ void main() {
     }
   });
 
+  group('root validation', () {
+    test('rejects a file at the root before creating anything', () async {
+      final file = File(p.join(directory.path, 'root-file'))
+        ..writeAsStringSync('x');
+
+      await expectLater(
+        DirectorySnapshotStorage.open(Directory(file.path)),
+        throwsA(isA<SnapshotStorageException>()),
+      );
+      expect(await file.readAsString(), 'x');
+    });
+
+    test('rejects a broken symlink root with a clear error', () async {
+      final link = Link(p.join(directory.path, 'broken-root'));
+      try {
+        await link.create(p.join(directory.path, 'missing-target'));
+      } on FileSystemException {
+        return;
+      }
+
+      await expectLater(
+        DirectorySnapshotStorage.open(Directory(link.path)),
+        throwsA(isA<SnapshotStorageException>()),
+      );
+    });
+
+    test('rejects a root that is a symbolic link', () async {
+      final linked = Directory(p.join(directory.path, 'linked'))
+        ..parent.createSync(recursive: true);
+      try {
+        Link(linked.path).createSync(outside.path);
+      } on FileSystemException {
+        return;
+      }
+
+      await expectLater(
+        DirectorySnapshotStorage.open(linked),
+        throwsA(isA<SnapshotStorageException>()),
+      );
+    });
+
+    test('rejects a root that does not match the expected path', () async {
+      await expectLater(
+        DirectorySnapshotStorage.open(
+          directory,
+          expectedCanonicalRoot: outside.path,
+        ),
+        throwsA(isA<SnapshotStorageException>()),
+      );
+    });
+
+    test('accepts a root that matches the expected path', () async {
+      final canonical = await directory.resolveSymbolicLinks();
+
+      final reopened = await DirectorySnapshotStorage.open(
+        directory,
+        expectedCanonicalRoot: canonical,
+      );
+      final locator = await reopened.save('snapshot-2', [1, 2]);
+
+      expect(reopened.canonicalRoot, canonical);
+      expect(await reopened.exists(locator), isTrue);
+    });
+  });
+
   group('round trips', () {
     test('saves, loads, and deletes bytes', () async {
       final locator = await storage.save('snapshot-1', [1, 2, 3]);
