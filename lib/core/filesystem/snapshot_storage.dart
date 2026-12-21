@@ -12,6 +12,19 @@ class SnapshotStorageException implements Exception {
   String toString() => 'SnapshotStorageException: $message';
 }
 
+/// Approved location of the snapshot store.
+///
+/// [directory] is the configured path. [canonicalPath] is its resolved,
+/// approved location, or null when that location cannot be confirmed safely.
+class SnapshotStorageRoot {
+  const SnapshotStorageRoot({required this.directory, this.canonicalPath});
+
+  final Directory directory;
+  final String? canonicalPath;
+
+  bool get isConfirmable => canonicalPath != null;
+}
+
 /// Stores raw snapshot bytes outside the user workspace.
 ///
 /// The directory backend is used for development/tests and app-private storage
@@ -38,9 +51,42 @@ class DirectorySnapshotStorage implements SnapshotStorage {
 
   final String _canonicalDirectory;
 
-  static Future<DirectorySnapshotStorage> open(Directory directory) async {
+  /// Canonical root pinned when this storage was opened.
+  String get canonicalRoot => _canonicalDirectory;
+
+  static Future<DirectorySnapshotStorage> open(
+    Directory directory, {
+    String? expectedCanonicalRoot,
+  }) async {
+    // Inspect the final component before creating anything: an existing link
+    // or non-directory must never be followed or created through.
+    final beforeType = await FileSystemEntity.type(
+      directory.path,
+      followLinks: false,
+    );
+    if (beforeType != FileSystemEntityType.notFound &&
+        beforeType != FileSystemEntityType.directory) {
+      throw const SnapshotStorageException(
+        'Snapshot storage root must be a real directory',
+      );
+    }
     await directory.create(recursive: true);
+    final type = await FileSystemEntity.type(
+      directory.path,
+      followLinks: false,
+    );
+    if (type != FileSystemEntityType.directory) {
+      throw const SnapshotStorageException(
+        'Snapshot storage root must be a real directory',
+      );
+    }
     final canonical = await directory.resolveSymbolicLinks();
+    if (expectedCanonicalRoot != null &&
+        !p.equals(canonical, expectedCanonicalRoot)) {
+      throw const SnapshotStorageException(
+        'Snapshot storage root does not match the approved location',
+      );
+    }
     return DirectorySnapshotStorage._(canonical);
   }
 

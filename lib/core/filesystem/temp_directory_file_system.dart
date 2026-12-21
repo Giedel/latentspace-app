@@ -19,13 +19,44 @@ class TempDirectoryFileSystem implements SandboxFileSystem {
   final String _canonicalRoot;
 
   /// Creates (if needed) and canonicalizes [root].
-  static Future<TempDirectoryFileSystem> open(Directory root) async {
+  ///
+  /// When [expectedCanonicalRoot] is supplied, the root must resolve to it;
+  /// an existing symlink or non-directory root is rejected before creation.
+  static Future<TempDirectoryFileSystem> open(
+    Directory root, {
+    String? expectedCanonicalRoot,
+  }) async {
+    final beforeType = await FileSystemEntity.type(
+      root.path,
+      followLinks: false,
+    );
+    if (beforeType != FileSystemEntityType.notFound &&
+        beforeType != FileSystemEntityType.directory) {
+      throw SandboxFileSystemException(
+        'Workspace root must be a real directory: ${root.path}',
+      );
+    }
     await root.create(recursive: true);
+    final type = await FileSystemEntity.type(root.path, followLinks: false);
+    if (type != FileSystemEntityType.directory) {
+      throw SandboxFileSystemException(
+        'Workspace root must be a real directory: ${root.path}',
+      );
+    }
     final canonicalRoot = await root.resolveSymbolicLinks();
+    if (expectedCanonicalRoot != null &&
+        !p.equals(canonicalRoot, expectedCanonicalRoot)) {
+      throw SandboxFileSystemException(
+        'Workspace root does not match the approved location',
+      );
+    }
     return TempDirectoryFileSystem._(root, canonicalRoot);
   }
 
   String get rootPath => _root.path;
+
+  /// Canonical root pinned when this filesystem was opened.
+  String get canonicalRoot => _canonicalRoot;
 
   @override
   Future<bool> exists(String relativePath) async {

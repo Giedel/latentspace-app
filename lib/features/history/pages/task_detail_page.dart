@@ -12,6 +12,7 @@ import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/widgets/task_progress_timeline.dart';
 import '../providers/history_providers.dart';
+import '../widgets/recovery_card.dart';
 
 /// Persisted detail view for a finished task.
 ///
@@ -52,6 +53,7 @@ class _TaskDetails extends ConsumerWidget {
     final colors = theme.colorScheme;
     final events = ref.watch(taskEventsProvider(task.id));
     final toolCalls = ref.watch(taskToolCallsProvider(task.id));
+    final recovery = ref.watch(taskRecoveryAssessmentProvider(task.id));
 
     return ListView(
       physics: const BouncingScrollPhysics(),
@@ -63,6 +65,7 @@ class _TaskDetails extends ConsumerWidget {
       ),
       children: [
         AppReveal(child: _TaskHeader(task: task)),
+        RecoveryCard(assessment: recovery),
         if (task.errorDetails != null) ...[
           const SizedBox(height: AppSpacing.md),
           AppSurface(

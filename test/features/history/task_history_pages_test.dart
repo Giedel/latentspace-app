@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/filesystem/snapshot_storage.dart';
+import 'package:latentspace/core/services/agent_workspace_providers.dart';
 import 'package:latentspace/features/history/pages/task_detail_page.dart';
 import 'package:latentspace/features/history/pages/task_history_page.dart';
 import 'package:latentspace/features/history/providers/history_providers.dart';
@@ -192,6 +196,59 @@ void main() {
     expect(find.text('Destructive'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
     expect(find.textContaining('super-secret'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('detail shows a read-only recovery card for preserved records', (
+    tester,
+  ) async {
+    await database.agentTaskDao.insertTask(
+      AgentTasksCompanion.insert(
+        id: 'task-1',
+        title: const Value('Interrupted Task'),
+        userRequest: 'Do the thing',
+        status: const Value(AgentTaskStatus.cancelled),
+        createdAt: DateTime(2026, 1, 1, 9, 0, 0),
+        completedAt: Value(DateTime(2026, 1, 1, 9, 5, 0)),
+      ),
+    );
+    await database.domainActionJournalDao.insertEntry(
+      DomainActionJournalCompanion.insert(
+        id: 'entry-1',
+        taskId: 'task-1',
+        domain: 'notes',
+        action: 'update',
+        targetId: 'secret-target-id',
+        expectedStateJson: '{"title":"after"}',
+        status: const Value(JournalEntryStatus.reversing),
+        createdAt: DateTime(2026, 1, 1, 9, 1, 0),
+        updatedAt: DateTime(2026, 1, 1, 9, 1, 0),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          snapshotStorageRootProvider.overrideWith(
+            (ref) async => SnapshotStorageRoot(
+              directory: Directory.systemTemp,
+              canonicalPath: Directory.systemTemp.path,
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: TaskDetailPage(taskId: 'task-1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recovery was interrupted'), findsOneWidget);
+    expect(
+      find.text('1 action was interrupted while being undone.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('secret-target-id'), findsNothing);
+    expect(find.byType(ButtonStyleButton), findsNothing);
     await disposeApp(tester);
   });
 
