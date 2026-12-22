@@ -1,0 +1,141 @@
+part of 'scheduling_service.dart';
+
+/// To-do operations of [SchedulingService].
+mixin _TodoOperations on _SchedulingCore {
+  /// Creates a validated todo and returns the stored row.
+  ///
+  /// [dueAt] is stored as a UTC instant when given.
+  Future<TodoItem> createTodo({
+    required String title,
+    String? details,
+    DateTime? dueAt,
+  }) async {
+    final resolvedTitle = _validateTitle(title);
+    final now = _clock();
+    final id = _uuid.v4();
+    await _todos.insertTodo(
+      TodoItemsCompanion.insert(
+        id: id,
+        title: resolvedTitle,
+        details: Value(details),
+        dueAt: Value(dueAt?.toUtc()),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return _requireTodoRow(id);
+  }
+
+  /// Returns the active todo, or null when it is missing or deleted.
+  Future<TodoItem?> getTodo(String id) async {
+    final todo = await _todos.findById(id);
+    if (todo == null || todo.deletedAt != null) return null;
+    return todo;
+  }
+
+  /// Updates the active todo and returns the stored row.
+  ///
+  /// A null argument leaves that field unchanged.
+  Future<TodoItem> updateTodo(
+    String id, {
+    String? title,
+    String? details,
+    DateTime? dueAt,
+  }) async {
+    await _requireActiveTodo(id);
+    final resolvedTitle = title == null ? null : _validateTitle(title);
+
+    final rows = await _todos.updateTodo(
+      id,
+      title: resolvedTitle == null
+          ? const Value.absent()
+          : Value(resolvedTitle),
+      details: details == null ? const Value.absent() : Value(details),
+      dueAt: dueAt == null ? const Value.absent() : Value(dueAt.toUtc()),
+      updatedAt: _clock(),
+    );
+    if (rows != 1) {
+      throw SchedulingValidationException('Todo $id could not be updated');
+    }
+    return _requireTodoRow(id);
+  }
+
+  /// Marks the active todo done and disables its linked reminders.
+  ///
+  /// Throws [SchedulingValidationException] when the todo is missing,
+  /// deleted, or already completed.
+  Future<TodoItem> completeTodo(String id) async {
+    final todo = await _requireActiveTodo(id);
+    if (todo.completedAt != null) {
+      throw SchedulingValidationException('Todo $id is already completed');
+    }
+    final now = _clock();
+    await _todos.transaction(() async {
+      final rows = await _todos.updateTodo(
+        id,
+        completedAt: Value(now),
+        updatedAt: now,
+      );
+      if (rows != 1) {
+        throw SchedulingValidationException('Todo $id could not be completed');
+      }
+      for (final reminder in await _reminders.getRemindersForTodo(id)) {
+        await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
+      }
+    });
+    return _requireTodoRow(id);
+  }
+
+  /// Reopens the completed todo and clears its completion instant.
+  ///
+  /// Throws [SchedulingValidationException] when the todo is missing,
+  /// deleted, or still open.
+  Future<TodoItem> reopenTodo(String id) async {
+    final todo = await _requireActiveTodo(id);
+    if (todo.completedAt == null) {
+      throw SchedulingValidationException('Todo $id is not completed');
+    }
+    final rows = await _todos.updateTodo(
+      id,
+      completedAt: const Value(null),
+      updatedAt: _clock(),
+    );
+    if (rows != 1) {
+      throw SchedulingValidationException('Todo $id could not be reopened');
+    }
+    return _requireTodoRow(id);
+  }
+
+  /// Soft-deletes the todo and its linked active reminders.
+  ///
+  /// Throws [SchedulingValidationException] when the todo is missing or
+  /// already deleted.
+  Future<void> deleteTodo(String id) async {
+    await _requireActiveTodo(id);
+    final now = _clock();
+    await _todos.transaction(() async {
+      final rows = await _todos.softDeleteTodo(id, deletedAt: now);
+      if (rows != 1) {
+        throw SchedulingValidationException('Todo $id could not be deleted');
+      }
+      for (final reminder in await _reminders.getRemindersForTodo(id)) {
+        await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
+      }
+    });
+  }
+
+  /// Restores a soft-deleted todo.
+  ///
+  /// Only the todo is restored; its reminders stay disabled. Throws
+  /// [SchedulingValidationException] when the todo is missing or not deleted.
+  Future<void> restoreTodo(String id) async {
+    final todo = await _todos.findById(id);
+    if (todo == null || todo.deletedAt == null) {
+      throw SchedulingValidationException('Todo $id was not found');
+    }
+    final rows = await _todos.restoreTodo(id, updatedAt: _clock());
+    if (rows != 1) {
+      throw SchedulingValidationException('Todo $id could not be restored');
+    }
+  }
+}
