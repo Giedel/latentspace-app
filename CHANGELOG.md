@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.13] - Notes Library UI
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Replaced the Library placeholder with a Notes library: active notes listed newest update first, search, create, edit, and confirmed soft delete.
+- Added `NoteEditorPage`, `NoteTile`, Library Riverpod providers and `NotesLibraryController`, and note display helpers under `lib/features/library/`.
+- Added widget and unit tests under `test/features/library/`.
+- No schema change, no new dependency, and no agent/tool/chat changes.
+
+### 3. Why It Changed
+- Library was a placeholder; users need to browse and manage their locally stored notes.
+
+### 4. Files Affected
+- Added: `lib/features/library/pages/note_editor_page.dart`, `lib/features/library/providers/library_providers.dart`, `lib/features/library/utils/note_display.dart`, `lib/features/library/widgets/note_tile.dart`, `test/features/library/library_page_test.dart`, `test/features/library/note_display_test.dart`, `test/features/library/note_editor_page_test.dart`
+- Modified: `lib/features/library/pages/library_page.dart`, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 1070 tests passed.
+
 ## [1.3.0-dev.12] - Application Identity Rename
 
 ### 1. Date
