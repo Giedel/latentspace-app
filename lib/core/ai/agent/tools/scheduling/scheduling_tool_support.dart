@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../../database/app_database.dart'
     show Reminder, ScheduleEvent, TodoItem;
 import '../../../../scheduling/scheduling_errors.dart';
@@ -203,6 +205,19 @@ abstract final class SchedulingToolSupport {
   }
 
   static String _iso(DateTime value) => value.toUtc().toIso8601String();
+
+  /// Runs a notification update after a committed scheduling mutation.
+  ///
+  /// The database change is already done, so a platform notification failure
+  /// must not turn the tool into an error the agent might retry. The next
+  /// reconcile repairs the platform state.
+  static Future<void> notify(Future<void> Function() update) async {
+    try {
+      await update();
+    } catch (error, stackTrace) {
+      debugPrint('Reminder notification update failed: $error\n$stackTrace');
+    }
+  }
 
   /// Converts expected domain errors into the tool error contract.
   ///

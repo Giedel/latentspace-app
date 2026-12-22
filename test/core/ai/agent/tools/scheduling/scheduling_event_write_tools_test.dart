@@ -9,14 +9,17 @@ import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_executor.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/notifications/reminder_notification_service.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
 import '../../../../../helpers/test_database.dart';
+import 'notification_test_support.dart';
 
 void main() {
   late AppDatabase database;
   late SchedulingService service;
+  late ReminderNotificationService notifications;
   late DateTime now;
 
   setUpAll(() {
@@ -32,6 +35,7 @@ void main() {
       todos: database.todoItemDao,
       clock: () => now,
     );
+    notifications = createTestNotificationService(database, clock: () => now);
   });
 
   tearDown(() async {
@@ -246,8 +250,10 @@ void main() {
         endAt: now.add(const Duration(hours: 1)),
       );
 
-      final result = await DeleteEventTool(service)
-          .execute(const ToolContext(), {'id': event.id});
+      final result = await DeleteEventTool(
+        service,
+        notifications,
+      ).execute(const ToolContext(), {'id': event.id});
 
       expect(result.toJson(), containsPair('id', event.id));
       expect(result.toJson()['deleted'], isTrue);
@@ -257,8 +263,10 @@ void main() {
 
     test('rejects a missing event', () async {
       await expectLater(
-        DeleteEventTool(service)
-            .execute(const ToolContext(), {'id': 'missing'}),
+        DeleteEventTool(
+          service,
+          notifications,
+        ).execute(const ToolContext(), {'id': 'missing'}),
         throwsA(isA<ToolExecutionException>()),
       );
     });
@@ -272,8 +280,10 @@ void main() {
       final token = ToolCancellation()..cancel();
 
       await expectLater(
-        DeleteEventTool(service)
-            .execute(ToolContext(cancellation: token), {'id': event.id}),
+        DeleteEventTool(
+          service,
+          notifications,
+        ).execute(ToolContext(cancellation: token), {'id': event.id}),
         throwsA(isA<ToolCancelledException>()),
       );
       expect(await service.getEvent(event.id), isNotNull);

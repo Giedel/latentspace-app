@@ -34,5 +34,35 @@ void main() {
 
       expect(gateway.calls, isEmpty);
     });
+
+    test('reconciles after notification permission is granted', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      await scheduling.createReminder(title: 'First', triggerAt: futureTrigger);
+      await notifications.reconcile();
+      expect(gateway.scheduled, isEmpty);
+
+      gateway.permissionGranted = true;
+      await notifications.onAppResumed();
+
+      expect(gateway.scheduled, hasLength(1));
+    });
+
+    test('keeps the old signature when the reconcile fails', () async {
+      await notifications.initialize();
+      await scheduling.createReminder(title: 'First', triggerAt: futureTrigger);
+      zoneName = 'Europe/Berlin';
+      gateway.scheduleError = StateError('platform unavailable');
+
+      await expectLater(
+        notifications.onAppResumed(),
+        throwsA(isA<StateError>()),
+      );
+      // The failed reconcile must not have recorded the new zone, so the
+      // next resume retries it.
+      await notifications.onAppResumed();
+
+      expect(gateway.scheduled, hasLength(1));
+    });
   });
 }

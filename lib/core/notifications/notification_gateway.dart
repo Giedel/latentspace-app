@@ -100,11 +100,17 @@ abstract class NotificationGateway {
 
   /// Makes the platform state match [desired].
   ///
-  /// Pending ids that are no longer desired are cancelled, then every desired
-  /// notification is (re)scheduled. Repeating a stable id replaces it, so no
-  /// duplicate can appear. Rescheduling all desired entries also refreshes a
-  /// changed title or trigger for an unchanged id.
-  Future<void> reconcile(Iterable<ReminderNotification> desired) async {
+  /// Pending ids that are no longer desired are cancelled, then, unless
+  /// [reschedule] is false, every desired notification is (re)scheduled.
+  /// Repeating a stable id replaces it, so no duplicate can appear.
+  /// Rescheduling all desired entries also refreshes a changed title or
+  /// trigger for an unchanged id. Callers pass [reschedule] false when the
+  /// platform cannot show notifications (permission missing) but stale ones
+  /// still have to be cancelled.
+  Future<void> reconcile(
+    Iterable<ReminderNotification> desired, {
+    bool reschedule = true,
+  }) async {
     final desiredById = {
       for (final notification in desired) notification.id: notification,
     };
@@ -113,6 +119,7 @@ abstract class NotificationGateway {
     if (stale.isNotEmpty) {
       await cancelAll(stale);
     }
+    if (!reschedule) return;
     for (final notification in desiredById.values) {
       await schedule(notification);
     }

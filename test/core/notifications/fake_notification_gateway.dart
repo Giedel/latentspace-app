@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:latentspace/core/notifications/notification_gateway.dart';
 
 /// Test double for [NotificationGateway].
 ///
 /// Keeps the platform state in memory so tests can assert on the final
-/// scheduled set, not on platform channels.
+/// scheduled set, not on platform channels. [scheduleError] and
+/// [scheduleGate] let a test force a failure or hold a schedule call open.
 class FakeNotificationGateway extends NotificationGateway {
   FakeNotificationGateway({
     this.capability = const NotificationCapability(
@@ -30,6 +33,15 @@ class FakeNotificationGateway extends NotificationGateway {
   /// How often the user was asked for permission.
   int permissionRequests = 0;
 
+  /// When set, the next [schedule] call throws it and clears it.
+  Object? scheduleError;
+
+  /// When set, the next [schedule] call waits for it and clears it.
+  Future<void>? scheduleGate;
+
+  /// Completed when a gated [schedule] call starts waiting.
+  Completer<void>? scheduleEntered;
+
   @override
   Future<NotificationCapability> initialize() async {
     calls.add('initialize');
@@ -53,6 +65,18 @@ class FakeNotificationGateway extends NotificationGateway {
   @override
   Future<void> schedule(ReminderNotification notification) async {
     calls.add('schedule:${notification.id}');
+    final gate = scheduleGate;
+    if (gate != null) {
+      scheduleGate = null;
+      scheduleEntered?.complete();
+      scheduleEntered = null;
+      await gate;
+    }
+    final error = scheduleError;
+    if (error != null) {
+      scheduleError = null;
+      throw error;
+    }
     scheduled[notification.id] = notification;
   }
 

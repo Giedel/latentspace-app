@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -12,8 +13,10 @@ import 'notification_gateway.dart';
 /// no-ops so the planner keeps working with notifications disabled.
 ///
 /// Platform limits:
-/// - Android exact alarms need the exact-alarm permission. When it is not
-///   granted the adapter schedules inexact alarms instead of failing.
+/// - Android exact alarms need the exact-alarm permission. Availability is
+///   re-checked for every schedule, the permission is requested once per app
+///   session when it is missing, and a rejected exact alarm falls back to an
+///   inexact one instead of failing.
 /// - iOS keeps only the 64 most recently scheduled pending notifications, so
 ///   the service above materializes a bounded number of reminders.
 class FlutterLocalNotificationsGateway extends NotificationGateway {
@@ -28,12 +31,15 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
   static const String channelName = 'Reminders';
   static const String channelDescription = 'Alerts for scheduled reminders';
 
-  /// The launcher icon is the only icon asset guaranteed to exist.
-  static const String _icon = '@mipmap/ic_launcher';
+  /// Monochrome small icon (a white bell on transparent) in `drawable`.
+  static const String notificationIcon = 'ic_notification';
+
+  /// The Android error code for an exact alarm without permission.
+  static const String exactAlarmsErrorCode = 'exact_alarms_not_permitted';
 
   final FlutterLocalNotificationsPlugin _plugin;
   final TargetPlatform _platform;
-  NotificationCapability _capability = NotificationCapability.unsupported;
+  bool _requestedExactAlarms = false;
 
   bool get _isSupported =>
       _platform == TargetPlatform.android || _platform == TargetPlatform.iOS;
@@ -51,15 +57,17 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
   @override
   Future<NotificationCapability> initialize() async {
     if (!_isSupported) {
-      return _capability = NotificationCapability.unsupported;
+      return NotificationCapability.unsupported;
     }
     // The plugin schedules through TZDateTime, which needs the zone database.
-    // tz.local stays UTC unless the app sets it; absolute instants scheduled
-    // through TZDateTime.from keep their instant in any zone.
-    tzdata.initializeTimeZones();
+    // The app applies the device zone to tz.local at startup (DeviceTimeZone);
+    // absolute instants keep their instant in any zone.
+    if (!tz.timeZoneDatabase.isInitialized) {
+      tzdata.initializeTimeZones();
+    }
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings(_icon),
+        android: AndroidInitializationSettings(notificationIcon),
         iOS: DarwinInitializationSettings(
           // Ask only when a reminder actually needs to be scheduled.
           requestAlertPermission: false,
@@ -68,13 +76,8 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
         ),
       ),
     );
-    final exactAlarms = _platform == TargetPlatform.android
-        ? await _android?.canScheduleExactNotifications() ?? false
-        : true;
-    return _capability = NotificationCapability(
-      supported: true,
-      exactAlarms: exactAlarms,
-    );
+    final exactAlarms = await canScheduleExactAlarms();
+    return NotificationCapability(supported: true, exactAlarms: exactAlarms);
   }
 
   @override
@@ -104,20 +107,22 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
   @override
   Future<void> schedule(ReminderNotification notification) async {
     if (!_isSupported) return;
-    await _plugin.zonedSchedule(
-      id: notification.id,
-      title: notification.title,
-      body: notification.body,
-      scheduledDate: tz.TZDateTime.from(
-        notification.triggerAt.toUtc(),
-        tz.local,
-      ),
-      notificationDetails: _details,
-      androidScheduleMode: _capability.exactAlarms
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle,
-      payload: notification.reminderId,
-    );
+    var exact = await canScheduleExactAlarms();
+    if (!exact &&
+        _platform == TargetPlatform.android &&
+        !_requestedExactAlarms) {
+      _requestedExactAlarms = true;
+      exact =
+          await requestExactAlarmsPermission() ||
+          await canScheduleExactAlarms();
+    }
+    try {
+      await schedulePlatform(notification, exact: exact);
+    } on PlatformException catch (error) {
+      // The permission can be revoked between the check and the call.
+      if (!exact || error.code != exactAlarmsErrorCode) rethrow;
+      await schedulePlatform(notification, exact: false);
+    }
   }
 
   @override
@@ -139,6 +144,43 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
     if (!_isSupported) return const {};
     final pending = await _plugin.pendingNotificationRequests();
     return {for (final request in pending) request.id};
+  }
+
+  /// Whether the platform can schedule exact alarms right now.
+  @protected
+  Future<bool> canScheduleExactAlarms() async {
+    if (_platform != TargetPlatform.android) return true;
+    return await _android?.canScheduleExactNotifications() ?? false;
+  }
+
+  /// Asks the platform for the exact-alarm permission.
+  ///
+  /// Android opens the system alarm settings for the app; iOS does not have
+  /// such a permission. Returns whether it is granted now.
+  @protected
+  Future<bool> requestExactAlarmsPermission() async =>
+      await _android?.requestExactAlarmsPermission() ?? false;
+
+  /// Schedules [notification], with an exact alarm when [exact] is true.
+  @protected
+  Future<void> schedulePlatform(
+    ReminderNotification notification, {
+    required bool exact,
+  }) {
+    return _plugin.zonedSchedule(
+      id: notification.id,
+      title: notification.title,
+      body: notification.body,
+      scheduledDate: tz.TZDateTime.from(
+        notification.triggerAt.toUtc(),
+        tz.local,
+      ),
+      notificationDetails: _details,
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: notification.reminderId,
+    );
   }
 
   NotificationDetails get _details => const NotificationDetails(
