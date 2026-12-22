@@ -18,6 +18,7 @@ import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
 import '../reversal/journal_reversal_service.dart';
 import '../reversal/reversal_handler_registry.dart';
+import '../reversal/reversal_service.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 
@@ -70,35 +71,51 @@ final agentRunnerProvider = Provider<AgentRunner>(
   ),
 );
 
-/// Workspace-backed cleanup for one cancelled agent run.
+/// Workspace-backed reversal of one task's journaled actions.
 ///
 /// The filesystem reversal handler must use the same sandbox and snapshot
 /// store the task ran with, so the graph is composed against the provisioned
-/// workspace. The storage travels with the service because discarding a
-/// snapshot file must target the store that owns it.
+/// workspace. Cancelled-task cleanup and explicit recovery share this service
+/// so both paths use the same handlers and safety rules.
+final taskReversalServiceProvider = FutureProvider<JournalReversalService>((
+  ref,
+) async {
+  final workspace = await ref.watch(agentWorkspaceProvider.future);
+  return JournalReversalService(
+    journal: ref.watch(domainActionJournalDaoProvider),
+    reports: ref.watch(reversalFailureReportDaoProvider),
+    handlers: ReversalHandlerRegistry([
+      NotesReversalHandler(ref.watch(notesServiceProvider)),
+      FilesystemReversalHandler(
+        fileSystem: workspace.fileSystem,
+        snapshots: workspace.snapshots,
+        workspaceId: workspace.workspaceId,
+      ),
+    ]),
+  );
+});
+
+/// Explicit, user-initiated recovery of a task's preserved journal entries.
+final taskRecoveryServiceProvider = FutureProvider<TaskRecoveryService>((
+  ref,
+) async {
+  return ref.watch(taskReversalServiceProvider.future);
+});
+
+/// Workspace-backed cleanup for one cancelled agent run.
+///
+/// The storage travels with the service because discarding a snapshot file
+/// must target the store that owns it.
 final cancellationCleanupProvider =
     FutureProvider<CancellationCleanupHandle>((ref) async {
       final workspace = await ref.watch(agentWorkspaceProvider.future);
-      final journal = ref.watch(domainActionJournalDaoProvider);
-      final reversal = JournalReversalService(
-        journal: journal,
-        reports: ref.watch(reversalFailureReportDaoProvider),
-        handlers: ReversalHandlerRegistry([
-          NotesReversalHandler(ref.watch(notesServiceProvider)),
-          FilesystemReversalHandler(
-            fileSystem: workspace.fileSystem,
-            snapshots: workspace.snapshots,
-            workspaceId: workspace.workspaceId,
-          ),
-        ]),
-      );
       return (
         cleanup: CancelledInteractionCleanup(
           tasks: ref.watch(agentTaskDaoProvider),
           messages: ref.watch(conversationDaoProvider),
-          journal: journal,
+          journal: ref.watch(domainActionJournalDaoProvider),
           snapshots: ref.watch(fileSnapshotDaoProvider),
-          reversal: reversal,
+          reversal: await ref.watch(taskReversalServiceProvider.future),
         ),
         snapshotStorage: workspace.snapshots.storage,
       );

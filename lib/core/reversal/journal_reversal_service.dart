@@ -9,12 +9,15 @@ import 'reversal_handler.dart';
 import 'reversal_handler_registry.dart';
 import 'reversal_service.dart';
 
+/// Verified outcome of one claimed journal entry.
+enum _EntryOutcome { reversed, skipped, failed, unresolved }
+
 /// Journal-backed implementation of [ReversalService].
 ///
 /// The safety rules this class must follow are documented on
 /// [ReversalService]. Handlers perform domain work outside any database
 /// transaction; only the claim and the finalization are transactional.
-class JournalReversalService implements ReversalService {
+class JournalReversalService implements ReversalService, TaskRecoveryService {
   JournalReversalService({
     required DomainActionJournalDao journal,
     required ReversalFailureReportDao reports,
@@ -81,59 +84,19 @@ class JournalReversalService implements ReversalService {
           unresolved++;
           continue;
         }
-        final handler = _handlers.handlerFor(claimed.domain);
-        if (handler == null || !handler.supports(claimed)) {
-          final resolved = await _finalizeWithReport(
-            claimed: claimed,
-            taskId: taskId,
-            conversationId: conversationId,
-            outcome: JournalEntryStatus.skipped,
-            reasonCode: handler == null
-                ? 'handler_unavailable'
-                : 'unsupported_action',
-            safeMessage: 'No reversal handler could undo this action.',
-          );
-          if (resolved) {
-            skipped++;
-          } else {
-            unresolved++;
-          }
-          continue;
-        }
-        ReversalResult result;
-        try {
-          result = await handler.reverse(claimed);
-        } catch (_) {
-          result = ReversalResult.failed(
-            reasonCode: 'handler_error',
-            safeMessage: 'The reversal handler did not complete safely.',
-          );
-        }
-        if (result.outcome == ReversalOutcome.reversed) {
-          if (await _finalizeReversed(claimed: claimed, taskId: taskId)) {
+        switch (await _processClaimedEntry(
+          claimed: claimed,
+          taskId: taskId,
+          conversationId: conversationId,
+        )) {
+          case _EntryOutcome.reversed:
             reversed++;
-          } else {
-            unresolved++;
-          }
-        } else {
-          final outcome = result.outcome == ReversalOutcome.skipped
-              ? JournalEntryStatus.skipped
-              : JournalEntryStatus.failed;
-          final resolved = await _finalizeWithReport(
-            claimed: claimed,
-            taskId: taskId,
-            conversationId: conversationId,
-            outcome: outcome,
-            reasonCode: ReversalResult.sanitizeReasonCode(result.reasonCode),
-            safeMessage: ReversalResult.sanitizeSafeMessage(result.safeMessage),
-          );
-          if (!resolved) {
-            unresolved++;
-          } else if (outcome == JournalEntryStatus.skipped) {
+          case _EntryOutcome.skipped:
             skipped++;
-          } else {
+          case _EntryOutcome.failed:
             failed++;
-          }
+          case _EntryOutcome.unresolved:
+            unresolved++;
         }
       } catch (_) {
         // A database error while handling one entry must not stop others.
@@ -141,6 +104,147 @@ class JournalReversalService implements ReversalService {
       }
     }
 
+    return _summary(
+      entries: entries.length,
+      reversed: reversed,
+      skipped: skipped,
+      failed: failed,
+      unresolved: unresolved,
+    );
+  }
+
+  /// Explicitly retries the preserved entries of one task.
+  ///
+  /// This is the user-initiated counterpart of [reverseTaskActions] for
+  /// entries left `failed` (a prior attempt did not complete safely) or
+  /// `reversing` (an attempt was interrupted). It never touches `pending`
+  /// entries, which belong to the cancelled-task cleanup path, and it is never
+  /// invoked automatically.
+  ///
+  /// Each entry is claimed only while its exact status and attempt count still
+  /// match the values that were read, so a stale screen or a competing caller
+  /// can never run the same attempt twice. Handlers check the live domain
+  /// state, so newer user changes are kept instead of overwritten.
+  @override
+  Future<ReversalSummary> recoverTaskActions({
+    required String taskId,
+    String? conversationId,
+  }) async {
+    final entries = await _journal.getForTask(taskId);
+    var reversed = 0;
+    var skipped = 0;
+    var failed = 0;
+    var unresolved = 0;
+
+    for (final entry in entries.reversed) {
+      try {
+        final fresh = await _journal.findById(entry.id);
+        if (fresh == null) continue;
+        if (fresh.taskId != taskId) {
+          unresolved++;
+          continue;
+        }
+        // Pending and resolved entries belong to other paths: recovery only
+        // reports on preserved entries.
+        if (fresh.status != JournalEntryStatus.failed &&
+            fresh.status != JournalEntryStatus.reversing) {
+          continue;
+        }
+        final claimed = await _journal.claimForRecovery(
+          id: fresh.id,
+          taskId: taskId,
+          expectedStatus: fresh.status,
+          expectedAttempts: fresh.attempts,
+        );
+        if (claimed == null) {
+          unresolved++;
+          continue;
+        }
+        switch (await _processClaimedEntry(
+          claimed: claimed,
+          taskId: taskId,
+          conversationId: conversationId,
+        )) {
+          case _EntryOutcome.reversed:
+            reversed++;
+          case _EntryOutcome.skipped:
+            skipped++;
+          case _EntryOutcome.failed:
+            failed++;
+          case _EntryOutcome.unresolved:
+            unresolved++;
+        }
+      } catch (_) {
+        unresolved++;
+      }
+    }
+
+    return _summary(
+      entries: entries.length,
+      reversed: reversed,
+      skipped: skipped,
+      failed: failed,
+      unresolved: unresolved,
+    );
+  }
+
+  /// Runs the handler for one successfully claimed entry and records its
+  /// verified outcome.
+  Future<_EntryOutcome> _processClaimedEntry({
+    required DomainActionJournalEntry claimed,
+    required String taskId,
+    required String? conversationId,
+  }) async {
+    final handler = _handlers.handlerFor(claimed.domain);
+    if (handler == null || !handler.supports(claimed)) {
+      final resolved = await _finalizeWithReport(
+        claimed: claimed,
+        taskId: taskId,
+        conversationId: conversationId,
+        outcome: JournalEntryStatus.skipped,
+        reasonCode: handler == null ? 'handler_unavailable' : 'unsupported_action',
+        safeMessage: 'No reversal handler could undo this action.',
+      );
+      return resolved ? _EntryOutcome.skipped : _EntryOutcome.unresolved;
+    }
+    ReversalResult result;
+    try {
+      result = await handler.reverse(claimed);
+    } catch (_) {
+      result = ReversalResult.failed(
+        reasonCode: 'handler_error',
+        safeMessage: 'The reversal handler did not complete safely.',
+      );
+    }
+    if (result.outcome == ReversalOutcome.reversed) {
+      return await _finalizeReversed(claimed: claimed, taskId: taskId)
+          ? _EntryOutcome.reversed
+          : _EntryOutcome.unresolved;
+    }
+    final outcome = result.outcome == ReversalOutcome.skipped
+        ? JournalEntryStatus.skipped
+        : JournalEntryStatus.failed;
+    final resolved = await _finalizeWithReport(
+      claimed: claimed,
+      taskId: taskId,
+      conversationId: conversationId,
+      outcome: outcome,
+      reasonCode: ReversalResult.sanitizeReasonCode(result.reasonCode),
+      safeMessage: ReversalResult.sanitizeSafeMessage(result.safeMessage),
+    );
+    if (!resolved) return _EntryOutcome.unresolved;
+    return outcome == JournalEntryStatus.skipped
+        ? _EntryOutcome.skipped
+        : _EntryOutcome.failed;
+  }
+
+  ReversalSummary _summary({
+    required int entries,
+    required int reversed,
+    required int skipped,
+    required int failed,
+    required int unresolved,
+  }) {
     final summary = ReversalSummary(
       reversed: reversed,
       skipped: skipped,
@@ -152,7 +256,7 @@ class JournalReversalService implements ReversalService {
               summary.skipped +
               summary.failed +
               summary.unresolved <=
-          entries.length,
+          entries,
       'Summary counters must be bounded by the entries processed',
     );
     return summary;

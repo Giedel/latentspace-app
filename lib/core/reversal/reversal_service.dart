@@ -53,3 +53,15 @@ abstract interface class ReversalService {
     String? conversationId,
   });
 }
+
+/// Explicit, user-initiated recovery of a task's preserved journal entries.
+///
+/// Recovery is never automatic: a person asks for it. It retries only entries
+/// that a previous attempt left `failed` or `reversing`; `pending` entries
+/// belong to the cleanup path and are not touched.
+abstract interface class TaskRecoveryService {
+  Future<ReversalSummary> recoverTaskActions({
+    required String taskId,
+    String? conversationId,
+  });
+}

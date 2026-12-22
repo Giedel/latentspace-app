@@ -3,27 +3,120 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/reversal/recovery_assessment.dart';
+import '../../../core/reversal/reversal_service.dart';
+import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
+import '../providers/history_providers.dart';
 
-/// Read-only recovery summary for one task.
+/// Recovery summary for one task with an explicit retry action.
 ///
-/// It offers no actions: no retry, dismissal, cleanup, or accept-and-discard.
-class RecoveryCard extends StatelessWidget {
-  const RecoveryCard({super.key, required this.assessment});
+/// Recovery is never automatic. The retry control appears only while
+/// preserved entries (`failed` or `reversing`) remain, asks for confirmation,
+/// and reports only the verified counters returned by the recovery service.
+class RecoveryCard extends ConsumerStatefulWidget {
+  const RecoveryCard({
+    super.key,
+    required this.taskId,
+    required this.assessment,
+  });
 
+  final String taskId;
   final AsyncValue<TaskRecoveryAssessment?> assessment;
 
   @override
+  ConsumerState<RecoveryCard> createState() => _RecoveryCardState();
+}
+
+class _RecoveryCardState extends ConsumerState<RecoveryCard> {
+  bool _running = false;
+  String? _summary;
+
+  Future<void> _retryRecovery() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Retry recovery?'),
+        content: const Text(
+          'LatentSpace will try to undo the remaining actions of this task. '
+          'Actions that cannot be undone safely are kept, and anything you '
+          'changed since the task is never overwritten.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep as is'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Retry recovery'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _running = true;
+      _summary = null;
+    });
+
+    String summary;
+    try {
+      final service = await ref.read(taskRecoveryServiceProvider.future);
+      final result = await service.recoverTaskActions(taskId: widget.taskId);
+      summary = _describe(result);
+    } catch (_) {
+      summary = 'Recovery could not run. Nothing was reported as undone.';
+    }
+    if (!mounted) return;
+    ref.invalidate(taskRecoveryAssessmentProvider(widget.taskId));
+    setState(() {
+      _running = false;
+      _summary = summary;
+    });
+  }
+
+  /// Describes only verified counters; it never claims more than was proven.
+  String _describe(ReversalSummary result) {
+    final parts = <String>[
+      if (result.reversed > 0)
+        result.reversed == 1
+            ? '1 action was undone.'
+            : '${result.reversed} actions were undone.',
+      if (result.skipped > 0)
+        result.skipped == 1
+            ? '1 action was kept.'
+            : '${result.skipped} actions were kept.',
+      if (result.failed > 0)
+        result.failed == 1
+            ? '1 action could not be undone.'
+            : '${result.failed} actions could not be undone.',
+      if (result.unresolved > 0)
+        result.unresolved == 1
+            ? '1 action remains unresolved.'
+            : '${result.unresolved} actions remain unresolved.',
+    ];
+    if (parts.isEmpty) return 'No preserved actions needed recovery.';
+    return 'Recovery finished: ${parts.join(' ')}';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return assessment.when(
+    return widget.assessment.when(
       loading: () => const SizedBox.shrink(),
       error: (error, stackTrace) => const _RecoveryError(),
       data: (value) {
         if (value == null || !value.hasRecoveryData) {
           return const SizedBox.shrink();
         }
-        return _RecoveryDetails(assessment: value);
+        final canRetry = value.failedCount > 0 || value.reversingCount > 0;
+        return _RecoveryDetails(
+          assessment: value,
+          running: _running,
+          summary: _summary,
+          onRetry: canRetry && !_running ? _retryRecovery : null,
+        );
       },
     );
   }
@@ -60,9 +153,17 @@ class _RecoveryError extends StatelessWidget {
 }
 
 class _RecoveryDetails extends StatelessWidget {
-  const _RecoveryDetails({required this.assessment});
+  const _RecoveryDetails({
+    required this.assessment,
+    required this.running,
+    required this.summary,
+    required this.onRetry,
+  });
 
   final TaskRecoveryAssessment assessment;
+  final bool running;
+  final String? summary;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -138,13 +239,39 @@ class _RecoveryDetails extends StatelessWidget {
                 ),
               ),
             ],
+            if (summary != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(summary!, style: theme.textTheme.bodySmall),
+            ],
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              'No automatic recovery is available for this task.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
+            if (onRetry != null)
+              FilledButton.tonalIcon(
+                onPressed: onRetry,
+                icon: const Icon(Symbols.refresh_rounded),
+                label: const Text('Retry recovery'),
+              )
+            else if (running)
+              Row(
+                children: [
+                  const SizedBox(
+                    width: AppSizes.iconSm,
+                    height: AppSizes.iconSm,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Recovery is running...',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              )
+            else
+              Text(
+                'No automatic recovery is available for this task.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
-            ),
           ],
         ),
       ),

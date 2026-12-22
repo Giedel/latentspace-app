@@ -65,7 +65,7 @@ class _TaskDetails extends ConsumerWidget {
       ),
       children: [
         AppReveal(child: _TaskHeader(task: task)),
-        RecoveryCard(assessment: recovery),
+        RecoveryCard(taskId: task.id, assessment: recovery),
         if (task.errorDetails != null) ...[
           const SizedBox(height: AppSpacing.md),
           AppSurface(

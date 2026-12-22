@@ -68,6 +68,45 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// Atomically claims one preserved entry for an explicit recovery attempt.
+  ///
+  /// Only a `failed` or `reversing` entry can be recovered. The conditional
+  /// UPDATE matches the exact [id], the owning [taskId], the
+  /// [expectedStatus], and the [expectedAttempts] count that the caller read,
+  /// so a stale view or a competing caller can never run the same attempt
+  /// twice. On success the entry becomes `reversing` and its attempt count is
+  /// incremented by the same statement.
+  Future<DomainActionJournalEntry?> claimForRecovery({
+    required String id,
+    required String taskId,
+    required String expectedStatus,
+    required int expectedAttempts,
+  }) {
+    assert(
+      expectedStatus == JournalEntryStatus.failed ||
+          expectedStatus == JournalEntryStatus.reversing,
+      'Recovery only claims preserved entries',
+    );
+    return transaction(() async {
+      final changed = await customUpdate(
+        'UPDATE domain_action_journal '
+        'SET status = ?, attempts = attempts + 1, updated_at = ? '
+        'WHERE id = ? AND task_id = ? AND status = ? AND attempts = ?',
+        variables: [
+          Variable.withString(JournalEntryStatus.reversing),
+          Variable.withDateTime(DateTime.now()),
+          Variable.withString(id),
+          Variable.withString(taskId),
+          Variable.withString(expectedStatus),
+          Variable.withInt(expectedAttempts),
+        ],
+        updates: {domainActionJournal},
+      );
+      if (changed != 1) return null;
+      return findById(id);
+    });
+  }
+
   Future<List<DomainActionJournalEntry>> getByStatuses(
     Iterable<String> statuses,
   ) {
