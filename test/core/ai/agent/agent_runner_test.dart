@@ -1769,17 +1769,31 @@ void main() {
         .map((tool) => tool.name)
         .toList(growable: false);
     expect(names, const [
+      'complete_todo',
+      'create_event',
       'create_file',
       'create_note',
+      'create_reminder',
+      'create_todo',
+      'delete_event',
       'delete_note',
+      'delete_reminder',
+      'delete_todo',
       'edit_file',
       'list_notes',
+      'list_upcoming',
       'organize_files',
+      'read_event',
       'read_file',
       'read_note',
+      'read_reminder',
+      'read_todo',
       'search_files',
       'search_notes',
+      'update_event',
       'update_note',
+      'update_reminder',
+      'update_todo',
     ]);
     expect(
       names,

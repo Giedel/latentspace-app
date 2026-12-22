@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../ai/agent/agent_coordinator.dart';
 import '../ai/agent/agent_runner.dart';
 import '../ai/agent/tools/notes/notes_tools.dart';
+import '../ai/agent/tools/scheduling/scheduling_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
 import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
@@ -19,6 +22,8 @@ import '../notes/notes_service.dart';
 import '../reversal/journal_reversal_service.dart';
 import '../reversal/reversal_handler_registry.dart';
 import '../reversal/reversal_service.dart';
+import '../scheduling/scheduling_service.dart';
+import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 
@@ -50,13 +55,45 @@ final notesServiceProvider = Provider<NotesService>(
   ),
 );
 
+/// Wall-clock helpers bound to the machine time zone.
+///
+/// The IANA database is loaded on first use because app startup does not
+/// initialize it yet. An already initialized database is left untouched, so a
+/// zone set by the app (or a test) is never reset.
+SchedulingTime _machineSchedulingTime() {
+  if (!tz.timeZoneDatabase.isInitialized) {
+    tzdata.initializeTimeZones();
+  }
+  return SchedulingTime();
+}
+
+/// Scheduling business rules over the three scheduling DAOs.
+///
+/// The service owns validation, UTC storage and recurrence bounds; the agent
+/// tools only call it and never touch the DAOs or the database directly.
+final schedulingServiceProvider = Provider<SchedulingService>((ref) {
+  final database = ref.watch(appDatabaseProvider);
+  return SchedulingService(
+    events: database.scheduleEventDao,
+    reminders: database.reminderDao,
+    todos: database.todoItemDao,
+    time: _machineSchedulingTime(),
+  );
+});
+
 /// App-scoped registry of tools exposed to the agent runner.
 ///
 /// This provider is the composition root for agent tools. Services are passed
 /// through tool constructors, never through `ToolContext` or a global lookup.
 final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final notesService = ref.watch(notesServiceProvider);
-  return createAgentToolRegistry(domainTools: createNotesTools(notesService));
+  final schedulingService = ref.watch(schedulingServiceProvider);
+  return createAgentToolRegistry(
+    domainTools: [
+      ...createNotesTools(notesService),
+      ...createSchedulingTools(schedulingService),
+    ],
+  );
 });
 
 /// Central agent loop runner.
@@ -106,20 +143,21 @@ final taskRecoveryServiceProvider = FutureProvider<TaskRecoveryService>((
 ///
 /// The storage travels with the service because discarding a snapshot file
 /// must target the store that owns it.
-final cancellationCleanupProvider =
-    FutureProvider<CancellationCleanupHandle>((ref) async {
-      final workspace = await ref.watch(agentWorkspaceProvider.future);
-      return (
-        cleanup: CancelledInteractionCleanup(
-          tasks: ref.watch(agentTaskDaoProvider),
-          messages: ref.watch(conversationDaoProvider),
-          journal: ref.watch(domainActionJournalDaoProvider),
-          snapshots: ref.watch(fileSnapshotDaoProvider),
-          reversal: await ref.watch(taskReversalServiceProvider.future),
-        ),
-        snapshotStorage: workspace.snapshots.storage,
-      );
-    });
+final cancellationCleanupProvider = FutureProvider<CancellationCleanupHandle>((
+  ref,
+) async {
+  final workspace = await ref.watch(agentWorkspaceProvider.future);
+  return (
+    cleanup: CancelledInteractionCleanup(
+      tasks: ref.watch(agentTaskDaoProvider),
+      messages: ref.watch(conversationDaoProvider),
+      journal: ref.watch(domainActionJournalDaoProvider),
+      snapshots: ref.watch(fileSnapshotDaoProvider),
+      reversal: await ref.watch(taskReversalServiceProvider.future),
+    ),
+    snapshotStorage: workspace.snapshots.storage,
+  );
+});
 
 /// Reads durable reversal reports for one task as safe, UI-ready reasons.
 ///

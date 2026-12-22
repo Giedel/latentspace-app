@@ -1,0 +1,79 @@
+import 'package:latentspace/core/notifications/notification_gateway.dart';
+
+/// Test double for [NotificationGateway].
+///
+/// Keeps the platform state in memory so tests can assert on the final
+/// scheduled set, not on platform channels.
+class FakeNotificationGateway extends NotificationGateway {
+  FakeNotificationGateway({
+    this.capability = const NotificationCapability(
+      supported: true,
+      exactAlarms: true,
+    ),
+    this.permissionGranted = true,
+    this.grantOnRequest = true,
+  });
+
+  NotificationCapability capability;
+  bool permissionGranted;
+  bool grantOnRequest;
+
+  /// Pending notifications by stable id; scheduling an existing id replaces.
+  final Map<int, ReminderNotification> scheduled = {};
+
+  /// Ids cancelled so far.
+  final List<int> cancelled = [];
+
+  /// Ordered record of the calls the gateway received.
+  final List<String> calls = [];
+
+  /// How often the user was asked for permission.
+  int permissionRequests = 0;
+
+  @override
+  Future<NotificationCapability> initialize() async {
+    calls.add('initialize');
+    return capability;
+  }
+
+  @override
+  Future<bool> permissionsGranted() async {
+    calls.add('permissionsGranted');
+    return permissionGranted;
+  }
+
+  @override
+  Future<bool> requestPermissions() async {
+    calls.add('requestPermissions');
+    permissionRequests++;
+    permissionGranted = grantOnRequest;
+    return permissionGranted;
+  }
+
+  @override
+  Future<void> schedule(ReminderNotification notification) async {
+    calls.add('schedule:${notification.id}');
+    scheduled[notification.id] = notification;
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    calls.add('cancel:$id');
+    cancelled.add(id);
+    scheduled.remove(id);
+  }
+
+  @override
+  Future<void> cancelAll(Set<int> ids) async {
+    calls.add('cancelAll:${ids.toList()..sort()}');
+    for (final id in ids) {
+      await cancel(id);
+    }
+  }
+
+  @override
+  Future<Set<int>> pendingIds() async {
+    calls.add('pendingIds');
+    return scheduled.keys.toSet();
+  }
+}

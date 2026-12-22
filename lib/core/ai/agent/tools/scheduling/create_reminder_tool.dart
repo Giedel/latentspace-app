@@ -1,0 +1,86 @@
+import '../../../../scheduling/scheduling_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_reversibility.dart';
+import 'scheduling_tool_support.dart';
+
+/// Creates a reminder and returns a bounded summary.
+class CreateReminderTool implements AgentTool {
+  CreateReminderTool(this._scheduling);
+
+  final SchedulingService _scheduling;
+
+  @override
+  String get name => 'create_reminder';
+
+  @override
+  String get description =>
+      'Create a reminder at an ISO-8601 trigger instant (stored in UTC). '
+      'Give a title, or link exactly one active event or todo. Returns a '
+      'bounded summary.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility =>
+      ToolReversibility.conditionallyReversible;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'title': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingService.maxTitleLength,
+      },
+      'trigger_at': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxInstantLength,
+      },
+      'event_id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+      'todo_id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+    },
+    'required': ['trigger_at'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final triggerAt = SchedulingToolSupport.requireInstant(
+      arguments,
+      'trigger_at',
+    );
+    final title = ToolArguments.optionalString(arguments, 'title');
+    final eventId = ToolArguments.optionalString(arguments, 'event_id');
+    final todoId = ToolArguments.optionalString(arguments, 'todo_id');
+
+    context.throwIfCancelled();
+    final reminder = await SchedulingToolSupport.guard(
+      () => _scheduling.createReminder(
+        title: title,
+        triggerAt: triggerAt,
+        eventId: eventId,
+        todoId: todoId,
+      ),
+    );
+    return ToolResult(SchedulingToolSupport.createdReminderResult(reminder));
+  }
+}
