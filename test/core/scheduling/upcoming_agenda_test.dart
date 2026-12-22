@@ -138,10 +138,7 @@ void main() {
         items.map((item) => item.endAt!.difference(item.at)),
         everyElement(const Duration(hours: 1)),
       );
-      expect(
-        items.map((item) => item.key).toSet(),
-        hasLength(items.length),
-      );
+      expect(items.map((item) => item.key).toSet(), hasLength(items.length));
       final again = await service.getUpcoming(
         from: DateTime.utc(2026, 1, 1),
         to: DateTime.utc(2026, 1, 15),
@@ -187,11 +184,7 @@ void main() {
     });
 
     test('returns empty when the range is empty or reversed', () async {
-      await service.createEvent(
-        title: 'Event',
-        startAt: base,
-        endAt: base,
-      );
+      await service.createEvent(title: 'Event', startAt: base, endAt: base);
 
       expect(await service.getUpcoming(from: base, to: base), isEmpty);
       expect(

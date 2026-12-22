@@ -87,30 +87,32 @@ void main() {
       );
     });
 
-    test('lists a linked reminder as its own row with the parent title',
-        () async {
-      final event = await service.createEvent(
-        title: 'Dentist',
-        startAt: base.add(const Duration(hours: 2)),
-        endAt: base.add(const Duration(hours: 3)),
-      );
-      final reminder = await service.createReminder(
-        title: 'Leave now',
-        triggerAt: base,
-        eventId: event.id,
-      );
+    test(
+      'lists a linked reminder as its own row with the parent title',
+      () async {
+        final event = await service.createEvent(
+          title: 'Dentist',
+          startAt: base.add(const Duration(hours: 2)),
+          endAt: base.add(const Duration(hours: 3)),
+        );
+        final reminder = await service.createReminder(
+          title: 'Leave now',
+          triggerAt: base,
+          eventId: event.id,
+        );
 
-      final items = await service.getUpcoming();
+        final items = await service.getUpcoming();
 
-      expect(items, hasLength(2));
-      final reminderItem = items.first;
-      expect(reminderItem.kind, UpcomingKind.reminder);
-      expect(reminderItem.sourceId, reminder.id);
-      expect(reminderItem.title, 'Leave now');
-      expect(reminderItem.subtitle, 'Dentist');
-      expect(reminderItem.key, 'reminder:${reminder.id}');
-      expect(items.last.sourceId, event.id);
-    });
+        expect(items, hasLength(2));
+        final reminderItem = items.first;
+        expect(reminderItem.kind, UpcomingKind.reminder);
+        expect(reminderItem.sourceId, reminder.id);
+        expect(reminderItem.title, 'Leave now');
+        expect(reminderItem.subtitle, 'Dentist');
+        expect(reminderItem.key, 'reminder:${reminder.id}');
+        expect(items.last.sourceId, event.id);
+      },
+    );
 
     test('falls back to the parent title for an untitled reminder', () async {
       final event = await service.createEvent(

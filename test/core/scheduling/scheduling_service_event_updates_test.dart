@@ -75,8 +75,10 @@ void main() {
         ),
         throwsA(isA<SchedulingValidationException>()),
       );
-      expect((await service.getEvent(created.id))!.endAt,
-          base.add(const Duration(hours: 1)));
+      expect(
+        (await service.getEvent(created.id))!.endAt,
+        base.add(const Duration(hours: 1)),
+      );
     });
 
     test('rejects an empty title', () async {

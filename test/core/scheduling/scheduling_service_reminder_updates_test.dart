@@ -118,10 +118,7 @@ void main() {
       );
 
       await service.deleteReminder(created.id);
-      expect(
-        (await database.reminderDao.findById(created.id))!.deletedAt,
-        now,
-      );
+      expect((await database.reminderDao.findById(created.id))!.deletedAt, now);
 
       now = now.add(const Duration(days: 1));
       await service.restoreReminder(created.id);

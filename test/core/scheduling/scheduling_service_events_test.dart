@@ -37,11 +37,7 @@ void main() {
 
     test('rejects an empty title', () async {
       await expectLater(
-        service.createEvent(
-          title: '   ',
-          startAt: base,
-          endAt: base,
-        ),
+        service.createEvent(title: '   ', startAt: base, endAt: base),
         throwsA(isA<SchedulingValidationException>()),
       );
       expect(await database.scheduleEventDao.getActiveEvents(), isEmpty);
@@ -49,11 +45,7 @@ void main() {
 
     test('rejects a title longer than 200 characters', () async {
       await expectLater(
-        service.createEvent(
-          title: 'x' * 201,
-          startAt: base,
-          endAt: base,
-        ),
+        service.createEvent(title: 'x' * 201, startAt: base, endAt: base),
         throwsA(isA<SchedulingValidationException>()),
       );
       expect(await database.scheduleEventDao.getActiveEvents(), isEmpty);
@@ -168,11 +160,7 @@ void main() {
         startAt: base.add(const Duration(days: 1)),
         endAt: base.add(const Duration(days: 1)),
       );
-      await service.createEvent(
-        title: 'Soon',
-        startAt: base,
-        endAt: base,
-      );
+      await service.createEvent(title: 'Soon', startAt: base, endAt: base);
       final deleted = await service.createEvent(
         title: 'Deleted',
         startAt: base.subtract(const Duration(days: 1)),
