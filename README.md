@@ -345,11 +345,18 @@ assistant.
   shared application-level Inference Coordinator, per-conversation streaming and
   cancellation, the configurable Permission Prompt Mode setting, and permission
   requests shown inside Chat.
+- **Notes and Library (M2):** the notes table, DAO and domain service, Notes
+  providers, read and write agent tools, and the Library UI (list, search, create,
+  edit, confirmed soft delete, loading and safe error states).
+- **Scheduling and Planner (M3):** three scheduling tables (events, reminders,
+  to-dos) with a v6 → v7 migration that preserves existing data, a DST-correct time
+  engine with bounded recurrence expansion, the scheduling domain service, 14 agent
+  tools, local reminder notifications on Android and iOS behind a gateway, and the
+  Planner UI (day-grouped agenda, create/edit, completion with undo, confirmed
+  delete).
 
 ### Planned / Not Yet Started
 
-- Personal scheduling and reminders interface and domain tables.
-- Notes and information management.
 - Personal finance management.
 - **Systemwide soft delete and retention policy** (design only; retention durations are
   undecided).
@@ -359,8 +366,8 @@ assistant.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
 - The full 11-table domain schema described in the architecture documents. The current
-  implemented schema is a 10-table foundation (8 agent-centric tables plus the two
-  conversation tables).
+  implemented schema has 16 tables at schema version 7 (agent, conversation, notes,
+  scheduling and supporting tables).
 - AI memory system (`user_context_memory`, `memory_embeddings`) and semantic search.
 - Cloud synchronization, encrypted cloud backup/recovery, account management, and
   cross-device synchronization.
@@ -371,7 +378,7 @@ assistant.
 
 The following must **not** be assumed from this repository: systemwide soft
 delete/retention,
-complete personal scheduling, notes management, personal finance management, attachment
+personal finance management, attachment
 support, voice input and output, voice commands, cloud synchronization, cloud backup and
 recovery, account management, cross-device synchronization, encryption of all personal
 data, a complete AI memory system, and semantic search.
@@ -463,8 +470,8 @@ latentspace/
 │   │   │                                      #   navigation rail, assistant overlay
 │   │   ├── chat/                              # Unified Chat: controller, page,
 │   │   │                                      #   message/activity widgets
-│   │   ├── planner/                           # Planner destination (stub)
-│   │   ├── library/                           # Library destination (stub)
+│   │   ├── planner/                           # Planner: agenda UI, providers, widgets
+│   │   ├── library/                           # Library: notes list and editor
 │   │   ├── finances/                          # Finances destination (stub)
 │   │   ├── overlay/                           # Permission prompt overlay helpers
 │   │   ├── settings/                          # Settings page and theme/text-size/
