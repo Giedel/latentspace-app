@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../../cancellation/cancellation_cleanup_result.dart';
 import '../../cancellation/cancelled_interaction_cleanup.dart';
-import '../../filesystem/filesystem_task_closeout.dart';
 import '../../services/agent_workspace.dart';
+import '../../services/task_closeout.dart';
 import 'agent_runner.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
@@ -133,19 +133,19 @@ class AgentCoordinator {
   /// the database keeps any preserved entries and failure reports.
   @visibleForTesting
   static Future<void> runCloseout(
-    Future<FilesystemCloseoutResult> Function(String taskId) close,
+    Future<TaskCloseoutResult> Function(String taskId) close,
     String taskId,
   ) async {
     try {
       final result = await close(taskId);
-      if (result.outcome != FilesystemCloseoutOutcome.closed) {
+      if (result.outcome != TaskCloseoutOutcome.closed) {
         debugPrint(
-          'Filesystem closeout for $taskId did not complete: '
+          'Task closeout for $taskId did not complete: '
           '${result.outcome.name}',
         );
       }
     } catch (error) {
-      debugPrint('Filesystem closeout for $taskId failed: $error');
+      debugPrint('Task closeout for $taskId failed: $error');
     }
   }
 

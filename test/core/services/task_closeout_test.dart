@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_task_dao.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
-import 'package:latentspace/core/filesystem/filesystem_task_closeout.dart';
+import 'package:latentspace/core/services/task_closeout.dart';
 import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 
 import '../../helpers/filesystem_tool_test_context.dart';
@@ -49,11 +50,11 @@ class _FailingStorage implements SnapshotStorage {
 
 void main() {
   late FilesystemToolTestContext context;
-  late FilesystemTaskCloseout closeout;
+  late TaskCloseout closeout;
 
   setUp(() async {
     context = await FilesystemToolTestContext.create();
-    closeout = FilesystemTaskCloseout(
+    closeout = TaskCloseout(
       journal: context.database.domainActionJournalDao,
       snapshots: context.database.fileSnapshotDao,
       storage: context.snapshots.storage,
@@ -78,6 +79,27 @@ void main() {
     context.database.agentTaskDao,
   ).markCompleted(context.taskId);
 
+  Future<DomainActionJournalEntry> seedNotesEntry({
+    String status = JournalEntryStatus.pending,
+  }) async {
+    final now = DateTime.utc(2026, 1, 1);
+    final id = 'notes-entry-$status';
+    await context.database.domainActionJournalDao.insertEntry(
+      DomainActionJournalCompanion.insert(
+        id: id,
+        taskId: context.taskId,
+        domain: 'notes',
+        action: 'create',
+        targetId: 'note-1',
+        expectedStateJson: '{"id":"note-1"}',
+        status: Value(status),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return (await context.database.domainActionJournalDao.findById(id))!;
+  }
+
   test('closes a completed task by removing its entries and snapshots',
       () async {
     await seedOverwrite();
@@ -85,7 +107,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.closed);
+    expect(result.outcome, TaskCloseoutOutcome.closed);
     expect(result.deletedEntries, 1);
     expect(result.deletedSnapshots, 1);
     expect(
@@ -104,7 +126,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.closed);
+    expect(result.outcome, TaskCloseoutOutcome.closed);
     expect(result.deletedEntries, 0);
   });
 
@@ -113,7 +135,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.taskNotCompleted);
+    expect(result.outcome, TaskCloseoutOutcome.taskNotCompleted);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       hasLength(1),
@@ -132,7 +154,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.taskNotCompleted);
+    expect(result.outcome, TaskCloseoutOutcome.taskNotCompleted);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       hasLength(1),
@@ -148,7 +170,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.taskNotCompleted);
+    expect(result.outcome, TaskCloseoutOutcome.taskNotCompleted);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       hasLength(1),
@@ -169,7 +191,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.preservedEntries);
+    expect(result.outcome, TaskCloseoutOutcome.preservedEntries);
     expect(
       await context.database.domainActionJournalDao.findById(entry.id),
       isNotNull,
@@ -194,7 +216,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.preservedEntries);
+    expect(result.outcome, TaskCloseoutOutcome.preservedEntries);
     expect(
       await context.database.domainActionJournalDao.findById(entry.id),
       isNotNull,
@@ -203,7 +225,7 @@ void main() {
 
   test('keeps entries when snapshot cleanup fails', () async {
     await seedOverwrite();
-    final failing = FilesystemTaskCloseout(
+    final failing = TaskCloseout(
       journal: context.database.domainActionJournalDao,
       snapshots: context.database.fileSnapshotDao,
       storage: _FailingStorage(context.snapshots.storage),
@@ -213,7 +235,7 @@ void main() {
 
     final result = await failing.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.snapshotCleanupFailed);
+    expect(result.outcome, TaskCloseoutOutcome.snapshotCleanupFailed);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       hasLength(1),
@@ -228,7 +250,7 @@ void main() {
   test('does not clean up when the task stops being completed', () async {
     await seedOverwrite();
     await markCompleted();
-    final guarded = FilesystemTaskCloseout(
+    final guarded = TaskCloseout(
       journal: context.database.domainActionJournalDao,
       snapshots: context.database.fileSnapshotDao,
       storage: context.snapshots.storage,
@@ -237,7 +259,7 @@ void main() {
 
     final result = await guarded.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.taskNotCompleted);
+    expect(result.outcome, TaskCloseoutOutcome.taskNotCompleted);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       hasLength(1),
@@ -264,7 +286,7 @@ void main() {
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, FilesystemCloseoutOutcome.closed);
+    expect(result.outcome, TaskCloseoutOutcome.closed);
     expect(
       await context.database.domainActionJournalDao.getForTask(context.taskId),
       isEmpty,
@@ -275,6 +297,47 @@ void main() {
     );
     expect(
       await context.database.fileSnapshotDao.getForTask(otherTask.id),
+      hasLength(1),
+    );
+  });
+
+  test('closes Notes journal entries of a completed task', () async {
+    await seedOverwrite();
+    await seedNotesEntry();
+    await markCompleted();
+
+    final result = await closeout.closeCompletedTask(context.taskId);
+
+    expect(result.outcome, TaskCloseoutOutcome.closed);
+    expect(result.deletedEntries, 2);
+    expect(result.deletedSnapshots, 1);
+    expect(
+      await context.database.domainActionJournalDao.getForTask(context.taskId),
+      isEmpty,
+    );
+  });
+
+  test('preserves failed Notes entries and everything else', () async {
+    await seedOverwrite();
+    final notesEntry = await seedNotesEntry(
+      status: JournalEntryStatus.failed,
+    );
+    await markCompleted();
+
+    final result = await closeout.closeCompletedTask(context.taskId);
+
+    expect(result.outcome, TaskCloseoutOutcome.preservedEntries);
+    expect(result.preservedEntries, 1);
+    expect(
+      await context.database.domainActionJournalDao.findById(notesEntry.id),
+      isNotNull,
+    );
+    expect(
+      await context.database.domainActionJournalDao.getForTask(context.taskId),
+      hasLength(2),
+    );
+    expect(
+      await context.database.fileSnapshotDao.getForTask(context.taskId),
       hasLength(1),
     );
   });

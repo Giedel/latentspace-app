@@ -9,7 +9,7 @@ import '../database/daos/file_snapshot_dao.dart';
 import '../database/repositories/workspace_repository.dart';
 import '../filesystem/file_snapshot_service.dart';
 import '../filesystem/filesystem_action_journal.dart';
-import '../filesystem/filesystem_task_closeout.dart';
+import 'task_closeout.dart';
 import '../filesystem/snapshot_storage.dart';
 import '../filesystem/temp_directory_file_system.dart';
 import 'agent_workspace.dart';
@@ -127,7 +127,7 @@ class AgentWorkspaceBootstrap {
       journal: journalDao,
       workspaceId: workspace.id,
     );
-    final taskCloseout = FilesystemTaskCloseout(
+    final taskCloseout = TaskCloseout(
       journal: journalDao,
       snapshots: snapshotDao,
       storage: storage,

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
-import 'package:latentspace/core/filesystem/filesystem_task_closeout.dart';
+import 'package:latentspace/core/services/task_closeout.dart';
 
 void main() {
   group('AgentCoordinator basic properties', () {
@@ -45,8 +45,8 @@ void main() {
 
     test('logs a non-closed outcome without throwing', () async {
       await AgentCoordinator.runCloseout(
-        (_) async => const FilesystemCloseoutResult(
-          outcome: FilesystemCloseoutOutcome.snapshotCleanupFailed,
+        (_) async => const TaskCloseoutResult(
+          outcome: TaskCloseoutOutcome.snapshotCleanupFailed,
         ),
         'task-1',
       );
@@ -67,8 +67,8 @@ void main() {
 
     test('logs nothing for a clean closeout', () async {
       await AgentCoordinator.runCloseout(
-        (_) async => const FilesystemCloseoutResult(
-          outcome: FilesystemCloseoutOutcome.closed,
+        (_) async => const TaskCloseoutResult(
+          outcome: TaskCloseoutOutcome.closed,
         ),
         'task-3',
       );
