@@ -1,0 +1,142 @@
+part of 'scheduling_service.dart';
+
+/// Reminder operations of [SchedulingService].
+mixin _ReminderOperations on _SchedulingCore {
+  /// Creates a validated reminder and returns the stored row.
+  ///
+  /// The reminder needs a title or exactly one active parent (event xor todo).
+  /// [triggerAt] is stored as a UTC instant.
+  Future<Reminder> createReminder({
+    String? title,
+    required DateTime triggerAt,
+    String? eventId,
+    String? todoId,
+  }) async {
+    final resolvedTitle = _normalizeOptionalTitle(title);
+    await _validateReminderTarget(
+      title: resolvedTitle,
+      eventId: eventId,
+      todoId: todoId,
+    );
+
+    final now = _clock();
+    final id = _uuid.v4();
+    await _reminders.insertReminder(
+      RemindersCompanion.insert(
+        id: id,
+        title: Value(resolvedTitle),
+        triggerAt: triggerAt.toUtc(),
+        eventId: Value(eventId),
+        todoId: Value(todoId),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return _requireReminderRow(id);
+  }
+
+  /// Returns the active reminder, or null when it is missing or deleted.
+  Future<Reminder?> getReminder(String id) async {
+    final reminder = await _reminders.findById(id);
+    if (reminder == null || reminder.deletedAt != null) return null;
+    return reminder;
+  }
+
+  /// Updates the active reminder and returns the stored row.
+  ///
+  /// A null argument leaves that field unchanged. The merged parent links must
+  /// still be a valid event xor todo target.
+  Future<Reminder> updateReminder(
+    String id, {
+    String? title,
+    DateTime? triggerAt,
+    String? eventId,
+    String? todoId,
+  }) async {
+    final reminder = await _requireActiveReminder(id);
+    final resolvedTitle = title == null ? null : _normalizeOptionalTitle(title);
+    if (eventId != null && todoId != null) {
+      throw const SchedulingValidationException(
+        'A reminder links to an event or a todo, not both',
+      );
+    }
+    if (eventId != null) await _requireActiveEvent(eventId);
+    if (todoId != null) await _requireActiveTodo(todoId);
+
+    final finalTitle = title == null ? reminder.title : resolvedTitle;
+    final finalEventId = eventId ?? reminder.eventId;
+    final finalTodoId = todoId ?? reminder.todoId;
+    if (finalEventId != null && finalTodoId != null) {
+      throw const SchedulingValidationException(
+        'A reminder links to an event or a todo, not both',
+      );
+    }
+    if (finalTitle == null && finalEventId == null && finalTodoId == null) {
+      throw const SchedulingValidationException(
+        'A reminder needs a title or exactly one parent',
+      );
+    }
+
+    final rows = await _reminders.updateReminder(
+      id,
+      title: title == null ? const Value.absent() : Value(resolvedTitle),
+      triggerAt: triggerAt == null
+          ? const Value.absent()
+          : Value(triggerAt.toUtc()),
+      eventId: eventId == null ? const Value.absent() : Value(eventId),
+      todoId: todoId == null ? const Value.absent() : Value(todoId),
+      updatedAt: _clock(),
+    );
+    if (rows != 1) {
+      throw SchedulingValidationException('Reminder $id could not be updated');
+    }
+    return _requireReminderRow(id);
+  }
+
+  /// Soft-deletes the active reminder.
+  ///
+  /// Throws [SchedulingValidationException] when the reminder is missing or
+  /// already deleted.
+  Future<void> deleteReminder(String id) async {
+    await _requireActiveReminder(id);
+    final rows = await _reminders.softDeleteReminder(id, deletedAt: _clock());
+    if (rows != 1) {
+      throw SchedulingValidationException('Reminder $id could not be deleted');
+    }
+  }
+
+  /// Restores a soft-deleted reminder.
+  ///
+  /// Throws [SchedulingValidationException] when the reminder is missing or
+  /// not deleted. A still-deleted parent is not restored or checked here; the
+  /// upcoming agenda skips such a reminder.
+  Future<void> restoreReminder(String id) async {
+    final reminder = await _reminders.findById(id);
+    if (reminder == null || reminder.deletedAt == null) {
+      throw SchedulingValidationException('Reminder $id was not found');
+    }
+    final rows = await _reminders.restoreReminder(id, updatedAt: _clock());
+    if (rows != 1) {
+      throw SchedulingValidationException('Reminder $id could not be restored');
+    }
+  }
+
+  Future<void> _validateReminderTarget({
+    required String? title,
+    required String? eventId,
+    required String? todoId,
+  }) async {
+    if (eventId != null && todoId != null) {
+      throw const SchedulingValidationException(
+        'A reminder links to an event or a todo, not both',
+      );
+    }
+    if (title == null && eventId == null && todoId == null) {
+      throw const SchedulingValidationException(
+        'A reminder needs a title or exactly one parent',
+      );
+    }
+    if (eventId != null) await _requireActiveEvent(eventId);
+    if (todoId != null) await _requireActiveTodo(todoId);
+  }
+}

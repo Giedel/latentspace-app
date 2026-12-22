@@ -2,6 +2,30 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.16] - Scheduling Domain Service
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Added `SchedulingService`, the domain service over the scheduling DAOs for events, reminders and todos: trimmed-title validation, UTC instant storage, recurrence-rule validation, soft delete and restore, and the parent-reminder lifecycle (deleting or completing a parent disables its linked reminders; restore does not resurrect them).
+- Added bounded recurrence expansion and the upcoming-agenda aggregation (`UpcomingItem`, `getUpcoming`): a 90-day horizon clamp, at most 100 occurrences per series, ordering by instant then kind then id, and a capped result limit.
+- All invalid input surfaces as `SchedulingValidationException` with a safe message.
+- Added unit tests for validation, UTC storage, lifecycle side effects, agenda ordering, range exclusion, limits and DST-correct recurrence.
+- No database schema change, no new dependency, no UI, agent-tool or notification code.
+
+### 3. Why It Changed
+- M3's planner UI, agent tools and reminder notifications need one validated, testable domain service instead of talking to the DAOs directly.
+
+### 4. Files Affected
+- Added: `lib/core/scheduling/scheduling_service.dart`, `lib/core/scheduling/scheduling_service_core.dart`, `lib/core/scheduling/scheduling_service_events.dart`, `lib/core/scheduling/scheduling_service_reminders.dart`, `lib/core/scheduling/scheduling_service_todos.dart`, `lib/core/scheduling/upcoming_agenda.dart`
+- Added: `test/core/scheduling/scheduling_service_test_context.dart`, `test/core/scheduling/scheduling_service_events_test.dart`, `test/core/scheduling/scheduling_service_event_updates_test.dart`, `test/core/scheduling/scheduling_service_reminders_test.dart`, `test/core/scheduling/scheduling_service_reminder_updates_test.dart`, `test/core/scheduling/scheduling_service_todos_test.dart`, `test/core/scheduling/scheduling_service_lifecycle_test.dart`, `test/core/scheduling/upcoming_agenda_test.dart`, `test/core/scheduling/upcoming_agenda_sources_test.dart`
+- Modified: `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 1283 tests passed (independently re-run by the project lead).
+
 ## [1.3.0-dev.15] - Scheduling Time Engine and Recurrence
 
 ### 1. Date
