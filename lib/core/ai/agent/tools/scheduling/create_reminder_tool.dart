@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -7,9 +8,10 @@ import 'scheduling_tool_support.dart';
 
 /// Creates a reminder and returns a bounded summary.
 class CreateReminderTool implements AgentTool {
-  CreateReminderTool(this._scheduling);
+  CreateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'create_reminder';
@@ -80,6 +82,9 @@ class CreateReminderTool implements AgentTool {
         eventId: eventId,
         todoId: todoId,
       ),
+    );
+    await SchedulingToolSupport.notify(
+      () => _notifications.handleReminderChanged(reminder.id),
     );
     return ToolResult(SchedulingToolSupport.createdReminderResult(reminder));
   }

@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -7,9 +8,10 @@ import 'scheduling_tool_support.dart';
 
 /// Marks an active todo done and disables its linked reminders.
 class CompleteTodoTool implements AgentTool {
-  CompleteTodoTool(this._scheduling);
+  CompleteTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'complete_todo';
@@ -58,6 +60,9 @@ class CompleteTodoTool implements AgentTool {
     final todo = await SchedulingToolSupport.guard(
       () => _scheduling.completeTodo(id),
     );
+    // The linked reminders were disabled with the todo, so the platform
+    // state is re-derived instead of tracking each reminder id.
+    await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult(SchedulingToolSupport.completedTodoResult(todo));
   }
 }

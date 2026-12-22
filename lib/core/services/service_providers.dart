@@ -19,6 +19,9 @@ import '../database/database_providers.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
+import '../notifications/flutter_local_notifications_gateway.dart';
+import '../notifications/notification_gateway.dart';
+import '../notifications/reminder_notification_service.dart';
 import '../reversal/journal_reversal_service.dart';
 import '../reversal/reversal_handler_registry.dart';
 import '../reversal/reversal_service.dart';
@@ -81,6 +84,30 @@ final schedulingServiceProvider = Provider<SchedulingService>((ref) {
   );
 });
 
+/// Platform gateway for local reminder notifications.
+///
+/// `main` overrides this with the instance it also initializes at startup, so
+/// the app has exactly one gateway.
+final notificationGatewayProvider = Provider<NotificationGateway>(
+  (ref) => FlutterLocalNotificationsGateway(),
+);
+
+/// Keeps platform reminder notifications in sync with the scheduling tables.
+///
+/// Built from the gateway and the scheduling DAOs; the scheduling agent tools
+/// call it after every mutation that changes a reminder. `main` overrides it
+/// with the startup instance so one serial queue governs every platform call.
+final reminderNotificationServiceProvider =
+    Provider<ReminderNotificationService>((ref) {
+      final database = ref.watch(appDatabaseProvider);
+      return ReminderNotificationService(
+        gateway: ref.watch(notificationGatewayProvider),
+        reminders: database.reminderDao,
+        events: database.scheduleEventDao,
+        todos: database.todoItemDao,
+      );
+    });
+
 /// App-scoped registry of tools exposed to the agent runner.
 ///
 /// This provider is the composition root for agent tools. Services are passed
@@ -88,10 +115,11 @@ final schedulingServiceProvider = Provider<SchedulingService>((ref) {
 final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final notesService = ref.watch(notesServiceProvider);
   final schedulingService = ref.watch(schedulingServiceProvider);
+  final notifications = ref.watch(reminderNotificationServiceProvider);
   return createAgentToolRegistry(
     domainTools: [
       ...createNotesTools(notesService),
-      ...createSchedulingTools(schedulingService),
+      ...createSchedulingTools(schedulingService, notifications),
     ],
   );
 });

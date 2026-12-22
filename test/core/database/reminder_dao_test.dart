@@ -229,6 +229,56 @@ void main() {
       ]);
     });
 
+    test('pages upcoming reminders by trigger instant and id', () async {
+      await insertReminder(id: 'a', triggerAt: base);
+      await insertReminder(id: 'b', triggerAt: base);
+      await insertReminder(id: 'c', triggerAt: base);
+      await insertReminder(
+        id: 'd',
+        triggerAt: base.add(const Duration(hours: 1)),
+      );
+
+      final first = await dao.getUpcomingReminders(base, limit: 2);
+      final second = await dao.getUpcomingReminders(
+        base,
+        limit: 2,
+        afterTriggerAt: first.last.triggerAt,
+        afterId: first.last.id,
+      );
+      final third = await dao.getUpcomingReminders(
+        base,
+        limit: 2,
+        afterTriggerAt: second.last.triggerAt,
+        afterId: second.last.id,
+      );
+
+      expect(first.map((r) => r.id), ['a', 'b']);
+      expect(second.map((r) => r.id), ['c', 'd']);
+      expect(third, isEmpty);
+    });
+
+    test('pages due reminders by trigger instant and id', () async {
+      final later = base.add(const Duration(minutes: 1));
+      await insertReminder(id: 'a', triggerAt: base);
+      await insertReminder(id: 'b', triggerAt: base);
+      await insertReminder(id: 'c', triggerAt: later);
+      await insertReminder(
+        id: 'future',
+        triggerAt: later.add(const Duration(hours: 1)),
+      );
+
+      final first = await dao.getDueReminders(later, limit: 2);
+      final second = await dao.getDueReminders(
+        later,
+        limit: 2,
+        afterTriggerAt: first.last.triggerAt,
+        afterId: first.last.id,
+      );
+
+      expect(first.map((r) => r.id), ['a', 'b']);
+      expect(second.map((r) => r.id), ['c']);
+    });
+
     test('respects a list limit', () async {
       await insertReminder(id: 'a', triggerAt: base);
       await insertReminder(
