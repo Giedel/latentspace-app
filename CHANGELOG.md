@@ -2,6 +2,31 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.23] - M3 Verification Findings
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Planner event and to-do edits now re-derive linked reminder notifications, so a parent title change reaches the pending notification without an app restart.
+- `SchedulingTime` resolves `tz.local` lazily, so a time-zone change applied on resume is honored by recurrence expansion and agenda grouping; an explicitly injected zone is still kept.
+- Wall-clock helpers keep seconds and milliseconds, so a recurring series starting at 09:30:45 keeps :45 and includes its start-day occurrence.
+- `sweepDelivered` keeps due reminders when notification permission is missing instead of marking them delivered; an unsupported platform still retires them.
+- Only a user-initiated reminder change (the Planner) may request notification or exact-alarm permission; agent tool calls schedule silently and inexactly.
+- The upcoming agenda includes in-progress events (single and recurring) without duplicating finished ones.
+- Time-zone detection failures are logged instead of swallowed, and one touched test file was formatted.
+
+### 3. Why It Changed
+- Independent M3 verification (QA, TechLead, SecurityReliability) found five low-severity reliability issues, an agenda gap and two minor quality items; this closes them before the M3 closeout.
+
+### 4. Files Affected
+- Modified: `lib/core/database/daos/schedule_event_dao.dart`, `lib/core/notifications/device_time_zone.dart`, `lib/core/notifications/reminder_notification_service.dart`, `lib/core/scheduling/scheduling_time.dart`, `lib/core/scheduling/upcoming_agenda.dart`, `lib/core/services/service_providers.dart`, `lib/features/planner/providers/planner_providers.dart`, `CHANGELOG.md`
+- Tests: `test/core/scheduling/*`, `test/core/notifications/*`, `test/core/database/schedule_event_dao_test.dart`, `test/core/database/todo_item_dao_test.dart`, `test/core/ai/agent/tools/scheduling/scheduling_notification_integration_test.dart`, `test/features/planner/planner_notification_integration_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> full suite passed (1498 tests, including regression tests for every fix).
+
 ## [1.3.0-dev.22] - Planner Notification Integration
 
 ### 1. Date

@@ -222,46 +222,40 @@ void main() {
       expect(gateway.permissionRequests, 0);
     });
 
-    test(
-      'a user-initiated change asks once when there is something to '
-      'schedule',
-      () async {
-        gateway.permissionGranted = false;
-        await notifications.initialize();
-        final reminder = await scheduling.createReminder(
-          title: 'First',
-          triggerAt: futureTrigger,
-        );
+    test('a user-initiated change asks once when there is something to '
+        'schedule', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'First',
+        triggerAt: futureTrigger,
+      );
 
-        await notifications.handleReminderChanged(
-          reminder.id,
-          userInitiated: true,
-        );
+      await notifications.handleReminderChanged(
+        reminder.id,
+        userInitiated: true,
+      );
 
-        expect(gateway.permissionRequests, 1);
-        expect(gateway.scheduled, hasLength(1));
-      },
-    );
+      expect(gateway.permissionRequests, 1);
+      expect(gateway.scheduled, hasLength(1));
+    });
 
-    test(
-      'a user-initiated change does not ask when there is nothing to '
-      'schedule',
-      () async {
-        gateway.permissionGranted = false;
-        await notifications.initialize();
-        final reminder = await scheduling.createReminder(
-          title: 'Missed',
-          triggerAt: now.subtract(const Duration(minutes: 1)),
-        );
+    test('a user-initiated change does not ask when there is nothing to '
+        'schedule', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Missed',
+        triggerAt: now.subtract(const Duration(minutes: 1)),
+      );
 
-        await notifications.handleReminderChanged(
-          reminder.id,
-          userInitiated: true,
-        );
+      await notifications.handleReminderChanged(
+        reminder.id,
+        userInitiated: true,
+      );
 
-        expect(gateway.permissionRequests, 0);
-      },
-    );
+      expect(gateway.permissionRequests, 0);
+    });
 
     test('ensurePermissions forwards an explicit request', () async {
       gateway.permissionGranted = false;
