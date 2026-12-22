@@ -2,6 +2,33 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.18] - Local Reminder Notifications
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Added `flutter_local_notifications` 23.2.0 for local reminder notifications on Android and iOS.
+- Added `NotificationGateway` (schedule, cancel, cancel-by-id-set, pending ids, duplicate-free reconcile) with a fake for tests, and `FlutterLocalNotificationsGateway`, the Android/iOS adapter. Other platforms report unsupported and every operation becomes a no-op, so the planner stays usable with notifications disabled.
+- Added `ReminderNotificationService`: stable per-reminder notification ids prevent duplicates, at most the 50 nearest reminders are scheduled (under the iOS 64 pending limit), permission is requested only when a reminder needs scheduling, and exact alarms are used when Android grants them (inexact otherwise).
+- Wired gateway initialization, startup reconciliation and resume-time time-zone detection in `main.dart`.
+- Android: compileSdk 37, core-library desugaring, scheduled/boot receivers, boot and exact-alarm permissions. iOS: notification-center delegate in `AppDelegate`.
+- Added fake-gateway tests for scheduling, cancellation, duplicate prevention, reconciliation bounds, permission behavior and time-zone changes.
+- Still open after this entry: reminder create/update/delete/complete paths (planner and agent tools) must call the service, and a review round covers reconcile, permission and delivery hardening; tracked as M3-T4b.
+
+### 3. Why It Changed
+- M3 needs reminders to fire locally on the supported platforms without duplicates, behind a testable gateway that keeps domain logic independent of the plugin.
+
+### 4. Files Affected
+- Added: `lib/core/notifications/notification_gateway.dart`, `lib/core/notifications/notification_ids.dart`, `lib/core/notifications/reminder_notification_service.dart`, `lib/core/notifications/flutter_local_notifications_gateway.dart`
+- Added: `test/core/notifications/` (8 test and support files)
+- Modified: `pubspec.yaml`, `pubspec.lock`, `lib/main.dart`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `ios/Runner/AppDelegate.swift`, generated plugin registrants, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → the full suite passed on the combined M3-T4 + M3-T5 branches (1390 tests, independently re-run by the project lead).
+- No real-device test; platform behavior on hardware remains unverified.
+
 ## [1.3.0-dev.17] - Scheduling Agent Tools
 
 ### 1. Date
