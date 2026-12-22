@@ -549,4 +549,67 @@ void main() {
       expect((await database.notesDao.findById(note.id))?.content, 'one');
     });
   });
+
+  group('explicit recovery', () {
+    JournalReversalService service() => JournalReversalService(
+      journal: database.domainActionJournalDao,
+      reports: database.reversalFailureReportDao,
+      handlers: ReversalHandlerRegistry([handler]),
+    );
+
+    test('recovers a failed update and restores the prior note', () async {
+      final note = await journalService.createNote(
+        title: 'Before',
+        content: 'Old',
+        journal: context(),
+      );
+      advance();
+      await journalService.updateNote(
+        note.id,
+        title: 'After',
+        content: 'New',
+        journal: context(),
+      );
+      final entry = await latestEntry();
+      await database.domainActionJournalDao.updateStatus(
+        entry.id,
+        status: JournalEntryStatus.failed,
+      );
+
+      final summary = await service().recoverTaskActions(taskId: taskId);
+
+      expect(summary.reversed, 1);
+      final restored = (await database.notesDao.findById(note.id))!;
+      expect(restored.title, 'Before');
+      expect(restored.content, 'Old');
+      expect(
+        await database.domainActionJournalDao.findById(entry.id),
+        isNull,
+      );
+    });
+
+    test('recovers an interrupted reversing update', () async {
+      final note = await seeder.createNote(content: 'Before');
+      advance();
+      await journalService.updateNote(
+        note.id,
+        content: 'After',
+        journal: context(),
+      );
+      final entry = await latestEntry();
+      await database.domainActionJournalDao.updateStatus(
+        entry.id,
+        status: JournalEntryStatus.reversing,
+      );
+
+      final summary = await service().recoverTaskActions(taskId: taskId);
+
+      expect(summary.reversed, 1);
+      expect((await database.notesDao.findById(note.id))?.content, 'Before');
+      expect(
+        await database.domainActionJournalDao.findById(entry.id),
+        isNull,
+      );
+    });
+  });
 }

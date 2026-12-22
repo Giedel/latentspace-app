@@ -326,4 +326,141 @@ void main() {
       expect(await dao.claimForReversal(id: 'missing', taskId: taskId), isNull);
     });
   });
+
+  group('claimForRecovery', () {
+    test('claims a failed entry and increments attempts atomically', () async {
+      await dao.insertEntry(
+        entry('journal-1', status: JournalEntryStatus.failed),
+      );
+
+      final claimed = await dao.claimForRecovery(
+        id: 'journal-1',
+        taskId: taskId,
+        expectedStatus: JournalEntryStatus.failed,
+        expectedAttempts: 0,
+      );
+
+      expect(claimed, isNotNull);
+      expect(claimed!.status, JournalEntryStatus.reversing);
+      expect(claimed.attempts, 1);
+    });
+
+    test('claims a reversing entry', () async {
+      await dao.insertEntry(
+        entry('journal-1', status: JournalEntryStatus.reversing),
+      );
+      await dao.updateStatus(
+        'journal-1',
+        status: JournalEntryStatus.reversing,
+        incrementAttempts: true,
+      );
+
+      final claimed = await dao.claimForRecovery(
+        id: 'journal-1',
+        taskId: taskId,
+        expectedStatus: JournalEntryStatus.reversing,
+        expectedAttempts: 1,
+      );
+
+      expect(claimed, isNotNull);
+      expect(claimed!.attempts, 2);
+    });
+
+    test('rejects pending and skipped entries', () async {
+      await dao.insertEntry(entry('pending'));
+
+      expect(
+        await dao.claimForRecovery(
+          id: 'pending',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.failed,
+          expectedAttempts: 0,
+        ),
+        isNull,
+      );
+      expect((await dao.findById('pending'))!.status, JournalEntryStatus.pending);
+    });
+
+    test('rejects a stale attempt count', () async {
+      await dao.insertEntry(
+        entry('journal-1', status: JournalEntryStatus.failed),
+      );
+
+      final claimed = await dao.claimForRecovery(
+        id: 'journal-1',
+        taskId: taskId,
+        expectedStatus: JournalEntryStatus.failed,
+        expectedAttempts: 5,
+      );
+
+      expect(claimed, isNull);
+      expect((await dao.findById('journal-1'))!.attempts, 0);
+    });
+
+    test('rejects a claim for a different task', () async {
+      await dao.insertEntry(
+        entry('journal-1', status: JournalEntryStatus.failed),
+      );
+
+      expect(
+        await dao.claimForRecovery(
+          id: 'journal-1',
+          taskId: 'other-task',
+          expectedStatus: JournalEntryStatus.failed,
+          expectedAttempts: 0,
+        ),
+        isNull,
+      );
+    });
+
+    test('only one of two competing claims succeeds', () async {
+      await dao.insertEntry(
+        entry('journal-1', status: JournalEntryStatus.failed),
+      );
+
+      final results = await Future.wait([
+        dao.claimForRecovery(
+          id: 'journal-1',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.failed,
+          expectedAttempts: 0,
+        ),
+        dao.claimForRecovery(
+          id: 'journal-1',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.failed,
+          expectedAttempts: 0,
+        ),
+      ]);
+
+      expect(results.where((result) => result != null), hasLength(1));
+      expect((await dao.findById('journal-1'))!.attempts, 1);
+    });
+
+    test('rejects a claim for a missing entry', () async {
+      expect(
+        await dao.claimForRecovery(
+          id: 'missing',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.failed,
+          expectedAttempts: 0,
+        ),
+        isNull,
+      );
+    });
+
+    test('rejects a non-preserved expected status', () async {
+      await dao.insertEntry(entry('journal-1'));
+
+      expect(
+        () => dao.claimForRecovery(
+          id: 'journal-1',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.pending,
+          expectedAttempts: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }

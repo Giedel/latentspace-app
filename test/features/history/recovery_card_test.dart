@@ -2,9 +2,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/reversal/recovery_assessment.dart';
+import 'package:latentspace/core/reversal/reversal_service.dart';
+import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/core/theme/app_theme.dart';
 import 'package:latentspace/features/history/widgets/recovery_card.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _FakeRecoveryService implements TaskRecoveryService {
+  _FakeRecoveryService({this.result = const ReversalSummary(reversed: 1)});
+
+  ReversalSummary result;
+  Object? error;
+  int calls = 0;
+  String? lastTaskId;
+
+  @override
+  Future<ReversalSummary> recoverTaskActions({
+    required String taskId,
+    String? conversationId,
+  }) async {
+    calls++;
+    lastTaskId = taskId;
+    final failure = error;
+    if (failure != null) throw failure;
+    return result;
+  }
+}
 
 void main() {
   TaskRecoveryAssessment assessment({
@@ -27,10 +50,21 @@ void main() {
     );
   }
 
-  Widget wrap(AsyncValue<TaskRecoveryAssessment?> value) {
-    return MaterialApp(
-      theme: AppTheme.lightTheme,
-      home: Scaffold(body: RecoveryCard(assessment: value)),
+  Widget wrap(
+    AsyncValue<TaskRecoveryAssessment?> value, {
+    TaskRecoveryService? recovery,
+  }) {
+    return ProviderScope(
+      overrides: [
+        if (recovery != null)
+          taskRecoveryServiceProvider.overrideWith((ref) async => recovery),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: RecoveryCard(taskId: 'task-1', assessment: value),
+        ),
+      ),
     );
   }
 
@@ -202,17 +236,14 @@ void main() {
     expect(find.textContaining('required'), findsNothing);
   });
 
-  testWidgets('has no retry, dismissal, or cleanup controls', (tester) async {
+  testWidgets('offers no controls while nothing is preserved', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       wrap(
         AsyncValue.data(
           assessment(
-            counts: const {
-              JournalEntryStatus.pending: 1,
-              JournalEntryStatus.reversing: 1,
-              JournalEntryStatus.failed: 1,
-            },
-            messages: const ['Some file changes could not be undone.'],
+            counts: const {JournalEntryStatus.pending: 1},
             unrestoredSnapshots: 1,
             missingSnapshots: 1,
           ),
@@ -221,11 +252,112 @@ void main() {
     );
 
     expect(find.byType(ButtonStyleButton), findsNothing);
-    expect(find.byType(IconButton), findsNothing);
-    expect(find.byType(InkWell), findsNothing);
     for (final label in ['Retry', 'Dismiss', 'Clean up', 'Accept', 'Discard']) {
       expect(find.text(label), findsNothing);
     }
+  });
+
+  testWidgets('shows the retry action for preserved entries', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        AsyncValue.data(
+          assessment(counts: const {JournalEntryStatus.failed: 1}),
+        ),
+        recovery: _FakeRecoveryService(),
+      ),
+    );
+
+    expect(find.text('Retry recovery'), findsOneWidget);
+    expect(find.text('No automatic recovery is available'), findsNothing);
+  });
+
+  testWidgets('confirms before retrying and reports verified counters', (
+    tester,
+  ) async {
+    final recovery = _FakeRecoveryService(
+      result: const ReversalSummary(reversed: 2, failed: 1),
+    );
+    await tester.pumpWidget(
+      wrap(
+        AsyncValue.data(
+          assessment(counts: const {JournalEntryStatus.failed: 1}),
+        ),
+        recovery: recovery,
+      ),
+    );
+
+    await tester.tap(find.text('Retry recovery'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry recovery?'), findsOneWidget);
+    expect(recovery.calls, 0);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Retry recovery'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(recovery.calls, 1);
+    expect(recovery.lastTaskId, 'task-1');
+    expect(
+      find.text(
+        'Recovery finished: 2 actions were undone. '
+        '1 action could not be undone.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('keeps everything when the person declines recovery', (
+    tester,
+  ) async {
+    final recovery = _FakeRecoveryService();
+    await tester.pumpWidget(
+      wrap(
+        AsyncValue.data(
+          assessment(counts: const {JournalEntryStatus.reversing: 1}),
+        ),
+        recovery: recovery,
+      ),
+    );
+
+    await tester.tap(find.text('Retry recovery'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep as is'));
+    await tester.pumpAndSettle();
+
+    expect(recovery.calls, 0);
+    expect(find.textContaining('Recovery finished'), findsNothing);
+  });
+
+  testWidgets('reports a failed recovery attempt honestly', (tester) async {
+    final recovery = _FakeRecoveryService()..error = StateError('boom');
+    await tester.pumpWidget(
+      wrap(
+        AsyncValue.data(
+          assessment(counts: const {JournalEntryStatus.failed: 1}),
+        ),
+        recovery: recovery,
+      ),
+    );
+
+    await tester.tap(find.text('Retry recovery'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Retry recovery'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Recovery could not run. Nothing was reported as undone.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('boom'), findsNothing);
   });
 
   testWidgets('never renders raw ids, reason codes, or paths', (tester) async {
