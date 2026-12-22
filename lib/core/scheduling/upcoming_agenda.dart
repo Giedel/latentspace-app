@@ -124,22 +124,30 @@ class UpcomingAgenda {
     DateTime from,
     DateTime to,
   ) async {
-    for (final event in await _events.getUpcomingEvents(from)) {
+    for (final event in await _events.getAgendaEvents(from, to)) {
       if (event.recurrenceRule != null) continue;
-      if (!event.startAt.isBefore(to)) continue;
       _addEventOccurrence(items, event, event.startAt);
     }
     for (final event in await _events.getRecurringEvents()) {
       if (!event.startAt.isBefore(to)) continue;
+      final duration = event.endAt.difference(event.startAt);
       final occurrences = expandOccurrences(
         seriesStart: event.startAt,
         rule: RecurrenceRule.parse(event.recurrenceRule!),
-        from: from,
+        // Start one event length early so an occurrence that is still in
+        // progress at [from] is expanded as well.
+        from: from.subtract(duration),
         to: to,
         limit: maxOccurrencesPerSeries,
         time: _time,
       );
       for (final occurrence in occurrences) {
+        // Keep occurrences that start in range or are still running at
+        // [from]; finished ones must not reappear.
+        if (occurrence.isBefore(from) &&
+            !occurrence.add(duration).isAfter(from)) {
+          continue;
+        }
         _addEventOccurrence(items, event, occurrence);
       }
     }

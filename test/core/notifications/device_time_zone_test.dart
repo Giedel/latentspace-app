@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/notifications/device_time_zone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -27,6 +28,21 @@ void main() {
 
       expect(signature, isNull);
       expect(tz.local.name, 'Europe/Berlin');
+    });
+
+    test('reports a detection failure without failing', () async {
+      final messages = <String>[];
+      final original = debugPrint;
+      debugPrint = (message, {wrapWidth}) {
+        if (message != null) messages.add(message);
+      };
+      addTearDown(() => debugPrint = original);
+      final device = DeviceTimeZone(
+        readZoneName: () async => throw Exception('no platform channel'),
+      );
+
+      expect(await device.apply(), isNull);
+      expect(messages.single, contains('no platform channel'));
     });
 
     test('ignores an unknown zone name', () async {

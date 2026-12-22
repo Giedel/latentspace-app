@@ -177,10 +177,7 @@ void main() {
       );
       await insertTodo(id: 'open', dueAt: base.add(const Duration(days: 1)));
       await insertTodo(id: 'deleted', deletedAt: base);
-      await insertTodo(
-        id: 'later',
-        dueAt: base.add(const Duration(days: 2)),
-      );
+      await insertTodo(id: 'later', dueAt: base.add(const Duration(days: 2)));
 
       final items = await dao.getOpenTodos(limit: 1);
 

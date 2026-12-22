@@ -35,6 +35,30 @@ void main() {
       expect(SchedulingTime().zone, tz.local);
     });
 
+    test('resolves the machine zone lazily after a zone change', () {
+      final time = SchedulingTime();
+      final original = tz.local;
+      addTearDown(() => tz.setLocalLocation(original));
+
+      tz.setLocalLocation(manila);
+
+      expect(time.zone, manila);
+      expect(
+        tz.TZDateTime.from(time.localDate(2026, 5, 20, 8, 15), manila).hour,
+        8,
+      );
+    });
+
+    test('keeps an explicitly injected zone after a zone change', () {
+      final time = SchedulingTime(zone: newYork);
+      final original = tz.local;
+      addTearDown(() => tz.setLocalLocation(original));
+
+      tz.setLocalLocation(manila);
+
+      expect(time.zone, newYork);
+    });
+
     test('localDate returns an instant with the requested local fields', () {
       final time = SchedulingTime(zone: newYork);
 
@@ -121,6 +145,45 @@ void main() {
         minute: 0,
       );
       expect(after.difference(before).inHours, 25);
+    });
+
+    test('localDate keeps seconds and milliseconds', () {
+      final time = SchedulingTime(zone: newYork);
+
+      final local = tz.TZDateTime.from(
+        time.localDate(2026, 7, 4, 14, 30, 45, 123),
+        newYork,
+      );
+
+      expect(local.second, 45);
+      expect(local.millisecond, 123);
+    });
+
+    test('addLocalDays preserves seconds and milliseconds', () {
+      final time = SchedulingTime(zone: newYork);
+      final before = tz.TZDateTime(newYork, 2026, 3, 7, 9, 30, 45, 123);
+
+      final local = tz.TZDateTime.from(time.addLocalDays(before, 1), newYork);
+
+      expect(
+        [local.hour, local.minute, local.second, local.millisecond],
+        [9, 30, 45, 123],
+      );
+    });
+
+    test('addLocalMonths preserves seconds and milliseconds', () {
+      final time = SchedulingTime(zone: newYork);
+      final before = tz.TZDateTime(newYork, 2026, 1, 15, 9, 30, 45, 123);
+
+      final local = tz.TZDateTime.from(
+        time.addLocalMonths(before, 1)!,
+        newYork,
+      );
+
+      expect(
+        [local.hour, local.minute, local.second, local.millisecond],
+        [9, 30, 45, 123],
+      );
     });
 
     test('addLocalMonths returns null when the day does not exist', () {

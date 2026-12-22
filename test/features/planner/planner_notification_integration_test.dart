@@ -26,7 +26,10 @@ class _ThrowingNotificationService extends ReminderNotificationService {
       );
 
   @override
-  Future<void> handleReminderChanged(String reminderId) async {
+  Future<void> handleReminderChanged(
+    String reminderId, {
+    bool userInitiated = false,
+  }) async {
     throw StateError('notification platform unavailable');
   }
 
@@ -195,6 +198,47 @@ void main() {
       await controllerOf(container).completeTodo(todo.id);
 
       expect(gateway.scheduled, isEmpty);
+    });
+
+    test('after an event with a linked reminder is edited', () async {
+      await notifications.initialize();
+      final event = await scheduling.createEvent(
+        title: 'Dentist',
+        startAt: futureTrigger,
+        endAt: futureTrigger.add(const Duration(hours: 1)),
+      );
+      await scheduleLinkedReminder(eventId: event.id);
+      final container = createContainer();
+
+      await controllerOf(container).save(
+        PlannerDraft(
+          kind: UpcomingKind.event,
+          id: event.id,
+          title: 'Doctor',
+          at: futureTrigger,
+          endAt: futureTrigger.add(const Duration(hours: 1)),
+        ),
+      );
+
+      expect(gateway.scheduled.values.single.title, 'Doctor');
+    });
+
+    test('after a to-do with a linked reminder is edited', () async {
+      await notifications.initialize();
+      final todo = await scheduling.createTodo(title: 'Old task');
+      await scheduleLinkedReminder(todoId: todo.id);
+      final container = createContainer();
+
+      await controllerOf(container).save(
+        PlannerDraft(
+          kind: UpcomingKind.todo,
+          id: todo.id,
+          title: 'New task',
+          at: futureTrigger,
+        ),
+      );
+
+      expect(gateway.scheduled.values.single.title, 'New task');
     });
   });
 

@@ -67,6 +67,25 @@ class ScheduleEventDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// Active events that are in progress at [from] or start in [from, to).
+  ///
+  /// An event is in progress when it started before [from] but ends after it;
+  /// finished events (ending at or before [from]) are excluded, and an event
+  /// starting exactly at [from] is included even when it has no duration.
+  Future<List<ScheduleEvent>> getAgendaEvents(DateTime from, DateTime to) {
+    final fromMillis = toUtcEpochMillis(from);
+    final query = select(scheduleEvents)
+      ..where(
+        (t) =>
+            t.deletedAt.isNull() &
+            t.startAt.isSmallerThanValue(toUtcEpochMillis(to)) &
+            (t.startAt.isBiggerOrEqualValue(fromMillis) |
+                t.endAt.isBiggerThanValue(fromMillis)),
+      )
+      ..orderBy(_soonestFirst);
+    return query.get();
+  }
+
   /// Active events that carry a recurrence rule.
   Future<List<ScheduleEvent>> getRecurringEvents({int? limit}) {
     final query = select(scheduleEvents)

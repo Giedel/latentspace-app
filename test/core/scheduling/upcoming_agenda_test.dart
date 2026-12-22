@@ -103,16 +103,60 @@ void main() {
       expect(items.map((item) => item.title), ['At start', 'Inside']);
     });
 
-    test('excludes an event that started before from', () async {
+    test('includes an event that started before from but is in '
+        'progress', () async {
+      final start = base.subtract(const Duration(minutes: 30));
       await service.createEvent(
         title: 'Overlapping',
-        startAt: base.subtract(const Duration(minutes: 30)),
+        startAt: start,
         endAt: base.add(const Duration(hours: 1)),
       );
 
       final items = await service.getUpcoming(from: base);
 
+      expect(items.map((item) => item.title), ['Overlapping']);
+      expect(items.single.at, start);
+    });
+
+    test('excludes a finished event', () async {
+      await service.createEvent(
+        title: 'Finished',
+        startAt: base.subtract(const Duration(hours: 2)),
+        endAt: base.subtract(const Duration(minutes: 1)),
+      );
+
+      final items = await service.getUpcoming(from: base);
+
       expect(items, isEmpty);
+    });
+
+    test('includes a future event', () async {
+      await service.createEvent(
+        title: 'Future',
+        startAt: base.add(const Duration(minutes: 30)),
+        endAt: base.add(const Duration(hours: 1)),
+      );
+
+      final items = await service.getUpcoming(from: base);
+
+      expect(items.map((item) => item.title), ['Future']);
+    });
+
+    test('includes an in-progress occurrence of a recurring event', () async {
+      await service.createEvent(
+        title: 'Daily',
+        startAt: base.subtract(const Duration(hours: 1)),
+        endAt: base.add(const Duration(minutes: 30)),
+        recurrenceRule: 'FREQ=DAILY',
+      );
+
+      final items = await service.getUpcoming(
+        from: base,
+        to: base.add(const Duration(hours: 2)),
+      );
+
+      expect(items.map((item) => item.title), ['Daily']);
+      expect(items.single.at, base.subtract(const Duration(hours: 1)));
     });
 
     test('expands a recurring series into distinct occurrences', () async {

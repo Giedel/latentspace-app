@@ -223,7 +223,8 @@ void main() {
     });
 
     test(
-      'a reminder change asks once when it has something to schedule',
+      'a user-initiated change asks once when there is something to '
+      'schedule',
       () async {
         gateway.permissionGranted = false;
         await notifications.initialize();
@@ -232,7 +233,10 @@ void main() {
           triggerAt: futureTrigger,
         );
 
-        await notifications.handleReminderChanged(reminder.id);
+        await notifications.handleReminderChanged(
+          reminder.id,
+          userInitiated: true,
+        );
 
         expect(gateway.permissionRequests, 1);
         expect(gateway.scheduled, hasLength(1));
@@ -240,7 +244,8 @@ void main() {
     );
 
     test(
-      'a reminder change does not ask when there is nothing to schedule',
+      'a user-initiated change does not ask when there is nothing to '
+      'schedule',
       () async {
         gateway.permissionGranted = false;
         await notifications.initialize();
@@ -249,7 +254,10 @@ void main() {
           triggerAt: now.subtract(const Duration(minutes: 1)),
         );
 
-        await notifications.handleReminderChanged(reminder.id);
+        await notifications.handleReminderChanged(
+          reminder.id,
+          userInitiated: true,
+        );
 
         expect(gateway.permissionRequests, 0);
       },

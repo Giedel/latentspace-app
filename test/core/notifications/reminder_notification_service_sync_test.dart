@@ -53,6 +53,53 @@ void main() {
       expect(sent.triggerAt, laterTrigger);
     });
 
+    test('does not request permission for a model-driven change', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Call mom',
+        triggerAt: futureTrigger,
+      );
+
+      await notifications.handleReminderChanged(reminder.id);
+
+      expect(gateway.permissionRequests, 0);
+      expect(gateway.scheduled, isEmpty);
+    });
+
+    test('does not request exact alarms for a model-driven change', () async {
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Call mom',
+        triggerAt: futureTrigger,
+      );
+
+      await notifications.handleReminderChanged(reminder.id);
+
+      expect(gateway.exactAlarmRequests, 0);
+      expect(gateway.scheduled, hasLength(1));
+    });
+
+    test('a user-initiated change may request permission and exact '
+        'alarms', () async {
+      gateway.permissionGranted = false;
+      gateway.grantOnRequest = true;
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Call mom',
+        triggerAt: futureTrigger,
+      );
+
+      await notifications.handleReminderChanged(
+        reminder.id,
+        userInitiated: true,
+      );
+
+      expect(gateway.permissionRequests, 1);
+      expect(gateway.exactAlarmRequests, 1);
+      expect(gateway.scheduled, hasLength(1));
+    });
+
     test('cancels the notification of a deleted reminder', () async {
       await notifications.initialize();
       final reminder = await scheduling.createReminder(

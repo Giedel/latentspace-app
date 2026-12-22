@@ -161,7 +161,12 @@ class PlannerController {
           title: draft.title,
           triggerAt: draft.at!,
         );
-        await _notify(() => _notifications.handleReminderChanged(reminder.id));
+        await _notify(
+          () => _notifications.handleReminderChanged(
+            reminder.id,
+            userInitiated: true,
+          ),
+        );
       case UpcomingKind.todo:
         await _service.createTodo(title: draft.title, dueAt: draft.at);
     }
@@ -177,13 +182,17 @@ class PlannerController {
           startAt: draft.at,
           endAt: draft.endAt,
         );
+        // Linked reminders may show the parent title, so re-derive them.
+        await _notify(_notifications.reconcile);
       case UpcomingKind.reminder:
         await _service.updateReminder(
           id,
           title: draft.title,
           triggerAt: draft.at,
         );
-        await _notify(() => _notifications.handleReminderChanged(id));
+        await _notify(
+          () => _notifications.handleReminderChanged(id, userInitiated: true),
+        );
       case UpcomingKind.todo:
         await _service.updateTodo(
           id,
@@ -191,6 +200,8 @@ class PlannerController {
           dueAt: draft.at,
           clearDueAt: draft.clearDueAt,
         );
+        // Linked reminders may show the parent title, so re-derive them.
+        await _notify(_notifications.reconcile);
     }
   }
 
@@ -217,7 +228,10 @@ class PlannerController {
       case UpcomingKind.reminder:
         await _service.deleteReminder(entry.sourceId);
         await _notify(
-          () => _notifications.handleReminderChanged(entry.sourceId),
+          () => _notifications.handleReminderChanged(
+            entry.sourceId,
+            userInitiated: true,
+          ),
         );
       case UpcomingKind.todo:
         await _service.deleteTodo(entry.sourceId);

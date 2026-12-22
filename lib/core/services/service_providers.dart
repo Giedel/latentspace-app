@@ -60,9 +60,11 @@ final notesServiceProvider = Provider<NotesService>(
 
 /// Wall-clock helpers bound to the machine time zone.
 ///
-/// The IANA database is loaded on first use because app startup does not
-/// initialize it yet. An already initialized database is left untouched, so a
-/// zone set by the app (or a test) is never reset.
+/// The helpers resolve `tz.local` on every use, so a zone applied after this
+/// provider was built (for example on app resume) is honored. The IANA
+/// database is loaded on first use because app startup does not initialize it
+/// yet. An already initialized database is left untouched, so a zone set by
+/// the app (or a test) is never reset.
 SchedulingTime _machineSchedulingTime() {
   if (!tz.timeZoneDatabase.isInitialized) {
     tzdata.initializeTimeZones();
