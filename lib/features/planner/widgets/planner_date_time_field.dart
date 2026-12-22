@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
 
 /// A form field that opens the Material date and time pickers.
 ///
 /// [value] is local time. Without one it shows [hint]; [allowClear] adds a
-/// button that resets it to null.
-class PlannerDateTimeField extends StatelessWidget {
+/// button that resets it to null. The pickers start from [value] or the
+/// injected Planner clock, never the raw system time.
+class PlannerDateTimeField extends ConsumerWidget {
   const PlannerDateTimeField({
     super.key,
     required this.label,
@@ -23,8 +26,8 @@ class PlannerDateTimeField extends StatelessWidget {
   final bool allowClear;
   final String hint;
 
-  Future<void> _pick(BuildContext context) async {
-    final initial = value ?? DateTime.now();
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    final initial = value ?? ref.read(plannerClockProvider)();
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -43,11 +46,14 @@ class PlannerDateTimeField extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final display = value == null ? hint : plannerDateTimeLabel(value!);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
+    final display = value == null
+        ? hint
+        : plannerDateTimeLabel(value!, use24HourFormat: use24HourFormat);
 
     return InkWell(
-      onTap: () => _pick(context),
+      onTap: () => _pick(context, ref),
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
         decoration: InputDecoration(

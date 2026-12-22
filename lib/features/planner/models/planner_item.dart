@@ -3,8 +3,9 @@ import '../../../core/scheduling/upcoming_agenda.dart';
 
 /// One row of the Planner list.
 ///
-/// It is a display-only view of a scheduling source: an agenda occurrence, or
-/// an open to-do without a due date (shown under "Anytime", so [at] is null).
+/// It is a display-only view of a scheduling source: an agenda occurrence, an
+/// overdue to-do, or an open to-do without a due date (shown under "Anytime",
+/// so [at] is null).
 class PlannerEntry {
   const PlannerEntry({
     required this.key,
@@ -28,13 +29,15 @@ class PlannerEntry {
     );
   }
 
-  /// An open to-do that has no due date, so it has no instant.
+  /// An open to-do outside the agenda: [at] is its past due instant when it
+  /// is overdue, and null for an undated to-do under "Anytime".
   factory PlannerEntry.fromTodo(TodoItem todo) {
     return PlannerEntry(
       key: 'todo:${todo.id}',
       kind: UpcomingKind.todo,
       sourceId: todo.id,
       title: todo.title,
+      at: todo.dueAt,
     );
   }
 
@@ -74,6 +77,7 @@ class PlannerDraft {
     this.endAt,
     this.recurrenceRule,
     this.parentTitle,
+    this.clearDueAt = false,
   });
 
   final UpcomingKind kind;
@@ -82,6 +86,10 @@ class PlannerDraft {
   final DateTime? at;
   final DateTime? endAt;
   final String? recurrenceRule;
+
+  /// Explicitly clears a to-do's due date, because a null [at] otherwise
+  /// means "leave it unchanged".
+  final bool clearDueAt;
 
   /// The parent item of a linked reminder, for context in the sheet.
   final String? parentTitle;

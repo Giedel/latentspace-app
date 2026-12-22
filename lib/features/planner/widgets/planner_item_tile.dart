@@ -40,9 +40,14 @@ class PlannerItemTile extends StatelessWidget {
         subtitle != null &&
         subtitle.trim().isNotEmpty &&
         subtitle.trim() != entry.title.trim();
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
     final time = entry.at == null
         ? null
-        : plannerTimeRangeLabel(entry.at!, entry.endAt);
+        : plannerTimeRangeLabel(
+            entry.at!,
+            entry.endAt,
+            use24HourFormat: use24HourFormat,
+          );
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
@@ -55,7 +60,10 @@ class PlannerItemTile extends StatelessWidget {
         AppSpacing.sm,
       ),
       onTap: onTap,
-      semanticLabel: _semanticLabel(showSubtitle: showSubtitle),
+      semanticLabel: _semanticLabel(
+        showSubtitle: showSubtitle,
+        use24HourFormat: use24HourFormat,
+      ),
       child: Row(
         children: [
           _Leading(entry: entry, onComplete: onComplete),
@@ -132,11 +140,20 @@ class PlannerItemTile extends StatelessWidget {
     );
   }
 
-  String _semanticLabel({required bool showSubtitle}) {
+  String _semanticLabel({
+    required bool showSubtitle,
+    required bool use24HourFormat,
+  }) {
     final parts = [plannerKindLabel(entry.kind), entry.title];
     if (showSubtitle) parts.add('for ${entry.subtitle}');
     if (entry.at != null) {
-      parts.add(plannerTimeRangeLabel(entry.at!, entry.endAt));
+      parts.add(
+        plannerTimeRangeLabel(
+          entry.at!,
+          entry.endAt,
+          use24HourFormat: use24HourFormat,
+        ),
+      );
     }
     return parts.join(', ');
   }

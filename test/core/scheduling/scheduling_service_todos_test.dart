@@ -137,6 +137,45 @@ void main() {
         throwsA(isA<SchedulingValidationException>()),
       );
     });
+
+    test('clears the due date only with the explicit flag', () async {
+      final created = await service.createTodo(title: 'Dated', dueAt: base);
+
+      final cleared = await service.updateTodo(created.id, clearDueAt: true);
+
+      expect(cleared.dueAt, isNull);
+      expect(cleared.title, 'Dated');
+    });
+
+    test('rejects setting and clearing the due date at once', () async {
+      final created = await service.createTodo(title: 'Dated', dueAt: base);
+
+      await expectLater(
+        service.updateTodo(created.id, dueAt: base, clearDueAt: true),
+        throwsA(isA<SchedulingValidationException>()),
+      );
+    });
+  });
+
+  group('listOpenTodos', () {
+    test('returns only active, not-completed todos', () async {
+      final open = await service.createTodo(title: 'Open');
+      final done = await service.createTodo(title: 'Done');
+      await service.completeTodo(done.id);
+      final deleted = await service.createTodo(title: 'Deleted');
+      await service.deleteTodo(deleted.id);
+
+      final result = await service.listOpenTodos();
+
+      expect(result.map((todo) => todo.id), [open.id]);
+    });
+
+    test('rejects an out-of-range limit', () async {
+      await expectLater(
+        service.listOpenTodos(limit: 0),
+        throwsA(isA<SchedulingValidationException>()),
+      );
+    });
   });
 
   group('completeTodo and reopenTodo', () {
