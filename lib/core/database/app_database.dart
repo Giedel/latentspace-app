@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'converters/utc_epoch_millis_converter.dart';
 import 'daos/agent_event_dao.dart';
 import 'daos/agent_task_dao.dart';
 import 'daos/agent_tool_call_dao.dart';
@@ -13,8 +14,11 @@ import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
+import 'daos/reminder_dao.dart';
 import 'daos/reversal_failure_report_dao.dart';
+import 'daos/schedule_event_dao.dart';
 import 'daos/settings_dao.dart';
+import 'daos/todo_item_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'tables/agent_events_table.dart';
 import 'tables/agent_tasks_table.dart';
@@ -26,8 +30,11 @@ import 'tables/domain_action_journal_table.dart';
 import 'tables/file_snapshots_table.dart';
 import 'tables/local_models_table.dart';
 import 'tables/notes_table.dart';
+import 'tables/reminders_table.dart';
 import 'tables/reversal_failure_report_table.dart';
+import 'tables/schedule_events_table.dart';
 import 'tables/task_artifacts_table.dart';
+import 'tables/todo_items_table.dart';
 import 'tables/workspaces_table.dart';
 
 part 'app_database.g.dart';
@@ -52,6 +59,9 @@ part 'app_database.g.dart';
     Notes,
     DomainActionJournal,
     ReversalFailureReports,
+    ScheduleEvents,
+    TodoItems,
+    Reminders,
   ],
   daos: [
     WorkspaceDao,
@@ -65,6 +75,9 @@ part 'app_database.g.dart';
     NotesDao,
     DomainActionJournalDao,
     ReversalFailureReportDao,
+    ScheduleEventDao,
+    TodoItemDao,
+    ReminderDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -74,7 +87,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration {
@@ -86,6 +99,7 @@ class AppDatabase extends _$AppDatabase {
         await _createConversationIndexes();
         await _createNotesIndexes();
         await _createJournalIndexes();
+        await _createSchedulingIndexes();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
@@ -125,6 +139,12 @@ class AppDatabase extends _$AppDatabase {
           await _createJournalOrderTrigger();
           await _createJournalIndexes();
         }
+        if (from < 7) {
+          await m.createTable(scheduleEvents);
+          await m.createTable(todoItems);
+          await m.createTable(reminders);
+          await _createSchedulingIndexes();
+        }
       },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');
@@ -156,6 +176,38 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_notes_deleted_at ON notes (deleted_at)',
+    );
+  }
+
+  Future<void> _createSchedulingIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_schedule_events_start_at '
+      'ON schedule_events (start_at) WHERE deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_schedule_events_deleted_at '
+      'ON schedule_events (deleted_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_todo_items_due_at '
+      'ON todo_items (due_at) WHERE deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_todo_items_deleted_at '
+      'ON todo_items (deleted_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_reminders_trigger_at '
+      'ON reminders (trigger_at) '
+      'WHERE delivered_at IS NULL AND deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_reminders_event_id '
+      'ON reminders (event_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_reminders_todo_id '
+      'ON reminders (todo_id)',
     );
   }
 

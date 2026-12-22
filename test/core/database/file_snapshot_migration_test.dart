@@ -131,7 +131,7 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 6);
+    expect(userVersion.data['user_version'], 7);
   });
 
   test(
@@ -196,7 +196,7 @@ void main() {
       final userVersion = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.data['user_version'], 6);
+      expect(userVersion.data['user_version'], 7);
     },
   );
 }
