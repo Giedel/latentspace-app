@@ -6,12 +6,17 @@ plugins {
 
 android {
     namespace = "com.latentspace.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.x requires compileSdk 37; Flutter's
+    // default is lower, so it is pinned here explicitly.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by flutter_local_notifications for scheduled
+        // notifications on older Android versions.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -53,4 +58,7 @@ dependencies {
     // Pinned to 0.19.1 (stable, released November 2026).
     // Compatible with AGP 9.3.1 and Kotlin 2.4.20.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+
+    // Backport of newer Java APIs used by flutter_local_notifications.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
