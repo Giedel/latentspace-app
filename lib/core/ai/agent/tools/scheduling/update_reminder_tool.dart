@@ -1,0 +1,107 @@
+import '../../../../scheduling/scheduling_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
+import 'scheduling_tool_support.dart';
+
+/// Updates an active reminder and returns a bounded summary.
+class UpdateReminderTool implements AgentTool {
+  UpdateReminderTool(this._scheduling);
+
+  final SchedulingService _scheduling;
+
+  @override
+  String get name => 'update_reminder';
+
+  @override
+  String get description =>
+      'Update an active reminder by id. Supply at least one field. Omitted '
+      'fields stay unchanged. Returns a bounded summary.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.irreversible;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+      'title': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingService.maxTitleLength,
+      },
+      'trigger_at': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxInstantLength,
+      },
+      'event_id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+      'todo_id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = SchedulingToolSupport.requireId(arguments);
+    final title = ToolArguments.optionalString(arguments, 'title');
+    final triggerAt = SchedulingToolSupport.optionalInstant(
+      arguments,
+      'trigger_at',
+    );
+    final eventId = ToolArguments.optionalString(arguments, 'event_id');
+    final todoId = ToolArguments.optionalString(arguments, 'todo_id');
+    if (title == null &&
+        triggerAt == null &&
+        eventId == null &&
+        todoId == null) {
+      throw const ToolValidationException(
+        'At least one field must be provided',
+      );
+    }
+
+    final existing = await _scheduling.getReminder(id);
+    if (existing == null) {
+      throw const ToolExecutionException(
+        'Reminder not found or no longer active',
+      );
+    }
+
+    context.throwIfCancelled();
+    final reminder = await SchedulingToolSupport.guard(
+      () => _scheduling.updateReminder(
+        id,
+        title: title,
+        triggerAt: triggerAt,
+        eventId: eventId,
+        todoId: todoId,
+      ),
+    );
+    return ToolResult(SchedulingToolSupport.updatedReminderResult(reminder));
+  }
+}
