@@ -40,14 +40,28 @@ class ReminderDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Undelivered, active reminders that trigger at or after [from].
-  Future<List<Reminder>> getUpcomingReminders(DateTime from, {int? limit}) {
+  ///
+  /// [afterTriggerAt] and [afterId] continue a previous page: only rows after
+  /// that `(triggerAt, id)` cursor in the listing order are returned. Pass the
+  /// trigger and id of the last row of the previous page. Both must be given
+  /// together.
+  Future<List<Reminder>> getUpcomingReminders(
+    DateTime from, {
+    int? limit,
+    DateTime? afterTriggerAt,
+    String? afterId,
+  }) {
     final query = select(reminders)
-      ..where(
-        (t) =>
+      ..where((t) {
+        var condition =
             t.deletedAt.isNull() &
             t.deliveredAt.isNull() &
-            t.triggerAt.isBiggerOrEqualValue(toUtcEpochMillis(from)),
-      )
+            t.triggerAt.isBiggerOrEqualValue(toUtcEpochMillis(from));
+        if (afterTriggerAt != null && afterId != null) {
+          condition = condition & _after(t, afterTriggerAt, afterId);
+        }
+        return condition;
+      })
       ..orderBy(_soonestFirst);
     if (limit != null) query.limit(limit);
     return query.get();
@@ -56,18 +70,35 @@ class ReminderDao extends DatabaseAccessor<AppDatabase>
   /// Undelivered, active reminders that are due at or before [now].
   ///
   /// This is the work list for the delivery path; each entry must be delivered
-  /// through [markDelivered].
-  Future<List<Reminder>> getDueReminders(DateTime now, {int? limit}) {
+  /// through [markDelivered]. [afterTriggerAt] and [afterId] page through a
+  /// long work list exactly like [getUpcomingReminders].
+  Future<List<Reminder>> getDueReminders(
+    DateTime now, {
+    int? limit,
+    DateTime? afterTriggerAt,
+    String? afterId,
+  }) {
     final query = select(reminders)
-      ..where(
-        (t) =>
+      ..where((t) {
+        var condition =
             t.deletedAt.isNull() &
             t.deliveredAt.isNull() &
-            t.triggerAt.isSmallerOrEqualValue(toUtcEpochMillis(now)),
-      )
+            t.triggerAt.isSmallerOrEqualValue(toUtcEpochMillis(now));
+        if (afterTriggerAt != null && afterId != null) {
+          condition = condition & _after(t, afterTriggerAt, afterId);
+        }
+        return condition;
+      })
       ..orderBy(_soonestFirst);
     if (limit != null) query.limit(limit);
     return query.get();
+  }
+
+  /// Matches rows after the `(triggerAt, id)` cursor in [_soonestFirst] order.
+  Expression<bool> _after($RemindersTable t, DateTime triggerAt, String id) {
+    final millis = toUtcEpochMillis(triggerAt);
+    return t.triggerAt.isBiggerThanValue(millis) |
+        (t.triggerAt.equals(millis) & t.id.isBiggerThanValue(id));
   }
 
   Future<List<Reminder>> getDeliveredReminders({int? limit}) {

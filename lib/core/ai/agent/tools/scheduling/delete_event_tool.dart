@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -7,9 +8,10 @@ import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active event and its linked reminders.
 class DeleteEventTool implements AgentTool {
-  DeleteEventTool(this._scheduling);
+  DeleteEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'delete_event';
@@ -57,6 +59,9 @@ class DeleteEventTool implements AgentTool {
 
     context.throwIfCancelled();
     await SchedulingToolSupport.guard(() => _scheduling.deleteEvent(id));
+    // The linked reminders were disabled with the event, so the platform
+    // state is re-derived instead of tracking each reminder id.
+    await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult(SchedulingToolSupport.deletedEventResult(event));
   }
 }

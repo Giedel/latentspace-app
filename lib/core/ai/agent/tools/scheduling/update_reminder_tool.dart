@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -8,9 +9,10 @@ import 'scheduling_tool_support.dart';
 
 /// Updates an active reminder and returns a bounded summary.
 class UpdateReminderTool implements AgentTool {
-  UpdateReminderTool(this._scheduling);
+  UpdateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'update_reminder';
@@ -101,6 +103,9 @@ class UpdateReminderTool implements AgentTool {
         eventId: eventId,
         todoId: todoId,
       ),
+    );
+    await SchedulingToolSupport.notify(
+      () => _notifications.handleReminderChanged(reminder.id),
     );
     return ToolResult(SchedulingToolSupport.updatedReminderResult(reminder));
   }

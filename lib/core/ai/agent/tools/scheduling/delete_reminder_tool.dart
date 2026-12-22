@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -7,9 +8,10 @@ import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active reminder.
 class DeleteReminderTool implements AgentTool {
-  DeleteReminderTool(this._scheduling);
+  DeleteReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'delete_reminder';
@@ -58,6 +60,9 @@ class DeleteReminderTool implements AgentTool {
 
     context.throwIfCancelled();
     await SchedulingToolSupport.guard(() => _scheduling.deleteReminder(id));
+    await SchedulingToolSupport.notify(
+      () => _notifications.handleReminderChanged(id),
+    );
     return ToolResult(SchedulingToolSupport.deletedReminderResult(reminder));
   }
 }

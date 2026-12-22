@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/notifications/notification_gateway.dart';
 import 'package:latentspace/core/notifications/reminder_notification_service.dart';
@@ -79,6 +81,35 @@ void main() {
       ]);
     });
 
+    test('keeps the pending alarm of a due reminder', () async {
+      await notifications.initialize();
+      final due = await scheduling.createReminder(
+        title: 'Due',
+        triggerAt: now.subtract(const Duration(minutes: 5)),
+      );
+      final id = ReminderNotificationService.notificationIdFor(due.id);
+      await gateway.schedule(
+        ReminderNotification(
+          id: id,
+          reminderId: due.id,
+          title: 'Due',
+          triggerAt: due.triggerAt,
+        ),
+      );
+      // The sweep spares a due reminder whose alarm is still pending, so the
+      // reconcile that follows must not cancel that alarm either.
+      expect(await notifications.sweepDelivered(), 0);
+
+      await notifications.reconcile();
+
+      expect(gateway.scheduled.keys, contains(id));
+      expect(gateway.cancelled, isNot(contains(id)));
+      expect(
+        (await database.reminderDao.findById(due.id))?.deliveredAt,
+        isNull,
+      );
+    });
+
     test('does nothing when the platform is unsupported', () async {
       gateway.capability = NotificationCapability.unsupported;
       await notifications.initialize();
@@ -86,6 +117,69 @@ void main() {
       await notifications.reconcile();
 
       expect(gateway.calls, ['initialize']);
+    });
+
+    test('keeps looking past a first window of invalid entries', () async {
+      final bounded = ReminderNotificationService(
+        gateway: gateway,
+        reminders: database.reminderDao,
+        events: database.scheduleEventDao,
+        todos: database.todoItemDao,
+        clock: () => now,
+        timeZoneSignature: () =>
+            TimeZoneSignature(name: zoneName, offsetMinutes: 0),
+        maxScheduled: 2,
+      );
+      await bounded.initialize();
+      // Five reminders trigger exactly now, so they are not schedulable and
+      // fill the first window; the two valid ones come after them.
+      for (var minute = 0; minute < 5; minute++) {
+        await scheduling.createReminder(
+          title: 'Expired $minute',
+          triggerAt: now,
+        );
+      }
+      await scheduling.createReminder(
+        title: 'Valid first',
+        triggerAt: futureTrigger,
+      );
+      await scheduling.createReminder(
+        title: 'Valid second',
+        triggerAt: futureTrigger.add(const Duration(hours: 1)),
+      );
+
+      await bounded.reconcile();
+
+      expect(gateway.scheduled.values.map((n) => n.title), [
+        'Valid first',
+        'Valid second',
+      ]);
+    });
+
+    test('a queued change is applied after an in-flight reconcile', () async {
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Call mom',
+        triggerAt: futureTrigger,
+      );
+      final gate = Completer<void>();
+      gateway.scheduleGate = gate.future;
+      gateway.scheduleEntered = Completer<void>();
+
+      final reconcile = notifications.reconcile();
+      await gateway.scheduleEntered!.future;
+      // The reminder is deleted while the reconcile is still scheduling.
+      await scheduling.deleteReminder(reminder.id);
+      final change = notifications.handleReminderChanged(reminder.id);
+      // Let every runnable continuation run: without serialization the change
+      // would cancel now and the reconcile would then re-schedule the stale
+      // trigger; with serialization the change waits for the reconcile.
+      await pumpEventQueue();
+      gate.complete();
+      await reconcile;
+      await change;
+
+      expect(gateway.scheduled, isEmpty);
     });
   });
 
@@ -99,6 +193,33 @@ void main() {
 
       expect(gateway.permissionRequests, 0);
       expect(gateway.scheduled, isEmpty);
+    });
+
+    test('reconcile cancels stale notifications without permission', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Gone',
+        triggerAt: futureTrigger,
+      );
+      await scheduling.deleteReminder(reminder.id);
+      final staleId = ReminderNotificationService.notificationIdFor(
+        reminder.id,
+      );
+      await gateway.schedule(
+        ReminderNotification(
+          id: staleId,
+          reminderId: reminder.id,
+          title: 'Gone',
+          triggerAt: futureTrigger,
+        ),
+      );
+
+      await notifications.reconcile();
+
+      expect(gateway.scheduled, isEmpty);
+      expect(gateway.cancelled, contains(staleId));
+      expect(gateway.permissionRequests, 0);
     });
 
     test(

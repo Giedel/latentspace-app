@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -8,9 +9,10 @@ import 'scheduling_tool_support.dart';
 
 /// Updates an active todo and returns a bounded summary.
 class UpdateTodoTool implements AgentTool {
-  UpdateTodoTool(this._scheduling);
+  UpdateTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'update_todo';
@@ -87,6 +89,9 @@ class UpdateTodoTool implements AgentTool {
         dueAt: dueAt,
       ),
     );
+    // A reminder linked to this todo may show the old title, so the platform
+    // notifications are re-derived after the update.
+    await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult(SchedulingToolSupport.updatedTodoResult(todo));
   }
 }
