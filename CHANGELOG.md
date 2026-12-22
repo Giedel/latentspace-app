@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.15] - Scheduling Time Engine and Recurrence
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Added the scheduling time engine: `SchedulingTime` converts between UTC instants and local wall-clock in an injectable IANA zone, and its wall-clock helpers preserve the clock time across DST transitions.
+- Added bounded recurrence expansion: `RecurrenceRule.parse` accepts a strict iCalendar subset (`FREQ` DAILY/WEEKLY/MONTHLY, `INTERVAL`, `COUNT`, UTC `UNTIL`, weekly `BYDAY`) and rejects anything else with `SchedulingValidationException`; `expandOccurrences` returns ordered, DST-correct occurrences in `[from, to)` with a result limit and a hard iteration cap.
+- Added the `timezone` dependency (`^0.11.2`) for IANA time-zone data.
+- Added unit tests for DST spring-forward and fall-back, month-end and leap-day behavior, COUNT/UNTIL/INTERVAL/BYDAY and the safety bounds.
+- No database, DAO, UI, agent-tool or notification changes.
+
+### 3. Why It Changed
+- M3's domain service, agent tools, planner UI and reminder notifications all need one correct, testable source for time-zone conversion and recurrence expansion.
+
+### 4. Files Affected
+- Added: `lib/core/scheduling/scheduling_errors.dart`, `lib/core/scheduling/scheduling_time.dart`, `lib/core/scheduling/recurrence.dart`, `test/core/scheduling/scheduling_time_test.dart`, `test/core/scheduling/recurrence_test.dart`
+- Modified: `pubspec.yaml`, `pubspec.lock`, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 1185 tests passed (independently re-run by the project lead).
+
 ## [1.3.0-dev.14] - Scheduling Data Foundation
 
 ### 1. Date
