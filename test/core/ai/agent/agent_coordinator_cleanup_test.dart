@@ -20,7 +20,7 @@ import 'package:latentspace/core/database/repositories/workspace_repository.dart
 import 'package:latentspace/core/filesystem/file_snapshot_service.dart';
 import 'package:latentspace/core/filesystem/filesystem_action_journal.dart';
 import 'package:latentspace/core/filesystem/filesystem_reversal_handler.dart';
-import 'package:latentspace/core/filesystem/filesystem_task_closeout.dart';
+import 'package:latentspace/core/services/task_closeout.dart';
 import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 import 'package:latentspace/core/notes/notes_reversal_handler.dart';
@@ -125,7 +125,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      taskCloseout: FilesystemTaskCloseout(
+      taskCloseout: TaskCloseout(
         journal: database.domainActionJournalDao,
         snapshots: database.fileSnapshotDao,
         storage: storage,

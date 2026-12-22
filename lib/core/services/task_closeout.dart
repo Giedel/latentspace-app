@@ -2,11 +2,10 @@ import '../ai/agent/agent_status.dart';
 import '../database/daos/agent_task_dao.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/file_snapshot_dao.dart';
-import 'filesystem_action_state.dart';
-import 'snapshot_storage.dart';
+import '../filesystem/snapshot_storage.dart';
 
 /// Result of one closeout pass for a successfully completed task.
-enum FilesystemCloseoutOutcome {
+enum TaskCloseoutOutcome {
   /// Entries and their snapshots were removed.
   closed,
 
@@ -20,8 +19,8 @@ enum FilesystemCloseoutOutcome {
   snapshotCleanupFailed,
 }
 
-class FilesystemCloseoutResult {
-  const FilesystemCloseoutResult({
+class TaskCloseoutResult {
+  const TaskCloseoutResult({
     required this.outcome,
     this.deletedEntries = 0,
     this.deletedSnapshots = 0,
@@ -29,25 +28,26 @@ class FilesystemCloseoutResult {
     this.failedSnapshotDeletions = 0,
   });
 
-  final FilesystemCloseoutOutcome outcome;
+  final TaskCloseoutOutcome outcome;
   final int deletedEntries;
   final int deletedSnapshots;
   final int preservedEntries;
   final int failedSnapshotDeletions;
 }
 
-/// Discards filesystem journal entries and snapshots of a task that completed
-/// successfully.
+/// Discards journal entries of every domain and filesystem snapshots of a task
+/// that completed successfully.
 ///
 /// Closeout is deliberately narrow:
 /// - only a task whose persisted status is `completed` is closed;
-/// - failed or reversing entries preserve everything for T13 recovery;
+/// - failed or reversing entries of any domain preserve everything for
+///   recovery;
 /// - every deletion is scoped to the owning task and re-checked inside a
 ///   transaction;
 /// - snapshot storage is deleted before its database row, and a storage
 ///   failure keeps both the row and the journal entries.
-class FilesystemTaskCloseout {
-  FilesystemTaskCloseout({
+class TaskCloseout {
+  TaskCloseout({
     required DomainActionJournalDao journal,
     required FileSnapshotDao snapshots,
     required SnapshotStorage storage,
@@ -65,17 +65,15 @@ class FilesystemTaskCloseout {
   final AgentTaskDao _tasks;
   final DateTime Function() _clock;
 
-  Future<FilesystemCloseoutResult> closeCompletedTask(String taskId) async {
+  Future<TaskCloseoutResult> closeCompletedTask(String taskId) async {
     final task = await _tasks.findById(taskId);
     if (task == null || task.status != AgentTaskStatus.completed) {
-      return const FilesystemCloseoutResult(
-        outcome: FilesystemCloseoutOutcome.taskNotCompleted,
+      return const TaskCloseoutResult(
+        outcome: TaskCloseoutOutcome.taskNotCompleted,
       );
     }
 
-    final entries = (await _journal.getForTask(taskId))
-        .where((entry) => entry.domain == FilesystemActionManifest.domainName)
-        .toList(growable: false);
+    final entries = await _journal.getForTask(taskId);
     final preserved = entries
         .where(
           (entry) =>
@@ -84,8 +82,8 @@ class FilesystemTaskCloseout {
         )
         .length;
     if (preserved > 0) {
-      return FilesystemCloseoutResult(
-        outcome: FilesystemCloseoutOutcome.preservedEntries,
+      return TaskCloseoutResult(
+        outcome: TaskCloseoutOutcome.preservedEntries,
         preservedEntries: preserved,
       );
     }
@@ -94,8 +92,8 @@ class FilesystemTaskCloseout {
     // completed must lose nothing.
     final beforeCleanup = await _tasks.findById(taskId);
     if (beforeCleanup?.status != AgentTaskStatus.completed) {
-      return const FilesystemCloseoutResult(
-        outcome: FilesystemCloseoutOutcome.taskNotCompleted,
+      return const TaskCloseoutResult(
+        outcome: TaskCloseoutOutcome.taskNotCompleted,
       );
     }
 
@@ -118,8 +116,8 @@ class FilesystemTaskCloseout {
       }
     }
     if (failedDeletions > 0) {
-      return FilesystemCloseoutResult(
-        outcome: FilesystemCloseoutOutcome.snapshotCleanupFailed,
+      return TaskCloseoutResult(
+        outcome: TaskCloseoutOutcome.snapshotCleanupFailed,
         deletedSnapshots: deletedSnapshots,
         failedSnapshotDeletions: failedDeletions,
       );
@@ -150,8 +148,8 @@ class FilesystemTaskCloseout {
       if (deleted) deletedEntries++;
     }
 
-    return FilesystemCloseoutResult(
-      outcome: FilesystemCloseoutOutcome.closed,
+    return TaskCloseoutResult(
+      outcome: TaskCloseoutOutcome.closed,
       deletedEntries: deletedEntries,
       deletedSnapshots: deletedSnapshots,
     );
