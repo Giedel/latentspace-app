@@ -4,7 +4,7 @@
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
 **Last updated:** 2026-12-22
-**Last verified against:** `origin/main` at `1f960ff` on 2026-12-22
+**Last verified against:** `origin/main` at `8a21edd` on 2026-12-22
 
 ---
 
@@ -74,7 +74,7 @@ Statuses must reflect verified repository work, not assumptions.
 |---|---|---|
 | M0 | Application Identity and Documentation | Complete |
 | M1 | General Agent Foundation | Complete |
-| M2 | Notes and Personal Knowledge | In Progress |
+| M2 | Notes and Personal Knowledge | Complete |
 | M3 | Scheduling and Reminders | Not Started |
 | M4 | Internet Research | Not Started |
 | M5 | Personal Finance | Not Started |
@@ -87,8 +87,8 @@ These notes record what the repository actually shows. They are not assumptions 
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
 - **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, and production domain tools were added later under M2. See M1 for the preserved systems and the task sequence.
-- **M2 is In Progress.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged in PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged in PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The notes table, DAO, domain service, Notes providers, safe read tools (`list_notes`, `search_notes`, `read_note`), and destructive write tools (`create_note`, `update_note`, `delete_note`) exist, but normal Chat knowledge retrieval and the Library UI do not. M2 remains In Progress; the next M2 task is M2-T5, now that the M7-T1 reliability priority is complete.
-- **M3 through M6 are Not Started; M7 is In Progress.** No scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances, Library, and Planner destinations are placeholder views (`FutureDestinationView`), not working capabilities. The broader 11-table domain schema in the architecture documents remains a proposed design; the Notes table is now implemented. M7 integration and reliability work has begun: M7-T1 T1–T15 are merged, including general successful-task cleanup and explicit recovery of preserved journal entries. A remaining limitation is documented: `pending` entries left by a crashed (interrupted) task are shown by the recovery assessment but are not recovered by the explicit recovery path, which covers preserved `failed`/`reversing` entries; pending entries belong to the cancelled-task cleanup path.
+- **M2 is Complete.** M2-T1 (Notes database schema) is merged in PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged in PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged in PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged in PR #37 (implementation commit `da90284`, merge commit `5350982`), M2-T4b (destructive Notes tools) is merged in PR #39 (implementation commit `26426b9`, merge commit `3ad5330`), and M2-T5 (Library UI for Notes) is merged in PR #72 (implementation commit `b02c99f`, merge commit `8a21edd`). The notes table, DAO, domain service, Notes providers, safe read tools (`list_notes`, `search_notes`, `read_note`), destructive write tools (`create_note`, `update_note`, `delete_note`), and the Library UI (list, search, create, edit, confirmed soft delete, loading and safe error states) exist. The Notes read tools are registered in the normal Chat tool registry, so the assistant can use saved notes when answering. M2 is Complete.
+- **M3 through M6 are Not Started; M7 is In Progress.** No scheduling, research, finance, or shared-memory domain service, table, or tool exists. The Finances and Planner destinations are placeholder views (`FutureDestinationView`); Library is now the working Notes library. The broader 11-table domain schema in the architecture documents remains a proposed design; the Notes table is implemented. M7 integration and reliability work has begun: M7-T1 T1–T15 are merged, including general successful-task cleanup and explicit recovery of preserved journal entries. A remaining limitation is documented: `pending` entries left by a crashed (interrupted) task are shown by the recovery assessment but are not recovered by the explicit recovery path, which covers preserved `failed`/`reversing` entries; pending entries belong to the cancelled-task cleanup path.
 
 Status was checked with Git history and ancestry, `README.md`, `CHANGELOG.md`, and the source tree. Unmerged branches do not count as completed work.
 
@@ -256,22 +256,22 @@ Do not implement every future feature immediately. Start with a reliable core.
 - [x] **M2-T3 — Notes domain service.** Complete in PR #35 (merge commit `1bb3697`). Added `NotesService` over `NotesDao` with create, active read, active/deleted listing, search, update, soft delete, restore, and permanent delete, plus 25 service tests. Destructive Notes tools, normal Chat knowledge retrieval, and Library UI remain pending.
 - [x] **M2-T4a — Notes providers and safe read tools.** Complete in PR #37 (implementation commit `da90284`, merge commit `5350982`). Added Notes DAO and service providers; registered `list_notes`, `search_notes`, and `read_note` through the existing agent tool factory; added bounded outputs and untrusted saved-note notices; added Notes activity labels; and added provider, tool, validation, and activity-label tests.
 - [x] **M2-T4b — Destructive Notes tools.** Complete in PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). Added `create_note`, `update_note`, and `delete_note` using the existing permission, audit, validation, cancellation, and structured error systems. A pre-existing AgentRunner cancellation limitation reproduced during this work is recorded as M7-T1 below.
-- [ ] **M2-T5.** Next M2 task. Its approved scope is unchanged by this roadmap update. The M7-T1 reliability priority work scheduled before it is complete.
+- [x] **M2-T5 — Library UI for Notes.** Complete in PR #72 (implementation commit `b02c99f`, merge commit `8a21edd`; 8 files changed). Replaced the Library placeholder with a Notes library built on the existing Notes domain service: active-note list newest update first with an empty state, search through `NotesService.searchActiveNotes` (soft-deleted notes never appear), a note editor for create/edit/save with a first-content-line title fallback, delete with confirmation through `NotesService.softDeleteNote`, loading and safe error states that render no raw exceptions, ids, or paths, Riverpod providers (`activeNotesProvider`, `noteByIdProvider`, `notesSearchQueryProvider`) and a `NotesLibraryController` that refreshes the list after every mutation, plus display helpers and 27 library tests. No schema change, no new dependency, and no agent/tool/chat changes. Verification: `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; `flutter test` → 1070 passed, 0 failed.
 
-M2 remains In Progress until every task is complete and merged.
+All M2 tasks are complete and merged. M2 is Complete: the M2 completion requirements below are satisfied.
 
 ### Completion requirements
 
-- [ ] Notes can be created, read, updated, and deleted.
-- [ ] Notes are stored locally.
-- [ ] Notes can be searched and retrieved.
-- [ ] Agent tools use the knowledge domain service.
-- [ ] Permissions and validation are handled correctly.
-- [ ] Data survives application restarts.
-- [ ] Tests cover storage, search, tools, and failure cases.
-- [ ] Basic UI is usable.
-- [ ] Documentation is updated.
-- [ ] Changes are reviewed and merged.
+- [x] Notes can be created, read, updated, and deleted.
+- [x] Notes are stored locally.
+- [x] Notes can be searched and retrieved.
+- [x] Agent tools use the knowledge domain service.
+- [x] Permissions and validation are handled correctly.
+- [x] Data survives application restarts.
+- [x] Tests cover storage, search, tools, and failure cases.
+- [x] Basic UI is usable.
+- [x] Documentation is updated.
+- [x] Changes are reviewed and merged.
 
 **Depends on:** M1.
 
@@ -684,15 +684,15 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is the remaining M7-T1 recovery follow-up work, followed by M2-T5 and the rest of M2.
+The immediate priority is M3 (Scheduling and Reminders), which follows the completed M7-T1 reliability work and M2.
 
-M1 is Complete. M2 is In Progress: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), and M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`). The next M2 task is M2-T5.
+M1 is Complete. M2 is Complete: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`), and M2-T5 (Library UI for Notes) is merged as PR #72 (implementation commit `b02c99f`, merge commit `8a21edd`). The next milestone is M3.
 
-M7-T1 ran before M2-T5 as a Project Lead priority and is complete. T1–T15 are merged: cancellation reaches tools cooperatively, new work is guarded, non-interruptible tool outcomes are recorded truthfully, the database foundation for reversal and cleanup exists, Notes mutations journal atomically, every production tool declares its reversibility, the journal reversal service is implemented with failed entries preserved for recovery, Notes actions are reversed safely with exact state restoration, filesystem actions are journaled before every mutation and reversed safely with verified, ownership-checked cleanup, cancelled interactions are cleaned up with message ownership validation, per-snapshot ownership proof, verified snapshot deletion, and skipped-reversal protection, and cancelled agent runs now invoke that cleanup through the provider-composed services, with the honest outcome attached to the run result and cleanup failures contained. T12 is complete: cancelled runs report their cleanup outcome honestly in Chat from the verified result, with safe allowlisted reasons and resolved-report filtering. T13 is complete: History task details show a recovery assessment with journal status counts, allowlisted safe failure messages, and pinned snapshot-root checks. T14 is complete: successful-task cleanup now covers every journal domain. T15 is complete: preserved entries can be retried explicitly with an atomic claim and verified reporting. M2-T5's approved scope is unchanged.
+M7-T1 ran before M2-T5 as a Project Lead priority and is complete. T1–T15 are merged: cancellation reaches tools cooperatively, new work is guarded, non-interruptible tool outcomes are recorded truthfully, the database foundation for reversal and cleanup exists, Notes mutations journal atomically, every production tool declares its reversibility, the journal reversal service is implemented with failed entries preserved for recovery, Notes actions are reversed safely with exact state restoration, filesystem actions are journaled before every mutation and reversed safely with verified, ownership-checked cleanup, cancelled interactions are cleaned up with message ownership validation, per-snapshot ownership proof, verified snapshot deletion, and skipped-reversal protection, and cancelled agent runs now invoke that cleanup through the provider-composed services, with the honest outcome attached to the run result and cleanup failures contained. T12 is complete: cancelled runs report their cleanup outcome honestly in Chat from the verified result, with safe allowlisted reasons and resolved-report filtering. T13 is complete: History task details show a recovery assessment with journal status counts, allowlisted safe failure messages, and pinned snapshot-root checks. T14 is complete: successful-task cleanup now covers every journal domain. T15 is complete: preserved entries can be retried explicitly with an atomic claim and verified reporting.
 
-1. Continue M2 with M2-T5, without changing its approved scope.
-2. Continue the remaining M2 tasks in roadmap order.
-3. Start M3 only after M2 is accepted.
+1. Start M3 with the scheduling data foundation: storage and domain service.
+2. Continue M3 in roadmap order: agent tools, then the basic UI, then local notifications.
+3. Start M4 only after M3 is accepted.
 
 Known M7 limitation to revisit: pending journal entries left by a crashed (interrupted) task are assessed but not recovered automatically or explicitly; they belong to the cancelled-task cleanup path.
 
@@ -725,6 +725,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | M2-T5 complete: PR #72 merged as `8a21edd` (implementation commit `b02c99f`; Library UI for Notes with list, search, create, edit, confirmed soft delete, loading and safe error states, Riverpod providers and a refreshing controller, display helpers, and 27 library tests; no schema change, no new dependency, no agent/tool/chat changes). M2 is Complete; M3 is next. 1070 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-22 | M7-T1 T15 complete: PR #70 merged as `1f960ff` (implementation commits `3111235`, `bfc5858`; explicit recovery of preserved journal entries through an atomic claim over exact status and attempt count, a shared verified entry-processing path, and a confirmed History recovery action reporting only verified counters; no schema change). M7-T1 is complete; M2-T5 is next. 1043 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-22 | M7-T1 T14 complete: PR #69 merged as `e02b1f7` (implementation commit `bc10c7b`; successful-task cleanup generalized to every journal domain, including Notes, so completed tasks no longer leave blocking pending entries; `TaskCloseout` replaces `FilesystemTaskCloseout`). 1022 tests passed; one pre-existing analyzer info remains. |
 | 2026-12-21 | M7-T1 T13 complete: PR #67 merged as `f17ad25` (implementation commit `1f23c08`; read-only task recovery assessment with journal status counts, allowlisted safe failure messages, a History task-detail recovery card, pinned snapshot-root validation, and best-effort path checks with documented race limits; no automatic recovery, reversal, retry, dismissal, or cleanup; no schema change). M7-T1 remains In Progress; explicit recovery of preserved journal entries is next. 1020 tests passed; one pre-existing analyzer info remains. |
