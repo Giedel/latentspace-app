@@ -2,47 +2,168 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../chat/controllers/chat_controller.dart';
-import '../../shell/controllers/assistant_overlay_controller.dart';
-import '../../shell/widgets/future_destination_view.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../providers/library_providers.dart';
+import '../widgets/note_tile.dart';
+import 'note_editor_page.dart';
 
-/// Library page: notes, saved information, documents, and personal knowledge.
+/// Library: the personal Notes collection stored on this device.
 ///
-/// The domain functionality arrives in a later phase. This view introduces the
-/// destination without simulating data or implying the feature is live.
-class LibraryPage extends ConsumerWidget {
+/// Notes are listed newest update first, filtered by the search field, and
+/// opened in the editor. Every write goes through the Notes domain service.
+class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void askAssistant() {
-      ref.read(chatControllerProvider.notifier).startNewConversation();
-      ref.read(assistantOverlayControllerProvider.notifier).open();
-    }
+  ConsumerState<LibraryPage> createState() => _LibraryPageState();
+}
 
-    return FutureDestinationView(
-      title: 'Library',
-      tagline: 'Your own quiet archive',
-      description:
-          'Notes, saved information, documents, and personal knowledge will '
-          'gather here, ready to be found again when you need them.',
-      icon: Symbols.folder_rounded,
-      onAsk: askAssistant,
-      capabilities: const [
-        FutureCapability(
-          icon: Symbols.note_stack_rounded,
-          title: 'Notes',
-          description: 'Capture thoughts naturally and keep them organized.',
+class _LibraryPageState extends ConsumerState<LibraryPage> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openEditor({String? noteId}) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => NoteEditorPage(noteId: noteId)),
+    );
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(notesSearchQueryProvider.notifier).clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = ref.watch(activeNotesProvider);
+    final query = ref.watch(notesSearchQueryProvider);
+    final isSearching = query.trim().isNotEmpty;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('library-search'),
+                  controller: _searchController,
+                  onChanged: ref
+                      .read(notesSearchQueryProvider.notifier)
+                      .setQuery,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Search notes',
+                    prefixIcon: Icon(
+                      Symbols.search_rounded,
+                      size: AppSizes.iconSm,
+                    ),
+                    suffixIcon: isSearching
+                        ? IconButton(
+                            key: const ValueKey('library-search-clear'),
+                            tooltip: 'Clear search',
+                            onPressed: _clearSearch,
+                            icon: Icon(
+                              Symbols.close_rounded,
+                              size: AppSizes.iconSm,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              FilledButton.tonalIcon(
+                key: const ValueKey('library-new-note'),
+                onPressed: () => _openEditor(),
+                icon: const Icon(Symbols.add_rounded),
+                label: const Text('New note'),
+              ),
+            ],
+          ),
         ),
-        FutureCapability(
-          icon: Symbols.bookmark_rounded,
-          title: 'Saved information',
-          description: 'The details worth keeping, close at hand.',
-        ),
-        FutureCapability(
-          icon: Symbols.search_rounded,
-          title: 'Recall',
-          description: 'Find what you saved from a half-remembered phrase.',
+        Expanded(
+          child: notes.when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: SingleChildScrollView(
+                child: EmptyState(
+                  icon: Symbols.error_rounded,
+                  title: 'Notes are unavailable',
+                  message:
+                      'Something went wrong while loading your notes. Your '
+                      'saved notes were not changed.',
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(activeNotesProvider),
+                    child: const Text('Try again'),
+                  ),
+                ),
+              ),
+            ),
+            data: (items) {
+              if (items.isEmpty) {
+                return Center(
+                  child: SingleChildScrollView(
+                    child: EmptyState(
+                      icon: isSearching
+                          ? Symbols.search_off_rounded
+                          : Symbols.note_stack_rounded,
+                      title: isSearching ? 'No matching notes' : 'No notes yet',
+                      message: isSearching
+                          ? 'Try a different word, or clear the search.'
+                          : 'Notes you create stay on this device and appear '
+                                'here.',
+                      action: isSearching
+                          ? TextButton(
+                              onPressed: _clearSearch,
+                              child: const Text('Clear search'),
+                            )
+                          : FilledButton(
+                              onPressed: () => _openEditor(),
+                              child: const Text('Create a note'),
+                            ),
+                    ),
+                  ),
+                );
+              }
+              return ListView.builder(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.sm,
+                  AppSpacing.xl,
+                  AppSpacing.xxxl,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final note = items[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: NoteTile(
+                      note: note,
+                      onTap: () => _openEditor(noteId: note.id),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ],
     );
