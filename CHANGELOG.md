@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.25] - Research Search and Extraction
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the M4 search and extraction layer under `lib/core/research/`: a provider-neutral `WebSearchProvider` with normalized immutable results (`title`, `url`, `snippet`) and a free, key-free DuckDuckGo HTML adapter reached through the SSRF-safe fetcher; an `HtmlContentExtractor` that drops scripts, styles, navigation and other chrome, prefers `<article>`/`<main>`, normalizes text, caps it at 20k characters and returns safe empty content for malformed or empty pages; and an immutable `ResearchSourceRecord` (query, title, requested and final URL, snippet, fetch time, truncation flag, content) built by `ResearchSourceReader`.
+- Search result links are unwrapped from DuckDuckGo redirects, advertisements and malformed entries are dropped, and search or page failures remain the typed `FetchException`s of the fetch layer with fixed, non-leaking messages.
+- Added `html` as a direct dependency.
+
+### 3. Why It Changed
+- M4 (Internet Research) needs normalized search results and main-content extraction with source tracking before the agent tools are wired in W3 (M4-T2 / W2).
+
+### 4. Files Affected
+- Added: `lib/core/research/html_content_extractor.dart`, `research_source.dart`, `web_search.dart`
+- Modified: `pubspec.yaml`, `pubspec.lock`, `CHANGELOG.md`
+- Tests: `test/core/research/html_content_extractor_test.dart`, `research_source_test.dart`, `web_search_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> full suite passed (1572 tests, including 30 new research tests; all offline with fake HTTP and DNS).
+
 ## [1.3.0-dev.24] - Research Network Foundation
 
 ### 1. Date
