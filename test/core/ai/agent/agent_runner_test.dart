@@ -1788,12 +1788,14 @@ void main() {
       'read_note',
       'read_reminder',
       'read_todo',
+      'read_webpage',
       'search_files',
       'search_notes',
       'update_event',
       'update_note',
       'update_reminder',
       'update_todo',
+      'web_search',
     ]);
     expect(
       names,

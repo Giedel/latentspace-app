@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:latentspace/core/research/host_resolver.dart';
 import 'package:latentspace/core/research/research_http_client.dart';
+import 'package:latentspace/core/research/web_search.dart';
 
 /// One HTTP request recorded by [FakeResearchHttpClient].
 class RecordedRequest {
@@ -62,6 +63,25 @@ class FakeHostResolver implements HostResolver {
       throw Exception('FakeHostResolver has no entry for $host');
     }
     return addresses.map(InternetAddress.new).toList();
+  }
+}
+
+/// In-memory [WebSearchProvider]; no HTTP request is ever made.
+class FakeWebSearchProvider implements WebSearchProvider {
+  FakeWebSearchProvider({this.results = const [], this.failure});
+
+  final List<WebSearchResult> results;
+  final Object? failure;
+  final List<String> queries = [];
+
+  @override
+  Future<List<WebSearchResult>> search(String query) async {
+    queries.add(query);
+    final failure = this.failure;
+    if (failure != null) {
+      throw failure;
+    }
+    return results;
   }
 }
 

@@ -14,6 +14,7 @@ import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
+import 'package:latentspace/core/research/research_service.dart';
 import 'package:latentspace/core/services/agent_workspace_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
@@ -143,6 +144,24 @@ void main() {
       ]),
     );
     expect(available, isNot(contains('read_file')));
+  });
+
+  test('registry contains the research tools as external tools', () {
+    final byName = {
+      for (final tool in container.read(toolRegistryProvider).all)
+        tool.name: tool,
+    };
+
+    expect(byName, contains('web_search'));
+    expect(byName, contains('read_webpage'));
+    expect(byName['web_search']!.risk, ToolRisk.external);
+    expect(byName['read_webpage']!.risk, ToolRisk.external);
+  });
+
+  test('research service composes a search provider and a source reader', () {
+    final service = container.read(researchServiceProvider);
+
+    expect(service, isA<ResearchService>());
   });
 
   group('cancellation cleanup providers', () {
