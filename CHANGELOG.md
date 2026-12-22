@@ -2,6 +2,31 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.19] - Planner Agenda UI
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Replaced the Planner placeholder with the real planner screen over `SchedulingService` and `UpcomingAgenda`: upcoming items grouped by day ("Today", "Tomorrow", weekday) with an All / Events / Reminders / To-dos filter.
+- Added create and edit through one quick-add sheet per kind (event with start/end and a simple repeat, reminder with trigger and parent context, to-do with an optional due date), to-do completion with an Undo snackbar, and confirmed delete.
+- A linked reminder is its own row with the parent item as a subtitle, never a duplicate row; undated open to-dos stay reachable under "Anytime"; empty, loading-skeleton and one-sentence safe error states replace raw exceptions.
+- Added Riverpod providers and a planner controller in `lib/features/planner/providers/planner_providers.dart`.
+- Still open after this entry: a review round covers clearing a to-do due date (currently a silent no-op), visibility of past-dated items, recurring-series edit/delete wording, undo of a completion that has linked reminders, and moving the remaining direct DAO read behind the service; tracked as M3-T5b.
+
+### 3. Why It Changed
+- The scheduling domain was only reachable through the agent and the Planner page was a placeholder; this makes the merged scheduling foundation usable by the user and completes M3's UI workstream.
+
+### 4. Files Affected
+- Modified: `lib/features/planner/pages/planner_page.dart`, `CHANGELOG.md`
+- Added: `lib/features/planner/models/planner_item.dart`, `lib/features/planner/providers/planner_providers.dart`, `lib/features/planner/utils/planner_display.dart`, `lib/features/planner/widgets/planner_agenda_view.dart`, `lib/features/planner/widgets/planner_date_time_field.dart`, `lib/features/planner/widgets/planner_item_fields.dart`, `lib/features/planner/widgets/planner_item_sheet.dart`, `lib/features/planner/widgets/planner_item_tile.dart`
+- Added: `test/features/planner/planner_display_test.dart`, `test/features/planner/planner_page_test.dart`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test test/features/planner` → 21 tests passed (implementer).
+- `flutter test` → the full suite passed on the combined M3-T4 + M3-T5 branches (1390 tests, independently re-run by the project lead).
+
 ## [1.3.0-dev.18] - Local Reminder Notifications
 
 ### 1. Date
