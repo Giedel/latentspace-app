@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internet research fetches web pages over HTTP(S). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Reschedule pending reminders after a device reboot (plugin requirement). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Exact reminder alarms on Android 12+. Without the grant the app falls

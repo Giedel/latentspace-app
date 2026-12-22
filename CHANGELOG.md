@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.24] - Research Network Foundation
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the M4 research network foundation under `lib/core/research/`: an injectable `ResearchHttpClient` abstraction with a `package:http` adapter (single GET, no automatic redirects), an injectable `HostResolver` with a `dart:io` implementation, an `AddressPolicy` that allows only globally routable unicast addresses, and a `WebPageFetcher` with SSRF guards (http/https only, no embedded credentials, every hop re-checked), manual redirects (max 5, sensitive headers dropped across hosts), a total request timeout, a response-size cap and a text-only content-type allowlist.
+- Fetch failures are typed `FetchException`s with fixed messages that never include the host, address or socket error.
+- Added `http` as a direct dependency and the Android `INTERNET` permission.
+
+### 3. Why It Changed
+- M4 (Internet Research) needs one safe network entry point before search providers, HTML extraction and agent tools are built on it (M4-T1, plan workstream W1).
+
+### 4. Files Affected
+- Added: `lib/core/research/address_policy.dart`, `fetch_result.dart`, `host_resolver.dart`, `research_http_client.dart`, `web_page_fetcher.dart`
+- Modified: `pubspec.yaml`, `pubspec.lock`, `android/app/src/main/AndroidManifest.xml`, `CHANGELOG.md`
+- Tests: `test/core/research/address_policy_test.dart`, `research_http_client_test.dart`, `research_test_fakes.dart`, `web_page_fetcher_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> full suite passed (1542 tests, including 44 new research tests; all offline with fake HTTP and DNS).
+
 ## [1.3.0-dev.23] - M3 Verification Findings
 
 ### 1. Date
