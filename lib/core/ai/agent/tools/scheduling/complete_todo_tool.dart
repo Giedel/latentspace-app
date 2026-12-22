@@ -1,0 +1,63 @@
+import '../../../../scheduling/scheduling_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
+import 'scheduling_tool_support.dart';
+
+/// Marks an active todo done and disables its linked reminders.
+class CompleteTodoTool implements AgentTool {
+  CompleteTodoTool(this._scheduling);
+
+  final SchedulingService _scheduling;
+
+  @override
+  String get name => 'complete_todo';
+
+  @override
+  String get description =>
+      'Mark an active todo as completed by id. Linked reminders are disabled '
+      'too. Returns a bounded summary.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility =>
+      ToolReversibility.conditionallyReversible;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = SchedulingToolSupport.requireId(arguments);
+    final existing = await _scheduling.getTodo(id);
+    if (existing == null) {
+      throw const ToolExecutionException('Todo not found or no longer active');
+    }
+
+    context.throwIfCancelled();
+    final todo = await SchedulingToolSupport.guard(
+      () => _scheduling.completeTodo(id),
+    );
+    return ToolResult(SchedulingToolSupport.completedTodoResult(todo));
+  }
+}

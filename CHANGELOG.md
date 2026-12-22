@@ -2,6 +2,32 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.17] - Scheduling Agent Tools
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Added 14 scheduling agent tools over `SchedulingService`: bounded reads (`list_upcoming`, `read_event`, `read_reminder`, `read_todo`) and permissioned writes (`create_event`, `update_event`, `delete_event`, `create_reminder`, `update_reminder`, `delete_reminder`, `create_todo`, `update_todo`, `complete_todo`, `delete_todo`).
+- Read tools are `safe` and never mutate; write tools are `destructive`, declare their reversibility, and check cancellation before writing.
+- Tool outputs are bounded (text caps, agenda limit) and domain validation errors become structured, id-free tool errors.
+- Registered the tools in `toolRegistryProvider` next to the Notes tools, and added `schedulingServiceProvider`, which loads the IANA time-zone database on first use when startup has not.
+- Scheduling writes use the existing permission, tool-call audit, validation and cancellation paths but are not journaled for reversal like Notes writes; that needs a follow-up in the scheduling domain service.
+- No database schema change and no new dependency.
+
+### 3. Why It Changed
+- M3-T3 gives the agent a validated way to read and change the user's schedule through the domain service instead of touching the DAOs directly.
+
+### 4. Files Affected
+- Added: `lib/core/ai/agent/tools/scheduling/` (14 tool files, `scheduling_tool_support.dart`, `scheduling_tools.dart`).
+- Added: `test/core/ai/agent/tools/scheduling/` (5 test files).
+- Modified: `lib/core/services/service_providers.dart`, `test/core/ai/agent/agent_runner_test.dart`.
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 1341 tests passed (independently re-run by the project lead on the PR branch).
+- `flutter test test/core/ai/agent/tools/scheduling` → 58 tests passed.
+
 ## [1.3.0-dev.16] - Scheduling Domain Service
 
 ### 1. Date
