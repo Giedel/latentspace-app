@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/notifications/reminder_notification_service.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/services/service_providers.dart';
@@ -120,13 +122,19 @@ final plannerFilterProvider =
 /// The Planner's write side.
 ///
 /// Every mutation goes through [SchedulingService], then refreshes the list.
-/// Failures propagate to the caller, which shows a safe message.
+/// Scheduling failures propagate to the caller, which shows a safe message.
+/// Reminder notifications are updated afterwards with the same rules as the
+/// agent tools, but a notification failure never escapes: it is logged and
+/// the committed Planner result stays.
 class PlannerController {
   PlannerController(this._ref);
 
   final Ref _ref;
 
   SchedulingService get _service => _ref.read(schedulingServiceProvider);
+
+  ReminderNotificationService get _notifications =>
+      _ref.read(reminderNotificationServiceProvider);
 
   /// Creates or updates the item described by [draft].
   Future<void> save(PlannerDraft draft) async {
@@ -149,7 +157,11 @@ class PlannerController {
           recurrenceRule: draft.recurrenceRule,
         );
       case UpcomingKind.reminder:
-        await _service.createReminder(title: draft.title, triggerAt: draft.at!);
+        final reminder = await _service.createReminder(
+          title: draft.title,
+          triggerAt: draft.at!,
+        );
+        await _notify(() => _notifications.handleReminderChanged(reminder.id));
       case UpcomingKind.todo:
         await _service.createTodo(title: draft.title, dueAt: draft.at);
     }
@@ -171,6 +183,7 @@ class PlannerController {
           title: draft.title,
           triggerAt: draft.at,
         );
+        await _notify(() => _notifications.handleReminderChanged(id));
       case UpcomingKind.todo:
         await _service.updateTodo(
           id,
@@ -183,6 +196,9 @@ class PlannerController {
 
   Future<void> completeTodo(String id) async {
     await _service.completeTodo(id);
+    // Completion disables the linked reminders, so the platform state is
+    // re-derived instead of tracking each reminder id.
+    await _notify(_notifications.reconcile);
     _refresh();
   }
 
@@ -196,10 +212,17 @@ class PlannerController {
     switch (entry.kind) {
       case UpcomingKind.event:
         await _service.deleteEvent(entry.sourceId);
+        // The linked reminders were disabled with the event.
+        await _notify(_notifications.reconcile);
       case UpcomingKind.reminder:
         await _service.deleteReminder(entry.sourceId);
+        await _notify(
+          () => _notifications.handleReminderChanged(entry.sourceId),
+        );
       case UpcomingKind.todo:
         await _service.deleteTodo(entry.sourceId);
+        // The linked reminders were disabled with the to-do.
+        await _notify(_notifications.reconcile);
     }
     _refresh();
   }
@@ -240,6 +263,19 @@ class PlannerController {
           title: todo.title,
           at: todo.dueAt?.toLocal(),
         );
+    }
+  }
+
+  /// Updates the platform notifications without failing the Planner action.
+  ///
+  /// The Planner mutation is already committed when this runs, so a platform
+  /// failure must not surface as an error or undo the UI outcome. The next
+  /// reconcile (startup or resume) repairs any missed notification.
+  Future<void> _notify(Future<void> Function() update) async {
+    try {
+      await update();
+    } catch (error, stackTrace) {
+      debugPrint('Reminder notification update failed: $error\n$stackTrace');
     }
   }
 
