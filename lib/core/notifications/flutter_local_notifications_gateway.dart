@@ -14,9 +14,10 @@ import 'notification_gateway.dart';
 ///
 /// Platform limits:
 /// - Android exact alarms need the exact-alarm permission. Availability is
-///   re-checked for every schedule, the permission is requested once per app
-///   session when it is missing, and a rejected exact alarm falls back to an
-///   inexact one instead of failing.
+///   re-checked for every schedule and a rejected exact alarm falls back to an
+///   inexact one instead of failing. Only an explicit user action may open the
+///   permission settings (once per granted session); background reconciles
+///   always stay inexact.
 /// - iOS keeps only the 64 most recently scheduled pending notifications, so
 ///   the service above materializes a bounded number of reminders.
 class FlutterLocalNotificationsGateway extends NotificationGateway {
@@ -76,8 +77,7 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
         ),
       ),
     );
-    final exactAlarms = await canScheduleExactAlarms();
-    return NotificationCapability(supported: true, exactAlarms: exactAlarms);
+    return const NotificationCapability(supported: true);
   }
 
   @override
@@ -105,16 +105,22 @@ class FlutterLocalNotificationsGateway extends NotificationGateway {
   }
 
   @override
-  Future<void> schedule(ReminderNotification notification) async {
+  Future<void> schedule(
+    ReminderNotification notification, {
+    bool requestExactAlarms = false,
+  }) async {
     if (!_isSupported) return;
     var exact = await canScheduleExactAlarms();
     if (!exact &&
+        requestExactAlarms &&
         _platform == TargetPlatform.android &&
         !_requestedExactAlarms) {
-      _requestedExactAlarms = true;
       exact =
           await requestExactAlarmsPermission() ||
           await canScheduleExactAlarms();
+      // A dismissed settings screen is asked about again next time; a granted
+      // permission is not asked for twice in one session.
+      _requestedExactAlarms = exact;
     }
     try {
       await schedulePlatform(notification, exact: exact);

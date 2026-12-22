@@ -34,6 +34,9 @@ class _RecordingGateway extends FlutterLocalNotificationsGateway {
       throw scheduleErrors.removeAt(0);
     }
   }
+
+  @override
+  Future<Set<int>> pendingIds() async => const {};
 }
 
 void main() {
@@ -63,11 +66,20 @@ void main() {
       expect(gateway.exactAlarmRequests, 0);
     });
 
-    test('asks for the exact-alarm permission once when missing', () async {
+    test('reconcile never asks for the exact-alarm permission', () async {
       final gateway = _RecordingGateway()..exactAvailable = false;
 
-      await gateway.schedule(_notification());
-      await gateway.schedule(_notification());
+      await gateway.reconcile([_notification()]);
+
+      expect(gateway.exactAlarmRequests, 0);
+      expect(gateway.scheduledExact, [false]);
+    });
+
+    test('an explicit schedule asks for the permission once', () async {
+      final gateway = _RecordingGateway()..exactAvailable = false;
+
+      await gateway.schedule(_notification(), requestExactAlarms: true);
+      await gateway.schedule(_notification(), requestExactAlarms: true);
 
       expect(gateway.exactAlarmRequests, 1);
       expect(gateway.scheduledExact, [true, true]);
@@ -77,9 +89,20 @@ void main() {
       final gateway = _RecordingGateway()..exactAvailable = false;
       gateway.grantExactAlarms = false;
 
-      await gateway.schedule(_notification());
+      await gateway.schedule(_notification(), requestExactAlarms: true);
 
       expect(gateway.scheduledExact, [false]);
+    });
+
+    test('asks again after the settings screen was dismissed', () async {
+      final gateway = _RecordingGateway()..exactAvailable = false;
+      gateway.grantExactAlarms = false;
+
+      await gateway.schedule(_notification(), requestExactAlarms: true);
+      await gateway.schedule(_notification(), requestExactAlarms: true);
+
+      expect(gateway.exactAlarmRequests, 2);
+      expect(gateway.scheduledExact, [false, false]);
     });
 
     test('falls back to inexact when the exact call fails', () async {

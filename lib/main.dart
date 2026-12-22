@@ -49,6 +49,9 @@ Future<void> main() async {
     events: database.scheduleEventDao,
     todos: database.todoItemDao,
     timeZoneSignature: deviceTimeZone.currentSignature,
+    // Runs inside the notification queue on resume, so the zone is applied
+    // before the service compares signatures.
+    refreshTimeZone: deviceTimeZone.apply,
   );
 
   final preferences = await AppPreferences.load(
@@ -78,10 +81,7 @@ Future<void> main() async {
   // the device time zone or the permission may have changed while the app was
   // in the background. The listener lives as long as the process.
   AppLifecycleListener(
-    onResume: () => _runNotificationTask(() async {
-      await deviceTimeZone.apply();
-      await notificationService.onAppResumed();
-    }),
+    onResume: () => _runNotificationTask(notificationService.onAppResumed),
   );
 
   // Notification setup runs after the first frame is requested, so a slow or

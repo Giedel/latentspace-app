@@ -82,7 +82,7 @@ void main() {
       expect(gateway.scheduled, isNotEmpty);
 
       await scheduling.completeTodo(todo.id);
-      await notifications.handleRemindersChanged([reminder.id]);
+      await notifications.handleReminderChanged(reminder.id);
 
       expect(gateway.scheduled, isEmpty);
     });

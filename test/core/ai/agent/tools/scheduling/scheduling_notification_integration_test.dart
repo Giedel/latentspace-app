@@ -5,7 +5,9 @@ import 'package:latentspace/core/ai/agent/tools/scheduling/create_reminder_tool.
 import 'package:latentspace/core/ai/agent/tools/scheduling/delete_event_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/scheduling/delete_reminder_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/scheduling/delete_todo_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/scheduling/update_event_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/scheduling/update_reminder_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/scheduling/update_todo_tool.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/notifications/reminder_notification_service.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
@@ -124,6 +126,48 @@ void main() {
 
       expect(gateway.scheduled, isEmpty);
       expect(gateway.cancelled, contains(notificationId(id)));
+    });
+  });
+
+  group('update_event', () {
+    test('refreshes the title of a linked reminder notification', () async {
+      final event = await service.createEvent(
+        title: 'Old title',
+        startAt: future,
+        endAt: future.add(const Duration(hours: 1)),
+      );
+      final reminder = await service.createReminder(
+        triggerAt: future,
+        eventId: event.id,
+      );
+      await notifications.handleReminderChanged(reminder.id);
+      expect(gateway.scheduled.values.single.title, 'Old title');
+
+      await UpdateEventTool(
+        service,
+        notifications,
+      ).execute(const ToolContext(), {'id': event.id, 'title': 'New title'});
+
+      expect(gateway.scheduled.values.single.title, 'New title');
+    });
+  });
+
+  group('update_todo', () {
+    test('refreshes the title of a linked reminder notification', () async {
+      final todo = await service.createTodo(title: 'Old title');
+      final reminder = await service.createReminder(
+        triggerAt: future,
+        todoId: todo.id,
+      );
+      await notifications.handleReminderChanged(reminder.id);
+      expect(gateway.scheduled.values.single.title, 'Old title');
+
+      await UpdateTodoTool(
+        service,
+        notifications,
+      ).execute(const ToolContext(), {'id': todo.id, 'title': 'New title'});
+
+      expect(gateway.scheduled.values.single.title, 'New title');
     });
   });
 

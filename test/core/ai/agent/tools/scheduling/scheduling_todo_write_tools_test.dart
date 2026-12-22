@@ -91,8 +91,10 @@ void main() {
     });
 
     test('updates supplied fields only', () async {
-      final result = await UpdateTodoTool(service)
-          .execute(const ToolContext(), {'id': todo.id, 'title': 'New'});
+      final result = await UpdateTodoTool(
+        service,
+        notifications,
+      ).execute(const ToolContext(), {'id': todo.id, 'title': 'New'});
 
       expect(result.toJson()['title'], 'New');
       expect(result.toJson()['updated'], isTrue);
@@ -103,15 +105,20 @@ void main() {
 
     test('rejects an update with no fields', () async {
       await expectLater(
-        UpdateTodoTool(service).execute(const ToolContext(), {'id': todo.id}),
+        UpdateTodoTool(
+          service,
+          notifications,
+        ).execute(const ToolContext(), {'id': todo.id}),
         throwsA(isA<ToolValidationException>()),
       );
     });
 
     test('rejects a missing todo', () async {
       await expectLater(
-        UpdateTodoTool(service)
-            .execute(const ToolContext(), {'id': 'missing', 'title': 'x'}),
+        UpdateTodoTool(
+          service,
+          notifications,
+        ).execute(const ToolContext(), {'id': 'missing', 'title': 'x'}),
         throwsA(isA<ToolExecutionException>()),
       );
     });

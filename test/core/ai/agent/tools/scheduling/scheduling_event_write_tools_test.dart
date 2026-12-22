@@ -174,8 +174,10 @@ void main() {
     });
 
     test('updates supplied fields only', () async {
-      final result = await UpdateEventTool(service)
-          .execute(const ToolContext(), {'id': event.id, 'title': '  New  '});
+      final result = await UpdateEventTool(
+        service,
+        notifications,
+      ).execute(const ToolContext(), {'id': event.id, 'title': '  New  '});
       final output = result.toJson();
 
       expect(output['title'], 'New');
@@ -190,8 +192,10 @@ void main() {
       'rejects an update with no fields before calling the service',
       () async {
         await expectLater(
-          UpdateEventTool(service)
-              .execute(const ToolContext(), {'id': event.id}),
+          UpdateEventTool(
+            service,
+            notifications,
+          ).execute(const ToolContext(), {'id': event.id}),
           throwsA(isA<ToolValidationException>()),
         );
       },
@@ -199,15 +203,19 @@ void main() {
 
     test('rejects missing and deleted events safely', () async {
       await expectLater(
-        UpdateEventTool(service)
-            .execute(const ToolContext(), {'id': 'missing', 'title': 'x'}),
+        UpdateEventTool(
+          service,
+          notifications,
+        ).execute(const ToolContext(), {'id': 'missing', 'title': 'x'}),
         throwsA(isA<ToolExecutionException>()),
       );
 
       await service.deleteEvent(event.id);
       await expectLater(
-        UpdateEventTool(service)
-            .execute(const ToolContext(), {'id': event.id, 'title': 'x'}),
+        UpdateEventTool(
+          service,
+          notifications,
+        ).execute(const ToolContext(), {'id': event.id, 'title': 'x'}),
         throwsA(isA<ToolExecutionException>()),
       );
     });
@@ -215,10 +223,13 @@ void main() {
     test('maps domain validation to a structured, id-free error', () async {
       Object? failure;
       try {
-        await UpdateEventTool(service).execute(const ToolContext(), {
-          'id': event.id,
-          'start_at': now.add(const Duration(hours: 5)).toIso8601String(),
-        });
+        await UpdateEventTool(service, notifications).execute(
+          const ToolContext(),
+          {
+            'id': event.id,
+            'start_at': now.add(const Duration(hours: 5)).toIso8601String(),
+          },
+        );
       } catch (error) {
         failure = error;
       }
@@ -232,10 +243,10 @@ void main() {
       final token = ToolCancellation()..cancel();
 
       await expectLater(
-        UpdateEventTool(service).execute(ToolContext(cancellation: token), {
-          'id': event.id,
-          'title': 'Changed',
-        }),
+        UpdateEventTool(service, notifications).execute(
+          ToolContext(cancellation: token),
+          {'id': event.id, 'title': 'Changed'},
+        ),
         throwsA(isA<ToolCancelledException>()),
       );
       expect((await service.getEvent(event.id))!.title, 'Old');

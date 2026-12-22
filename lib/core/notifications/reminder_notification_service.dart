@@ -53,7 +53,8 @@ class TimeZoneSignature {
 /// - iOS keeps only the 64 most recently scheduled pending notifications per
 ///   app, so the default limit is 50 with headroom.
 /// - Android exact alarms need the exact-alarm permission; without it the
-///   adapter falls back to inexact alarms instead of failing.
+///   adapter falls back to inexact alarms instead of failing. Only an explicit
+///   reminder change may ask for the permission, never a background reconcile.
 /// - Time-zone changes are noticed when the app resumes (by comparing
 ///   [TimeZoneSignature] values) because no platform channel reports them
 ///   while the app runs.
@@ -69,6 +70,8 @@ class ReminderNotificationService {
     required TodoItemDao todos,
     DateTime Function()? clock,
     TimeZoneSignature Function()? timeZoneSignature,
+    Future<void> Function()? refreshTimeZone,
+    this.timeZoneRefreshTimeout = const Duration(seconds: 2),
     this.maxScheduled = defaultMaxScheduled,
   }) : _gateway = gateway, // ignore: prefer_initializing_formals
        _reminders = reminders, // ignore: prefer_initializing_formals
@@ -76,13 +79,21 @@ class ReminderNotificationService {
        _todos = todos, // ignore: prefer_initializing_formals
        _clock = clock ?? DateTime.now,
        _timeZoneSignature =
-           timeZoneSignature ?? (() => TimeZoneSignature.of(DateTime.now()));
+           timeZoneSignature ?? (() => TimeZoneSignature.of(DateTime.now())),
+       _refreshTimeZone = // ignore: prefer_initializing_formals
+           refreshTimeZone;
 
   /// How many reminder notifications are materialized at once.
   static const int defaultMaxScheduled = 50;
 
+  /// How many reminder rows are read at once when paging the due list.
+  static const int _duePageSize = 100;
+
   /// The most notifications kept scheduled at once.
   final int maxScheduled;
+
+  /// How long a time-zone refresh on resume may take.
+  final Duration timeZoneRefreshTimeout;
 
   final NotificationGateway _gateway;
   final ReminderDao _reminders;
@@ -90,6 +101,7 @@ class ReminderNotificationService {
   final TodoItemDao _todos;
   final DateTime Function() _clock;
   final TimeZoneSignature Function() _timeZoneSignature;
+  final Future<void> Function()? _refreshTimeZone;
 
   NotificationCapability? _capability;
   TimeZoneSignature? _lastTimeZone;
@@ -115,7 +127,27 @@ class ReminderNotificationService {
     final capability = await _gateway.initialize();
     _capability = capability;
     _lastTimeZone = _timeZoneSignature();
+    // The baseline lets the resume probe detect a permission change even
+    // before the first reconcile finished.
+    _lastPermissionGranted = await ensurePermissions(request: false);
     return capability;
+  }
+
+  /// Initializes again after a failed startup attempt.
+  ///
+  /// Returns whether the platform is ready. A failure is logged and retried
+  /// by the next caller instead of disabling notifications for the session.
+  Future<bool> _ensureInitialized() async {
+    if (_capability != null) return _isSupported;
+    try {
+      await _initialize();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Reminder notification initialization failed: $error\n$stackTrace',
+      );
+      return false;
+    }
+    return _isSupported;
   }
 
   /// Makes the platform notifications match the scheduling tables.
@@ -129,9 +161,12 @@ class ReminderNotificationService {
     if (!_isSupported) return;
     final desired = await _desiredNotifications();
     final granted = await ensurePermissions(request: false);
+    // A due reminder whose alarm is still pending is about to fire; the sweep
+    // spares it, so the reconcile must not cancel it as stale.
+    final keep = await _pendingDueIds();
     // Only a successful reconcile records the signature, so a failed one is
     // retried on the next resume.
-    await _gateway.reconcile(desired, reschedule: granted);
+    await _gateway.reconcile(desired, reschedule: granted, keep: keep);
     _lastPermissionGranted = granted;
     _lastTimeZone = _timeZoneSignature();
   }
@@ -143,15 +178,6 @@ class ReminderNotificationService {
   Future<void> handleReminderChanged(String reminderId) =>
       _serialized(() => _handleReminderChanged(reminderId));
 
-  /// Handles several changed reminders, for example the linked reminders of a
-  /// completed or deleted parent.
-  Future<void> handleRemindersChanged(Iterable<String> reminderIds) =>
-      _serialized(() async {
-        for (final reminderId in reminderIds) {
-          await _handleReminderChanged(reminderId);
-        }
-      });
-
   Future<void> _handleReminderChanged(String reminderId) async {
     if (!_isSupported) return;
     final notification = await _notificationForId(reminderId);
@@ -162,24 +188,48 @@ class ReminderNotificationService {
     final granted = await ensurePermissions();
     _lastPermissionGranted = granted;
     if (!granted) return;
-    await _gateway.schedule(notification);
+    // This runs for a direct user action, so the platform may ask for the
+    // exact-alarm permission; background reconciles never do.
+    await _gateway.schedule(notification, requestExactAlarms: true);
   }
 
   /// Reconciles when the time zone or the permission changed since the last
-  /// check.
+  /// check, and retries a failed startup initialization.
   ///
   /// Call on app resume. An unchanged state costs at most one permission
-  /// probe and no platform scheduling calls.
+  /// probe and no platform scheduling calls. The time-zone refresh runs in
+  /// the same serial queue as the reconcile, so a zone flip can never be
+  /// recorded as already seen while a reconcile is still using the old zone.
   Future<void> onAppResumed() => _serialized(_onAppResumed);
 
   Future<void> _onAppResumed() async {
-    if (!_isSupported || _lastTimeZone == null) return;
+    final retrying = _capability == null;
+    if (retrying && !await _ensureInitialized()) return;
+    if (!_isSupported) return;
+    await _refreshTimeZoneIfNeeded();
+    if (retrying) {
+      // The startup sweep and reconcile never ran, so do both now.
+      await _sweepDelivered();
+      await _reconcile();
+      return;
+    }
     final zoneChanged = _timeZoneSignature() != _lastTimeZone;
     final permissionChanged =
-        _lastPermissionGranted != null &&
         await ensurePermissions(request: false) != _lastPermissionGranted;
     if (!zoneChanged && !permissionChanged) return;
     await _reconcile();
+  }
+
+  /// Applies the device time zone, bounded so a stuck platform channel can
+  /// not block the queue.
+  Future<void> _refreshTimeZoneIfNeeded() async {
+    final refresh = _refreshTimeZone;
+    if (refresh == null) return;
+    try {
+      await refresh().timeout(timeZoneRefreshTimeout);
+    } catch (error, stackTrace) {
+      debugPrint('Time zone refresh failed: $error\n$stackTrace');
+    }
   }
 
   /// Marks reminders whose trigger has passed as delivered.
@@ -191,17 +241,30 @@ class ReminderNotificationService {
 
   Future<int> _sweepDelivered() async {
     final now = _clock();
-    final due = await _reminders.getDueReminders(now);
-    if (due.isEmpty) return 0;
-    final pending = await _gateway.pendingIds();
+    Set<int>? pending;
     var delivered = 0;
-    for (final reminder in due) {
-      if (pending.contains(notificationIdFor(reminder.id))) continue;
-      final rows = await _reminders.markDelivered(
-        reminder.id,
-        deliveredAt: now,
+    DateTime? afterTriggerAt;
+    String? afterId;
+    while (true) {
+      final page = await _reminders.getDueReminders(
+        now,
+        limit: _duePageSize,
+        afterTriggerAt: afterTriggerAt,
+        afterId: afterId,
       );
-      if (rows == 1) delivered++;
+      if (page.isEmpty) break;
+      pending ??= await _gateway.pendingIds();
+      for (final reminder in page) {
+        if (pending.contains(notificationIdFor(reminder.id))) continue;
+        final rows = await _reminders.markDelivered(
+          reminder.id,
+          deliveredAt: now,
+        );
+        if (rows == 1) delivered++;
+      }
+      if (page.length < _duePageSize) break;
+      afterTriggerAt = page.last.triggerAt;
+      afterId = page.last.id;
     }
     return delivered;
   }
@@ -218,28 +281,62 @@ class ReminderNotificationService {
   ///
   /// Reminders that must not notify (expired, deleted, delivered, or linked to
   /// a missing parent) do not consume the limit: the DAO is paged until enough
-  /// valid entries were collected or nothing is left. Each page starts at the
-  /// last trigger instant seen, so no reminder is skipped.
+  /// valid entries were collected or nothing is left. Pages continue after the
+  /// `(triggerAt, id)` cursor, so a tie group is never read twice.
   Future<List<ReminderNotification>> _desiredNotifications() async {
     final pageSize = maxScheduled * 2;
+    final from = _clock();
     final desired = <ReminderNotification>[];
-    final seen = <String>{};
-    var cursor = _clock();
+    DateTime? afterTriggerAt;
+    String? afterId;
     while (desired.length < maxScheduled) {
-      // The rows before the cursor are all seen already, so asking for one
-      // extra page plus the seen count returns a fresh page after them.
-      final limit = pageSize + seen.length;
-      final page = await _reminders.getUpcomingReminders(cursor, limit: limit);
+      final page = await _reminders.getUpcomingReminders(
+        from,
+        limit: pageSize,
+        afterTriggerAt: afterTriggerAt,
+        afterId: afterId,
+      );
       for (final reminder in page) {
         if (desired.length >= maxScheduled) break;
-        if (!seen.add(reminder.id)) continue;
         final notification = await _notificationFor(reminder);
         if (notification != null) desired.add(notification);
       }
-      if (page.length < limit) break;
-      cursor = page.last.triggerAt;
+      if (page.length < pageSize) break;
+      afterTriggerAt = page.last.triggerAt;
+      afterId = page.last.id;
     }
     return desired;
+  }
+
+  /// Pending platform ids that belong to due, undelivered reminders.
+  ///
+  /// Those alarms are about to fire and [sweepDelivered] deliberately spares
+  /// them, so [reconcile] must keep them even though their trigger instant is
+  /// no longer in the desired window.
+  Future<Set<int>> _pendingDueIds() async {
+    Set<int>? pending;
+    final keep = <int>{};
+    DateTime? afterTriggerAt;
+    String? afterId;
+    while (true) {
+      final page = await _reminders.getDueReminders(
+        _clock(),
+        limit: _duePageSize,
+        afterTriggerAt: afterTriggerAt,
+        afterId: afterId,
+      );
+      if (page.isEmpty) break;
+      pending ??= await _gateway.pendingIds();
+      if (pending.isEmpty) return const {};
+      for (final reminder in page) {
+        final id = notificationIdFor(reminder.id);
+        if (pending.contains(id)) keep.add(id);
+      }
+      if (page.length < _duePageSize) break;
+      afterTriggerAt = page.last.triggerAt;
+      afterId = page.last.id;
+    }
+    return keep;
   }
 
   Future<ReminderNotification?> _notificationForId(String reminderId) async {

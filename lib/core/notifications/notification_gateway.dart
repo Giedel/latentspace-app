@@ -51,22 +51,14 @@ class ReminderNotification {
 /// What the platform notification stack can do on this device.
 @immutable
 class NotificationCapability {
-  const NotificationCapability({
-    required this.supported,
-    required this.exactAlarms,
-  });
+  const NotificationCapability({required this.supported});
 
   /// The platform can show local notifications (Android and iOS only).
   final bool supported;
 
-  /// The platform can schedule exact alarms right now. When false, callers
-  /// still schedule, but the system may delay delivery.
-  final bool exactAlarms;
-
   /// No local notification support on this platform.
   static const NotificationCapability unsupported = NotificationCapability(
     supported: false,
-    exactAlarms: false,
   );
 }
 
@@ -87,7 +79,15 @@ abstract class NotificationGateway {
 
   /// Schedules [notification], replacing any pending notification with the
   /// same id.
-  Future<void> schedule(ReminderNotification notification);
+  ///
+  /// [requestExactAlarms] may only be true for a direct user action: the
+  /// Android platform then opens the exact-alarm settings screen when that
+  /// permission is missing. Background work such as [reconcile] leaves it
+  /// false and falls back to an inexact alarm.
+  Future<void> schedule(
+    ReminderNotification notification, {
+    bool requestExactAlarms = false,
+  });
 
   /// Cancels the pending notification with [id], if any.
   Future<void> cancel(int id);
@@ -107,15 +107,20 @@ abstract class NotificationGateway {
   /// trigger for an unchanged id. Callers pass [reschedule] false when the
   /// platform cannot show notifications (permission missing) but stale ones
   /// still have to be cancelled.
+  ///
+  /// [keep] lists pending ids that must survive even though they are not
+  /// desired, for example the alarm of an already due reminder that is about
+  /// to fire.
   Future<void> reconcile(
     Iterable<ReminderNotification> desired, {
     bool reschedule = true,
+    Set<int> keep = const <int>{},
   }) async {
     final desiredById = {
       for (final notification in desired) notification.id: notification,
     };
     final pending = await pendingIds();
-    final stale = pending.difference(desiredById.keys.toSet());
+    final stale = pending.difference(desiredById.keys.toSet()).difference(keep);
     if (stale.isNotEmpty) {
       await cancelAll(stale);
     }

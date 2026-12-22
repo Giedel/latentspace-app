@@ -9,10 +9,7 @@ import 'package:latentspace/core/notifications/notification_gateway.dart';
 /// [scheduleGate] let a test force a failure or hold a schedule call open.
 class FakeNotificationGateway extends NotificationGateway {
   FakeNotificationGateway({
-    this.capability = const NotificationCapability(
-      supported: true,
-      exactAlarms: true,
-    ),
+    this.capability = const NotificationCapability(supported: true),
     this.permissionGranted = true,
     this.grantOnRequest = true,
   });
@@ -42,9 +39,17 @@ class FakeNotificationGateway extends NotificationGateway {
   /// Completed when a gated [schedule] call starts waiting.
   Completer<void>? scheduleEntered;
 
+  /// When set, the next [initialize] call throws it and clears it.
+  Object? initializeError;
+
   @override
   Future<NotificationCapability> initialize() async {
     calls.add('initialize');
+    final error = initializeError;
+    if (error != null) {
+      initializeError = null;
+      throw error;
+    }
     return capability;
   }
 
@@ -62,9 +67,16 @@ class FakeNotificationGateway extends NotificationGateway {
     return permissionGranted;
   }
 
+  /// How often a schedule asked for the exact-alarm permission.
+  int exactAlarmRequests = 0;
+
   @override
-  Future<void> schedule(ReminderNotification notification) async {
+  Future<void> schedule(
+    ReminderNotification notification, {
+    bool requestExactAlarms = false,
+  }) async {
     calls.add('schedule:${notification.id}');
+    if (requestExactAlarms) exactAlarmRequests++;
     final gate = scheduleGate;
     if (gate != null) {
       scheduleGate = null;
@@ -95,9 +107,17 @@ class FakeNotificationGateway extends NotificationGateway {
     }
   }
 
+  /// When set, the next [pendingIds] call throws it and clears it.
+  Object? pendingIdsError;
+
   @override
   Future<Set<int>> pendingIds() async {
     calls.add('pendingIds');
+    final error = pendingIdsError;
+    if (error != null) {
+      pendingIdsError = null;
+      throw error;
+    }
     return scheduled.keys.toSet();
   }
 }

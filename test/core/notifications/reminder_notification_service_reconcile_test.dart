@@ -81,6 +81,35 @@ void main() {
       ]);
     });
 
+    test('keeps the pending alarm of a due reminder', () async {
+      await notifications.initialize();
+      final due = await scheduling.createReminder(
+        title: 'Due',
+        triggerAt: now.subtract(const Duration(minutes: 5)),
+      );
+      final id = ReminderNotificationService.notificationIdFor(due.id);
+      await gateway.schedule(
+        ReminderNotification(
+          id: id,
+          reminderId: due.id,
+          title: 'Due',
+          triggerAt: due.triggerAt,
+        ),
+      );
+      // The sweep spares a due reminder whose alarm is still pending, so the
+      // reconcile that follows must not cancel that alarm either.
+      expect(await notifications.sweepDelivered(), 0);
+
+      await notifications.reconcile();
+
+      expect(gateway.scheduled.keys, contains(id));
+      expect(gateway.cancelled, isNot(contains(id)));
+      expect(
+        (await database.reminderDao.findById(due.id))?.deliveredAt,
+        isNull,
+      );
+    });
+
     test('does nothing when the platform is unsupported', () async {
       gateway.capability = NotificationCapability.unsupported;
       await notifications.initialize();

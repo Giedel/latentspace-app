@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -8,9 +9,10 @@ import 'scheduling_tool_support.dart';
 
 /// Updates an active event and returns a bounded summary.
 class UpdateEventTool implements AgentTool {
-  UpdateEventTool(this._scheduling);
+  UpdateEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'update_event';
@@ -118,6 +120,9 @@ class UpdateEventTool implements AgentTool {
         recurrenceRule: recurrenceRule,
       ),
     );
+    // A reminder linked to this event may show the old title, so the platform
+    // notifications are re-derived after the update.
+    await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult(SchedulingToolSupport.updatedEventResult(event));
   }
 }
