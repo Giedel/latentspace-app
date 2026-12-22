@@ -1,0 +1,74 @@
+import '../../../../scheduling/scheduling_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
+import 'scheduling_tool_support.dart';
+
+/// Lists the bounded upcoming agenda across events, reminders and todos.
+class ListUpcomingTool implements AgentTool {
+  ListUpcomingTool(this._scheduling);
+
+  final SchedulingService _scheduling;
+
+  @override
+  String get name => 'list_upcoming';
+
+  @override
+  String get description =>
+      'List upcoming events, reminders and dated todos in the next bounded '
+      'window (at most 90 days), ordered by time. Times are UTC.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'from': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxInstantLength,
+      },
+      'to': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxInstantLength,
+      },
+      'limit': {
+        'type': 'integer',
+        'minimum': 1,
+        'maximum': SchedulingToolSupport.maxUpcomingLimit,
+      },
+    },
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final from = SchedulingToolSupport.optionalInstant(arguments, 'from');
+    final to = SchedulingToolSupport.optionalInstant(arguments, 'to');
+    if (from != null && to != null && !to.isAfter(from)) {
+      throw const ToolValidationException('to must be after from');
+    }
+    final limit =
+        ToolArguments.optionalInt(arguments, 'limit') ??
+        SchedulingToolSupport.defaultUpcomingLimit;
+
+    final items = await SchedulingToolSupport.guard(
+      () => _scheduling.getUpcoming(from: from, to: to, limit: limit),
+    );
+    return ToolResult(SchedulingToolSupport.upcomingResult(items));
+  }
+}

@@ -1,0 +1,63 @@
+import '../../../../scheduling/scheduling_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_exceptions.dart';
+import '../tool_reversibility.dart';
+import 'scheduling_tool_support.dart';
+
+/// Soft-deletes an active reminder.
+class DeleteReminderTool implements AgentTool {
+  DeleteReminderTool(this._scheduling);
+
+  final SchedulingService _scheduling;
+
+  @override
+  String get name => 'delete_reminder';
+
+  @override
+  String get description =>
+      'Soft-delete an active reminder by id. The reminder stays stored and '
+      'recoverable; this tool never permanently deletes it.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility =>
+      ToolReversibility.conditionallyReversible;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'id': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingToolSupport.maxIdLength,
+      },
+    },
+    'required': ['id'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = SchedulingToolSupport.requireId(arguments);
+    final reminder = await _scheduling.getReminder(id);
+    if (reminder == null) {
+      throw const ToolExecutionException(
+        'Reminder not found or no longer active',
+      );
+    }
+
+    context.throwIfCancelled();
+    await SchedulingToolSupport.guard(() => _scheduling.deleteReminder(id));
+    return ToolResult(SchedulingToolSupport.deletedReminderResult(reminder));
+  }
+}
