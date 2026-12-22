@@ -1,4 +1,5 @@
 import 'scheduling_errors.dart';
+import 'scheduling_time.dart';
 
 /// How often a [RecurrenceRule] repeats.
 enum RecurrenceFrequency {
@@ -167,5 +168,100 @@ class RecurrenceRule {
       days.add(day);
     }
     return Set.unmodifiable(days);
+  }
+}
+
+/// The hard cap on recurrence periods examined by [expandOccurrences].
+const int _maxExpansionIterations = 10000;
+
+/// Expands [rule] into the occurrences whose instant falls in `[from, to)`,
+/// ordered from earliest to latest.
+///
+/// [seriesStart] is the local wall clock of the first occurrence. Expansion
+/// happens in [time]'s zone (the machine zone by default), so the wall clock is
+/// preserved across DST transitions; each result is a local [DateTime] in that
+/// zone. `COUNT` is counted from the series start, including occurrences
+/// before [from], and `UNTIL` is inclusive. At most [limit] occurrences are
+/// returned.
+///
+/// Weekly rules are expanded in Monday-first weeks; for rules without
+/// `BYDAY` the occurrence keeps the series start weekday.
+///
+/// Throws [SchedulingValidationException] for a non-positive [limit] or when
+/// the range lies beyond the bounded expansion, instead of looping forever.
+List<DateTime> expandOccurrences({
+  required DateTime seriesStart,
+  required RecurrenceRule rule,
+  required DateTime from,
+  required DateTime to,
+  int limit = 100,
+  SchedulingTime? time,
+}) {
+  if (limit <= 0) {
+    throw const SchedulingValidationException('limit must be positive');
+  }
+
+  final clock = time ?? SchedulingTime();
+  final start = clock.toLocal(seriesStart);
+  final results = <DateTime>[];
+  var emitted = 0;
+  var iterations = 0;
+
+  for (var period = 0; ; period++) {
+    if (iterations++ >= _maxExpansionIterations) {
+      throw const SchedulingValidationException(
+        'Recurrence expansion exceeded the safety cap',
+      );
+    }
+
+    for (final candidate in _candidatesForPeriod(clock, start, rule, period)) {
+      if (candidate.isBefore(start)) continue;
+      final count = rule.count;
+      if (count != null && emitted >= count) return results;
+      final until = rule.untilUtc;
+      if (until != null && candidate.isAfter(until)) return results;
+
+      emitted++;
+      if (candidate.isBefore(from)) continue;
+      if (!candidate.isBefore(to)) return results;
+
+      results.add(candidate);
+      if (results.length >= limit) return results;
+    }
+  }
+}
+
+/// The ordered wall-clock occurrences of one recurrence period.
+///
+/// A monthly period whose day does not exist in the target month yields no
+/// candidate (iCalendar semantics), so it neither appears nor counts.
+List<DateTime> _candidatesForPeriod(
+  SchedulingTime clock,
+  DateTime start,
+  RecurrenceRule rule,
+  int period,
+) {
+  switch (rule.frequency) {
+    case RecurrenceFrequency.daily:
+      return [clock.addLocalDays(start, period * rule.interval)];
+
+    case RecurrenceFrequency.weekly:
+      final weekdays = rule.byWeekday;
+      if (weekdays == null) {
+        return [clock.addLocalDays(start, period * 7 * rule.interval)];
+      }
+      final sorted = weekdays.toList()..sort();
+      final monday = clock.addLocalDays(
+        start,
+        period * 7 * rule.interval - (start.weekday - DateTime.monday),
+      );
+      return [
+        for (final weekday in sorted)
+          clock.addLocalDays(monday, weekday - DateTime.monday),
+      ];
+
+    case RecurrenceFrequency.monthly:
+      final candidate = clock.addLocalMonths(start, period * rule.interval);
+      return candidate == null ? const [] : [candidate];
   }
 }

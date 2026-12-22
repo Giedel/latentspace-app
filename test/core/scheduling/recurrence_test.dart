@@ -1,8 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/scheduling/recurrence.dart';
 import 'package:latentspace/core/scheduling/scheduling_errors.dart';
+import 'package:latentspace/core/scheduling/scheduling_time.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
+  late tz.Location newYork;
+  late SchedulingTime time;
+
+  setUpAll(() {
+    tzdata.initializeTimeZones();
+    newYork = tz.getLocation('America/New_York');
+  });
+
+  setUp(() {
+    time = SchedulingTime(zone: newYork);
+  });
+
+  List<int> localDays(List<DateTime> values) => [
+    for (final value in values) tz.TZDateTime.from(value, newYork).day,
+  ];
+
+  List<int> localHours(List<DateTime> values) => [
+    for (final value in values) tz.TZDateTime.from(value, newYork).hour,
+  ];
+
   group('SchedulingValidationException', () {
     test('is an Exception whose toString is exactly its message', () {
       const error = SchedulingValidationException(
@@ -99,5 +122,196 @@ void main() {
         );
       });
     }
+  });
+
+  group('expandOccurrences', () {
+    test('daily returns every day in order, excluding to', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 8, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6, 7]);
+      expect(localHours(result), [9, 9, 9]);
+    });
+
+    test('a from before the series starts at the series start', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 1, 1, 0, 0),
+        to: time.localDate(2026, 1, 7, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6]);
+    });
+
+    test('returns empty when from is after to', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 1, 8, 0, 0),
+        to: time.localDate(2026, 1, 5, 0, 0),
+        time: time,
+      );
+
+      expect(result, isEmpty);
+    });
+
+    test('interval skips alternate days', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY;INTERVAL=2'),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 11, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 7, 9]);
+    });
+
+    test('count runs from the series start, not from from', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY;COUNT=3'),
+        from: time.localDate(2026, 1, 6, 0, 0),
+        to: time.localDate(2026, 1, 20, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [6, 7]);
+    });
+
+    test('UNTIL exactly at an occurrence includes it', () {
+      final cutoff = time.localDate(2026, 1, 7, 9, 0).toUtc();
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse(
+          'FREQ=DAILY;UNTIL=${cutoff.toIso8601String()}',
+        ),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 10, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6, 7]);
+    });
+
+    test('UNTIL one millisecond before an occurrence excludes it', () {
+      final cutoff = time
+          .localDate(2026, 1, 7, 9, 0)
+          .toUtc()
+          .subtract(const Duration(milliseconds: 1));
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse(
+          'FREQ=DAILY;UNTIL=${cutoff.toIso8601String()}',
+        ),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 10, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6]);
+    });
+
+    test('weekly BYDAY is ordered and skips days before the series', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 7, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=WEEKLY;BYDAY=MO,WE,FR'),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 17, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [7, 9, 12, 14, 16]);
+      expect(localHours(result), [9, 9, 9, 9, 9]);
+    });
+
+    test('monthly on Jan 31 skips months without that day', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 31, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=MONTHLY;COUNT=3'),
+        from: time.localDate(2026, 1, 1, 0, 0),
+        to: time.localDate(2027, 1, 1, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [31, 31, 31]);
+      expect(
+        [for (final value in result) tz.TZDateTime.from(value, newYork).month],
+        [1, 3, 5],
+      );
+    });
+
+    test('keeps the wall clock across spring forward', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 3, 6, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 3, 6, 0, 0),
+        to: time.localDate(2026, 3, 10, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [6, 7, 8, 9]);
+      expect(localHours(result), [9, 9, 9, 9]);
+    });
+
+    test('keeps the wall clock across fall back', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 10, 30, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 10, 30, 0, 0),
+        to: time.localDate(2026, 11, 3, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [30, 31, 1, 2]);
+      expect(localHours(result), [9, 9, 9, 9]);
+    });
+
+    test('limit caps the result', () {
+      final result = expandOccurrences(
+        seriesStart: time.localDate(2026, 1, 5, 9, 0),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 2, 5, 0, 0),
+        limit: 3,
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6, 7]);
+    });
+
+    test('rejects a non-positive limit', () {
+      expect(
+        () => expandOccurrences(
+          seriesStart: time.localDate(2026, 1, 5, 9, 0),
+          rule: RecurrenceRule.parse('FREQ=DAILY'),
+          from: time.localDate(2026, 1, 5, 0, 0),
+          to: time.localDate(2026, 1, 8, 0, 0),
+          limit: 0,
+          time: time,
+        ),
+        throwsA(isA<SchedulingValidationException>()),
+      );
+    });
+
+    test('throws when the range is beyond the safety cap', () {
+      expect(
+        () => expandOccurrences(
+          seriesStart: time.localDate(2026, 1, 31, 9, 0),
+          rule: RecurrenceRule.parse('FREQ=MONTHLY'),
+          from: time.localDate(3026, 1, 1, 0, 0),
+          to: time.localDate(3026, 2, 1, 0, 0),
+          time: time,
+        ),
+        throwsA(isA<SchedulingValidationException>()),
+      );
+    });
   });
 }
