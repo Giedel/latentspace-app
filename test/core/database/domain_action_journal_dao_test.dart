@@ -448,5 +448,19 @@ void main() {
         isNull,
       );
     });
+
+    test('rejects a non-preserved expected status', () async {
+      await dao.insertEntry(entry('journal-1'));
+
+      expect(
+        () => dao.claimForRecovery(
+          id: 'journal-1',
+          taskId: taskId,
+          expectedStatus: JournalEntryStatus.pending,
+          expectedAttempts: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }

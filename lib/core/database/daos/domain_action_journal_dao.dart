@@ -82,11 +82,14 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
     required String expectedStatus,
     required int expectedAttempts,
   }) {
-    assert(
-      expectedStatus == JournalEntryStatus.failed ||
-          expectedStatus == JournalEntryStatus.reversing,
-      'Recovery only claims preserved entries',
-    );
+    if (expectedStatus != JournalEntryStatus.failed &&
+        expectedStatus != JournalEntryStatus.reversing) {
+      throw ArgumentError.value(
+        expectedStatus,
+        'expectedStatus',
+        'Recovery only claims preserved entries',
+      );
+    }
     return transaction(() async {
       final changed = await customUpdate(
         'UPDATE domain_action_journal '

@@ -32,6 +32,15 @@ class _RecoveryCardState extends ConsumerState<RecoveryCard> {
   bool _running = false;
   String? _summary;
 
+  @override
+  void didUpdateWidget(RecoveryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.taskId != widget.taskId) {
+      _running = false;
+      _summary = null;
+    }
+  }
+
   Future<void> _retryRecovery() async {
     final confirmed = await showDialog<bool>(
       context: context,
