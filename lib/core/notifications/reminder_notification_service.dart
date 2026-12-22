@@ -175,22 +175,34 @@ class ReminderNotificationService {
   ///
   /// Call after a reminder is created, updated, deleted or completed. Asks for
   /// permission only when there is actually something to schedule.
-  Future<void> handleReminderChanged(String reminderId) =>
-      _serialized(() => _handleReminderChanged(reminderId));
+  ///
+  /// [userInitiated] must be true only for a direct user action (the Planner
+  /// editing a reminder); model-driven agent tool calls keep the default and
+  /// never open a permission prompt. Only a user action may ask for the
+  /// notification permission or the exact-alarm permission.
+  Future<void> handleReminderChanged(
+    String reminderId, {
+    bool userInitiated = false,
+  }) => _serialized(
+    () => _handleReminderChanged(reminderId, userInitiated: userInitiated),
+  );
 
-  Future<void> _handleReminderChanged(String reminderId) async {
+  Future<void> _handleReminderChanged(
+    String reminderId, {
+    required bool userInitiated,
+  }) async {
     if (!_isSupported) return;
     final notification = await _notificationForId(reminderId);
     if (notification == null) {
       await _gateway.cancel(notificationIdFor(reminderId));
       return;
     }
-    final granted = await ensurePermissions();
+    final granted = await ensurePermissions(request: userInitiated);
     _lastPermissionGranted = granted;
     if (!granted) return;
-    // This runs for a direct user action, so the platform may ask for the
-    // exact-alarm permission; background reconciles never do.
-    await _gateway.schedule(notification, requestExactAlarms: true);
+    // Only a direct user action may open the exact-alarm settings; agent
+    // tool calls and background reconciles fall back to an inexact alarm.
+    await _gateway.schedule(notification, requestExactAlarms: userInitiated);
   }
 
   /// Reconciles when the time zone or the permission changed since the last
@@ -240,6 +252,10 @@ class ReminderNotificationService {
   Future<int> sweepDelivered() => _serialized(_sweepDelivered);
 
   Future<int> _sweepDelivered() async {
+    // Without notification permission nothing could have been delivered, so
+    // a due reminder must stay due for a later sweep. An unsupported platform
+    // can never deliver and still retires.
+    if (_isSupported && !await ensurePermissions(request: false)) return 0;
     final now = _clock();
     Set<int>? pending;
     var delivered = 0;

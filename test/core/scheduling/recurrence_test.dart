@@ -26,6 +26,10 @@ void main() {
     for (final value in values) tz.TZDateTime.from(value, newYork).hour,
   ];
 
+  List<int> localSeconds(List<DateTime> values) => [
+    for (final value in values) tz.TZDateTime.from(value, newYork).second,
+  ];
+
   group('SchedulingValidationException', () {
     test('is an Exception whose toString is exactly its message', () {
       const error = SchedulingValidationException(
@@ -136,6 +140,19 @@ void main() {
 
       expect(localDays(result), [5, 6, 7]);
       expect(localHours(result), [9, 9, 9]);
+    });
+
+    test('keeps the seconds and includes the start-day occurrence', () {
+      final result = expandOccurrences(
+        seriesStart: tz.TZDateTime(newYork, 2026, 1, 5, 9, 30, 45),
+        rule: RecurrenceRule.parse('FREQ=DAILY'),
+        from: time.localDate(2026, 1, 5, 0, 0),
+        to: time.localDate(2026, 1, 8, 0, 0),
+        time: time,
+      );
+
+      expect(localDays(result), [5, 6, 7]);
+      expect(localSeconds(result), [45, 45, 45]);
     });
 
     test('a from before the series starts at the series start', () {

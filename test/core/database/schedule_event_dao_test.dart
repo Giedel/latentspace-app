@@ -201,6 +201,35 @@ void main() {
       expect(events.map((event) => event.id), ['overlaps-start', 'inside']);
     });
 
+    test('lists agenda events including in-progress ones', () async {
+      await insertEvent(
+        id: 'finished',
+        startAt: base.subtract(const Duration(hours: 2)),
+        endAt: base.subtract(const Duration(hours: 1)),
+      );
+      await insertEvent(
+        id: 'in-progress',
+        startAt: base.subtract(const Duration(hours: 1)),
+        endAt: base.add(const Duration(hours: 1)),
+      );
+      await insertEvent(
+        id: 'future',
+        startAt: base.add(const Duration(hours: 1)),
+      );
+      await insertEvent(
+        id: 'beyond',
+        startAt: base.add(const Duration(days: 2)),
+        endAt: base.add(const Duration(days: 2, hours: 1)),
+      );
+
+      final events = await dao.getAgendaEvents(
+        base,
+        base.add(const Duration(hours: 2)),
+      );
+
+      expect(events.map((event) => event.id), ['in-progress', 'future']);
+    });
+
     test('lists recurring events only', () async {
       await insertEvent(id: 'once');
       await insertEvent(id: 'weekly', recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO');

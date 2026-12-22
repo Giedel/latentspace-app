@@ -69,6 +69,25 @@ void main() {
       );
     });
 
+    test('keeps due reminders when permission is not granted', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      final due = await scheduling.createReminder(
+        title: 'Due',
+        triggerAt: now.subtract(const Duration(minutes: 5)),
+      );
+
+      expect(await notifications.sweepDelivered(), 0);
+      expect(
+        (await database.reminderDao.findById(due.id))?.deliveredAt,
+        isNull,
+      );
+      expect(
+        (await database.reminderDao.getPendingReminders()).map((r) => r.id),
+        [due.id],
+      );
+    });
+
     test('retires due reminders on a platform without notifications', () async {
       gateway.capability = NotificationCapability.unsupported;
       await notifications.initialize();

@@ -66,16 +66,18 @@ void main() {
       expect(gateway.scheduled.keys, contains(notificationId(id)));
     });
 
-    test('asks for permission on a fresh install', () async {
+    test('never asks for permission on a fresh install', () async {
       gateway.permissionGranted = false;
 
-      await CreateReminderTool(service, notifications).execute(
+      final result = await CreateReminderTool(service, notifications).execute(
         const ToolContext(),
         {'title': 'Call mom', 'trigger_at': future.toIso8601String()},
       );
+      final id = result.toJson()['id']! as String;
 
-      expect(gateway.permissionRequests, 1);
-      expect(gateway.scheduled, hasLength(1));
+      expect(gateway.permissionRequests, 0);
+      expect(gateway.scheduled, isEmpty);
+      expect(await service.getReminder(id), isNotNull);
     });
 
     test('a notification failure does not fail the written reminder', () async {

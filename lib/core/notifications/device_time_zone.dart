@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -10,8 +11,8 @@ import 'reminder_notification_service.dart' show TimeZoneSignature;
 /// defaults to UTC. This class detects the device's IANA zone once at startup
 /// and again whenever the app resumes, and makes it the process-local zone.
 ///
-/// Every failure is non-fatal: when the zone cannot be read or is unknown,
-/// [apply] returns null and the previous local zone stays in effect.
+/// Every failure is non-fatal and logged: when the zone cannot be read or is
+/// unknown, [apply] returns null and the previous local zone stays in effect.
 class DeviceTimeZone {
   DeviceTimeZone({
     Future<String?> Function()? readZoneName,
@@ -35,7 +36,8 @@ class DeviceTimeZone {
       }
       tz.setLocalLocation(tz.getLocation(name));
       return currentSignature();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Time zone detection failed: $error\n$stackTrace');
       return null;
     }
   }
