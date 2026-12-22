@@ -2,6 +2,26 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.22] - Planner Notification Integration
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- The Planner now updates platform notifications on every mutation, with the same rules as the scheduling agent tools: creating, editing or deleting a reminder calls `handleReminderChanged` for it, and deleting an event or to-do or completing a to-do reconciles the linked reminders.
+- A notification failure is logged with `debugPrint` and never breaks a Planner action that already committed; the next reconcile (startup or resume) repairs any missed notification.
+
+### 3. Why It Changed
+- The last M3 integration gap: the notification service was wired to the agent tools but not to the Planner UI, so reminders created or changed there only notified after the next app start (M3-T4d).
+
+### 4. Files Affected
+- Modified: `lib/features/planner/providers/planner_providers.dart`, `CHANGELOG.md`
+- Tests: `test/features/planner/planner_notification_integration_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> full suite passed (1481 tests, including 9 new Planner notification tests; 6 of them fail without the fix).
+
 ## [1.3.0-dev.21] - Planner Review Fixes
 
 ### 1. Date
