@@ -35,14 +35,12 @@ mixin _TodoOperations on _SchedulingCore {
 
   /// Lists active, not-completed todos in the DAO's due-date order.
   ///
-  /// The Planner splits this list into overdue and undated entries, so callers
-  /// never read the DAO directly.
+  /// The Planner splits this list into overdue, later and undated entries, so
+  /// callers never read the DAO directly. The filter and [limit] run in the
+  /// query, so a large completed backlog is never loaded into memory.
   Future<List<TodoItem>> listOpenTodos({int? limit}) async {
     if (limit != null) _validateLimit(limit);
-    final todos = await _todos.getActiveTodos();
-    final open = todos.where((todo) => todo.completedAt == null);
-    if (limit == null) return open.toList();
-    return open.take(limit).toList();
+    return _todos.getOpenTodos(limit: limit);
   }
 
   /// Updates the active todo and returns the stored row.

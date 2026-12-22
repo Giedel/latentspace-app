@@ -168,6 +168,24 @@ void main() {
 
       expect(items.map((item) => item.id), ['a']);
     });
+
+    test('lists open items and applies the limit after completion', () async {
+      await insertTodo(
+        id: 'done',
+        dueAt: base,
+        completedAt: base.add(const Duration(hours: 1)),
+      );
+      await insertTodo(id: 'open', dueAt: base.add(const Duration(days: 1)));
+      await insertTodo(id: 'deleted', deletedAt: base);
+      await insertTodo(
+        id: 'later',
+        dueAt: base.add(const Duration(days: 2)),
+      );
+
+      final items = await dao.getOpenTodos(limit: 1);
+
+      expect(items.map((item) => item.id), ['open']);
+    });
   });
 
   group('update', () {

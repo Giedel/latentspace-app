@@ -85,6 +85,9 @@ class _PlannerList extends ConsumerWidget {
     final overdueList = showTodos
         ? data.overdueTodos.map(PlannerEntry.fromTodo).toList()
         : const <PlannerEntry>[];
+    final laterList = showTodos
+        ? data.laterTodos.map(PlannerEntry.fromTodo).toList()
+        : const <PlannerEntry>[];
     final undatedList = showTodos
         ? data.undatedTodos.map(PlannerEntry.fromTodo).toList()
         : const <PlannerEntry>[];
@@ -96,7 +99,10 @@ class _PlannerList extends ConsumerWidget {
       (groups[day] ??= []).add(entry);
     }
 
-    if (groups.isEmpty && overdueList.isEmpty && undatedList.isEmpty) {
+    if (groups.isEmpty &&
+        overdueList.isEmpty &&
+        laterList.isEmpty &&
+        undatedList.isEmpty) {
       return _AgendaMessage(
         child: EmptyState(
           icon: _filterIcon(filter),
@@ -120,12 +126,13 @@ class _PlannerList extends ConsumerWidget {
       );
     }
 
-    Widget tile(PlannerEntry entry) {
+    Widget tile(PlannerEntry entry, {bool showDay = false}) {
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: PlannerItemTile(
           key: ValueKey('planner-item-${entry.key}'),
           entry: entry,
+          showDay: showDay,
           onTap: () => onOpen(entry),
           onDelete: () => onDelete(entry),
           onComplete: entry.kind == UpcomingKind.todo
@@ -138,11 +145,15 @@ class _PlannerList extends ConsumerWidget {
     final rows = <Widget>[
       if (overdueList.isNotEmpty) ...[
         const _DayHeader(label: 'Overdue'),
-        for (final entry in overdueList) tile(entry),
+        for (final entry in overdueList) tile(entry, showDay: true),
       ],
       for (final group in groups.entries) ...[
         _DayHeader(label: plannerDayLabel(group.key, now: now)),
         for (final entry in group.value) tile(entry),
+      ],
+      if (laterList.isNotEmpty) ...[
+        const _DayHeader(label: 'Later'),
+        for (final entry in laterList) tile(entry, showDay: true),
       ],
       if (undatedList.isNotEmpty) ...[
         const _DayHeader(label: 'Anytime'),

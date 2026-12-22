@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/scheduling/upcoming_agenda.dart';
 import 'package:latentspace/features/planner/utils/planner_display.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   group('plannerDayLabel', () {
@@ -33,6 +35,23 @@ void main() {
 
     test('adds the year for another year', () {
       expect(plannerDayLabel(DateTime(2027, 1, 2), now: now), 'Sat 2 Jan 2027');
+    });
+
+    group('in a DST time zone', () {
+      setUpAll(tzdata.initializeTimeZones);
+      tearDown(() => tz.setLocalLocation(tz.UTC));
+
+      test('tomorrow is a calendar day, not 24 hours', () {
+        // 2026-11-01 in New York lasts 25 hours (EDT -> EST), so adding one
+        // day as a duration lands back on the same date.
+        tz.setLocalLocation(tz.getLocation('America/New_York'));
+        final now = tz.TZDateTime(tz.local, 2026, 11, 1, 0, 30);
+        final tomorrow = tz.TZDateTime(tz.local, 2026, 11, 2, 0, 30);
+        final yesterday = tz.TZDateTime(tz.local, 2026, 10, 31, 0, 30);
+
+        expect(plannerDayLabel(tomorrow, now: now), 'Tomorrow');
+        expect(plannerDayLabel(yesterday, now: now), 'Yesterday');
+      });
     });
   });
 

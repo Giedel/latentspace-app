@@ -17,8 +17,48 @@ class PlannerAgendaData {
   const PlannerAgendaData({
     required this.upcoming,
     required this.overdueTodos,
+    required this.laterTodos,
     required this.undatedTodos,
   });
+
+  /// Splits the open to-dos against what the bounded [upcoming] agenda shows.
+  ///
+  /// The agenda covers only `[now, now + maxDays]` and at most `maxLimit`
+  /// items, so a dated to-do can be open and still absent from it. Such a todo
+  /// is kept under [laterTodos] instead of disappearing: the Planner list is
+  /// the only to-do UI.
+  factory PlannerAgendaData.from({
+    required List<UpcomingItem> upcoming,
+    required List<TodoItem> openTodos,
+    required DateTime now,
+  }) {
+    final shownTodoIds = <String>{
+      for (final item in upcoming)
+        if (item.kind == UpcomingKind.todo) item.sourceId,
+    };
+    final overdue = <TodoItem>[];
+    final later = <TodoItem>[];
+    final undated = <TodoItem>[];
+    for (final todo in openTodos) {
+      final dueAt = todo.dueAt;
+      if (dueAt == null) {
+        undated.add(todo);
+      } else if (dueAt.isBefore(now)) {
+        overdue.add(todo);
+      } else if (!shownTodoIds.contains(todo.id)) {
+        later.add(todo);
+      }
+    }
+    overdue.sort(_byDueDate);
+    later.sort(_byDueDate);
+    undated.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return PlannerAgendaData(
+      upcoming: upcoming,
+      overdueTodos: overdue,
+      laterTodos: later,
+      undatedTodos: undated,
+    );
+  }
 
   /// Event occurrences, reminders and dated to-dos, soonest first.
   final List<UpcomingItem> upcoming;
@@ -26,39 +66,41 @@ class PlannerAgendaData {
   /// Open to-dos whose due date has passed, oldest first.
   final List<TodoItem> overdueTodos;
 
+  /// Dated open to-dos the bounded agenda does not show, soonest first.
+  final List<TodoItem> laterTodos;
+
   /// Open to-dos without a due date, oldest first.
   final List<TodoItem> undatedTodos;
+
+  static int _byDueDate(TodoItem a, TodoItem b) {
+    final byDue = a.dueAt!.compareTo(b.dueAt!);
+    return byDue != 0 ? byDue : a.id.compareTo(b.id);
+  }
 }
 
 /// Everything the Planner list shows.
 ///
 /// The agenda and the open to-dos come from [SchedulingService]; the to-dos
-/// are split into overdue and undated entries because the agenda only covers
-/// `[now, now + 90 days]` and skips undated items by design.
+/// are split into overdue, later and undated entries because the agenda only
+/// covers `[now, now + 90 days]`, drops items past its limit and skips undated
+/// items by design.
 final plannerAgendaProvider = FutureProvider.autoDispose<PlannerAgendaData>((
   ref,
 ) async {
   final service = ref.watch(schedulingServiceProvider);
   final now = ref.watch(plannerClockProvider)();
 
-  // The agenda and the overdue split must share one "now", so the range is
+  // The agenda and the to-do split must share one "now", so the range is
   // anchored on the Planner clock instead of the service's write clock.
   final upcoming = await service.getUpcoming(
     from: now,
     limit: SchedulingService.maxLimit,
   );
   final openTodos = await service.listOpenTodos();
-  final overdueTodos =
-      openTodos
-          .where((todo) => todo.dueAt != null && todo.dueAt!.isBefore(now))
-          .toList()
-        ..sort((a, b) => a.dueAt!.compareTo(b.dueAt!));
-  final undatedTodos = openTodos.where((todo) => todo.dueAt == null).toList()
-    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-  return PlannerAgendaData(
+  return PlannerAgendaData.from(
     upcoming: upcoming,
-    overdueTodos: overdueTodos,
-    undatedTodos: undatedTodos,
+    openTodos: openTodos,
+    now: now,
   );
 });
 

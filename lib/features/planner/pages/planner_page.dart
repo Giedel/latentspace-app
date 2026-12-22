@@ -92,31 +92,46 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   /// Whether [entry] belongs to a repeating event series.
   ///
-  /// The agenda does not carry recurrence, so the event is read again. A read
-  /// failure only means the dialog uses the generic wording.
-  Future<bool> _isSeries(PlannerEntry entry) async {
+  /// The agenda does not carry recurrence, so the event is read again. Null
+  /// means the recurrence could not be read; deleting an event removes the
+  /// whole series, so the dialog must not claim a plain item then.
+  Future<bool?> _isSeries(PlannerEntry entry) async {
     if (entry.kind != UpcomingKind.event) return false;
     try {
       final draft = await ref.read(plannerControllerProvider).loadDraft(entry);
       return draft?.recurrenceRule != null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
   Future<void> _delete(PlannerEntry entry) async {
     final isSeries = await _isSeries(entry);
     if (!mounted) return;
+    final (title, message, confirmLabel) = switch (isSeries) {
+      true => (
+        'Delete series?',
+        '"${entry.title}" and every occurrence in its series will be '
+            'removed from your planner.',
+        'Delete series',
+      ),
+      null => (
+        'Delete event?',
+        '"${entry.title}" will be removed from your planner, including every '
+            'occurrence if it repeats.',
+        'Delete event',
+      ),
+      false => (
+        'Delete item?',
+        '"${entry.title}" will be removed from your planner.',
+        'Delete',
+      ),
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(isSeries ? 'Delete series?' : 'Delete item?'),
-        content: Text(
-          isSeries
-              ? '"${entry.title}" and every occurrence in its series will be '
-                    'removed from your planner.'
-              : '"${entry.title}" will be removed from your planner.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             key: const ValueKey('planner-delete-cancel'),
@@ -126,7 +141,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
           FilledButton(
             key: const ValueKey('planner-delete-confirm'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(isSeries ? 'Delete series' : 'Delete'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
@@ -147,8 +162,12 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   Future<void> _complete(PlannerEntry entry) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Captured before any await: the undo action may run after this page is
+    // disposed, when `ref` is no longer usable.
+    final controller = ref.read(plannerControllerProvider);
     try {
-      await ref.read(plannerControllerProvider).completeTodo(entry.sourceId);
+      await controller.completeTodo(entry.sourceId);
+      if (!mounted) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
@@ -157,9 +176,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
             label: 'Undo',
             onPressed: () async {
               try {
-                await ref
-                    .read(plannerControllerProvider)
-                    .reopenTodo(entry.sourceId);
+                await controller.reopenTodo(entry.sourceId);
+                if (!mounted) return;
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(
@@ -169,6 +187,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
                   ),
                 );
               } catch (_) {
+                if (!mounted) return;
                 messenger.showSnackBar(
                   const SnackBar(
                     content: Text('The item could not be reopened.'),
@@ -180,6 +199,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
         ),
       );
     } catch (_) {
+      if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(
           content: Text('The item could not be completed. Nothing changed.'),

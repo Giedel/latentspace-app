@@ -75,11 +75,32 @@ String plannerDayLabel(DateTime day, {required DateTime now}) {
 ///
 /// [use24HourFormat] follows the platform clock preference.
 String plannerDateTimeLabel(DateTime value, {bool use24HourFormat = true}) {
-  final local = value.toLocal();
+  return plannerDateTimeRangeLabel(
+    value,
+    null,
+    use24HourFormat: use24HourFormat,
+  );
+}
+
+/// Date and time range label such as `Tue 22 Dec · 09:00 – 10:30`.
+///
+/// It keeps the date visible for rows that are not under a day header, such as
+/// overdue or far-future to-dos. [use24HourFormat] follows the platform clock
+/// preference.
+String plannerDateTimeRangeLabel(
+  DateTime at,
+  DateTime? endAt, {
+  bool use24HourFormat = true,
+}) {
+  final local = at.toLocal();
   final weekday = _weekdays[local.weekday - 1];
   final month = _months[local.month - 1];
-  final time = plannerTimeLabel(local, use24HourFormat: use24HourFormat);
-  return '$weekday ${local.day} $month · $time';
+  final range = plannerTimeRangeLabel(
+    at,
+    endAt,
+    use24HourFormat: use24HourFormat,
+  );
+  return '$weekday ${local.day} $month · $range';
 }
 
 /// Clock label such as `09:05`, or `9:05 AM` on a 12-hour clock.
