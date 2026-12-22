@@ -2,6 +2,30 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.20] - Reminder Notification Integration and Hardening
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Connected reminder notifications to the scheduling agent tools: creating, updating or deleting a reminder schedules or cancels its notification immediately, and deleting an event or to-do or completing a to-do reconciles the linked reminders.
+- Applied the device time zone at startup and on resume inside the notification queue (new `flutter_timezone` dependency), with reconcile retried after a permission or zone change.
+- Hardened delivery: background reconciles never open the Android exact-alarm settings and fall back to inexact alarms, a due reminder whose alarm is still pending is no longer cancelled by reconcile, fired reminders are retired at startup, due and upcoming lists are paged with keyset cursors, and a failed initialization retries on resume. All platform calls are serialized through one queue.
+- Added a monochrome notification icon and removed the unused exact-alarm capability from the gateway contract.
+
+### 3. Why It Changed
+- The M3-T4 notification subsystem was never invoked, so reminders never notified end to end. Independent reviews of the integration also found reconcile, permission, paging and delivery defects; this entry records their fixes (M3-T4b/M3-T4c).
+
+### 4. Files Affected
+- Modified: `lib/core/notifications/notification_gateway.dart`, `lib/core/notifications/flutter_local_notifications_gateway.dart`, `lib/core/notifications/reminder_notification_service.dart`, `lib/core/database/daos/reminder_dao.dart`, `lib/core/services/service_providers.dart`, the scheduling write tools and support, `lib/main.dart`, `pubspec.yaml`, `pubspec.lock`, generated plugin registrants, `CHANGELOG.md`
+- Added: `lib/core/notifications/device_time_zone.dart`, `android/app/src/main/res/drawable/ic_notification.xml`
+- Tests: `test/core/notifications/`, `test/core/database/reminder_dao_test.dart`, `test/core/ai/agent/tools/scheduling/`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> branch suite passed (1433 tests); the combined M3-T4c + M3-T5c branches passed too (1472 tests, independently re-run by the project lead).
+- No real-device test; exact-alarm, permission-dialog and notification-icon behavior on hardware remain unverified.
+
 ## [1.3.0-dev.19] - Planner Agenda UI
 
 ### 1. Date
