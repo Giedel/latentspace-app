@@ -2,6 +2,27 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.14] - Scheduling Data Foundation
+
+### 1. Date
+2026-12-22
+
+### 2. What Changed
+- Added the scheduling data foundation: `schedule_events`, `todo_items`, and `reminders` Drift tables, a v6 → v7 migration that only adds tables and preserves existing data, three typed DAOs, and the UTC epoch millisecond timestamp converter.
+- Registered the new tables, DAOs and scheduling indexes in `AppDatabase`; the schema version is now 7.
+- Added DAO, converter and migration tests; updated existing schema-version assertions from 6 to 7.
+
+### 3. Why It Changed
+- M3 (Scheduling and Reminders) needs persistent, time-zone-safe storage before its domain service, agent tools, UI and local notifications.
+
+### 4. Files Affected
+- Added: `lib/core/database/converters/utc_epoch_millis_converter.dart`, `lib/core/database/tables/schedule_events_table.dart`, `lib/core/database/tables/todo_items_table.dart`, `lib/core/database/tables/reminders_table.dart`, `lib/core/database/daos/schedule_event_dao.dart`, `lib/core/database/daos/todo_item_dao.dart`, `lib/core/database/daos/reminder_dao.dart` (each with generated code), `test/core/database/utc_epoch_millis_converter_test.dart`, `test/core/database/schedule_event_dao_test.dart`, `test/core/database/todo_item_dao_test.dart`, `test/core/database/reminder_dao_test.dart`, `test/core/database/scheduling_migration_test.dart`, `test/helpers/schema_v7_downgrade.dart`
+- Modified: `lib/core/database/app_database.dart` (with generated code), `test/core/database/schema_v6_test.dart`, `test/core/database/notes_migration_test.dart`, `test/core/database/file_snapshot_migration_test.dart`, `CHANGELOG.md`
+
+### 5. Testing
+- `flutter analyze` → one pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`; no new issues.
+- `flutter test` → 1137 tests passed (independently re-run by the project lead).
+
 ## [1.3.0-dev.13] - Notes Library UI
 
 ### 1. Date
