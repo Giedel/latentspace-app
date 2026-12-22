@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.21] - Planner Review Fixes
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Fixed the silent no-op when clearing a to-do due date (`SchedulingService.updateTodo` gained an explicit `clearDueAt` flag) and caught a failed draft load with one safe sentence.
+- Added an "Overdue" group for past-dated open to-dos and a "Later" group for dated to-dos the bounded agenda drops; overdue and Later rows show the due date, and undated to-dos stay ordered by creation time.
+- Made recurring edit/delete explicitly whole-series ("Edit series", "Delete series?"), and the completion Undo message now says linked reminders stay disabled.
+- Moved the remaining direct to-do DAO read behind `SchedulingService.listOpenTodos()` (with the open filter in the DAO query), removed the duplicate planner provider and time-zone guard, and made the agenda lazy, refreshed on pull-to-refresh and resume, DST-safe in its day labels, and consistent with the injected clock and the platform 24-hour preference.
+
+### 3. Why It Changed
+- Independent reviews of the planner UI (M3-T5) found one silent-failure bug and several quality gaps; this entry records their fixes (M3-T5b/M3-T5c) before M3 verification.
+
+### 4. Files Affected
+- Modified: `lib/features/planner/**` (page, providers, model, display utils, agenda view, date-time field, item sheet, item tile), `lib/core/scheduling/scheduling_service_todos.dart`, `lib/core/database/daos/todo_item_dao.dart`, `CHANGELOG.md`
+- Tests: `test/features/planner/`, `test/core/scheduling/scheduling_service_todos_test.dart`, `test/core/database/todo_item_dao_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> branch suite passed (1429 tests); the combined M3-T4c + M3-T5c branches passed too (1472 tests, independently re-run by the project lead).
+
 ## [1.3.0-dev.19] - Planner Agenda UI
 
 ### 1. Date
