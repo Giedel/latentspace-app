@@ -7,6 +7,7 @@ import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
+import '../utils/planner_display.dart';
 import 'planner_date_time_field.dart';
 import 'planner_item_fields.dart';
 
@@ -32,6 +33,9 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   String? _recurrenceRule;
   String? _error;
   bool _saving = false;
+
+  /// A to-do due date was changed, so a null value now means "clear it".
+  bool _dueAtChanged = false;
 
   PlannerDraft? get _draft => widget.draft;
 
@@ -65,6 +69,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   }
 
   void _selectKind(UpcomingKind kind) {
+    if (kind == _kind) return;
     setState(() {
       _kind = kind;
       _error = null;
@@ -86,6 +91,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   void _setStart(DateTime? value) {
     setState(() {
       _error = null;
+      _dueAtChanged = true;
       _at = value;
       if (_isEvent && value != null) {
         final end = _endAt;
@@ -108,8 +114,9 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       setState(() => _error = 'Choose when it should happen.');
       return;
     }
-    if (_isEvent && _endAt != null && _endAt!.isBefore(_at!)) {
-      setState(() => _error = 'The end must not be before the start.');
+    final rangeError = _isEvent ? plannerEventRangeError(_at, _endAt) : null;
+    if (rangeError != null) {
+      setState(() => _error = rangeError);
       return;
     }
 
@@ -126,6 +133,11 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       endAt: _isEvent ? (_endAt ?? _at) : null,
       recurrenceRule: _isEditing ? null : _recurrenceRule,
       parentTitle: _draft?.parentTitle,
+      clearDueAt:
+          _isEditing &&
+          _kind == UpcomingKind.todo &&
+          _dueAtChanged &&
+          _at == null,
     );
 
     try {
@@ -163,7 +175,11 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    _isEditing ? 'Edit item' : 'New item',
+                    !_isEditing
+                        ? 'New item'
+                        : _recurrenceRule != null
+                        ? 'Edit series'
+                        : 'Edit item',
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
@@ -213,6 +229,13 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
             ] else if (_isEditing && _recurrenceRule != null) ...[
               Text(
                 plannerRepeatLabel(_recurrenceRule!),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                'Changes apply to the whole series.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

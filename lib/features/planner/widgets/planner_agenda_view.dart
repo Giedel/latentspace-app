@@ -11,8 +11,8 @@ import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
 import 'planner_item_tile.dart';
 
-/// The Planner list: the upcoming agenda grouped by day, plus undated to-dos
-/// under "Anytime", with loading, empty and safe error states.
+/// The Planner list: overdue to-dos, the upcoming agenda grouped by day, and
+/// undated to-dos under "Anytime", with loading, empty and safe error states.
 class PlannerAgendaView extends ConsumerWidget {
   const PlannerAgendaView({
     super.key,
@@ -80,9 +80,17 @@ class _PlannerList extends ConsumerWidget {
     final upcoming = data.upcoming
         .where((item) => filter.matches(item.kind))
         .map(PlannerEntry.fromUpcoming);
-    final undated = filter == PlannerFilter.all || filter == PlannerFilter.todos
-        ? data.undatedTodos.map(PlannerEntry.fromTodo)
-        : const Iterable<PlannerEntry>.empty();
+    final showTodos =
+        filter == PlannerFilter.all || filter == PlannerFilter.todos;
+    final overdueList = showTodos
+        ? data.overdueTodos.map(PlannerEntry.fromTodo).toList()
+        : const <PlannerEntry>[];
+    final laterList = showTodos
+        ? data.laterTodos.map(PlannerEntry.fromTodo).toList()
+        : const <PlannerEntry>[];
+    final undatedList = showTodos
+        ? data.undatedTodos.map(PlannerEntry.fromTodo).toList()
+        : const <PlannerEntry>[];
 
     final groups = <DateTime, List<PlannerEntry>>{};
     for (final entry in upcoming) {
@@ -90,9 +98,11 @@ class _PlannerList extends ConsumerWidget {
       final day = DateTime(local.year, local.month, local.day);
       (groups[day] ??= []).add(entry);
     }
-    final undatedList = undated.toList();
 
-    if (groups.isEmpty && undatedList.isEmpty) {
+    if (groups.isEmpty &&
+        overdueList.isEmpty &&
+        laterList.isEmpty &&
+        undatedList.isEmpty) {
       return _AgendaMessage(
         child: EmptyState(
           icon: _filterIcon(filter),
@@ -116,12 +126,13 @@ class _PlannerList extends ConsumerWidget {
       );
     }
 
-    Widget tile(PlannerEntry entry) {
+    Widget tile(PlannerEntry entry, {bool showDay = false}) {
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: PlannerItemTile(
           key: ValueKey('planner-item-${entry.key}'),
           entry: entry,
+          showDay: showDay,
           onTap: () => onOpen(entry),
           onDelete: () => onDelete(entry),
           onComplete: entry.kind == UpcomingKind.todo
@@ -131,25 +142,37 @@ class _PlannerList extends ConsumerWidget {
       );
     }
 
-    return ListView(
+    final rows = <Widget>[
+      if (overdueList.isNotEmpty) ...[
+        const _DayHeader(label: 'Overdue'),
+        for (final entry in overdueList) tile(entry, showDay: true),
+      ],
+      for (final group in groups.entries) ...[
+        _DayHeader(label: plannerDayLabel(group.key, now: now)),
+        for (final entry in group.value) tile(entry),
+      ],
+      if (laterList.isNotEmpty) ...[
+        const _DayHeader(label: 'Later'),
+        for (final entry in laterList) tile(entry, showDay: true),
+      ],
+      if (undatedList.isNotEmpty) ...[
+        const _DayHeader(label: 'Anytime'),
+        for (final entry in undatedList) tile(entry),
+      ],
+    ];
+
+    return ListView.builder(
+      key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.xs,
         AppSpacing.xl,
         AppSpacing.xxxl,
       ),
-      children: [
-        for (final group in groups.entries) ...[
-          _DayHeader(label: plannerDayLabel(group.key, now: now)),
-          for (final entry in group.value) tile(entry),
-        ],
-        if (undatedList.isNotEmpty) ...[
-          const _DayHeader(label: 'Anytime'),
-          for (final entry in undatedList) tile(entry),
-        ],
-      ],
+      itemCount: rows.length,
+      itemBuilder: (context, index) => rows[index],
     );
   }
 
@@ -206,7 +229,12 @@ class _AgendaMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(child: SingleChildScrollView(child: child));
+    return Center(
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: child,
+      ),
+    );
   }
 }
 

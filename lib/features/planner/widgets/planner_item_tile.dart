@@ -22,6 +22,7 @@ class PlannerItemTile extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     this.onComplete,
+    this.showDay = false,
   });
 
   final PlannerEntry entry;
@@ -30,6 +31,9 @@ class PlannerItemTile extends StatelessWidget {
 
   /// Marks a to-do done; null for kinds that are not completable.
   final VoidCallback? onComplete;
+
+  /// Shows the date next to the time, for rows without a day header.
+  final bool showDay;
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +44,10 @@ class PlannerItemTile extends StatelessWidget {
         subtitle != null &&
         subtitle.trim().isNotEmpty &&
         subtitle.trim() != entry.title.trim();
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
     final time = entry.at == null
         ? null
-        : plannerTimeRangeLabel(entry.at!, entry.endAt);
+        : _timeLabel(entry, use24HourFormat: use24HourFormat);
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
@@ -55,7 +60,10 @@ class PlannerItemTile extends StatelessWidget {
         AppSpacing.sm,
       ),
       onTap: onTap,
-      semanticLabel: _semanticLabel(showSubtitle: showSubtitle),
+      semanticLabel: _semanticLabel(
+        showSubtitle: showSubtitle,
+        use24HourFormat: use24HourFormat,
+      ),
       child: Row(
         children: [
           _Leading(entry: entry, onComplete: onComplete),
@@ -132,11 +140,29 @@ class PlannerItemTile extends StatelessWidget {
     );
   }
 
-  String _semanticLabel({required bool showSubtitle}) {
+  String _timeLabel(PlannerEntry entry, {required bool use24HourFormat}) {
+    if (showDay) {
+      return plannerDateTimeRangeLabel(
+        entry.at!,
+        entry.endAt,
+        use24HourFormat: use24HourFormat,
+      );
+    }
+    return plannerTimeRangeLabel(
+      entry.at!,
+      entry.endAt,
+      use24HourFormat: use24HourFormat,
+    );
+  }
+
+  String _semanticLabel({
+    required bool showSubtitle,
+    required bool use24HourFormat,
+  }) {
     final parts = [plannerKindLabel(entry.kind), entry.title];
     if (showSubtitle) parts.add('for ${entry.subtitle}');
     if (entry.at != null) {
-      parts.add(plannerTimeRangeLabel(entry.at!, entry.endAt));
+      parts.add(_timeLabel(entry, use24HourFormat: use24HourFormat));
     }
     return parts.join(', ');
   }

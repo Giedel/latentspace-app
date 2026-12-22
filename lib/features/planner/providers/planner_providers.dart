@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 
 import '../../../core/database/app_database.dart';
-import '../../../core/database/database_providers.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
+import '../../../core/services/service_providers.dart';
 import '../models/planner_item.dart';
 import '../utils/planner_display.dart';
 
@@ -13,58 +12,96 @@ final plannerClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
-bool _timeZonesReady = false;
-
-/// Loads the time-zone database that [SchedulingService] needs for recurrence.
-///
-/// Startup should do this once (and set the device zone); the guarded call
-/// keeps the Planner usable until that happens. It is idempotent.
-void _ensureTimeZones() {
-  if (_timeZonesReady) return;
-  tzdata.initializeTimeZones();
-  _timeZonesReady = true;
-}
-
-/// Scheduling business rules over the shared database.
-final plannerServiceProvider = Provider<SchedulingService>((ref) {
-  _ensureTimeZones();
-  final database = ref.watch(appDatabaseProvider);
-  return SchedulingService(
-    events: database.scheduleEventDao,
-    reminders: database.reminderDao,
-    todos: database.todoItemDao,
-    clock: ref.watch(plannerClockProvider),
-  );
-});
-
 /// The bounded upcoming agenda and the open to-dos it cannot show.
 class PlannerAgendaData {
-  const PlannerAgendaData({required this.upcoming, required this.undatedTodos});
+  const PlannerAgendaData({
+    required this.upcoming,
+    required this.overdueTodos,
+    required this.laterTodos,
+    required this.undatedTodos,
+  });
+
+  /// Splits the open to-dos against what the bounded [upcoming] agenda shows.
+  ///
+  /// The agenda covers only `[now, now + maxDays]` and at most `maxLimit`
+  /// items, so a dated to-do can be open and still absent from it. Such a todo
+  /// is kept under [laterTodos] instead of disappearing: the Planner list is
+  /// the only to-do UI.
+  factory PlannerAgendaData.from({
+    required List<UpcomingItem> upcoming,
+    required List<TodoItem> openTodos,
+    required DateTime now,
+  }) {
+    final shownTodoIds = <String>{
+      for (final item in upcoming)
+        if (item.kind == UpcomingKind.todo) item.sourceId,
+    };
+    final overdue = <TodoItem>[];
+    final later = <TodoItem>[];
+    final undated = <TodoItem>[];
+    for (final todo in openTodos) {
+      final dueAt = todo.dueAt;
+      if (dueAt == null) {
+        undated.add(todo);
+      } else if (dueAt.isBefore(now)) {
+        overdue.add(todo);
+      } else if (!shownTodoIds.contains(todo.id)) {
+        later.add(todo);
+      }
+    }
+    overdue.sort(_byDueDate);
+    later.sort(_byDueDate);
+    undated.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return PlannerAgendaData(
+      upcoming: upcoming,
+      overdueTodos: overdue,
+      laterTodos: later,
+      undatedTodos: undated,
+    );
+  }
 
   /// Event occurrences, reminders and dated to-dos, soonest first.
   final List<UpcomingItem> upcoming;
 
-  /// Open to-dos without a due date, which the agenda excludes by design.
+  /// Open to-dos whose due date has passed, oldest first.
+  final List<TodoItem> overdueTodos;
+
+  /// Dated open to-dos the bounded agenda does not show, soonest first.
+  final List<TodoItem> laterTodos;
+
+  /// Open to-dos without a due date, oldest first.
   final List<TodoItem> undatedTodos;
+
+  static int _byDueDate(TodoItem a, TodoItem b) {
+    final byDue = a.dueAt!.compareTo(b.dueAt!);
+    return byDue != 0 ? byDue : a.id.compareTo(b.id);
+  }
 }
 
 /// Everything the Planner list shows.
 ///
-/// The agenda comes from [SchedulingService]. The undated to-dos are a plain,
-/// read-only DAO query because the service exposes no listing for them and
-/// they would otherwise be unreachable from the interface.
+/// The agenda and the open to-dos come from [SchedulingService]; the to-dos
+/// are split into overdue, later and undated entries because the agenda only
+/// covers `[now, now + 90 days]`, drops items past its limit and skips undated
+/// items by design.
 final plannerAgendaProvider = FutureProvider.autoDispose<PlannerAgendaData>((
   ref,
 ) async {
-  final service = ref.watch(plannerServiceProvider);
-  final todoDao = ref.watch(appDatabaseProvider).todoItemDao;
+  final service = ref.watch(schedulingServiceProvider);
+  final now = ref.watch(plannerClockProvider)();
 
-  final upcoming = await service.getUpcoming(limit: SchedulingService.maxLimit);
-  final activeTodos = await todoDao.getActiveTodos();
-  final undatedTodos = activeTodos
-      .where((todo) => todo.dueAt == null && todo.completedAt == null)
-      .toList();
-  return PlannerAgendaData(upcoming: upcoming, undatedTodos: undatedTodos);
+  // The agenda and the to-do split must share one "now", so the range is
+  // anchored on the Planner clock instead of the service's write clock.
+  final upcoming = await service.getUpcoming(
+    from: now,
+    limit: SchedulingService.maxLimit,
+  );
+  final openTodos = await service.listOpenTodos();
+  return PlannerAgendaData.from(
+    upcoming: upcoming,
+    openTodos: openTodos,
+    now: now,
+  );
 });
 
 /// The visible filter of the Planner list.
@@ -89,7 +126,7 @@ class PlannerController {
 
   final Ref _ref;
 
-  SchedulingService get _service => _ref.read(plannerServiceProvider);
+  SchedulingService get _service => _ref.read(schedulingServiceProvider);
 
   /// Creates or updates the item described by [draft].
   Future<void> save(PlannerDraft draft) async {
@@ -135,7 +172,12 @@ class PlannerController {
           triggerAt: draft.at,
         );
       case UpcomingKind.todo:
-        await _service.updateTodo(id, title: draft.title, dueAt: draft.at);
+        await _service.updateTodo(
+          id,
+          title: draft.title,
+          dueAt: draft.at,
+          clearDueAt: draft.clearDueAt,
+        );
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
@@ -13,10 +14,43 @@ import '../widgets/planner_item_sheet.dart';
 ///
 /// The list is grouped by day and filtered by kind. Every write goes through
 /// the scheduling domain service; failures stay one safe sentence.
-class PlannerPage extends ConsumerWidget {
+class PlannerPage extends ConsumerStatefulWidget {
   const PlannerPage({super.key});
 
-  Future<void> _openCreate(BuildContext context) {
+  @override
+  ConsumerState<PlannerPage> createState() => _PlannerPageState();
+}
+
+class _PlannerPageState extends ConsumerState<PlannerPage> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refreshQuietly);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refreshQuietly() {
+    if (!mounted) return;
+    ref.invalidate(plannerAgendaProvider);
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(plannerAgendaProvider);
+    try {
+      await ref.read(plannerAgendaProvider.future);
+    } catch (_) {
+      // The agenda view shows its own safe error state.
+    }
+  }
+
+  Future<void> _openCreate() {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -26,13 +60,20 @@ class PlannerPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _openEdit(
-    BuildContext context,
-    WidgetRef ref,
-    PlannerEntry entry,
-  ) async {
-    final draft = await ref.read(plannerControllerProvider).loadDraft(entry);
-    if (!context.mounted) return;
+  Future<void> _openEdit(PlannerEntry entry) async {
+    final PlannerDraft? draft;
+    try {
+      draft = await ref.read(plannerControllerProvider).loadDraft(entry);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This item could not be opened. Nothing was changed.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     if (draft == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('This item is no longer available.')),
@@ -49,16 +90,48 @@ class PlannerPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _delete(
-    BuildContext context,
-    WidgetRef ref,
-    PlannerEntry entry,
-  ) async {
+  /// Whether [entry] belongs to a repeating event series.
+  ///
+  /// The agenda does not carry recurrence, so the event is read again. Null
+  /// means the recurrence could not be read; deleting an event removes the
+  /// whole series, so the dialog must not claim a plain item then.
+  Future<bool?> _isSeries(PlannerEntry entry) async {
+    if (entry.kind != UpcomingKind.event) return false;
+    try {
+      final draft = await ref.read(plannerControllerProvider).loadDraft(entry);
+      return draft?.recurrenceRule != null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _delete(PlannerEntry entry) async {
+    final isSeries = await _isSeries(entry);
+    if (!mounted) return;
+    final (title, message, confirmLabel) = switch (isSeries) {
+      true => (
+        'Delete series?',
+        '"${entry.title}" and every occurrence in its series will be '
+            'removed from your planner.',
+        'Delete series',
+      ),
+      null => (
+        'Delete event?',
+        '"${entry.title}" will be removed from your planner, including every '
+            'occurrence if it repeats.',
+        'Delete event',
+      ),
+      false => (
+        'Delete item?',
+        '"${entry.title}" will be removed from your planner.',
+        'Delete',
+      ),
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete item?'),
-        content: Text('"${entry.title}" will be removed from your planner.'),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             key: const ValueKey('planner-delete-cancel'),
@@ -68,12 +141,12 @@ class PlannerPage extends ConsumerWidget {
           FilledButton(
             key: const ValueKey('planner-delete-confirm'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
+            child: Text(confirmLabel),
           ),
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -87,14 +160,14 @@ class PlannerPage extends ConsumerWidget {
     }
   }
 
-  Future<void> _complete(
-    BuildContext context,
-    WidgetRef ref,
-    PlannerEntry entry,
-  ) async {
+  Future<void> _complete(PlannerEntry entry) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Captured before any await: the undo action may run after this page is
+    // disposed, when `ref` is no longer usable.
+    final controller = ref.read(plannerControllerProvider);
     try {
-      await ref.read(plannerControllerProvider).completeTodo(entry.sourceId);
+      await controller.completeTodo(entry.sourceId);
+      if (!mounted) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
@@ -103,10 +176,18 @@ class PlannerPage extends ConsumerWidget {
             label: 'Undo',
             onPressed: () async {
               try {
-                await ref
-                    .read(plannerControllerProvider)
-                    .reopenTodo(entry.sourceId);
+                await controller.reopenTodo(entry.sourceId);
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '"${entry.title}" reopened; its reminders stay '
+                      'disabled.',
+                    ),
+                  ),
+                );
               } catch (_) {
+                if (!mounted) return;
                 messenger.showSnackBar(
                   const SnackBar(
                     content: Text('The item could not be reopened.'),
@@ -118,6 +199,7 @@ class PlannerPage extends ConsumerWidget {
         ),
       );
     } catch (_) {
+      if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(
           content: Text('The item could not be completed. Nothing changed.'),
@@ -127,7 +209,7 @@ class PlannerPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final filter = ref.watch(plannerFilterProvider);
 
@@ -153,7 +235,7 @@ class PlannerPage extends ConsumerWidget {
               const SizedBox(width: AppSpacing.md),
               FilledButton.tonalIcon(
                 key: const ValueKey('planner-add'),
-                onPressed: () => _openCreate(context),
+                onPressed: _openCreate,
                 icon: const Icon(Symbols.add_rounded),
                 label: const Text('Add'),
               ),
@@ -181,11 +263,14 @@ class PlannerPage extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Expanded(
-          child: PlannerAgendaView(
-            onCreate: () => _openCreate(context),
-            onOpen: (entry) => _openEdit(context, ref, entry),
-            onDelete: (entry) => _delete(context, ref, entry),
-            onComplete: (entry) => _complete(context, ref, entry),
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: PlannerAgendaView(
+              onCreate: _openCreate,
+              onOpen: _openEdit,
+              onDelete: _delete,
+              onComplete: _complete,
+            ),
           ),
         ),
       ],

@@ -37,6 +37,18 @@ class TodoItemDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// Active, not-completed items in the same due-date order.
+  ///
+  /// The completion filter runs in SQL, so [limit] bounds the rows read into
+  /// memory instead of only the rows returned.
+  Future<List<TodoItem>> getOpenTodos({int? limit}) {
+    final query = select(todoItems)
+      ..where((t) => t.deletedAt.isNull() & t.completedAt.isNull())
+      ..orderBy(_byDueDate);
+    if (limit != null) query.limit(limit);
+    return query.get();
+  }
+
   /// Open (not done) active items with a due time at or after [from].
   Future<List<TodoItem>> getUpcomingTodos(DateTime from, {int? limit}) {
     final query = select(todoItems)

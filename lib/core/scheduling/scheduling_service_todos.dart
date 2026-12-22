@@ -33,17 +33,44 @@ mixin _TodoOperations on _SchedulingCore {
     return todo;
   }
 
+  /// Lists active, not-completed todos in the DAO's due-date order.
+  ///
+  /// The Planner splits this list into overdue, later and undated entries, so
+  /// callers never read the DAO directly. The filter and [limit] run in the
+  /// query, so a large completed backlog is never loaded into memory.
+  Future<List<TodoItem>> listOpenTodos({int? limit}) async {
+    if (limit != null) _validateLimit(limit);
+    return _todos.getOpenTodos(limit: limit);
+  }
+
   /// Updates the active todo and returns the stored row.
   ///
-  /// A null argument leaves that field unchanged.
+  /// A null argument leaves that field unchanged. Because null already means
+  /// "unchanged", clearing the due date needs [clearDueAt]; setting and
+  /// clearing it in the same call is rejected.
   Future<TodoItem> updateTodo(
     String id, {
     String? title,
     String? details,
     DateTime? dueAt,
+    bool clearDueAt = false,
   }) async {
+    if (clearDueAt && dueAt != null) {
+      throw const SchedulingValidationException(
+        'Cannot set and clear the due date at once',
+      );
+    }
     await _requireActiveTodo(id);
     final resolvedTitle = title == null ? null : _validateTitle(title);
+
+    final Value<DateTime?> dueAtValue;
+    if (clearDueAt) {
+      dueAtValue = const Value(null);
+    } else if (dueAt != null) {
+      dueAtValue = Value(dueAt.toUtc());
+    } else {
+      dueAtValue = const Value.absent();
+    }
 
     final rows = await _todos.updateTodo(
       id,
@@ -51,7 +78,7 @@ mixin _TodoOperations on _SchedulingCore {
           ? const Value.absent()
           : Value(resolvedTitle),
       details: details == null ? const Value.absent() : Value(details),
-      dueAt: dueAt == null ? const Value.absent() : Value(dueAt.toUtc()),
+      dueAt: dueAtValue,
       updatedAt: _clock(),
     );
     if (rows != 1) {
