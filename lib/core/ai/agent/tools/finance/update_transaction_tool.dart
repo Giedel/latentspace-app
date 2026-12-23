@@ -40,7 +40,11 @@ class UpdateTransactionTool implements AgentTool {
         'type': 'string',
         'enum': ['expense', 'income'],
       },
-      'amount_minor': {'type': 'integer', 'minimum': 1},
+      'amount_minor': {
+        'type': 'integer',
+        'minimum': 1,
+        'maximum': FinanceService.maxAmountMinor,
+      },
       'currency': {'type': 'string', 'minLength': 3, 'maxLength': 3},
       'category_id': {
         'type': 'string',

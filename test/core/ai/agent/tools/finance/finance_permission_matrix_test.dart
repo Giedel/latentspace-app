@@ -151,8 +151,11 @@ void main() {
     expect(categories.map((row) => row.name), contains('Renamed'));
     expect(categories.map((row) => row.name), contains('Created'));
     expect(categories.map((row) => row.name), isNot(contains('With records')));
+    // `delete_category` soft-deletes the category's budget too, so only the
+    // budget created for the free category stays active.
     final budgets = await database.financeBudgetDao.getActiveBudgets();
-    expect(budgets.map((row) => row.amountMinor), containsAll([6000, 1000]));
+    expect(budgets, hasLength(1));
+    expect(budgets.single.amountMinor, 1000);
   });
 
   test('safe reads run without approval under the default policy', () async {

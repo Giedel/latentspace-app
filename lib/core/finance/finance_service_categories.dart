@@ -9,6 +9,7 @@ mixin _CategoryOperations on _FinanceCore {
   }) async {
     final resolvedName = _validateCategoryName(name);
     final resolvedKind = _validateCategoryKind(kind);
+    await _requireUniqueCategoryName(resolvedName);
     final now = _clock();
     final id = _uuid.v4();
     return _runWrite(
@@ -38,6 +39,7 @@ mixin _CategoryOperations on _FinanceCore {
   Future<FinanceCategory> renameCategory(String id, String name) async {
     final resolvedName = _validateCategoryName(name);
     await _requireActiveCategory(id);
+    await _requireUniqueCategoryName(resolvedName, exceptId: id);
     final now = _clock();
     return _runWrite(
       () => _categories.transaction(() async {
@@ -63,24 +65,30 @@ mixin _CategoryOperations on _FinanceCore {
     );
   }
 
-  /// Soft-deletes the active category.
+  /// Soft-deletes the active category and its active budget.
   ///
   /// Its transactions stay intact and are treated as uncategorized by
-  /// summaries while the category is deleted.
+  /// summaries while the category is deleted. The budget is deleted with it in
+  /// the same database transaction, so no orphaned budget remains in summaries
+  /// or the UI.
   Future<void> deleteCategory(String id) async {
     await _requireActiveCategory(id);
-    await _runWrite(() async {
-      final rows = await _categories.softDeleteCategory(
-        id,
-        deletedAt: _clock(),
-      );
-      if (rows != 1) {
-        throw const FinanceException(
-          FinanceErrorCode.categoryNotFound,
-          'The category was not found',
-        );
-      }
-    });
+    final now = _clock();
+    await _runWrite(
+      () => _categories.transaction(() async {
+        final rows = await _categories.softDeleteCategory(id, deletedAt: now);
+        if (rows != 1) {
+          throw const FinanceException(
+            FinanceErrorCode.categoryNotFound,
+            'The category was not found',
+          );
+        }
+        final budget = await _budgets.findActiveBudgetForCategory(id);
+        if (budget != null) {
+          await _budgets.softDeleteBudget(budget.id, deletedAt: now);
+        }
+      }),
+    );
   }
 
   /// Restores the soft-deleted category.
@@ -99,6 +107,30 @@ mixin _CategoryOperations on _FinanceCore {
       throw const FinanceException(
         FinanceErrorCode.categoryNotFound,
         'The category was not found',
+      );
+    }
+  }
+
+  /// Rejects a name that another active category already uses.
+  ///
+  /// Comparison is trimmed and case-insensitive. The check is best-effort
+  /// against a concurrent write; the app serializes finance changes, and no
+  /// unique index on names exists.
+  Future<void> _requireUniqueCategoryName(
+    String name, {
+    String? exceptId,
+  }) async {
+    final wanted = name.toLowerCase();
+    final active = await _categories.getActiveCategories();
+    final duplicate = active.any(
+      (category) =>
+          category.id != exceptId &&
+          category.name.trim().toLowerCase() == wanted,
+    );
+    if (duplicate) {
+      throw const FinanceException(
+        FinanceErrorCode.invalidCategoryName,
+        'A category with this name already exists',
       );
     }
   }

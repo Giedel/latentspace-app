@@ -12,8 +12,12 @@ enum FinanceErrorCode {
   /// A transaction kind is not `expense` or `income`.
   invalidTransactionKind,
 
-  /// An amount is negative, or not positive where it must be.
+  /// An amount is negative, not positive where it must be, or above the
+  /// supported maximum.
   invalidAmount,
+
+  /// A transaction note is longer than the allowed length.
+  invalidNote,
 
   /// A currency code is not three uppercase letters.
   invalidCurrency,

@@ -25,13 +25,13 @@ class FinanceTransactionDao extends DatabaseAccessor<AppDatabase>
   Future<void> insertTransaction(FinanceTransactionsCompanion transaction) =>
       into(financeTransactions).insert(transaction);
 
-  /// Writes [changes] to [id]. Returns 0 when the row is missing.
+  /// Writes [changes] to [id]. Returns 0 when the row is missing or deleted.
   Future<int> updateTransaction(
     String id,
     FinanceTransactionsCompanion changes,
   ) => (update(
     financeTransactions,
-  )..where((t) => t.id.equals(id))).write(changes);
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).write(changes);
 
   /// Returns the transaction regardless of its soft-delete state, or null.
   Future<FinanceTransaction?> findById(String id) => (select(

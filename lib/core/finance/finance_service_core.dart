@@ -47,7 +47,7 @@ mixin _FinanceCore {
         'Amount must be a positive whole number of minor units',
       );
     }
-    return amountMinor;
+    return _validateAmountCeiling(amountMinor);
   }
 
   int _validateBudgetAmount(int amountMinor) {
@@ -57,7 +57,32 @@ mixin _FinanceCore {
         'Budget limit must be zero or a positive whole number of minor units',
       );
     }
+    return _validateAmountCeiling(amountMinor);
+  }
+
+  /// Rejects an amount above [FinanceService.maxAmountMinor].
+  ///
+  /// The ceiling keeps money arithmetic far from 64-bit overflow; the message
+  /// carries no amount.
+  int _validateAmountCeiling(int amountMinor) {
+    if (amountMinor > FinanceService.maxAmountMinor) {
+      throw const FinanceException(
+        FinanceErrorCode.invalidAmount,
+        'Amount is above the supported maximum',
+      );
+    }
     return amountMinor;
+  }
+
+  /// Validates a transaction note and returns it unchanged.
+  String _validateNote(String note) {
+    if (note.length > FinanceService.maxNoteLength) {
+      throw FinanceException(
+        FinanceErrorCode.invalidNote,
+        'Note must be at most ${FinanceService.maxNoteLength} characters',
+      );
+    }
+    return note;
   }
 
   String _validateCurrency(String currency) {
@@ -148,7 +173,7 @@ mixin _FinanceCore {
 
   /// Maps a budget write error: the partial unique index means a conflict.
   FinanceException _budgetWriteError(SqliteException error) {
-    if (error.resultCode == 19 || error.extendedResultCode == 2067) {
+    if (error.extendedResultCode == 2067) {
       return const FinanceException(
         FinanceErrorCode.budgetAlreadyExists,
         'An active budget already exists for this category',

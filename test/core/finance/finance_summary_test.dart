@@ -447,4 +447,32 @@ void main() {
       expect(result.budgetProgress, isEmpty);
     });
   });
+
+  group('overflow safety', () {
+    test('budget percent cannot wrap to a negative number', () {
+      const progress = BudgetProgress(
+        budgetId: 'b-1',
+        categoryId: 'cat-a',
+        categoryName: 'Food',
+        currency: 'USD',
+        limitMinor: 1,
+        spentMinor: 0x7FFFFFFFFFFFFFFF,
+      );
+
+      expect(progress.percent, isNotNull);
+      expect(progress.percent!, greaterThan(0));
+    });
+
+    test('totals saturate instead of wrapping', () {
+      const huge = 0x7FFFFFFFFFFFFFFF;
+      final result = summary(
+        transactions: [
+          transaction(id: '1', kind: 'income', amountMinor: huge),
+          transaction(id: '2', kind: 'income', amountMinor: huge),
+        ],
+      );
+
+      expect(result.totalsFor('USD')!.incomeMinor, greaterThan(0));
+    });
+  });
 }

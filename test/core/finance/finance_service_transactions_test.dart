@@ -393,4 +393,102 @@ void main() {
       );
     });
   });
+
+  group('amount and note bounds', () {
+    test('rejects an amount above the supported maximum', () async {
+      await expectLater(
+        service.createTransaction(
+          kind: 'expense',
+          amountMinor: FinanceService.maxAmountMinor + 1,
+          currency: 'USD',
+          occurredAt: base,
+        ),
+        throwsFinance(FinanceErrorCode.invalidAmount),
+      );
+      final created = await service.createTransaction(
+        kind: 'expense',
+        amountMinor: 100,
+        currency: 'USD',
+        occurredAt: base,
+      );
+      await expectLater(
+        service.updateTransaction(
+          created.id,
+          amountMinor: FinanceService.maxAmountMinor + 1,
+        ),
+        throwsFinance(FinanceErrorCode.invalidAmount),
+      );
+    });
+
+    test('accepts an amount of exactly the maximum', () async {
+      final created = await service.createTransaction(
+        kind: 'income',
+        amountMinor: FinanceService.maxAmountMinor,
+        currency: 'USD',
+        occurredAt: base,
+      );
+
+      expect(created.amountMinor, FinanceService.maxAmountMinor);
+    });
+
+    test('rejects a note longer than the maximum', () async {
+      final tooLong = 'a' * (FinanceService.maxNoteLength + 1);
+      await expectLater(
+        service.createTransaction(
+          kind: 'expense',
+          amountMinor: 100,
+          currency: 'USD',
+          note: tooLong,
+          occurredAt: base,
+        ),
+        throwsFinance(FinanceErrorCode.invalidNote),
+      );
+      final created = await service.createTransaction(
+        kind: 'expense',
+        amountMinor: 100,
+        currency: 'USD',
+        occurredAt: base,
+      );
+      await expectLater(
+        service.updateTransaction(created.id, note: tooLong),
+        throwsFinance(FinanceErrorCode.invalidNote),
+      );
+    });
+
+    test('accepts a note of exactly the maximum length', () async {
+      final created = await service.createTransaction(
+        kind: 'expense',
+        amountMinor: 100,
+        currency: 'USD',
+        note: 'a' * FinanceService.maxNoteLength,
+        occurredAt: base,
+      );
+
+      expect(created.note, hasLength(FinanceService.maxNoteLength));
+    });
+  });
+
+  group('listTransactions range bounds', () {
+    test('treats non-midnight bounds as their calendar dates', () async {
+      await service.createTransaction(
+        kind: 'expense',
+        amountMinor: 100,
+        currency: 'USD',
+        occurredAt: DateTime.utc(2026, 1, 5),
+      );
+      await service.createTransaction(
+        kind: 'expense',
+        amountMinor: 200,
+        currency: 'USD',
+        occurredAt: DateTime.utc(2026, 1, 6),
+      );
+
+      final rows = await service.listTransactions(
+        from: DateTime.utc(2026, 1, 5, 18, 30),
+        to: DateTime.utc(2026, 1, 6, 9, 15),
+      );
+
+      expect(rows.map((row) => row.amountMinor), [100]);
+    });
+  });
 }

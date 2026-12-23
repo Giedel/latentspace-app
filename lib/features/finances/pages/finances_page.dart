@@ -211,6 +211,7 @@ class _FinanceList extends StatelessWidget {
           now: now,
           onAdd: onAddTransaction,
           onOpen: onOpenTransaction,
+          truncated: data.transactionsTruncated,
         ),
       ],
     );

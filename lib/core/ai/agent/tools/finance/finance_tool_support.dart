@@ -335,6 +335,7 @@ abstract final class FinanceToolSupport {
       FinanceErrorCode.invalidCategoryKind ||
       FinanceErrorCode.invalidTransactionKind ||
       FinanceErrorCode.invalidAmount ||
+      FinanceErrorCode.invalidNote ||
       FinanceErrorCode.invalidCurrency ||
       FinanceErrorCode.invalidDateRange ||
       FinanceErrorCode.invalidLimit ||

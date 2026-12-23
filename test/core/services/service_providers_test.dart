@@ -106,7 +106,7 @@ void main() {
 
     expect(service, isA<FinanceService>());
     final category = await service.createCategory(
-      name: 'Groceries',
+      name: 'Test category',
       kind: 'expense',
     );
     expect(await database.financeCategoryDao.findById(category.id), isNotNull);

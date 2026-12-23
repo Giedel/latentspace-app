@@ -52,6 +52,15 @@ class FinanceService
   /// The longest accepted category name.
   static const int maxCategoryNameLength = 100;
 
+  /// The longest accepted transaction note.
+  static const int maxNoteLength = 500;
+
+  /// The largest accepted amount, in minor units.
+  ///
+  /// The bound keeps every stored amount far from the 64-bit integer limit,
+  /// so summary sums cannot wrap for realistic data volumes.
+  static const int maxAmountMinor = 900000000000000;
+
   /// The largest accepted read limit.
   static const int maxLimit = 500;
 

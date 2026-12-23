@@ -198,4 +198,63 @@ void main() {
       );
     });
   });
+
+  group('name uniqueness', () {
+    test('rejects a duplicate name regardless of case and spacing', () async {
+      await service.createCategory(name: 'Food', kind: 'expense');
+
+      await expectLater(
+        service.createCategory(name: '  food ', kind: 'expense'),
+        throwsFinance(FinanceErrorCode.invalidCategoryName),
+      );
+    });
+
+    test('allows the same name again after a soft delete', () async {
+      final first = await service.createCategory(name: 'Food', kind: 'expense');
+      await service.deleteCategory(first.id);
+
+      final second = await service.createCategory(name: 'Food', kind: 'income');
+
+      expect(second.name, 'Food');
+    });
+
+    test(
+      'rename rejects another category\'s name but allows its own',
+      () async {
+        final first = await service.createCategory(
+          name: 'Food',
+          kind: 'expense',
+        );
+        await service.createCategory(name: 'Rent', kind: 'expense');
+
+        await expectLater(
+          service.renameCategory(first.id, 'rent'),
+          throwsFinance(FinanceErrorCode.invalidCategoryName),
+        );
+        final renamed = await service.renameCategory(first.id, 'Food');
+        expect(renamed.name, 'Food');
+      },
+    );
+  });
+
+  group('deleteCategory', () {
+    test('soft-deletes the category\'s active budget with it', () async {
+      final category = await service.createCategory(
+        name: 'Food',
+        kind: 'expense',
+      );
+      final budget = await service.createBudget(
+        categoryId: category.id,
+        amountMinor: 5000,
+        currency: 'USD',
+      );
+
+      await service.deleteCategory(category.id);
+
+      final stored = await database.financeBudgetDao.findById(budget.id);
+      expect(stored, isNotNull);
+      expect(stored!.deletedAt, isNotNull);
+      expect(await service.listActiveBudgets(), isEmpty);
+    });
+  });
 }
