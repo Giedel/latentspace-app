@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.30] - Finance Domain Service
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the `Money` value object (`lib/core/finance/money.dart`): integer minor units plus an ISO 4217 currency, integer add/subtract that refuses to mix currencies, symbol-aware formatting with the correct per-currency decimal digits, and user-text parsing that returns a typed failure instead of throwing.
+- Added `FinanceService` over the three finance DAOs, split into parts: validated category, transaction and budget CRUD with soft delete and restore, UTC-midnight calendar dates, one active budget per category (the partial unique index is reported as a typed error), bounded ranged reads, and typed `FinanceException` errors that never carry amounts, notes or category names.
+- Added `FinanceSummary` pure calculations: income, expense and net per currency, per-category totals, budget progress (spent, remaining, percent, over-budget), and explicit incomplete-data flags for uncategorized spending and multiple currencies.
+- Added `financeServiceProvider` and promoted `intl` from a transitive to a direct dependency for money formatting.
+
+### 3. Why It Changed
+- M5 Personal Finance needs one tested domain layer between the DAOs and the upcoming agent tools and Finances UI (M5-T2, plan workstream W2).
+
+### 4. Files Affected
+- Added: `lib/core/finance/money.dart`, `finance_errors.dart`, `finance_summary.dart`, `finance_service.dart` (with `_core`, `_categories`, `_transactions`, `_budgets`, `_summary` parts)
+- Modified: `lib/core/services/service_providers.dart`, `lib/core/database/daos/finance_{category,transaction,budget}_dao.dart`, `pubspec.yaml`, `pubspec.lock`, `CHANGELOG.md`
+- Tests: `test/core/finance/{money,finance_summary,finance_service_categories,finance_service_transactions,finance_service_budgets,finance_service_summary}_test.dart`, `finance_service_test_context.dart`, `test/core/services/service_providers_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1807 tests passed (104 new finance tests), run on the branch.
+
 ## [1.3.0-dev.29] - Finance Data Foundation
 
 ### 1. Date
