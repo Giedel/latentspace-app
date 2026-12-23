@@ -1,0 +1,63 @@
+import '../../../../finance/finance_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_arguments.dart';
+import '../tool_reversibility.dart';
+import 'finance_tool_support.dart';
+
+/// Creates a finance category and returns a compact summary.
+class CreateCategoryTool implements AgentTool {
+  CreateCategoryTool(this._finance);
+
+  final FinanceService _finance;
+
+  @override
+  String get name => 'create_category';
+
+  @override
+  String get description =>
+      'Create a finance category with a name and a kind (expense or income). '
+      'Returns a compact summary.';
+
+  @override
+  String get risk => ToolRisk.destructive;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.irreversible;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'name': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': FinanceService.maxCategoryNameLength,
+      },
+      'kind': {
+        'type': 'string',
+        'enum': ['expense', 'income'],
+      },
+    },
+    'required': ['name', 'kind'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final name = ToolArguments.requireString(arguments, 'name');
+    final kind = FinanceToolSupport.requireKind(arguments);
+
+    return FinanceToolSupport.guard(() async {
+      context.throwIfCancelled();
+      final category = await _finance.createCategory(name: name, kind: kind);
+      return ToolResult(FinanceToolSupport.createdCategoryResult(category));
+    });
+  }
+}
