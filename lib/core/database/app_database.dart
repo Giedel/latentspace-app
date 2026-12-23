@@ -15,6 +15,10 @@ import 'daos/file_snapshot_dao.dart';
 import 'daos/finance_budget_dao.dart';
 import 'daos/finance_category_dao.dart';
 import 'daos/finance_transaction_dao.dart';
+import 'daos/memory_event_dao.dart';
+import 'daos/memory_item_dao.dart';
+import 'daos/memory_link_dao.dart';
+import 'daos/memory_tag_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
 import 'daos/reminder_dao.dart';
@@ -35,6 +39,10 @@ import 'tables/finance_budgets_table.dart';
 import 'tables/finance_categories_table.dart';
 import 'tables/finance_transactions_table.dart';
 import 'tables/local_models_table.dart';
+import 'tables/memory_events_table.dart';
+import 'tables/memory_items_table.dart';
+import 'tables/memory_links_table.dart';
+import 'tables/memory_tags_table.dart';
 import 'tables/notes_table.dart';
 import 'tables/reminders_table.dart';
 import 'tables/reversal_failure_report_table.dart';
@@ -102,6 +110,10 @@ _defaultFinanceCategories = [
     FinanceCategories,
     FinanceTransactions,
     FinanceBudgets,
+    MemoryItems,
+    MemoryTags,
+    MemoryLinks,
+    MemoryEvents,
   ],
   daos: [
     WorkspaceDao,
@@ -121,6 +133,10 @@ _defaultFinanceCategories = [
     FinanceCategoryDao,
     FinanceTransactionDao,
     FinanceBudgetDao,
+    MemoryItemDao,
+    MemoryTagDao,
+    MemoryLinkDao,
+    MemoryEventDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -130,7 +146,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration {
@@ -144,6 +160,7 @@ class AppDatabase extends _$AppDatabase {
         await _createJournalIndexes();
         await _createSchedulingIndexes();
         await _createFinanceIndexes();
+        await _createMemoryIndexes();
         await _seedDefaultFinanceCategories();
       },
       onUpgrade: (m, from, to) async {
@@ -196,6 +213,13 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(financeBudgets);
           await _createFinanceIndexes();
           await _seedDefaultFinanceCategories();
+        }
+        if (from < 9) {
+          await m.createTable(memoryItems);
+          await m.createTable(memoryTags);
+          await m.createTable(memoryLinks);
+          await m.createTable(memoryEvents);
+          await _createMemoryIndexes();
         }
       },
       beforeOpen: (details) async {
@@ -284,6 +308,38 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_finance_budgets_category_active '
       'ON finance_budgets (category_id) WHERE deleted_at IS NULL',
+    );
+  }
+
+  Future<void> _createMemoryIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS '
+      'idx_memory_items_state_sensitivity_updated_at '
+      'ON memory_items (state, sensitivity, updated_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_items_kind_state '
+      'ON memory_items (kind, state)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_items_source_type_source_id '
+      'ON memory_items (source_type, source_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_items_memory_key_active '
+      'ON memory_items (memory_key) WHERE deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_items_content_hash_active '
+      'ON memory_items (content_hash) WHERE deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_tags_tag_memory_id '
+      'ON memory_tags (tag, memory_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_memory_links_target_type_target_id '
+      'ON memory_links (target_type, target_id)',
     );
   }
 

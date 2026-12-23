@@ -11005,6 +11005,2242 @@ class FinanceBudgetsCompanion extends UpdateCompanion<FinanceBudget> {
   }
 }
 
+class $MemoryItemsTable extends MemoryItems
+    with TableInfo<$MemoryItemsTable, MemoryItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "kind IN ('fact', 'preference', 'routine', 'profile', "
+      "'note_knowledge', 'research_knowledge', 'finance_rule', 'custom')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memoryKeyMeta = const VerificationMeta(
+    'memoryKey',
+  );
+  @override
+  late final GeneratedColumn<String> memoryKey = GeneratedColumn<String>(
+    'memory_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 4000),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceTypeMeta = const VerificationMeta(
+    'sourceType',
+  );
+  @override
+  late final GeneratedColumn<String> sourceType = GeneratedColumn<String>(
+    'source_type',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "source_type IN ('user', 'notes', 'scheduling', 'finance', "
+      "'research', 'conversation')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceLabelMeta = const VerificationMeta(
+    'sourceLabel',
+  );
+  @override
+  late final GeneratedColumn<String> sourceLabel = GeneratedColumn<String>(
+    'source_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>("origin IN ('user', 'agent')"),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sensitivityMeta = const VerificationMeta(
+    'sensitivity',
+  );
+  @override
+  late final GeneratedColumn<String> sensitivity = GeneratedColumn<String>(
+    'sensitivity',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "sensitivity IN ('normal', 'sensitive', 'restricted')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    false,
+    check: () =>
+        const CustomExpression<bool>('confidence >= 0.0 AND confidence <= 1.0'),
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>('revision >= 1'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _contentHashMeta = const VerificationMeta(
+    'contentHash',
+  );
+  @override
+  late final GeneratedColumn<String> contentHash = GeneratedColumn<String>(
+    'content_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "state IN ('active', 'suspended', 'orphaned')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($MemoryItemsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($MemoryItemsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> lastAccessedAt =
+      GeneratedColumn<int>(
+        'last_accessed_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($MemoryItemsTable.$converterlastAccessedAtn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> expiresAt =
+      GeneratedColumn<int>(
+        'expires_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($MemoryItemsTable.$converterexpiresAtn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($MemoryItemsTable.$converterdeletedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    kind,
+    memoryKey,
+    value,
+    sourceType,
+    sourceId,
+    sourceLabel,
+    origin,
+    sensitivity,
+    confidence,
+    revision,
+    contentHash,
+    state,
+    createdAt,
+    updatedAt,
+    lastAccessedAt,
+    expiresAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('memory_key')) {
+      context.handle(
+        _memoryKeyMeta,
+        memoryKey.isAcceptableOrUnknown(data['memory_key']!, _memoryKeyMeta),
+      );
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    if (data.containsKey('source_type')) {
+      context.handle(
+        _sourceTypeMeta,
+        sourceType.isAcceptableOrUnknown(data['source_type']!, _sourceTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceTypeMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    }
+    if (data.containsKey('source_label')) {
+      context.handle(
+        _sourceLabelMeta,
+        sourceLabel.isAcceptableOrUnknown(
+          data['source_label']!,
+          _sourceLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_originMeta);
+    }
+    if (data.containsKey('sensitivity')) {
+      context.handle(
+        _sensitivityMeta,
+        sensitivity.isAcceptableOrUnknown(
+          data['sensitivity']!,
+          _sensitivityMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sensitivityMeta);
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_confidenceMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('content_hash')) {
+      context.handle(
+        _contentHashMeta,
+        contentHash.isAcceptableOrUnknown(
+          data['content_hash']!,
+          _contentHashMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_contentHashMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      memoryKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_key'],
+      ),
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+      sourceType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_type'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      ),
+      sourceLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_label'],
+      ),
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      )!,
+      sensitivity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sensitivity'],
+      )!,
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      contentHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_hash'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      createdAt: $MemoryItemsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $MemoryItemsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      lastAccessedAt: $MemoryItemsTable.$converterlastAccessedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}last_accessed_at'],
+        ),
+      ),
+      expiresAt: $MemoryItemsTable.$converterexpiresAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}expires_at'],
+        ),
+      ),
+      deletedAt: $MemoryItemsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $MemoryItemsTable createAlias(String alias) {
+    return $MemoryItemsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterlastAccessedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterlastAccessedAtn =
+      NullAwareTypeConverter.wrap($converterlastAccessedAt);
+  static TypeConverter<DateTime, int> $converterexpiresAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterexpiresAtn =
+      NullAwareTypeConverter.wrap($converterexpiresAt);
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class MemoryItem extends DataClass implements Insertable<MemoryItem> {
+  final String id;
+  final String? workspaceId;
+
+  /// One of `fact`, `preference`, `routine`, `profile`, `note_knowledge`,
+  /// `research_knowledge`, `finance_rule` or `custom`.
+  final String kind;
+
+  /// Normalized topic key used for de-duplication.
+  final String? memoryKey;
+
+  /// The remembered value. The table caps it at 4,000 characters; the Memory
+  /// service enforces the tighter 2,000 character product limit.
+  final String value;
+
+  /// One of `user`, `notes`, `scheduling`, `finance`, `research` or
+  /// `conversation`.
+  final String sourceType;
+  final String? sourceId;
+  final String? sourceLabel;
+
+  /// `user` when the user stated it, `agent` when the assistant inferred it.
+  final String origin;
+
+  /// One of `normal`, `sensitive` or `restricted`.
+  final String sensitivity;
+
+  /// Confidence in the remembered value, from 0.0 to 1.0.
+  final double confidence;
+
+  /// Revision number of this memory, starting at 1.
+  final int revision;
+
+  /// SHA-256 of the normalized value.
+  final String contentHash;
+
+  /// One of `active`, `suspended` or `orphaned`.
+  final String state;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? lastAccessedAt;
+  final DateTime? expiresAt;
+  final DateTime? deletedAt;
+  const MemoryItem({
+    required this.id,
+    this.workspaceId,
+    required this.kind,
+    this.memoryKey,
+    required this.value,
+    required this.sourceType,
+    this.sourceId,
+    this.sourceLabel,
+    required this.origin,
+    required this.sensitivity,
+    required this.confidence,
+    required this.revision,
+    required this.contentHash,
+    required this.state,
+    required this.createdAt,
+    required this.updatedAt,
+    this.lastAccessedAt,
+    this.expiresAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || workspaceId != null) {
+      map['workspace_id'] = Variable<String>(workspaceId);
+    }
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || memoryKey != null) {
+      map['memory_key'] = Variable<String>(memoryKey);
+    }
+    map['value'] = Variable<String>(value);
+    map['source_type'] = Variable<String>(sourceType);
+    if (!nullToAbsent || sourceId != null) {
+      map['source_id'] = Variable<String>(sourceId);
+    }
+    if (!nullToAbsent || sourceLabel != null) {
+      map['source_label'] = Variable<String>(sourceLabel);
+    }
+    map['origin'] = Variable<String>(origin);
+    map['sensitivity'] = Variable<String>(sensitivity);
+    map['confidence'] = Variable<double>(confidence);
+    map['revision'] = Variable<int>(revision);
+    map['content_hash'] = Variable<String>(contentHash);
+    map['state'] = Variable<String>(state);
+    {
+      map['created_at'] = Variable<int>(
+        $MemoryItemsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $MemoryItemsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || lastAccessedAt != null) {
+      map['last_accessed_at'] = Variable<int>(
+        $MemoryItemsTable.$converterlastAccessedAtn.toSql(lastAccessedAt),
+      );
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<int>(
+        $MemoryItemsTable.$converterexpiresAtn.toSql(expiresAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(
+        $MemoryItemsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    return map;
+  }
+
+  MemoryItemsCompanion toCompanion(bool nullToAbsent) {
+    return MemoryItemsCompanion(
+      id: Value(id),
+      workspaceId: workspaceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workspaceId),
+      kind: Value(kind),
+      memoryKey: memoryKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(memoryKey),
+      value: Value(value),
+      sourceType: Value(sourceType),
+      sourceId: sourceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceId),
+      sourceLabel: sourceLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceLabel),
+      origin: Value(origin),
+      sensitivity: Value(sensitivity),
+      confidence: Value(confidence),
+      revision: Value(revision),
+      contentHash: Value(contentHash),
+      state: Value(state),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      lastAccessedAt: lastAccessedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAccessedAt),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory MemoryItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryItem(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String?>(json['workspaceId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      memoryKey: serializer.fromJson<String?>(json['memoryKey']),
+      value: serializer.fromJson<String>(json['value']),
+      sourceType: serializer.fromJson<String>(json['sourceType']),
+      sourceId: serializer.fromJson<String?>(json['sourceId']),
+      sourceLabel: serializer.fromJson<String?>(json['sourceLabel']),
+      origin: serializer.fromJson<String>(json['origin']),
+      sensitivity: serializer.fromJson<String>(json['sensitivity']),
+      confidence: serializer.fromJson<double>(json['confidence']),
+      revision: serializer.fromJson<int>(json['revision']),
+      contentHash: serializer.fromJson<String>(json['contentHash']),
+      state: serializer.fromJson<String>(json['state']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      lastAccessedAt: serializer.fromJson<DateTime?>(json['lastAccessedAt']),
+      expiresAt: serializer.fromJson<DateTime?>(json['expiresAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String?>(workspaceId),
+      'kind': serializer.toJson<String>(kind),
+      'memoryKey': serializer.toJson<String?>(memoryKey),
+      'value': serializer.toJson<String>(value),
+      'sourceType': serializer.toJson<String>(sourceType),
+      'sourceId': serializer.toJson<String?>(sourceId),
+      'sourceLabel': serializer.toJson<String?>(sourceLabel),
+      'origin': serializer.toJson<String>(origin),
+      'sensitivity': serializer.toJson<String>(sensitivity),
+      'confidence': serializer.toJson<double>(confidence),
+      'revision': serializer.toJson<int>(revision),
+      'contentHash': serializer.toJson<String>(contentHash),
+      'state': serializer.toJson<String>(state),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'lastAccessedAt': serializer.toJson<DateTime?>(lastAccessedAt),
+      'expiresAt': serializer.toJson<DateTime?>(expiresAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  MemoryItem copyWith({
+    String? id,
+    Value<String?> workspaceId = const Value.absent(),
+    String? kind,
+    Value<String?> memoryKey = const Value.absent(),
+    String? value,
+    String? sourceType,
+    Value<String?> sourceId = const Value.absent(),
+    Value<String?> sourceLabel = const Value.absent(),
+    String? origin,
+    String? sensitivity,
+    double? confidence,
+    int? revision,
+    String? contentHash,
+    String? state,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> lastAccessedAt = const Value.absent(),
+    Value<DateTime?> expiresAt = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => MemoryItem(
+    id: id ?? this.id,
+    workspaceId: workspaceId.present ? workspaceId.value : this.workspaceId,
+    kind: kind ?? this.kind,
+    memoryKey: memoryKey.present ? memoryKey.value : this.memoryKey,
+    value: value ?? this.value,
+    sourceType: sourceType ?? this.sourceType,
+    sourceId: sourceId.present ? sourceId.value : this.sourceId,
+    sourceLabel: sourceLabel.present ? sourceLabel.value : this.sourceLabel,
+    origin: origin ?? this.origin,
+    sensitivity: sensitivity ?? this.sensitivity,
+    confidence: confidence ?? this.confidence,
+    revision: revision ?? this.revision,
+    contentHash: contentHash ?? this.contentHash,
+    state: state ?? this.state,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    lastAccessedAt: lastAccessedAt.present
+        ? lastAccessedAt.value
+        : this.lastAccessedAt,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  MemoryItem copyWithCompanion(MemoryItemsCompanion data) {
+    return MemoryItem(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      memoryKey: data.memoryKey.present ? data.memoryKey.value : this.memoryKey,
+      value: data.value.present ? data.value.value : this.value,
+      sourceType: data.sourceType.present
+          ? data.sourceType.value
+          : this.sourceType,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      sourceLabel: data.sourceLabel.present
+          ? data.sourceLabel.value
+          : this.sourceLabel,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      sensitivity: data.sensitivity.present
+          ? data.sensitivity.value
+          : this.sensitivity,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      contentHash: data.contentHash.present
+          ? data.contentHash.value
+          : this.contentHash,
+      state: data.state.present ? data.state.value : this.state,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      lastAccessedAt: data.lastAccessedAt.present
+          ? data.lastAccessedAt.value
+          : this.lastAccessedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryItem(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('kind: $kind, ')
+          ..write('memoryKey: $memoryKey, ')
+          ..write('value: $value, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('sourceLabel: $sourceLabel, ')
+          ..write('origin: $origin, ')
+          ..write('sensitivity: $sensitivity, ')
+          ..write('confidence: $confidence, ')
+          ..write('revision: $revision, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('state: $state, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    kind,
+    memoryKey,
+    value,
+    sourceType,
+    sourceId,
+    sourceLabel,
+    origin,
+    sensitivity,
+    confidence,
+    revision,
+    contentHash,
+    state,
+    createdAt,
+    updatedAt,
+    lastAccessedAt,
+    expiresAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryItem &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.kind == this.kind &&
+          other.memoryKey == this.memoryKey &&
+          other.value == this.value &&
+          other.sourceType == this.sourceType &&
+          other.sourceId == this.sourceId &&
+          other.sourceLabel == this.sourceLabel &&
+          other.origin == this.origin &&
+          other.sensitivity == this.sensitivity &&
+          other.confidence == this.confidence &&
+          other.revision == this.revision &&
+          other.contentHash == this.contentHash &&
+          other.state == this.state &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.lastAccessedAt == this.lastAccessedAt &&
+          other.expiresAt == this.expiresAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class MemoryItemsCompanion extends UpdateCompanion<MemoryItem> {
+  final Value<String> id;
+  final Value<String?> workspaceId;
+  final Value<String> kind;
+  final Value<String?> memoryKey;
+  final Value<String> value;
+  final Value<String> sourceType;
+  final Value<String?> sourceId;
+  final Value<String?> sourceLabel;
+  final Value<String> origin;
+  final Value<String> sensitivity;
+  final Value<double> confidence;
+  final Value<int> revision;
+  final Value<String> contentHash;
+  final Value<String> state;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> lastAccessedAt;
+  final Value<DateTime?> expiresAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const MemoryItemsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.memoryKey = const Value.absent(),
+    this.value = const Value.absent(),
+    this.sourceType = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.sourceLabel = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.sensitivity = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.contentHash = const Value.absent(),
+    this.state = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.lastAccessedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryItemsCompanion.insert({
+    required String id,
+    this.workspaceId = const Value.absent(),
+    required String kind,
+    this.memoryKey = const Value.absent(),
+    required String value,
+    required String sourceType,
+    this.sourceId = const Value.absent(),
+    this.sourceLabel = const Value.absent(),
+    required String origin,
+    required String sensitivity,
+    required double confidence,
+    this.revision = const Value.absent(),
+    required String contentHash,
+    required String state,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.lastAccessedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       kind = Value(kind),
+       value = Value(value),
+       sourceType = Value(sourceType),
+       origin = Value(origin),
+       sensitivity = Value(sensitivity),
+       confidence = Value(confidence),
+       contentHash = Value(contentHash),
+       state = Value(state),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MemoryItem> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? kind,
+    Expression<String>? memoryKey,
+    Expression<String>? value,
+    Expression<String>? sourceType,
+    Expression<String>? sourceId,
+    Expression<String>? sourceLabel,
+    Expression<String>? origin,
+    Expression<String>? sensitivity,
+    Expression<double>? confidence,
+    Expression<int>? revision,
+    Expression<String>? contentHash,
+    Expression<String>? state,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? lastAccessedAt,
+    Expression<int>? expiresAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (kind != null) 'kind': kind,
+      if (memoryKey != null) 'memory_key': memoryKey,
+      if (value != null) 'value': value,
+      if (sourceType != null) 'source_type': sourceType,
+      if (sourceId != null) 'source_id': sourceId,
+      if (sourceLabel != null) 'source_label': sourceLabel,
+      if (origin != null) 'origin': origin,
+      if (sensitivity != null) 'sensitivity': sensitivity,
+      if (confidence != null) 'confidence': confidence,
+      if (revision != null) 'revision': revision,
+      if (contentHash != null) 'content_hash': contentHash,
+      if (state != null) 'state': state,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (lastAccessedAt != null) 'last_accessed_at': lastAccessedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? workspaceId,
+    Value<String>? kind,
+    Value<String?>? memoryKey,
+    Value<String>? value,
+    Value<String>? sourceType,
+    Value<String?>? sourceId,
+    Value<String?>? sourceLabel,
+    Value<String>? origin,
+    Value<String>? sensitivity,
+    Value<double>? confidence,
+    Value<int>? revision,
+    Value<String>? contentHash,
+    Value<String>? state,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? lastAccessedAt,
+    Value<DateTime?>? expiresAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return MemoryItemsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      kind: kind ?? this.kind,
+      memoryKey: memoryKey ?? this.memoryKey,
+      value: value ?? this.value,
+      sourceType: sourceType ?? this.sourceType,
+      sourceId: sourceId ?? this.sourceId,
+      sourceLabel: sourceLabel ?? this.sourceLabel,
+      origin: origin ?? this.origin,
+      sensitivity: sensitivity ?? this.sensitivity,
+      confidence: confidence ?? this.confidence,
+      revision: revision ?? this.revision,
+      contentHash: contentHash ?? this.contentHash,
+      state: state ?? this.state,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      lastAccessedAt: lastAccessedAt ?? this.lastAccessedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (memoryKey.present) {
+      map['memory_key'] = Variable<String>(memoryKey.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (sourceType.present) {
+      map['source_type'] = Variable<String>(sourceType.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (sourceLabel.present) {
+      map['source_label'] = Variable<String>(sourceLabel.value);
+    }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (sensitivity.present) {
+      map['sensitivity'] = Variable<String>(sensitivity.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (contentHash.present) {
+      map['content_hash'] = Variable<String>(contentHash.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $MemoryItemsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $MemoryItemsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (lastAccessedAt.present) {
+      map['last_accessed_at'] = Variable<int>(
+        $MemoryItemsTable.$converterlastAccessedAtn.toSql(lastAccessedAt.value),
+      );
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(
+        $MemoryItemsTable.$converterexpiresAtn.toSql(expiresAt.value),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(
+        $MemoryItemsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('kind: $kind, ')
+          ..write('memoryKey: $memoryKey, ')
+          ..write('value: $value, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('sourceLabel: $sourceLabel, ')
+          ..write('origin: $origin, ')
+          ..write('sensitivity: $sensitivity, ')
+          ..write('confidence: $confidence, ')
+          ..write('revision: $revision, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('state: $state, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MemoryTagsTable extends MemoryTags
+    with TableInfo<$MemoryTagsTable, MemoryTag> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryTagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _memoryIdMeta = const VerificationMeta(
+    'memoryId',
+  );
+  @override
+  late final GeneratedColumn<String> memoryId = GeneratedColumn<String>(
+    'memory_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES memory_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
+  @override
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [memoryId, tag];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_tags';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryTag> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('memory_id')) {
+      context.handle(
+        _memoryIdMeta,
+        memoryId.isAcceptableOrUnknown(data['memory_id']!, _memoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memoryIdMeta);
+    }
+    if (data.containsKey('tag')) {
+      context.handle(
+        _tagMeta,
+        tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tagMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {memoryId, tag};
+  @override
+  MemoryTag map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryTag(
+      memoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_id'],
+      )!,
+      tag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag'],
+      )!,
+    );
+  }
+
+  @override
+  $MemoryTagsTable createAlias(String alias) {
+    return $MemoryTagsTable(attachedDatabase, alias);
+  }
+}
+
+class MemoryTag extends DataClass implements Insertable<MemoryTag> {
+  final String memoryId;
+  final String tag;
+  const MemoryTag({required this.memoryId, required this.tag});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['memory_id'] = Variable<String>(memoryId);
+    map['tag'] = Variable<String>(tag);
+    return map;
+  }
+
+  MemoryTagsCompanion toCompanion(bool nullToAbsent) {
+    return MemoryTagsCompanion(memoryId: Value(memoryId), tag: Value(tag));
+  }
+
+  factory MemoryTag.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryTag(
+      memoryId: serializer.fromJson<String>(json['memoryId']),
+      tag: serializer.fromJson<String>(json['tag']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'memoryId': serializer.toJson<String>(memoryId),
+      'tag': serializer.toJson<String>(tag),
+    };
+  }
+
+  MemoryTag copyWith({String? memoryId, String? tag}) =>
+      MemoryTag(memoryId: memoryId ?? this.memoryId, tag: tag ?? this.tag);
+  MemoryTag copyWithCompanion(MemoryTagsCompanion data) {
+    return MemoryTag(
+      memoryId: data.memoryId.present ? data.memoryId.value : this.memoryId,
+      tag: data.tag.present ? data.tag.value : this.tag,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryTag(')
+          ..write('memoryId: $memoryId, ')
+          ..write('tag: $tag')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(memoryId, tag);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryTag &&
+          other.memoryId == this.memoryId &&
+          other.tag == this.tag);
+}
+
+class MemoryTagsCompanion extends UpdateCompanion<MemoryTag> {
+  final Value<String> memoryId;
+  final Value<String> tag;
+  final Value<int> rowid;
+  const MemoryTagsCompanion({
+    this.memoryId = const Value.absent(),
+    this.tag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryTagsCompanion.insert({
+    required String memoryId,
+    required String tag,
+    this.rowid = const Value.absent(),
+  }) : memoryId = Value(memoryId),
+       tag = Value(tag);
+  static Insertable<MemoryTag> custom({
+    Expression<String>? memoryId,
+    Expression<String>? tag,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (memoryId != null) 'memory_id': memoryId,
+      if (tag != null) 'tag': tag,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryTagsCompanion copyWith({
+    Value<String>? memoryId,
+    Value<String>? tag,
+    Value<int>? rowid,
+  }) {
+    return MemoryTagsCompanion(
+      memoryId: memoryId ?? this.memoryId,
+      tag: tag ?? this.tag,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (memoryId.present) {
+      map['memory_id'] = Variable<String>(memoryId.value);
+    }
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryTagsCompanion(')
+          ..write('memoryId: $memoryId, ')
+          ..write('tag: $tag, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MemoryLinksTable extends MemoryLinks
+    with TableInfo<$MemoryLinksTable, MemoryLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memoryIdMeta = const VerificationMeta(
+    'memoryId',
+  );
+  @override
+  late final GeneratedColumn<String> memoryId = GeneratedColumn<String>(
+    'memory_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES memory_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _targetTypeMeta = const VerificationMeta(
+    'targetType',
+  );
+  @override
+  late final GeneratedColumn<String> targetType = GeneratedColumn<String>(
+    'target_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _relationshipMeta = const VerificationMeta(
+    'relationship',
+  );
+  @override
+  late final GeneratedColumn<String> relationship = GeneratedColumn<String>(
+    'relationship',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "relationship IN ('derived_from', 'mentions', 'supersedes')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    memoryId,
+    targetType,
+    targetId,
+    relationship,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryLink> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('memory_id')) {
+      context.handle(
+        _memoryIdMeta,
+        memoryId.isAcceptableOrUnknown(data['memory_id']!, _memoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memoryIdMeta);
+    }
+    if (data.containsKey('target_type')) {
+      context.handle(
+        _targetTypeMeta,
+        targetType.isAcceptableOrUnknown(data['target_type']!, _targetTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetTypeMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('relationship')) {
+      context.handle(
+        _relationshipMeta,
+        relationship.isAcceptableOrUnknown(
+          data['relationship']!,
+          _relationshipMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_relationshipMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryLink(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      memoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_id'],
+      )!,
+      targetType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_type'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      relationship: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}relationship'],
+      )!,
+    );
+  }
+
+  @override
+  $MemoryLinksTable createAlias(String alias) {
+    return $MemoryLinksTable(attachedDatabase, alias);
+  }
+}
+
+class MemoryLink extends DataClass implements Insertable<MemoryLink> {
+  final String id;
+  final String memoryId;
+  final String targetType;
+  final String targetId;
+
+  /// One of `derived_from`, `mentions` or `supersedes`.
+  final String relationship;
+  const MemoryLink({
+    required this.id,
+    required this.memoryId,
+    required this.targetType,
+    required this.targetId,
+    required this.relationship,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['memory_id'] = Variable<String>(memoryId);
+    map['target_type'] = Variable<String>(targetType);
+    map['target_id'] = Variable<String>(targetId);
+    map['relationship'] = Variable<String>(relationship);
+    return map;
+  }
+
+  MemoryLinksCompanion toCompanion(bool nullToAbsent) {
+    return MemoryLinksCompanion(
+      id: Value(id),
+      memoryId: Value(memoryId),
+      targetType: Value(targetType),
+      targetId: Value(targetId),
+      relationship: Value(relationship),
+    );
+  }
+
+  factory MemoryLink.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryLink(
+      id: serializer.fromJson<String>(json['id']),
+      memoryId: serializer.fromJson<String>(json['memoryId']),
+      targetType: serializer.fromJson<String>(json['targetType']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      relationship: serializer.fromJson<String>(json['relationship']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'memoryId': serializer.toJson<String>(memoryId),
+      'targetType': serializer.toJson<String>(targetType),
+      'targetId': serializer.toJson<String>(targetId),
+      'relationship': serializer.toJson<String>(relationship),
+    };
+  }
+
+  MemoryLink copyWith({
+    String? id,
+    String? memoryId,
+    String? targetType,
+    String? targetId,
+    String? relationship,
+  }) => MemoryLink(
+    id: id ?? this.id,
+    memoryId: memoryId ?? this.memoryId,
+    targetType: targetType ?? this.targetType,
+    targetId: targetId ?? this.targetId,
+    relationship: relationship ?? this.relationship,
+  );
+  MemoryLink copyWithCompanion(MemoryLinksCompanion data) {
+    return MemoryLink(
+      id: data.id.present ? data.id.value : this.id,
+      memoryId: data.memoryId.present ? data.memoryId.value : this.memoryId,
+      targetType: data.targetType.present
+          ? data.targetType.value
+          : this.targetType,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      relationship: data.relationship.present
+          ? data.relationship.value
+          : this.relationship,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryLink(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('relationship: $relationship')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, memoryId, targetType, targetId, relationship);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryLink &&
+          other.id == this.id &&
+          other.memoryId == this.memoryId &&
+          other.targetType == this.targetType &&
+          other.targetId == this.targetId &&
+          other.relationship == this.relationship);
+}
+
+class MemoryLinksCompanion extends UpdateCompanion<MemoryLink> {
+  final Value<String> id;
+  final Value<String> memoryId;
+  final Value<String> targetType;
+  final Value<String> targetId;
+  final Value<String> relationship;
+  final Value<int> rowid;
+  const MemoryLinksCompanion({
+    this.id = const Value.absent(),
+    this.memoryId = const Value.absent(),
+    this.targetType = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.relationship = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryLinksCompanion.insert({
+    required String id,
+    required String memoryId,
+    required String targetType,
+    required String targetId,
+    required String relationship,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       memoryId = Value(memoryId),
+       targetType = Value(targetType),
+       targetId = Value(targetId),
+       relationship = Value(relationship);
+  static Insertable<MemoryLink> custom({
+    Expression<String>? id,
+    Expression<String>? memoryId,
+    Expression<String>? targetType,
+    Expression<String>? targetId,
+    Expression<String>? relationship,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (memoryId != null) 'memory_id': memoryId,
+      if (targetType != null) 'target_type': targetType,
+      if (targetId != null) 'target_id': targetId,
+      if (relationship != null) 'relationship': relationship,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryLinksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? memoryId,
+    Value<String>? targetType,
+    Value<String>? targetId,
+    Value<String>? relationship,
+    Value<int>? rowid,
+  }) {
+    return MemoryLinksCompanion(
+      id: id ?? this.id,
+      memoryId: memoryId ?? this.memoryId,
+      targetType: targetType ?? this.targetType,
+      targetId: targetId ?? this.targetId,
+      relationship: relationship ?? this.relationship,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (memoryId.present) {
+      map['memory_id'] = Variable<String>(memoryId.value);
+    }
+    if (targetType.present) {
+      map['target_type'] = Variable<String>(targetType.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (relationship.present) {
+      map['relationship'] = Variable<String>(relationship.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryLinksCompanion(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('relationship: $relationship, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MemoryEventsTable extends MemoryEvents
+    with TableInfo<$MemoryEventsTable, MemoryEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memoryIdMeta = const VerificationMeta(
+    'memoryId',
+  );
+  @override
+  late final GeneratedColumn<String> memoryId = GeneratedColumn<String>(
+    'memory_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES memory_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _actionMeta = const VerificationMeta('action');
+  @override
+  late final GeneratedColumn<String> action = GeneratedColumn<String>(
+    'action',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "action IN ('created', 'updated', 'corrected', 'superseded', "
+      "'deleted', 'restored', 'suspended', 'orphaned', 'purged')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actorMeta = const VerificationMeta('actor');
+  @override
+  late final GeneratedColumn<String> actor = GeneratedColumn<String>(
+    'actor',
+    aliasedName,
+    false,
+    check: () =>
+        const CustomExpression<bool>("actor IN ('user', 'agent', 'system')"),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priorValueMeta = const VerificationMeta(
+    'priorValue',
+  );
+  @override
+  late final GeneratedColumn<String> priorValue = GeneratedColumn<String>(
+    'prior_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _newValueMeta = const VerificationMeta(
+    'newValue',
+  );
+  @override
+  late final GeneratedColumn<String> newValue = GeneratedColumn<String>(
+    'new_value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _detailJsonMeta = const VerificationMeta(
+    'detailJson',
+  );
+  @override
+  late final GeneratedColumn<String> detailJson = GeneratedColumn<String>(
+    'detail_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> at =
+      GeneratedColumn<int>(
+        'at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($MemoryEventsTable.$converterat);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    memoryId,
+    action,
+    actor,
+    priorValue,
+    newValue,
+    detailJson,
+    at,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('memory_id')) {
+      context.handle(
+        _memoryIdMeta,
+        memoryId.isAcceptableOrUnknown(data['memory_id']!, _memoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memoryIdMeta);
+    }
+    if (data.containsKey('action')) {
+      context.handle(
+        _actionMeta,
+        action.isAcceptableOrUnknown(data['action']!, _actionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionMeta);
+    }
+    if (data.containsKey('actor')) {
+      context.handle(
+        _actorMeta,
+        actor.isAcceptableOrUnknown(data['actor']!, _actorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actorMeta);
+    }
+    if (data.containsKey('prior_value')) {
+      context.handle(
+        _priorValueMeta,
+        priorValue.isAcceptableOrUnknown(data['prior_value']!, _priorValueMeta),
+      );
+    }
+    if (data.containsKey('new_value')) {
+      context.handle(
+        _newValueMeta,
+        newValue.isAcceptableOrUnknown(data['new_value']!, _newValueMeta),
+      );
+    }
+    if (data.containsKey('detail_json')) {
+      context.handle(
+        _detailJsonMeta,
+        detailJson.isAcceptableOrUnknown(data['detail_json']!, _detailJsonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      memoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_id'],
+      )!,
+      action: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action'],
+      )!,
+      actor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor'],
+      )!,
+      priorValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prior_value'],
+      ),
+      newValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}new_value'],
+      ),
+      detailJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail_json'],
+      ),
+      at: $MemoryEventsTable.$converterat.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $MemoryEventsTable createAlias(String alias) {
+    return $MemoryEventsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $converterat =
+      const UtcEpochMillisConverter();
+}
+
+class MemoryEvent extends DataClass implements Insertable<MemoryEvent> {
+  final String id;
+  final String memoryId;
+
+  /// One of `created`, `updated`, `corrected`, `superseded`, `deleted`,
+  /// `restored`, `suspended`, `orphaned` or `purged`.
+  final String action;
+
+  /// One of `user`, `agent` or `system`.
+  final String actor;
+  final String? priorValue;
+  final String? newValue;
+  final String? detailJson;
+  final DateTime at;
+  const MemoryEvent({
+    required this.id,
+    required this.memoryId,
+    required this.action,
+    required this.actor,
+    this.priorValue,
+    this.newValue,
+    this.detailJson,
+    required this.at,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['memory_id'] = Variable<String>(memoryId);
+    map['action'] = Variable<String>(action);
+    map['actor'] = Variable<String>(actor);
+    if (!nullToAbsent || priorValue != null) {
+      map['prior_value'] = Variable<String>(priorValue);
+    }
+    if (!nullToAbsent || newValue != null) {
+      map['new_value'] = Variable<String>(newValue);
+    }
+    if (!nullToAbsent || detailJson != null) {
+      map['detail_json'] = Variable<String>(detailJson);
+    }
+    {
+      map['at'] = Variable<int>($MemoryEventsTable.$converterat.toSql(at));
+    }
+    return map;
+  }
+
+  MemoryEventsCompanion toCompanion(bool nullToAbsent) {
+    return MemoryEventsCompanion(
+      id: Value(id),
+      memoryId: Value(memoryId),
+      action: Value(action),
+      actor: Value(actor),
+      priorValue: priorValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priorValue),
+      newValue: newValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(newValue),
+      detailJson: detailJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(detailJson),
+      at: Value(at),
+    );
+  }
+
+  factory MemoryEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryEvent(
+      id: serializer.fromJson<String>(json['id']),
+      memoryId: serializer.fromJson<String>(json['memoryId']),
+      action: serializer.fromJson<String>(json['action']),
+      actor: serializer.fromJson<String>(json['actor']),
+      priorValue: serializer.fromJson<String?>(json['priorValue']),
+      newValue: serializer.fromJson<String?>(json['newValue']),
+      detailJson: serializer.fromJson<String?>(json['detailJson']),
+      at: serializer.fromJson<DateTime>(json['at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'memoryId': serializer.toJson<String>(memoryId),
+      'action': serializer.toJson<String>(action),
+      'actor': serializer.toJson<String>(actor),
+      'priorValue': serializer.toJson<String?>(priorValue),
+      'newValue': serializer.toJson<String?>(newValue),
+      'detailJson': serializer.toJson<String?>(detailJson),
+      'at': serializer.toJson<DateTime>(at),
+    };
+  }
+
+  MemoryEvent copyWith({
+    String? id,
+    String? memoryId,
+    String? action,
+    String? actor,
+    Value<String?> priorValue = const Value.absent(),
+    Value<String?> newValue = const Value.absent(),
+    Value<String?> detailJson = const Value.absent(),
+    DateTime? at,
+  }) => MemoryEvent(
+    id: id ?? this.id,
+    memoryId: memoryId ?? this.memoryId,
+    action: action ?? this.action,
+    actor: actor ?? this.actor,
+    priorValue: priorValue.present ? priorValue.value : this.priorValue,
+    newValue: newValue.present ? newValue.value : this.newValue,
+    detailJson: detailJson.present ? detailJson.value : this.detailJson,
+    at: at ?? this.at,
+  );
+  MemoryEvent copyWithCompanion(MemoryEventsCompanion data) {
+    return MemoryEvent(
+      id: data.id.present ? data.id.value : this.id,
+      memoryId: data.memoryId.present ? data.memoryId.value : this.memoryId,
+      action: data.action.present ? data.action.value : this.action,
+      actor: data.actor.present ? data.actor.value : this.actor,
+      priorValue: data.priorValue.present
+          ? data.priorValue.value
+          : this.priorValue,
+      newValue: data.newValue.present ? data.newValue.value : this.newValue,
+      detailJson: data.detailJson.present
+          ? data.detailJson.value
+          : this.detailJson,
+      at: data.at.present ? data.at.value : this.at,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryEvent(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('action: $action, ')
+          ..write('actor: $actor, ')
+          ..write('priorValue: $priorValue, ')
+          ..write('newValue: $newValue, ')
+          ..write('detailJson: $detailJson, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    memoryId,
+    action,
+    actor,
+    priorValue,
+    newValue,
+    detailJson,
+    at,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryEvent &&
+          other.id == this.id &&
+          other.memoryId == this.memoryId &&
+          other.action == this.action &&
+          other.actor == this.actor &&
+          other.priorValue == this.priorValue &&
+          other.newValue == this.newValue &&
+          other.detailJson == this.detailJson &&
+          other.at == this.at);
+}
+
+class MemoryEventsCompanion extends UpdateCompanion<MemoryEvent> {
+  final Value<String> id;
+  final Value<String> memoryId;
+  final Value<String> action;
+  final Value<String> actor;
+  final Value<String?> priorValue;
+  final Value<String?> newValue;
+  final Value<String?> detailJson;
+  final Value<DateTime> at;
+  final Value<int> rowid;
+  const MemoryEventsCompanion({
+    this.id = const Value.absent(),
+    this.memoryId = const Value.absent(),
+    this.action = const Value.absent(),
+    this.actor = const Value.absent(),
+    this.priorValue = const Value.absent(),
+    this.newValue = const Value.absent(),
+    this.detailJson = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryEventsCompanion.insert({
+    required String id,
+    required String memoryId,
+    required String action,
+    required String actor,
+    this.priorValue = const Value.absent(),
+    this.newValue = const Value.absent(),
+    this.detailJson = const Value.absent(),
+    required DateTime at,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       memoryId = Value(memoryId),
+       action = Value(action),
+       actor = Value(actor),
+       at = Value(at);
+  static Insertable<MemoryEvent> custom({
+    Expression<String>? id,
+    Expression<String>? memoryId,
+    Expression<String>? action,
+    Expression<String>? actor,
+    Expression<String>? priorValue,
+    Expression<String>? newValue,
+    Expression<String>? detailJson,
+    Expression<int>? at,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (memoryId != null) 'memory_id': memoryId,
+      if (action != null) 'action': action,
+      if (actor != null) 'actor': actor,
+      if (priorValue != null) 'prior_value': priorValue,
+      if (newValue != null) 'new_value': newValue,
+      if (detailJson != null) 'detail_json': detailJson,
+      if (at != null) 'at': at,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? memoryId,
+    Value<String>? action,
+    Value<String>? actor,
+    Value<String?>? priorValue,
+    Value<String?>? newValue,
+    Value<String?>? detailJson,
+    Value<DateTime>? at,
+    Value<int>? rowid,
+  }) {
+    return MemoryEventsCompanion(
+      id: id ?? this.id,
+      memoryId: memoryId ?? this.memoryId,
+      action: action ?? this.action,
+      actor: actor ?? this.actor,
+      priorValue: priorValue ?? this.priorValue,
+      newValue: newValue ?? this.newValue,
+      detailJson: detailJson ?? this.detailJson,
+      at: at ?? this.at,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (memoryId.present) {
+      map['memory_id'] = Variable<String>(memoryId.value);
+    }
+    if (action.present) {
+      map['action'] = Variable<String>(action.value);
+    }
+    if (actor.present) {
+      map['actor'] = Variable<String>(actor.value);
+    }
+    if (priorValue.present) {
+      map['prior_value'] = Variable<String>(priorValue.value);
+    }
+    if (newValue.present) {
+      map['new_value'] = Variable<String>(newValue.value);
+    }
+    if (detailJson.present) {
+      map['detail_json'] = Variable<String>(detailJson.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(
+        $MemoryEventsTable.$converterat.toSql(at.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('action: $action, ')
+          ..write('actor: $actor, ')
+          ..write('priorValue: $priorValue, ')
+          ..write('newValue: $newValue, ')
+          ..write('detailJson: $detailJson, ')
+          ..write('at: $at, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -11032,6 +13268,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FinanceTransactionsTable financeTransactions =
       $FinanceTransactionsTable(this);
   late final $FinanceBudgetsTable financeBudgets = $FinanceBudgetsTable(this);
+  late final $MemoryItemsTable memoryItems = $MemoryItemsTable(this);
+  late final $MemoryTagsTable memoryTags = $MemoryTagsTable(this);
+  late final $MemoryLinksTable memoryLinks = $MemoryLinksTable(this);
+  late final $MemoryEventsTable memoryEvents = $MemoryEventsTable(this);
   late final Index idxAgentTasksStatus = Index(
     'idx_agent_tasks_status',
     'CREATE INDEX idx_agent_tasks_status ON agent_tasks (status)',
@@ -11100,6 +13340,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final FinanceBudgetDao financeBudgetDao = FinanceBudgetDao(
     this as AppDatabase,
   );
+  late final MemoryItemDao memoryItemDao = MemoryItemDao(this as AppDatabase);
+  late final MemoryTagDao memoryTagDao = MemoryTagDao(this as AppDatabase);
+  late final MemoryLinkDao memoryLinkDao = MemoryLinkDao(this as AppDatabase);
+  late final MemoryEventDao memoryEventDao = MemoryEventDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11124,6 +13370,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     financeCategories,
     financeTransactions,
     financeBudgets,
+    memoryItems,
+    memoryTags,
+    memoryLinks,
+    memoryEvents,
     idxAgentTasksStatus,
     idxAgentTasksCreated,
     idxAgentEventsTaskSequence,
@@ -11213,6 +13463,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('finance_transactions', kind: UpdateKind.update)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('memory_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'memory_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('memory_tags', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'memory_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('memory_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'memory_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('memory_events', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -11268,6 +13546,24 @@ final class $$WorkspacesTableReferences
     ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_fileSnapshotsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MemoryItemsTable, List<MemoryItem>>
+  _memoryItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.memoryItems,
+    aliasName: 'workspaces__id__memory_items__workspace_id',
+  );
+
+  $$MemoryItemsTableProcessedTableManager get memoryItemsRefs {
+    final manager = $$MemoryItemsTableTableManager(
+      $_db,
+      $_db.memoryItems,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_memoryItemsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -11349,6 +13645,31 @@ class $$WorkspacesTableFilterComposer
           }) => $$FileSnapshotsTableFilterComposer(
             $db: $db,
             $table: $db.fileSnapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> memoryItemsRefs(
+    Expression<bool> Function($$MemoryItemsTableFilterComposer f) f,
+  ) {
+    final $$MemoryItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11467,6 +13788,31 @@ class $$WorkspacesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> memoryItemsRefs<T extends Object>(
+    Expression<T> Function($$MemoryItemsTableAnnotationComposer a) f,
+  ) {
+    final $$MemoryItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkspacesTableTableManager
@@ -11482,7 +13828,11 @@ class $$WorkspacesTableTableManager
           $$WorkspacesTableUpdateCompanionBuilder,
           (Workspace, $$WorkspacesTableReferences),
           Workspace,
-          PrefetchHooks Function({bool agentTasksRefs, bool fileSnapshotsRefs})
+          PrefetchHooks Function({
+            bool agentTasksRefs,
+            bool fileSnapshotsRefs,
+            bool memoryItemsRefs,
+          })
         > {
   $$WorkspacesTableTableManager(_$AppDatabase db, $WorkspacesTable table)
     : super(
@@ -11536,12 +13886,17 @@ class $$WorkspacesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({agentTasksRefs = false, fileSnapshotsRefs = false}) {
+              ({
+                agentTasksRefs = false,
+                fileSnapshotsRefs = false,
+                memoryItemsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (agentTasksRefs) db.agentTasks,
                     if (fileSnapshotsRefs) db.fileSnapshots,
+                    if (memoryItemsRefs) db.memoryItems,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -11586,6 +13941,26 @@ class $$WorkspacesTableTableManager
                           referencedColumn: 'workspace_id',
                           typedResults: items,
                         ),
+                      if (memoryItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          MemoryItem,
+                          $MemoryItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._memoryItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).memoryItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11606,7 +13981,11 @@ typedef $$WorkspacesTableProcessedTableManager =
       $$WorkspacesTableUpdateCompanionBuilder,
       (Workspace, $$WorkspacesTableReferences),
       Workspace,
-      PrefetchHooks Function({bool agentTasksRefs, bool fileSnapshotsRefs})
+      PrefetchHooks Function({
+        bool agentTasksRefs,
+        bool fileSnapshotsRefs,
+        bool memoryItemsRefs,
+      })
     >;
 typedef $$ConversationsTableCreateCompanionBuilder =
     ConversationsCompanion Function({
@@ -19407,6 +21786,1837 @@ typedef $$FinanceBudgetsTableProcessedTableManager =
       FinanceBudget,
       PrefetchHooks Function({bool categoryId})
     >;
+typedef $$MemoryItemsTableCreateCompanionBuilder =
+    MemoryItemsCompanion Function({
+      required String id,
+      Value<String?> workspaceId,
+      required String kind,
+      Value<String?> memoryKey,
+      required String value,
+      required String sourceType,
+      Value<String?> sourceId,
+      Value<String?> sourceLabel,
+      required String origin,
+      required String sensitivity,
+      required double confidence,
+      Value<int> revision,
+      required String contentHash,
+      required String state,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> lastAccessedAt,
+      Value<DateTime?> expiresAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$MemoryItemsTableUpdateCompanionBuilder =
+    MemoryItemsCompanion Function({
+      Value<String> id,
+      Value<String?> workspaceId,
+      Value<String> kind,
+      Value<String?> memoryKey,
+      Value<String> value,
+      Value<String> sourceType,
+      Value<String?> sourceId,
+      Value<String?> sourceLabel,
+      Value<String> origin,
+      Value<String> sensitivity,
+      Value<double> confidence,
+      Value<int> revision,
+      Value<String> contentHash,
+      Value<String> state,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> lastAccessedAt,
+      Value<DateTime?> expiresAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+final class $$MemoryItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $MemoryItemsTable, MemoryItem> {
+  $$MemoryItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) =>
+      db.workspaces.createAlias('memory_items__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager? get workspaceId {
+    final $_column = $_itemColumn<String>('workspace_id');
+    if ($_column == null) return null;
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$MemoryTagsTable, List<MemoryTag>>
+  _memoryTagsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.memoryTags,
+    aliasName: 'memory_items__id__memory_tags__memory_id',
+  );
+
+  $$MemoryTagsTableProcessedTableManager get memoryTagsRefs {
+    final manager = $$MemoryTagsTableTableManager(
+      $_db,
+      $_db.memoryTags,
+    ).filter((f) => f.memoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_memoryTagsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MemoryLinksTable, List<MemoryLink>>
+  _memoryLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.memoryLinks,
+    aliasName: 'memory_items__id__memory_links__memory_id',
+  );
+
+  $$MemoryLinksTableProcessedTableManager get memoryLinksRefs {
+    final manager = $$MemoryLinksTableTableManager(
+      $_db,
+      $_db.memoryLinks,
+    ).filter((f) => f.memoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_memoryLinksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MemoryEventsTable, List<MemoryEvent>>
+  _memoryEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.memoryEvents,
+    aliasName: 'memory_items__id__memory_events__memory_id',
+  );
+
+  $$MemoryEventsTableProcessedTableManager get memoryEventsRefs {
+    final manager = $$MemoryEventsTableTableManager(
+      $_db,
+      $_db.memoryEvents,
+    ).filter((f) => f.memoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_memoryEventsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$MemoryItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $MemoryItemsTable> {
+  $$MemoryItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memoryKey => $composableBuilder(
+    column: $table.memoryKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sensitivity => $composableBuilder(
+    column: $table.sensitivity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get lastAccessedAt =>
+      $composableBuilder(
+        column: $table.lastAccessedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get expiresAt =>
+      $composableBuilder(
+        column: $table.expiresAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+        column: $table.deletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> memoryTagsRefs(
+    Expression<bool> Function($$MemoryTagsTableFilterComposer f) f,
+  ) {
+    final $$MemoryTagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryTags,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryTagsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> memoryLinksRefs(
+    Expression<bool> Function($$MemoryLinksTableFilterComposer f) f,
+  ) {
+    final $$MemoryLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryLinks,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> memoryEventsRefs(
+    Expression<bool> Function($$MemoryEventsTableFilterComposer f) f,
+  ) {
+    final $$MemoryEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryEvents,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$MemoryItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemoryItemsTable> {
+  $$MemoryItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memoryKey => $composableBuilder(
+    column: $table.memoryKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sensitivity => $composableBuilder(
+    column: $table.sensitivity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastAccessedAt => $composableBuilder(
+    column: $table.lastAccessedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemoryItemsTable> {
+  $$MemoryItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get memoryKey =>
+      $composableBuilder(column: $table.memoryKey, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceType => $composableBuilder(
+    column: $table.sourceType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceLabel => $composableBuilder(
+    column: $table.sourceLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<String> get sensitivity => $composableBuilder(
+    column: $table.sensitivity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get lastAccessedAt =>
+      $composableBuilder(
+        column: $table.lastAccessedAt,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> memoryTagsRefs<T extends Object>(
+    Expression<T> Function($$MemoryTagsTableAnnotationComposer a) f,
+  ) {
+    final $$MemoryTagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryTags,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryTagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> memoryLinksRefs<T extends Object>(
+    Expression<T> Function($$MemoryLinksTableAnnotationComposer a) f,
+  ) {
+    final $$MemoryLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryLinks,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> memoryEventsRefs<T extends Object>(
+    Expression<T> Function($$MemoryEventsTableAnnotationComposer a) f,
+  ) {
+    final $$MemoryEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.memoryEvents,
+      getReferencedColumn: (t) => t.memoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$MemoryItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MemoryItemsTable,
+          MemoryItem,
+          $$MemoryItemsTableFilterComposer,
+          $$MemoryItemsTableOrderingComposer,
+          $$MemoryItemsTableAnnotationComposer,
+          $$MemoryItemsTableCreateCompanionBuilder,
+          $$MemoryItemsTableUpdateCompanionBuilder,
+          (MemoryItem, $$MemoryItemsTableReferences),
+          MemoryItem,
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool memoryTagsRefs,
+            bool memoryLinksRefs,
+            bool memoryEventsRefs,
+          })
+        > {
+  $$MemoryItemsTableTableManager(_$AppDatabase db, $MemoryItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> workspaceId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> memoryKey = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<String> sourceType = const Value.absent(),
+                Value<String?> sourceId = const Value.absent(),
+                Value<String?> sourceLabel = const Value.absent(),
+                Value<String> origin = const Value.absent(),
+                Value<String> sensitivity = const Value.absent(),
+                Value<double> confidence = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String> contentHash = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> lastAccessedAt = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryItemsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                kind: kind,
+                memoryKey: memoryKey,
+                value: value,
+                sourceType: sourceType,
+                sourceId: sourceId,
+                sourceLabel: sourceLabel,
+                origin: origin,
+                sensitivity: sensitivity,
+                confidence: confidence,
+                revision: revision,
+                contentHash: contentHash,
+                state: state,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                lastAccessedAt: lastAccessedAt,
+                expiresAt: expiresAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> workspaceId = const Value.absent(),
+                required String kind,
+                Value<String?> memoryKey = const Value.absent(),
+                required String value,
+                required String sourceType,
+                Value<String?> sourceId = const Value.absent(),
+                Value<String?> sourceLabel = const Value.absent(),
+                required String origin,
+                required String sensitivity,
+                required double confidence,
+                Value<int> revision = const Value.absent(),
+                required String contentHash,
+                required String state,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> lastAccessedAt = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryItemsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                kind: kind,
+                memoryKey: memoryKey,
+                value: value,
+                sourceType: sourceType,
+                sourceId: sourceId,
+                sourceLabel: sourceLabel,
+                origin: origin,
+                sensitivity: sensitivity,
+                confidence: confidence,
+                revision: revision,
+                contentHash: contentHash,
+                state: state,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                lastAccessedAt: lastAccessedAt,
+                expiresAt: expiresAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryItemsTable, MemoryItem>(table),
+                  $$MemoryItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                workspaceId = false,
+                memoryTagsRefs = false,
+                memoryLinksRefs = false,
+                memoryEventsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (memoryTagsRefs) db.memoryTags,
+                    if (memoryLinksRefs) db.memoryLinks,
+                    if (memoryEventsRefs) db.memoryEvents,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$MemoryItemsTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$MemoryItemsTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (memoryTagsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MemoryItem,
+                          $MemoryItemsTable,
+                          MemoryTag,
+                          $MemoryTagsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MemoryItemsTableReferences
+                              ._memoryTagsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MemoryItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).memoryTagsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'memory_id',
+                          typedResults: items,
+                        ),
+                      if (memoryLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MemoryItem,
+                          $MemoryItemsTable,
+                          MemoryLink,
+                          $MemoryLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MemoryItemsTableReferences
+                              ._memoryLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MemoryItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).memoryLinksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'memory_id',
+                          typedResults: items,
+                        ),
+                      if (memoryEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MemoryItem,
+                          $MemoryItemsTable,
+                          MemoryEvent,
+                          $MemoryEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MemoryItemsTableReferences
+                              ._memoryEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MemoryItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).memoryEventsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'memory_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$MemoryItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MemoryItemsTable,
+      MemoryItem,
+      $$MemoryItemsTableFilterComposer,
+      $$MemoryItemsTableOrderingComposer,
+      $$MemoryItemsTableAnnotationComposer,
+      $$MemoryItemsTableCreateCompanionBuilder,
+      $$MemoryItemsTableUpdateCompanionBuilder,
+      (MemoryItem, $$MemoryItemsTableReferences),
+      MemoryItem,
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool memoryTagsRefs,
+        bool memoryLinksRefs,
+        bool memoryEventsRefs,
+      })
+    >;
+typedef $$MemoryTagsTableCreateCompanionBuilder = MemoryTagsCompanion Function({
+  required String memoryId,
+  required String tag,
+  Value<int> rowid,
+});
+typedef $$MemoryTagsTableUpdateCompanionBuilder = MemoryTagsCompanion Function({
+  Value<String> memoryId,
+  Value<String> tag,
+  Value<int> rowid,
+});
+
+final class $$MemoryTagsTableReferences
+    extends BaseReferences<_$AppDatabase, $MemoryTagsTable, MemoryTag> {
+  $$MemoryTagsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MemoryItemsTable _memoryIdTable(_$AppDatabase db) =>
+      db.memoryItems.createAlias('memory_tags__memory_id__memory_items__id');
+
+  $$MemoryItemsTableProcessedTableManager get memoryId {
+    final $_column = $_itemColumn<String>('memory_id')!;
+
+    final manager = $$MemoryItemsTableTableManager(
+      $_db,
+      $_db.memoryItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_memoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MemoryTagsTableFilterComposer
+    extends Composer<_$AppDatabase, $MemoryTagsTable> {
+  $$MemoryTagsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MemoryItemsTableFilterComposer get memoryId {
+    final $$MemoryItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryTagsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemoryTagsTable> {
+  $$MemoryTagsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MemoryItemsTableOrderingComposer get memoryId {
+    final $$MemoryItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryTagsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemoryTagsTable> {
+  $$MemoryTagsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => column);
+
+  $$MemoryItemsTableAnnotationComposer get memoryId {
+    final $$MemoryItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryTagsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MemoryTagsTable,
+          MemoryTag,
+          $$MemoryTagsTableFilterComposer,
+          $$MemoryTagsTableOrderingComposer,
+          $$MemoryTagsTableAnnotationComposer,
+          $$MemoryTagsTableCreateCompanionBuilder,
+          $$MemoryTagsTableUpdateCompanionBuilder,
+          (MemoryTag, $$MemoryTagsTableReferences),
+          MemoryTag,
+          PrefetchHooks Function({bool memoryId})
+        > {
+  $$MemoryTagsTableTableManager(_$AppDatabase db, $MemoryTagsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryTagsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryTagsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryTagsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> memoryId = const Value.absent(),
+            Value<String> tag = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => MemoryTagsCompanion(memoryId: memoryId, tag: tag, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String memoryId,
+                required String tag,
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryTagsCompanion.insert(
+                memoryId: memoryId,
+                tag: tag,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryTagsTable, MemoryTag>(table),
+                  $$MemoryTagsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({memoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (memoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.memoryId,
+                        referencedTable: $$MemoryTagsTableReferences
+                            ._memoryIdTable(db),
+                        referencedColumn: $$MemoryTagsTableReferences
+                            ._memoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MemoryTagsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MemoryTagsTable,
+      MemoryTag,
+      $$MemoryTagsTableFilterComposer,
+      $$MemoryTagsTableOrderingComposer,
+      $$MemoryTagsTableAnnotationComposer,
+      $$MemoryTagsTableCreateCompanionBuilder,
+      $$MemoryTagsTableUpdateCompanionBuilder,
+      (MemoryTag, $$MemoryTagsTableReferences),
+      MemoryTag,
+      PrefetchHooks Function({bool memoryId})
+    >;
+typedef $$MemoryLinksTableCreateCompanionBuilder =
+    MemoryLinksCompanion Function({
+      required String id,
+      required String memoryId,
+      required String targetType,
+      required String targetId,
+      required String relationship,
+      Value<int> rowid,
+    });
+typedef $$MemoryLinksTableUpdateCompanionBuilder =
+    MemoryLinksCompanion Function({
+      Value<String> id,
+      Value<String> memoryId,
+      Value<String> targetType,
+      Value<String> targetId,
+      Value<String> relationship,
+      Value<int> rowid,
+    });
+
+final class $$MemoryLinksTableReferences
+    extends BaseReferences<_$AppDatabase, $MemoryLinksTable, MemoryLink> {
+  $$MemoryLinksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MemoryItemsTable _memoryIdTable(_$AppDatabase db) =>
+      db.memoryItems.createAlias('memory_links__memory_id__memory_items__id');
+
+  $$MemoryItemsTableProcessedTableManager get memoryId {
+    final $_column = $_itemColumn<String>('memory_id')!;
+
+    final manager = $$MemoryItemsTableTableManager(
+      $_db,
+      $_db.memoryItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_memoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MemoryLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $MemoryLinksTable> {
+  $$MemoryLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get relationship => $composableBuilder(
+    column: $table.relationship,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MemoryItemsTableFilterComposer get memoryId {
+    final $$MemoryItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemoryLinksTable> {
+  $$MemoryLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get relationship => $composableBuilder(
+    column: $table.relationship,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MemoryItemsTableOrderingComposer get memoryId {
+    final $$MemoryItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemoryLinksTable> {
+  $$MemoryLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get targetType => $composableBuilder(
+    column: $table.targetType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get relationship => $composableBuilder(
+    column: $table.relationship,
+    builder: (column) => column,
+  );
+
+  $$MemoryItemsTableAnnotationComposer get memoryId {
+    final $$MemoryItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MemoryLinksTable,
+          MemoryLink,
+          $$MemoryLinksTableFilterComposer,
+          $$MemoryLinksTableOrderingComposer,
+          $$MemoryLinksTableAnnotationComposer,
+          $$MemoryLinksTableCreateCompanionBuilder,
+          $$MemoryLinksTableUpdateCompanionBuilder,
+          (MemoryLink, $$MemoryLinksTableReferences),
+          MemoryLink,
+          PrefetchHooks Function({bool memoryId})
+        > {
+  $$MemoryLinksTableTableManager(_$AppDatabase db, $MemoryLinksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> memoryId = const Value.absent(),
+                Value<String> targetType = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> relationship = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryLinksCompanion(
+                id: id,
+                memoryId: memoryId,
+                targetType: targetType,
+                targetId: targetId,
+                relationship: relationship,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String memoryId,
+                required String targetType,
+                required String targetId,
+                required String relationship,
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryLinksCompanion.insert(
+                id: id,
+                memoryId: memoryId,
+                targetType: targetType,
+                targetId: targetId,
+                relationship: relationship,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryLinksTable, MemoryLink>(table),
+                  $$MemoryLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({memoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (memoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.memoryId,
+                        referencedTable: $$MemoryLinksTableReferences
+                            ._memoryIdTable(db),
+                        referencedColumn: $$MemoryLinksTableReferences
+                            ._memoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MemoryLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MemoryLinksTable,
+      MemoryLink,
+      $$MemoryLinksTableFilterComposer,
+      $$MemoryLinksTableOrderingComposer,
+      $$MemoryLinksTableAnnotationComposer,
+      $$MemoryLinksTableCreateCompanionBuilder,
+      $$MemoryLinksTableUpdateCompanionBuilder,
+      (MemoryLink, $$MemoryLinksTableReferences),
+      MemoryLink,
+      PrefetchHooks Function({bool memoryId})
+    >;
+typedef $$MemoryEventsTableCreateCompanionBuilder =
+    MemoryEventsCompanion Function({
+      required String id,
+      required String memoryId,
+      required String action,
+      required String actor,
+      Value<String?> priorValue,
+      Value<String?> newValue,
+      Value<String?> detailJson,
+      required DateTime at,
+      Value<int> rowid,
+    });
+typedef $$MemoryEventsTableUpdateCompanionBuilder =
+    MemoryEventsCompanion Function({
+      Value<String> id,
+      Value<String> memoryId,
+      Value<String> action,
+      Value<String> actor,
+      Value<String?> priorValue,
+      Value<String?> newValue,
+      Value<String?> detailJson,
+      Value<DateTime> at,
+      Value<int> rowid,
+    });
+
+final class $$MemoryEventsTableReferences
+    extends BaseReferences<_$AppDatabase, $MemoryEventsTable, MemoryEvent> {
+  $$MemoryEventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MemoryItemsTable _memoryIdTable(_$AppDatabase db) =>
+      db.memoryItems.createAlias('memory_events__memory_id__memory_items__id');
+
+  $$MemoryItemsTableProcessedTableManager get memoryId {
+    final $_column = $_itemColumn<String>('memory_id')!;
+
+    final manager = $$MemoryItemsTableTableManager(
+      $_db,
+      $_db.memoryItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_memoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MemoryEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $MemoryEventsTable> {
+  $$MemoryEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actor => $composableBuilder(
+    column: $table.actor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priorValue => $composableBuilder(
+    column: $table.priorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get newValue => $composableBuilder(
+    column: $table.newValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get at =>
+      $composableBuilder(
+        column: $table.at,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$MemoryItemsTableFilterComposer get memoryId {
+    final $$MemoryItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MemoryEventsTable> {
+  $$MemoryEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get action => $composableBuilder(
+    column: $table.action,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actor => $composableBuilder(
+    column: $table.actor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priorValue => $composableBuilder(
+    column: $table.priorValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get newValue => $composableBuilder(
+    column: $table.newValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MemoryItemsTableOrderingComposer get memoryId {
+    final $$MemoryItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MemoryEventsTable> {
+  $$MemoryEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get action =>
+      $composableBuilder(column: $table.action, builder: (column) => column);
+
+  GeneratedColumn<String> get actor =>
+      $composableBuilder(column: $table.actor, builder: (column) => column);
+
+  GeneratedColumn<String> get priorValue => $composableBuilder(
+    column: $table.priorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get newValue =>
+      $composableBuilder(column: $table.newValue, builder: (column) => column);
+
+  GeneratedColumn<String> get detailJson => $composableBuilder(
+    column: $table.detailJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  $$MemoryItemsTableAnnotationComposer get memoryId {
+    final $$MemoryItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memoryId,
+      referencedTable: $db.memoryItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MemoryItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.memoryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MemoryEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MemoryEventsTable,
+          MemoryEvent,
+          $$MemoryEventsTableFilterComposer,
+          $$MemoryEventsTableOrderingComposer,
+          $$MemoryEventsTableAnnotationComposer,
+          $$MemoryEventsTableCreateCompanionBuilder,
+          $$MemoryEventsTableUpdateCompanionBuilder,
+          (MemoryEvent, $$MemoryEventsTableReferences),
+          MemoryEvent,
+          PrefetchHooks Function({bool memoryId})
+        > {
+  $$MemoryEventsTableTableManager(_$AppDatabase db, $MemoryEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> memoryId = const Value.absent(),
+                Value<String> action = const Value.absent(),
+                Value<String> actor = const Value.absent(),
+                Value<String?> priorValue = const Value.absent(),
+                Value<String?> newValue = const Value.absent(),
+                Value<String?> detailJson = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryEventsCompanion(
+                id: id,
+                memoryId: memoryId,
+                action: action,
+                actor: actor,
+                priorValue: priorValue,
+                newValue: newValue,
+                detailJson: detailJson,
+                at: at,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String memoryId,
+                required String action,
+                required String actor,
+                Value<String?> priorValue = const Value.absent(),
+                Value<String?> newValue = const Value.absent(),
+                Value<String?> detailJson = const Value.absent(),
+                required DateTime at,
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryEventsCompanion.insert(
+                id: id,
+                memoryId: memoryId,
+                action: action,
+                actor: actor,
+                priorValue: priorValue,
+                newValue: newValue,
+                detailJson: detailJson,
+                at: at,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryEventsTable, MemoryEvent>(table),
+                  $$MemoryEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({memoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (memoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.memoryId,
+                        referencedTable: $$MemoryEventsTableReferences
+                            ._memoryIdTable(db),
+                        referencedColumn: $$MemoryEventsTableReferences
+                            ._memoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MemoryEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MemoryEventsTable,
+      MemoryEvent,
+      $$MemoryEventsTableFilterComposer,
+      $$MemoryEventsTableOrderingComposer,
+      $$MemoryEventsTableAnnotationComposer,
+      $$MemoryEventsTableCreateCompanionBuilder,
+      $$MemoryEventsTableUpdateCompanionBuilder,
+      (MemoryEvent, $$MemoryEventsTableReferences),
+      MemoryEvent,
+      PrefetchHooks Function({bool memoryId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -19452,4 +23662,12 @@ class $AppDatabaseManager {
       $$FinanceTransactionsTableTableManager(_db, _db.financeTransactions);
   $$FinanceBudgetsTableTableManager get financeBudgets =>
       $$FinanceBudgetsTableTableManager(_db, _db.financeBudgets);
+  $$MemoryItemsTableTableManager get memoryItems =>
+      $$MemoryItemsTableTableManager(_db, _db.memoryItems);
+  $$MemoryTagsTableTableManager get memoryTags =>
+      $$MemoryTagsTableTableManager(_db, _db.memoryTags);
+  $$MemoryLinksTableTableManager get memoryLinks =>
+      $$MemoryLinksTableTableManager(_db, _db.memoryLinks);
+  $$MemoryEventsTableTableManager get memoryEvents =>
+      $$MemoryEventsTableTableManager(_db, _db.memoryEvents);
 }
