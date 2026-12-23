@@ -125,6 +125,32 @@ void main() {
       );
     });
 
+    test('caps result URLs and sanitizes titles and snippets', () async {
+      final longUrl = 'https://example.com/${'a' * 4000}';
+      service.report = sampleReport(
+        results: [
+          searchResult('Ti\u0000tle', longUrl, snippet: 'Snip\u0007pet'),
+        ],
+      );
+
+      final result = await run({'query': 'dart'});
+
+      final entry = (result.data['results'] as List).single as Map;
+      expect(
+        (entry['url'] as String).length,
+        ResearchToolSupport.maxUrlLength,
+      );
+      expect(entry['title'], 'Title');
+      expect(entry['snippet'], 'Snippet');
+      final source = (result.data['sources'] as List).single as Map;
+      expect(
+        (source['requested_url'] as String).length,
+        ResearchToolSupport.maxUrlLength,
+      );
+      expect(source['title'], 'Title');
+      expect(source['snippet'], 'Snippet');
+    });
+
     test('caps the result count even if the service returns more', () async {
       service.report = sampleReport(
         results: [

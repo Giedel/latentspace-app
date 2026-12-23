@@ -44,11 +44,23 @@ class AddressPolicy {
     if (_isIpv4Mapped(bytes)) {
       return true;
     }
+    if (_isIpv4Translated(bytes)) {
+      return _isBlockedIpv4(bytes.sublist(12, 16));
+    }
     if (_isNat64(bytes)) {
       return _isBlockedIpv4(bytes.sublist(12, 16));
     }
     if (_is6to4(bytes)) {
       return _isBlockedIpv4(bytes.sublist(2, 6));
+    }
+    // 64:ff9b:1::/48 local-use NAT64.
+    if (bytes[0] == 0x00 &&
+        bytes[1] == 0x64 &&
+        bytes[2] == 0xFF &&
+        bytes[3] == 0x9B &&
+        bytes[4] == 0x00 &&
+        bytes[5] == 0x01) {
+      return true;
     }
     // fc00::/7 unique-local.
     if ((bytes[0] & 0xFE) == 0xFC) {
@@ -56,6 +68,17 @@ class AddressPolicy {
     }
     // fe80::/10 link-local.
     if (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80) {
+      return true;
+    }
+    // fec0::/10 deprecated site-local.
+    if (bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0xC0) {
+      return true;
+    }
+    // 2001::/32 Teredo.
+    if (bytes[0] == 0x20 &&
+        bytes[1] == 0x01 &&
+        bytes[2] == 0x00 &&
+        bytes[3] == 0x00) {
       return true;
     }
     // ff00::/8 multicast.
@@ -103,6 +126,15 @@ class AddressPolicy {
       }
     }
     return bytes[10] == 0xFF && bytes[11] == 0xFF;
+  }
+
+  /// `::ffff:0:0:0/96`, IPv4-translated addresses (last 4 bytes are IPv4).
+  static bool _isIpv4Translated(List<int> bytes) {
+    for (var i = 0; i < 8; i++) {
+      if (bytes[i] != 0) return false;
+    }
+    if (bytes[8] != 0xFF || bytes[9] != 0xFF) return false;
+    return bytes[10] == 0 && bytes[11] == 0;
   }
 
   static bool _isNat64(List<int> bytes) {

@@ -73,12 +73,15 @@ class WebSearchTool implements AgentTool {
       'results': [
         for (final result in results)
           {
-            'title': ResearchToolSupport.cap(
+            'title': ResearchToolSupport.sanitizeAndCap(
               result.title,
               ResearchToolSupport.maxResultTitleLength,
             ),
-            'url': result.url.toString(),
-            'snippet': ResearchToolSupport.cap(
+            'url': ResearchToolSupport.cap(
+              result.url.toString(),
+              ResearchToolSupport.maxUrlLength,
+            ),
+            'snippet': ResearchToolSupport.sanitizeAndCap(
               result.snippet,
               ResearchToolSupport.maxSnippetLength,
             ),

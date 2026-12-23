@@ -27,12 +27,48 @@ class ExtractedContent {
 /// The extractor never throws: malformed or empty pages produce an empty
 /// result. Scripts, styles, navigation and other chrome are dropped, then
 /// `<article>` or `<main>` is preferred over the rest of the body.
+///
+/// Pathological markup is rejected before parsing: a cheap pre-scan bounds
+/// the tag count and the nesting depth, because the HTML parser is
+/// super-linear in depth. Pages over a budget produce an empty result marked
+/// [ExtractedContent.truncated] instead of burning CPU or overflowing the
+/// stack.
 class HtmlContentExtractor {
   const HtmlContentExtractor({this.maxCharacters = 20000})
     : assert(maxCharacters > 0);
 
   /// Hard cap for the returned text.
   final int maxCharacters;
+
+  /// Maximum tag nesting depth accepted before parsing.
+  ///
+  /// Real pages nest a few dozen levels; the HTML parser costs grow
+  /// super-linearly with depth, so deeper markup is rejected.
+  static const int maxTagDepth = 256;
+
+  /// Maximum number of tags accepted before parsing.
+  ///
+  /// The fetch layer caps responses at 2 MiB, so this only rejects
+  /// machine-generated markup that is dense in tiny tags.
+  static const int maxTagCount = 200000;
+
+  /// Elements that never open a nesting level.
+  static const _voidTags = {
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'param',
+    'source',
+    'track',
+    'wbr',
+  };
 
   static const _boilerplateTags = {
     'script',
@@ -96,6 +132,9 @@ class HtmlContentExtractor {
   ExtractedContent extract(String html) {
     if (html.trim().isEmpty) {
       return const ExtractedContent(title: '', text: '', truncated: false);
+    }
+    if (!_withinTagBudget(html)) {
+      return const ExtractedContent(title: '', text: '', truncated: true);
     }
 
     final Document document;
@@ -173,38 +212,178 @@ class HtmlContentExtractor {
 
   /// Walks the tree and puts block elements on their own lines.
   ///
-  /// Source line breaks collapse to spaces like HTML renders them, except
-  /// inside `<pre>` where they are kept.
+  /// The walk uses an explicit stack, not recursion, so no document depth can
+  /// overflow the call stack. Source line breaks collapse to spaces like HTML
+  /// renders them, except inside `<pre>` where they are kept.
   String _collectText(Node root) {
     final buffer = StringBuffer();
-    void walk(Node node, {bool inPre = false}) {
+    // Node to visit and whether it is inside <pre>; a null node closes a
+    // block element (its trailing line break).
+    final stack = <(Node?, bool)>[(root, false)];
+    while (stack.isNotEmpty) {
+      final (node, inPre) = stack.removeLast();
+      if (node == null) {
+        buffer.write('\n');
+        continue;
+      }
       if (node is Text) {
         buffer.write(inPre ? node.text : node.text.replaceAll(_anySpace, ' '));
-        return;
+        continue;
       }
       if (node is! Element) {
-        return;
+        continue;
       }
       final tag = node.localName ?? '';
       if (tag == 'br') {
         buffer.write('\n');
-        return;
+        continue;
       }
       final isBlock = _blockTags.contains(tag);
       if (isBlock) {
         buffer.write('\n');
+        stack.add((null, inPre));
       }
-      for (final child in node.nodes) {
-        walk(child, inPre: inPre || tag == 'pre');
-      }
-      if (isBlock) {
-        buffer.write('\n');
+      final childInPre = inPre || tag == 'pre';
+      for (var index = node.nodes.length - 1; index >= 0; index--) {
+        stack.add((node.nodes[index], childInPre));
       }
     }
-
-    walk(root);
     return buffer.toString();
   }
+
+  /// Whether [html] stays within [maxTagCount] and [maxTagDepth].
+  ///
+  /// A bounded linear scan, not a parser: comments and the contents of
+  /// script/style elements are skipped, void and self-closing tags open no
+  /// level, and unmatched end tags never push the depth below zero.
+  static bool _withinTagBudget(String html) {
+    var depth = 0;
+    var tags = 0;
+    var index = 0;
+    while (index < html.length) {
+      final open = html.indexOf('<', index);
+      if (open < 0) {
+        return true;
+      }
+      if (html.startsWith('<!--', open)) {
+        final end = html.indexOf('-->', open + 4);
+        if (end < 0) {
+          return true;
+        }
+        index = end + 3;
+        continue;
+      }
+      var cursor = open + 1;
+      final isEndTag =
+          cursor < html.length && html.codeUnitAt(cursor) == _slash;
+      if (isEndTag) {
+        cursor++;
+      }
+      if (cursor >= html.length ||
+          !_isTagNameStart(html.codeUnitAt(cursor))) {
+        index = open + 1;
+        continue;
+      }
+      final nameStart = cursor;
+      while (cursor < html.length &&
+          _isTagNameCharacter(html.codeUnitAt(cursor))) {
+        cursor++;
+      }
+      final name = html.substring(nameStart, cursor).toLowerCase();
+      final tagEnd = _tagEnd(html, cursor);
+      if (tagEnd < 0) {
+        return true;
+      }
+      tags++;
+      if (tags > maxTagCount) {
+        return false;
+      }
+      final selfClosing = html.codeUnitAt(tagEnd - 1) == _slash;
+      if (isEndTag) {
+        if (depth > 0) {
+          depth--;
+        }
+      } else if (!selfClosing && !_voidTags.contains(name)) {
+        depth++;
+        if (depth > maxTagDepth) {
+          return false;
+        }
+        if (name == 'script' || name == 'style') {
+          final close = _indexOfAsciiCaseInsensitive(
+            html,
+            '</$name',
+            tagEnd + 1,
+          );
+          if (close < 0) {
+            return true;
+          }
+          index = close;
+          continue;
+        }
+      }
+      index = tagEnd + 1;
+    }
+    return true;
+  }
+
+  /// Index of the `>` that ends the tag starting at [from], or -1.
+  static int _tagEnd(String html, int from) {
+    var quote = 0;
+    for (var index = from; index < html.length; index++) {
+      final unit = html.codeUnitAt(index);
+      if (quote != 0) {
+        if (unit == quote) {
+          quote = 0;
+        }
+      } else if (unit == _doubleQuote || unit == _singleQuote) {
+        quote = unit;
+      } else if (unit == _greaterThan) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  static int _indexOfAsciiCaseInsensitive(
+    String text,
+    String pattern,
+    int from,
+  ) {
+    final last = text.length - pattern.length;
+    for (var index = from; index <= last; index++) {
+      var matches = true;
+      for (var offset = 0; offset < pattern.length; offset++) {
+        if (_asciiLower(text.codeUnitAt(index + offset)) !=
+            pattern.codeUnitAt(offset)) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  static int _asciiLower(int unit) =>
+      unit >= 0x41 && unit <= 0x5A ? unit + 0x20 : unit;
+
+  static bool _isTagNameStart(int unit) =>
+      (unit >= 0x41 && unit <= 0x5A) || (unit >= 0x61 && unit <= 0x7A);
+
+  static bool _isTagNameCharacter(int unit) =>
+      _isTagNameStart(unit) ||
+      (unit >= 0x30 && unit <= 0x39) ||
+      unit == 0x2D ||
+      unit == 0x5F ||
+      unit == 0x3A ||
+      unit == 0x2E;
+
+  static const int _slash = 0x2F;
+  static const int _greaterThan = 0x3E;
+  static const int _doubleQuote = 0x22;
+  static const int _singleQuote = 0x27;
 
   /// Strips control characters, collapses runs of space and drops empty lines.
   String _normalize(String raw) {

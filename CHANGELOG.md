@@ -2,6 +2,30 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.28] - Research Verification Fixes
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Hardened HTML extraction against pathological markup: a bounded pre-scan (256 nesting levels, 200,000 tags) rejects abusive pages before parsing, and the text walk is iterative so deep documents cannot overflow the stack; over-budget pages return an empty, truncated result.
+- Mapped a malformed redirect `Location` to the typed `invalidUrl` failure instead of an uncaught `FormatException`.
+- Dropped sensitive headers (`authorization`, `cookie`, `proxy-authorization`) on any origin change - scheme, host or port - including an https-to-http downgrade on the same host; an explicit default port still equals an implicit one.
+- Extended the address policy to block IPv4-translated `::ffff:0:0:0/96` (embedded IPv4 classified), local-use NAT64 `64:ff9b:1::/48`, deprecated site-local `fec0::/10` and Teredo `2001::/32`.
+- Capped every URL field (requested, final, result) at 2,048 characters and sanitized title and snippet fields in research tool output; untrusted-content delimiter markers are stripped case-insensitively.
+- Renamed `webSearchProviderProvider` to `webSearchProvider` and aligned the search provider's default result count (10) with the tool maximum.
+
+### 3. Why It Changed
+- Independent M4 verification (QA, TechLead, SecurityReliability) found these robustness and hardening gaps; they are fixed before the M4 closeout (M4-T5).
+
+### 4. Files Affected
+- Modified: `lib/core/research/html_content_extractor.dart`, `lib/core/research/web_page_fetcher.dart`, `lib/core/research/address_policy.dart`, `lib/core/research/web_search.dart`, `lib/core/ai/agent/tools/research/research_tool_support.dart`, `lib/core/ai/agent/tools/research/web_search_tool.dart`, `lib/core/services/service_providers.dart`, `docs/architecture/RESEARCH_DESIGN.md`, `CHANGELOG.md`
+- Tests: `test/core/research/html_content_extractor_test.dart`, `web_page_fetcher_test.dart`, `address_policy_test.dart`, `web_search_test.dart`, `test/core/ai/agent/tools/research/read_webpage_tool_test.dart`, `web_search_tool_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1652 tests passed (offline; fake HTTP and DNS only).
+
 ## [1.3.0-dev.27] - Research End-to-End Tests and Documentation
 
 ### 1. Date
