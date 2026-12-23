@@ -2,6 +2,26 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.27] - Research End-to-End Tests and Documentation
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added an end-to-end research test that builds the real stack (fetcher over fake HTTP and DNS, search provider, extractor, source reader, service, research tools and the real `ToolExecutor` with the default permission policy) and proves approved search and read flows, denied and unapproved calls performing no request, and safe failures for redirects to private and loopback addresses.
+- Documented the research domain in a new `docs/architecture/RESEARCH_DESIGN.md` (layers, trust boundaries, permission model, limits, testing strategy, known limitations, non-goals) and added the Research and Web Tools status to the README.
+
+### 3. Why It Changed
+- M4 needs end-to-end evidence with the fake network and written documentation before its closeout (M4-T4a, plan workstream W4).
+
+### 4. Files Affected
+- Modified: `README.md`, `CHANGELOG.md`
+- Added: `docs/architecture/RESEARCH_DESIGN.md`, `test/core/ai/agent/tools/research/research_end_to_end_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test test/core/ai/agent/tools/research/research_end_to_end_test.dart` -> 8 tests passed (offline with fake HTTP and DNS).
+
 ## [1.3.0-dev.26] - Research Agent Tools
 
 ### 1. Date
