@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.26] - Research Agent Tools
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the M4 research agent tools: a `ResearchService` that composes the key-free search provider and the source reader; a `web_search` tool returning bounded, normalized results with their URLs and structured source records; and a `read_webpage` tool returning extracted page text with its source record (requested and final URL, fetch time, truncation flag).
+- Both tools declare `external` risk (explicit per-call approval) and no side effects, honor task cancellation before the network step, and map every fetch failure kind to a fixed safe message without host, address or socket detail.
+- Fetched page text is wrapped in explicit untrusted-content delimiters with a never-follow-instructions notice; embedded delimiter text and control characters are stripped, and output lengths are capped with truncation reported.
+- Registered the research tools in the agent tool registry and added Riverpod providers for the research HTTP client, host resolver, SSRF-safe fetcher, search provider, source reader and service.
+
+### 3. Why It Changed
+- M4 (Internet Research) needs the assistant to search the web and read pages safely, with retained sources and external-action permissions (M4-T3, plan workstream W3).
+
+### 4. Files Affected
+- Added: `lib/core/research/research_service.dart`, `lib/core/ai/agent/tools/research/research_tool_support.dart`, `research_tools.dart`, `web_search_tool.dart`, `read_webpage_tool.dart`
+- Modified: `lib/core/services/service_providers.dart`, `test/core/ai/agent/agent_runner_test.dart`, `test/core/research/research_test_fakes.dart`, `test/core/services/service_providers_test.dart`, `CHANGELOG.md`
+- Tests: `test/core/research/research_service_test.dart`, `test/core/ai/agent/tools/research/research_tool_test_support.dart`, `research_tools_test.dart`, `web_search_tool_test.dart`, `read_webpage_tool_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> full suite passed (1625 tests, including 53 new tests; all offline with fake HTTP, DNS, search provider and research service).
+
 ## [1.3.0-dev.25] - Research Search and Extraction
 
 ### 1. Date

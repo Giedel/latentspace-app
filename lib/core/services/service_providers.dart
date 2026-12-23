@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../ai/agent/agent_coordinator.dart';
 import '../ai/agent/agent_runner.dart';
 import '../ai/agent/tools/notes/notes_tools.dart';
+import '../ai/agent/tools/research/research_tools.dart';
 import '../ai/agent/tools/scheduling/scheduling_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
 import '../ai/agent/tools/tool_registry_factory.dart';
@@ -22,6 +23,12 @@ import '../notes/notes_service.dart';
 import '../notifications/flutter_local_notifications_gateway.dart';
 import '../notifications/notification_gateway.dart';
 import '../notifications/reminder_notification_service.dart';
+import '../research/host_resolver.dart';
+import '../research/research_http_client.dart';
+import '../research/research_service.dart';
+import '../research/research_source.dart';
+import '../research/web_page_fetcher.dart';
+import '../research/web_search.dart';
 import '../reversal/journal_reversal_service.dart';
 import '../reversal/reversal_handler_registry.dart';
 import '../reversal/reversal_service.dart';
@@ -110,6 +117,45 @@ final reminderNotificationServiceProvider =
       );
     });
 
+/// HTTP transport for internet research.
+final researchHttpClientProvider = Provider<ResearchHttpClient>((ref) {
+  final client = PackageHttpResearchClient();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Host name resolution for internet research.
+final researchHostResolverProvider = Provider<HostResolver>(
+  (ref) => const IoHostResolver(),
+);
+
+/// SSRF-safe page fetching shared by search and reading.
+final webPageFetcherProvider = Provider<WebPageFetcher>(
+  (ref) => WebPageFetcher(
+    client: ref.watch(researchHttpClientProvider),
+    hostResolver: ref.watch(researchHostResolverProvider),
+  ),
+);
+
+/// Key-free web search for internet research.
+final webSearchProviderProvider = Provider<WebSearchProvider>(
+  (ref) =>
+      DuckDuckGoHtmlSearchProvider(fetcher: ref.watch(webPageFetcherProvider)),
+);
+
+/// Turns fetched pages into source records.
+final researchSourceReaderProvider = Provider<ResearchSourceReader>(
+  (ref) => ResearchSourceReader(fetcher: ref.watch(webPageFetcherProvider)),
+);
+
+/// One research entry point shared by the research agent tools.
+final researchServiceProvider = Provider<ResearchService>(
+  (ref) => ResearchService(
+    ref.watch(webSearchProviderProvider),
+    ref.watch(researchSourceReaderProvider),
+  ),
+);
+
 /// App-scoped registry of tools exposed to the agent runner.
 ///
 /// This provider is the composition root for agent tools. Services are passed
@@ -118,10 +164,12 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final notesService = ref.watch(notesServiceProvider);
   final schedulingService = ref.watch(schedulingServiceProvider);
   final notifications = ref.watch(reminderNotificationServiceProvider);
+  final researchService = ref.watch(researchServiceProvider);
   return createAgentToolRegistry(
     domainTools: [
       ...createNotesTools(notesService),
       ...createSchedulingTools(schedulingService, notifications),
+      ...createResearchTools(researchService),
     ],
   );
 });
