@@ -12,6 +12,9 @@ import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
 import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
+import 'daos/finance_budget_dao.dart';
+import 'daos/finance_category_dao.dart';
+import 'daos/finance_transaction_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
 import 'daos/reminder_dao.dart';
@@ -28,6 +31,9 @@ import 'tables/conversation_messages_table.dart';
 import 'tables/conversations_table.dart';
 import 'tables/domain_action_journal_table.dart';
 import 'tables/file_snapshots_table.dart';
+import 'tables/finance_budgets_table.dart';
+import 'tables/finance_categories_table.dart';
+import 'tables/finance_transactions_table.dart';
 import 'tables/local_models_table.dart';
 import 'tables/notes_table.dart';
 import 'tables/reminders_table.dart';
@@ -38,6 +44,37 @@ import 'tables/todo_items_table.dart';
 import 'tables/workspaces_table.dart';
 
 part 'app_database.g.dart';
+
+/// Default categories seeded into every new or migrated database.
+///
+/// The ids are fixed so seeding is idempotent and later code can rely on a
+/// stable identity for a default category.
+const List<({String id, String name, String kind})>
+_defaultFinanceCategories = [
+  (
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Groceries',
+    kind: 'expense',
+  ),
+  (
+    id: '00000000-0000-4000-8000-000000000002',
+    name: 'Transport',
+    kind: 'expense',
+  ),
+  (
+    id: '00000000-0000-4000-8000-000000000003',
+    name: 'Housing',
+    kind: 'expense',
+  ),
+  (id: '00000000-0000-4000-8000-000000000004', name: 'Health', kind: 'expense'),
+  (
+    id: '00000000-0000-4000-8000-000000000005',
+    name: 'Entertainment',
+    kind: 'expense',
+  ),
+  (id: '00000000-0000-4000-8000-000000000006', name: 'Salary', kind: 'income'),
+  (id: '00000000-0000-4000-8000-000000000007', name: 'Other', kind: 'expense'),
+];
 
 /// Central Drift database for LatentSpace.
 ///
@@ -62,6 +99,9 @@ part 'app_database.g.dart';
     ScheduleEvents,
     TodoItems,
     Reminders,
+    FinanceCategories,
+    FinanceTransactions,
+    FinanceBudgets,
   ],
   daos: [
     WorkspaceDao,
@@ -78,6 +118,9 @@ part 'app_database.g.dart';
     ScheduleEventDao,
     TodoItemDao,
     ReminderDao,
+    FinanceCategoryDao,
+    FinanceTransactionDao,
+    FinanceBudgetDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -87,7 +130,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(_openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration {
@@ -100,6 +143,8 @@ class AppDatabase extends _$AppDatabase {
         await _createNotesIndexes();
         await _createJournalIndexes();
         await _createSchedulingIndexes();
+        await _createFinanceIndexes();
+        await _seedDefaultFinanceCategories();
       },
       onUpgrade: (m, from, to) async {
         if (from < 2) {
@@ -144,6 +189,13 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(todoItems);
           await m.createTable(reminders);
           await _createSchedulingIndexes();
+        }
+        if (from < 8) {
+          await m.createTable(financeCategories);
+          await m.createTable(financeTransactions);
+          await m.createTable(financeBudgets);
+          await _createFinanceIndexes();
+          await _seedDefaultFinanceCategories();
         }
       },
       beforeOpen: (details) async {
@@ -209,6 +261,43 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_reminders_todo_id '
       'ON reminders (todo_id)',
     );
+  }
+
+  Future<void> _createFinanceIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_transactions_occurred_at '
+      'ON finance_transactions (occurred_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS '
+      'idx_finance_transactions_category_occurred_at '
+      'ON finance_transactions (category_id, occurred_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_categories_deleted_at '
+      'ON finance_categories (deleted_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_budgets_deleted_at '
+      'ON finance_budgets (deleted_at)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_finance_budgets_category_active '
+      'ON finance_budgets (category_id) WHERE deleted_at IS NULL',
+    );
+  }
+
+  /// Inserts the default categories once. Fixed ids make the seed idempotent,
+  /// so a re-run can never duplicate a default category.
+  Future<void> _seedDefaultFinanceCategories() async {
+    final now = toUtcEpochMillis(DateTime.now());
+    for (final category in _defaultFinanceCategories) {
+      await customStatement(
+        'INSERT OR IGNORE INTO finance_categories '
+        '(id, name, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [category.id, category.name, category.kind, now, now],
+      );
+    }
   }
 
   Future<void> _createJournalOrderTrigger() {
