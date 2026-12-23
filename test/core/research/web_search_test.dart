@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/tools/research/research_tool_support.dart';
 import 'package:latentspace/core/research/fetch_result.dart';
 import 'package:latentspace/core/research/web_page_fetcher.dart';
 import 'package:latentspace/core/research/web_search.dart';
@@ -69,7 +70,7 @@ void main() {
 
   DuckDuckGoHtmlSearchProvider buildProvider(
     FakeResearchHttpClient client, {
-    int maxResults = 8,
+    int maxResults = 10,
     FakeHostResolver? resolver,
   }) {
     return DuckDuckGoHtmlSearchProvider(
@@ -152,6 +153,18 @@ void main() {
 
       expect(results.single.title, 'Only title');
       expect(results.single.snippet, isEmpty);
+    });
+
+    test('the default result cap matches the tool maximum', () {
+      final provider = DuckDuckGoHtmlSearchProvider(
+        fetcher: buildFetcher(
+          FakeResearchHttpClient(
+            (uri, headers) async => textResponse(_searchPage),
+          ),
+        ),
+      );
+
+      expect(provider.maxResults, ResearchToolSupport.maxResultLimit);
     });
 
     test('honors maxResults', () async {

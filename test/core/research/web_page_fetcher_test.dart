@@ -191,6 +191,20 @@ void main() {
       );
     });
 
+    test('maps a malformed location to an invalid URL error', () async {
+      for (final location in ['http://[::1', '//[::1/path']) {
+        final client = FakeResearchHttpClient(
+          (uri, headers) async => redirectResponse(location),
+        );
+        final fetcher = buildFetcher(client, publicResolver());
+
+        await expectFailure(
+          fetcher.fetch(Uri.parse('https://example.com/start')),
+          FetchFailureKind.invalidUrl,
+        );
+      }
+    });
+
     test('rejects a redirect with embedded credentials', () async {
       final client = FakeResearchHttpClient(
         (uri, headers) async =>
@@ -402,7 +416,7 @@ void main() {
       expect(client.requests[1].header('x-request-id'), 'keep-me');
     });
 
-    test('keeps sensitive headers on a same-host redirect', () async {
+    test('keeps sensitive headers on a same-origin redirect', () async {
       final client = FakeResearchHttpClient((uri, headers) async {
         if (uri.path == '/start') {
           return redirectResponse('/next');
@@ -417,6 +431,67 @@ void main() {
       );
 
       expect(client.requests[1].header('authorization'), 'Bearer secret');
+    });
+
+    test('keeps sensitive headers when only the default port is written', () async {
+      final client = FakeResearchHttpClient((uri, headers) async {
+        if (uri.path == '/start') {
+          return redirectResponse('https://example.com/next');
+        }
+        return textResponse('ok');
+      });
+      final fetcher = buildFetcher(client, publicResolver());
+
+      await fetcher.fetch(
+        Uri.parse('https://example.com:443/start'),
+        headers: {'authorization': 'Bearer secret'},
+      );
+
+      expect(client.requests[1].header('authorization'), 'Bearer secret');
+    });
+
+    test('strips sensitive headers on an https to http downgrade', () async {
+      final client = FakeResearchHttpClient((uri, headers) async {
+        if (uri.path == '/start') {
+          return redirectResponse('http://example.com/next');
+        }
+        return textResponse('ok');
+      });
+      final fetcher = buildFetcher(client, publicResolver());
+
+      await fetcher.fetch(
+        Uri.parse('https://example.com/start'),
+        headers: {
+          'Authorization': 'Bearer secret',
+          'Cookie': 'session=1',
+          'Proxy-Authorization': 'Basic abc',
+        },
+      );
+
+      expect(client.requests, hasLength(2));
+      expect(client.requests[0].header('authorization'), 'Bearer secret');
+      expect(client.requests[1].header('authorization'), isNull);
+      expect(client.requests[1].header('cookie'), isNull);
+      expect(client.requests[1].header('proxy-authorization'), isNull);
+    });
+
+    test('strips sensitive headers when the port changes', () async {
+      final client = FakeResearchHttpClient((uri, headers) async {
+        if (uri.path == '/start') {
+          return redirectResponse('https://example.com:8443/next');
+        }
+        return textResponse('ok');
+      });
+      final fetcher = buildFetcher(client, publicResolver());
+
+      await fetcher.fetch(
+        Uri.parse('https://example.com/start'),
+        headers: {'authorization': 'Bearer secret'},
+      );
+
+      expect(client.requests, hasLength(2));
+      expect(client.requests[1].uri.port, 8443);
+      expect(client.requests[1].header('authorization'), isNull);
     });
   });
 

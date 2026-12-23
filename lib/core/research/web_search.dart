@@ -33,7 +33,7 @@ abstract interface class WebSearchProvider {
 class DuckDuckGoHtmlSearchProvider implements WebSearchProvider {
   const DuckDuckGoHtmlSearchProvider({
     required this.fetcher,
-    this.maxResults = 8,
+    this.maxResults = 10,
     this.requestHeaders = const {},
   }) : assert(maxResults > 0);
 

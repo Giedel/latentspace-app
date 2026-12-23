@@ -138,7 +138,7 @@ final webPageFetcherProvider = Provider<WebPageFetcher>(
 );
 
 /// Key-free web search for internet research.
-final webSearchProviderProvider = Provider<WebSearchProvider>(
+final webSearchProvider = Provider<WebSearchProvider>(
   (ref) =>
       DuckDuckGoHtmlSearchProvider(fetcher: ref.watch(webPageFetcherProvider)),
 );
@@ -151,7 +151,7 @@ final researchSourceReaderProvider = Provider<ResearchSourceReader>(
 /// One research entry point shared by the research agent tools.
 final researchServiceProvider = Provider<ResearchService>(
   (ref) => ResearchService(
-    ref.watch(webSearchProviderProvider),
+    ref.watch(webSearchProvider),
     ref.watch(researchSourceReaderProvider),
   ),
 );

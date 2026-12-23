@@ -56,14 +56,18 @@ The single network entry point. Search providers and source reading go through i
   public.
 - Follows redirects manually (relative locations resolve against the current URL),
   at most five times, and drops `authorization`, `cookie`, and
-  `proxy-authorization` headers as soon as the host changes.
+  `proxy-authorization` headers as soon as the origin changes. The origin is the
+  full scheme, host, and port, so a port change or an https-to-http downgrade on
+  the same host drops them too; an explicit default port equals an implicit one.
 - Accepts only 2xx responses with an allowed content type, decodes the declared
   charset (lossy UTF-8 fallback), and returns a `FetchedPage` with the final URI,
   status, MIME type, text, and truncation flag.
 - Failures are typed `FetchException`s (`invalidUrl`, `blockedAddress`,
   `tooManyRedirects`, `timeout`, `networkFailure`, `responseTooLarge`,
   `unsupportedContentType`, `httpErrorStatus`) with fixed messages that never
-  include the host, address, or socket error.
+  include the host, address, or socket error. A malformed redirect `Location`
+  (for example `http://[::1`) is reported as `invalidUrl`, not as an uncaught
+  `FormatException`.
 
 ### 3.2 Address policy (`AddressPolicy`)
 
@@ -73,10 +77,13 @@ a host is blocked, the request is refused.
 - Blocked IPv4: `0.0.0.0/8`, `10/8`, `100.64/10` (CGNAT), `127/8`, `169.254/16`,
   `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.88.99/24`, `192.168/16`,
   `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`.
-- Blocked IPv6: unspecified and loopback, `::/96` IPv4-compatible, IPv4-mapped,
-  NAT64 and 6to4 with a blocked embedded IPv4 address, `fc00::/7` unique-local,
-  `fe80::/10` link-local, `ff00::/8` multicast, and `2001:db8::/32`
-  documentation space.
+- Blocked IPv6: unspecified and loopback, `::/96` IPv4-compatible, IPv4-mapped
+  (always, even when the embedded IPv4 address is public), IPv4-translated
+  `::ffff:0:0:0/96`, NAT64 `64:ff9b::/96` and 6to4 `2002::/16` with a blocked
+  embedded IPv4 address, local-use NAT64 `64:ff9b:1::/48`, `fc00::/7`
+  unique-local, `fe80::/10` link-local, `fec0::/10` deprecated site-local,
+  `ff00::/8` multicast, `2001::/32` Teredo, and `2001:db8::/32` documentation
+  space.
 
 ### 3.3 Search provider (`DuckDuckGoHtmlSearchProvider`)
 
@@ -88,13 +95,19 @@ normalized immutable `WebSearchResult`s (`title`, `url`, `snippet`).
 - Parses `.result` blocks, skips advertisements, unwraps DuckDuckGo redirect links
   (`/l/?uddg=...`), and drops entries with a missing title, malformed link, or a
   non-http(s) target.
-- Bounds the result count (default 8).
+- Bounds the result count (default 10, the same as the tool maximum).
 
 ### 3.4 Extraction (`HtmlContentExtractor`)
 
-Turns HTML into readable text. It never throws: malformed or empty pages produce an
-empty result.
+Turns HTML into readable text. It never throws: malformed, empty, or over-budget pages
+produce an empty result.
 
+- A cheap pre-scan runs before parsing and bounds the tag count and the nesting
+  depth (see the limits table). The HTML parser is super-linear in nesting depth,
+  so pathological markup is rejected with an empty result marked truncated
+  instead of burning minutes of CPU or overflowing the stack.
+- The text walk is iterative with an explicit stack, so no document depth can
+  overflow the call stack.
 - Drops scripts, styles, navigation, header, footer, aside, forms, and other
   boilerplate.
 - Prefers the richest `<article>`, then `<main>`, then the body.
@@ -149,7 +162,7 @@ tool messages; unexpected errors are not swallowed and reach the `ToolExecutor`.
 - Search result URLs are data. They are only contacted when the model calls
   `read_webpage`, which validates the URL and passes it to the fetch service again.
 - No cookies, credentials, or user headers are sent. Sensitive headers are dropped
-  across host changes.
+  whenever the origin (scheme, host, port) changes.
 
 The permission decision is a separate boundary: only the user approves, and the
 model can never authorize itself.
@@ -178,8 +191,10 @@ Both tools declare `ToolRisk.external`.
 | Redirects followed | 5 |
 | Allowed content types | `text/html`, `application/xhtml+xml`, `text/plain`, `application/json` |
 | Extracted text | 20,000 characters |
+| Extractor tag nesting depth | 256 (pre-scan; deeper markup returns empty, truncated) |
+| Extractor tag count | 200,000 (pre-scan; more markup returns empty, truncated) |
 | Tool page content | 8,000 characters (length and truncation reported) |
-| Tool URL length | 2,048 characters |
+| Tool URL length (every URL field: requested, final, result) | 2,048 characters |
 | Tool query length | 500 characters |
 | Tool result title / snippet | 200 / 300 characters |
 | Search results per call | 10 maximum, 5 default |
@@ -221,9 +236,21 @@ Inline HTML fixtures are used instead of recorded live pages.
   unusual pages.
 - **DuckDuckGo endpoint unverified live.** The HTML endpoint has no API contract.
   Tests use fixtures, and live behavior (markup changes, rate limiting, blocking)
-  was not verified in an automated run.
+  was not verified in an automated run. A bot challenge page parses as zero
+  results rather than an error.
 - **No mid-fetch cancellation.** Cancellation is checked before the network step.
-  An in-flight request runs until it completes or reaches the timeout.
+  An in-flight request runs until it completes or reaches the timeout. The timeout
+  stops waiting for the response but does not abort the underlying socket request.
+- **Plain `http` on devices.** Android and iOS builds usually block cleartext HTTP,
+  so plain-http targets mostly fail on devices even though the fetch stack allows
+  them.
+- **Charset handling is HTTP-header only.** The `Content-Type` charset is honored;
+  there is no `<meta>` charset sniffing, and an unknown charset falls back to a
+  lossy UTF-8 decode.
+- **`<pre>` indentation.** Inside `<pre>` only line breaks are kept; indentation
+  and repeated spaces are collapsed like other whitespace.
+- **IPv4-mapped IPv6 addresses are always blocked**, even when the embedded IPv4
+  address is public. This is a deliberate fail-closed choice.
 - Static HTML only: no JavaScript rendering, so script-built pages may extract
   poorly or empty.
 - Source records are returned with the tool result but not persisted; there is no

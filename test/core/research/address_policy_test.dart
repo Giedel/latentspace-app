@@ -102,6 +102,35 @@ void main() {
       expect(policy.isBlocked(InternetAddress('64:ff9b::8.8.8.8')), isFalse);
     });
 
+    test('checks the IPv4 address embedded in IPv4-translated', () {
+      expect(policy.isBlocked(InternetAddress('::ffff:0:10.0.0.1')), isTrue);
+      expect(policy.isBlocked(InternetAddress('::ffff:0:127.0.0.1')), isTrue);
+      expect(policy.isBlocked(InternetAddress('::ffff:0:8.8.8.8')), isFalse);
+    });
+
+    test('blocks the local-use NAT64 prefix', () {
+      expect(policy.isBlocked(InternetAddress('64:ff9b:1::1')), isTrue);
+      expect(policy.isBlocked(InternetAddress('64:ff9b:1::8.8.8.8')), isTrue);
+      expect(policy.isBlocked(InternetAddress('64:ff9b:2::1')), isFalse);
+    });
+
+    test('blocks deprecated site-local addresses', () {
+      expect(policy.isBlocked(InternetAddress('fec0::1')), isTrue);
+      expect(policy.isBlocked(InternetAddress('feff::1')), isTrue);
+    });
+
+    test('blocks Teredo addresses', () {
+      expect(policy.isBlocked(InternetAddress('2001::1')), isTrue);
+      expect(policy.isBlocked(InternetAddress('2001:0:4136:e378::1')), isTrue);
+    });
+
+    test('keeps public 2001 addresses allowed', () {
+      expect(
+        policy.isBlocked(InternetAddress('2001:4860:4860::8888')),
+        isFalse,
+      );
+    });
+
     test('checks the IPv4 address embedded in 6to4', () {
       expect(policy.isBlocked(InternetAddress('2002:a00:1::1')), isTrue);
       expect(policy.isBlocked(InternetAddress('2002:808:808::1')), isFalse);

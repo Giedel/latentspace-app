@@ -155,6 +155,62 @@ void main() {
     });
   });
 
+  group('nesting budget', () {
+    test('rejects extremely deep nesting quickly instead of parsing it', () {
+      final html = '${'<div>' * 10000}deep text${'</div>' * 10000}';
+
+      final stopwatch = Stopwatch()..start();
+      final content = extractor.extract(html);
+      stopwatch.stop();
+
+      expect(content.text, isEmpty);
+      expect(content.truncated, isTrue);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('rejects deep nesting at the full fetch size cap', () {
+      final html = '<div>' * 400000;
+
+      final stopwatch = Stopwatch()..start();
+      final content = extractor.extract(html);
+      stopwatch.stop();
+
+      expect(content.text, isEmpty);
+      expect(content.truncated, isTrue);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('rejects markup that exceeds the tag count budget', () {
+      final html = '<br>' * (HtmlContentExtractor.maxTagCount + 1);
+
+      final content = extractor.extract(html);
+
+      expect(content.text, isEmpty);
+      expect(content.truncated, isTrue);
+    });
+
+    test('still extracts a page nested up to the budget', () {
+      const depth = HtmlContentExtractor.maxTagDepth - 2;
+      final html = '${'<div>' * depth}Nested text${'</div>' * depth}';
+
+      final content = extractor.extract(html);
+
+      expect(content.text, 'Nested text');
+      expect(content.truncated, isFalse);
+    });
+
+    test('does not count tags inside comments or scripts', () {
+      final html =
+          '<!-- ${'<div>' * 1000} -->'
+          '<script>var template = "${'<div>' * 1000}";</script>'
+          '<p>Visible text</p>';
+
+      final content = extractor.extract(html);
+
+      expect(content.text, 'Visible text');
+    });
+  });
+
   group('safety', () {
     test('returns empty text for an empty page', () {
       final content = extractor.extract('');

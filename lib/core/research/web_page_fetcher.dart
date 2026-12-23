@@ -62,7 +62,7 @@ class WebPageFetcher {
   /// Only `http` and `https` URLs without embedded credentials are accepted.
   /// Every hop is resolved and checked against [AddressPolicy]. Redirects are
   /// followed manually, at most [maxRedirects] times, and sensitive headers
-  /// are dropped as soon as the host changes.
+  /// are dropped as soon as the origin (scheme, host, port) changes.
   ///
   /// Throws a [FetchException] with a fixed, safe message on failure.
   Future<FetchedPage> fetch(
@@ -89,8 +89,14 @@ class WebPageFetcher {
           throw const FetchException(FetchFailureKind.tooManyRedirects);
         }
         await _discard(response.body);
-        final next = _validate(current.resolve(location));
-        if (next.host != current.host) {
+        final Uri resolved;
+        try {
+          resolved = current.resolve(location);
+        } on FormatException {
+          throw const FetchException(FetchFailureKind.invalidUrl);
+        }
+        final next = _validate(resolved);
+        if (!_sameOrigin(next, current)) {
           requestHeaders.removeWhere(
             (name, _) => _sensitiveHeaders.contains(name.toLowerCase()),
           );
@@ -263,6 +269,16 @@ class WebPageFetcher {
     }
     return remaining;
   }
+
+  /// Whether two URIs share scheme, host and port.
+  ///
+  /// [Uri.port] is the effective port, so an explicit default port equals an
+  /// implicit one. A different origin includes a scheme downgrade or a port
+  /// change on the same host.
+  static bool _sameOrigin(Uri a, Uri b) =>
+      a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+      a.host.toLowerCase() == b.host.toLowerCase() &&
+      a.port == b.port;
 
   static String _normalizeHostName(String host) {
     var normalized = host.toLowerCase();

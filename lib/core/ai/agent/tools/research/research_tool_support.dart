@@ -81,12 +81,15 @@ abstract final class ResearchToolSupport {
   }
 
   /// Serializes a source record so a result can be traced to its origin.
+  ///
+  /// Every field is capped: URLs come from redirect targets and search
+  /// results, so they are attacker-influenced like the rest.
   static Map<String, Object?> sourceRecord(ResearchSourceRecord record) => {
     'query': cap(record.query, maxQueryLength),
-    'title': cap(record.title, maxResultTitleLength),
-    'requested_url': record.requestedUrl.toString(),
-    'final_url': record.finalUrl.toString(),
-    'snippet': cap(record.snippet, maxSnippetLength),
+    'title': sanitizeAndCap(record.title, maxResultTitleLength),
+    'requested_url': cap(record.requestedUrl.toString(), maxUrlLength),
+    'final_url': cap(record.finalUrl.toString(), maxUrlLength),
+    'snippet': sanitizeAndCap(record.snippet, maxSnippetLength),
     'fetched_at': record.fetchedAt.toUtc().toIso8601String(),
     'truncated': record.truncated,
   };
@@ -95,13 +98,26 @@ abstract final class ResearchToolSupport {
   static String sanitizeUntrustedText(String raw) =>
       raw.replaceAll(_lineBreaks, '\n').replaceAll(_controlCharacters, '');
 
+  /// Sanitizes [value] and caps it at [maxLength].
+  static String sanitizeAndCap(String value, int maxLength) =>
+      cap(sanitizeUntrustedText(value), maxLength);
+
   /// Wraps web content in explicit delimiters that it cannot close itself.
+  ///
+  /// Delimiter text is removed case-insensitively, so no spelling of the
+  /// marker survives inside the wrapper.
   static String wrapUntrustedContent(String content) {
-    final cleaned = sanitizeUntrustedText(content)
-        .replaceAll(untrustedContentBegin, '')
-        .replaceAll(untrustedContentEnd, '');
+    final cleaned = sanitizeUntrustedText(
+      content,
+    ).replaceAll(_untrustedContentMarkers, '');
     return '$untrustedContentBegin\n$cleaned\n$untrustedContentEnd';
   }
+
+  static final RegExp _untrustedContentMarkers = RegExp(
+    '${RegExp.escape(untrustedContentBegin)}|'
+    '${RegExp.escape(untrustedContentEnd)}',
+    caseSensitive: false,
+  );
 
   /// Converts expected fetch failures into the tool error contract.
   ///
