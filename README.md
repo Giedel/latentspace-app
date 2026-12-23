@@ -363,10 +363,16 @@ assistant.
   per-call approval; returned page text is wrapped as untrusted content with a
   never-follow-instructions notice. Research is used through the Assistant; there is
   no dedicated research screen.
+- **Personal Finance (M5):** finance category, transaction and budget tables with a
+  v7 → v8 migration that preserves existing data, three typed DAOs, the `Money` value
+  object (integer minor units with ISO 4217 currencies), `FinanceService` with typed
+  errors and soft delete/restore, `FinanceSummary` figures with incomplete-data flags,
+  13 finance agent tools (safe reads and permissioned writes), and the Finances screen
+  (month switcher, per-currency summary, budget progress, day-grouped transactions,
+  transaction/budget/category sheets, and safe loading, empty and error states).
 
 ### Planned / Not Yet Started
 
-- Personal finance management.
 - **Systemwide soft delete and retention policy** (design only; retention durations are
   undecided).
 - Attachments in Chat.
@@ -481,7 +487,8 @@ latentspace/
 │   │   │                                      #   message/activity widgets
 │   │   ├── planner/                           # Planner: agenda UI, providers, widgets
 │   │   ├── library/                           # Library: notes list and editor
-│   │   ├── finances/                          # Finances destination (stub)
+│   │   ├── finances/                          # Finances: summary, budgets,
+│   │   │                                      #   transactions, categories
 │   │   ├── overlay/                           # Permission prompt overlay helpers
 │   │   ├── settings/                          # Settings page and theme/text-size/
 │   │   │                                      #   permission-mode controllers
@@ -538,11 +545,9 @@ app deletes its private data.
 
 ### Database Foundation Notes
 
-- The **implemented** schema is a Drift/SQLite database with 10 tables:
-  `workspaces`, `agent_tasks`, `agent_events`, `agent_tool_calls`, `task_artifacts`,
-  `file_snapshots`, `local_models`, `app_settings`, `conversations`, and
-  `conversation_messages`.
-- Schema version `4`, with foreign keys enabled, WAL journal mode,
+- The **implemented** schema is a Drift/SQLite database with 19 tables (agent,
+  conversation, notes, scheduling, finance and supporting tables).
+- Schema version `8`, with foreign keys enabled, WAL journal mode,
   `synchronous = NORMAL`, and `busy_timeout = 5000`.
 - The **11-table domain schema** in the architecture documents (finance ledger, admin
   tasks, schedule events, reminders, validation staging, memory, and so on) is a
