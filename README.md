@@ -354,6 +354,15 @@ assistant.
   tools, local reminder notifications on Android and iOS behind a gateway, and the
   Planner UI (day-grouped agenda, create/edit, completion with undo, confirmed
   delete).
+- **Research and Web Tools (M4):** SSRF-safe web fetching (http/https only, every
+  hop re-checked against a public-address policy, with timeout, response-size,
+  redirect and content-type limits), key-free DuckDuckGo HTML search with normalized
+  results, main-content extraction, immutable source records (query, requested and
+  final URL, fetch time, truncation), and the `web_search` and `read_webpage` agent
+  tools over `ResearchService`. Both tools are `external` risk and require explicit
+  per-call approval; returned page text is wrapped as untrusted content with a
+  never-follow-instructions notice. Research is used through the Assistant; there is
+  no dedicated research screen.
 
 ### Planned / Not Yet Started
 
@@ -571,6 +580,7 @@ Detailed technical specifications live in `docs/architecture/`:
 - [`docs/architecture/AI_RUNTIME_DESIGN.md`](docs/architecture/AI_RUNTIME_DESIGN.md)
 - [`docs/architecture/DATABASE_DESIGN.md`](docs/architecture/DATABASE_DESIGN.md)
 - [`docs/architecture/C4_UNIFIED_ASSISTANT.md`](docs/architecture/C4_UNIFIED_ASSISTANT.md)
+- [`docs/architecture/RESEARCH_DESIGN.md`](docs/architecture/RESEARCH_DESIGN.md)
 - [`docs/architecture/PHASE_A_FOUNDATION.md`](docs/architecture/PHASE_A_FOUNDATION.md)
 - [`docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md`](docs/architecture/PHASE_B_FILESYSTEM_TOOLS.md)
 
