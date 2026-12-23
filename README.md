@@ -375,8 +375,8 @@ assistant.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
 - The full 11-table domain schema described in the architecture documents. The current
-  implemented schema has 16 tables at schema version 7 (agent, conversation, notes,
-  scheduling and supporting tables).
+  implemented schema has 19 tables at schema version 8 (agent, conversation, notes,
+  scheduling, finance and supporting tables).
 - AI memory system (`user_context_memory`, `memory_embeddings`) and semantic search.
 - Cloud synchronization, encrypted cloud backup/recovery, account management, and
   cross-device synchronization.
