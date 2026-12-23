@@ -13,6 +13,7 @@ import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
+import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/research/research_service.dart';
 import 'package:latentspace/core/services/agent_workspace_providers.dart';
@@ -98,6 +99,17 @@ void main() {
     expect(service, isA<NotesService>());
     final note = await service.createNote(title: 'Title', content: 'Body');
     expect(await database.notesDao.findById(note.id), isNotNull);
+  });
+
+  test('finance service persists through the shared database', () async {
+    final service = container.read(financeServiceProvider);
+
+    expect(service, isA<FinanceService>());
+    final category = await service.createCategory(
+      name: 'Groceries',
+      kind: 'expense',
+    );
+    expect(await database.financeCategoryDao.findById(category.id), isNotNull);
   });
 
   test('registry contains filesystem and all Notes tools', () {
@@ -203,7 +215,10 @@ void main() {
 
       expect(result.status, CancellationCleanupStatus.cleaned);
       expect(result.reversal.skipped, 1);
-      expect((await database.notesDao.findById(note.id))?.content, 'user change');
+      expect(
+        (await database.notesDao.findById(note.id))?.content,
+        'user change',
+      );
       expect(
         await database.reversalFailureReportDao.getForTask(task.id),
         hasLength(1),

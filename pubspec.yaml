@@ -43,6 +43,7 @@ dependencies:
   flutter_timezone: ^5.1.1
   http: ^1.7.0
   html: ^0.15.8
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:

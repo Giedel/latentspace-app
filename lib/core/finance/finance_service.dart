@@ -1,0 +1,71 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+import 'package:uuid/uuid.dart';
+
+import '../database/app_database.dart';
+import '../database/daos/finance_budget_dao.dart';
+import '../database/daos/finance_category_dao.dart';
+import '../database/daos/finance_transaction_dao.dart';
+import 'finance_errors.dart';
+import 'finance_summary.dart';
+import 'money.dart';
+
+part 'finance_service_budgets.dart';
+part 'finance_service_categories.dart';
+part 'finance_service_core.dart';
+part 'finance_service_summary.dart';
+part 'finance_service_transactions.dart';
+
+/// Owns the finance business rules above the finance DAOs.
+///
+/// The service validates input, keeps money in integer minor units, stores
+/// transaction dates as UTC midnight and computes summaries from stored rows.
+/// Persistence stays in [FinanceCategoryDao], [FinanceTransactionDao] and
+/// [FinanceBudgetDao]; callers never touch the database directly.
+///
+/// The operations are grouped by domain into [_CategoryOperations],
+/// [_TransactionOperations], [_BudgetOperations] and [_SummaryOperations],
+/// sharing the validation helpers of [_FinanceCore].
+///
+/// Invalid input and missing or soft-deleted targets fail with
+/// [FinanceException] carrying a safe message, never a raw database error.
+/// Reads return null or an empty list instead.
+class FinanceService
+    with
+        _FinanceCore,
+        _CategoryOperations,
+        _TransactionOperations,
+        _BudgetOperations,
+        _SummaryOperations {
+  FinanceService({
+    required FinanceCategoryDao categories,
+    required FinanceTransactionDao transactions,
+    required FinanceBudgetDao budgets,
+    Uuid? uuid,
+    DateTime Function()? clock,
+  }) : _categories = categories, // ignore: prefer_initializing_formals
+       _transactions = transactions, // ignore: prefer_initializing_formals
+       _budgets = budgets, // ignore: prefer_initializing_formals
+       _uuid = uuid ?? const Uuid(),
+       _clock = clock ?? DateTime.now;
+
+  /// The longest accepted category name.
+  static const int maxCategoryNameLength = 100;
+
+  /// The largest accepted read limit.
+  static const int maxLimit = 500;
+
+  /// The read limit used when the caller does not choose one.
+  static const int defaultLimit = 100;
+
+  @override
+  final FinanceCategoryDao _categories;
+  @override
+  final FinanceTransactionDao _transactions;
+  @override
+  final FinanceBudgetDao _budgets;
+  @override
+  final Uuid _uuid;
+  @override
+  final DateTime Function() _clock;
+}
