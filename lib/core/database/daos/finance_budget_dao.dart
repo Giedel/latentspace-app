@@ -26,6 +26,10 @@ class FinanceBudgetDao extends DatabaseAccessor<AppDatabase>
   Future<void> insertBudget(FinanceBudgetsCompanion budget) =>
       into(financeBudgets).insert(budget);
 
+  /// Writes [changes] to [id]. Returns 0 when the row is missing.
+  Future<int> updateBudget(String id, FinanceBudgetsCompanion changes) =>
+      (update(financeBudgets)..where((t) => t.id.equals(id))).write(changes);
+
   /// Returns the budget regardless of its soft-delete state, or null.
   Future<FinanceBudget?> findById(String id) =>
       (select(financeBudgets)..where((t) => t.id.equals(id))).getSingleOrNull();

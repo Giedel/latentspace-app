@@ -1,0 +1,188 @@
+part of 'finance_service.dart';
+
+/// Transaction operations of [FinanceService].
+mixin _TransactionOperations on _FinanceCore {
+  /// Creates a validated transaction and returns the stored row.
+  ///
+  /// [occurredAt] is stored as UTC midnight of its calendar date. A
+  /// [categoryId] must name an active category; omitting it leaves the
+  /// transaction uncategorized.
+  Future<FinanceTransaction> createTransaction({
+    required String kind,
+    required int amountMinor,
+    required String currency,
+    String? categoryId,
+    String note = '',
+    required DateTime occurredAt,
+  }) async {
+    final resolvedKind = _validateTransactionKind(kind);
+    _validatePositiveAmount(amountMinor);
+    _validateCurrency(currency);
+    if (categoryId != null) await _requireActiveCategory(categoryId);
+    final occurred = _normalizeDate(occurredAt);
+    final now = _clock();
+    final id = _uuid.v4();
+    return _runWrite(
+      () => _transactions.transaction(() async {
+        await _transactions.insertTransaction(
+          FinanceTransactionsCompanion.insert(
+            id: id,
+            kind: resolvedKind,
+            amountMinor: amountMinor,
+            currency: currency,
+            categoryId: categoryId == null
+                ? const Value.absent()
+                : Value(categoryId),
+            note: note.isEmpty ? const Value.absent() : Value(note),
+            occurredAt: occurred,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+        final created = await _transactions.findById(id);
+        if (created == null) {
+          throw StateError('Failed to read back transaction $id');
+        }
+        return created;
+      }),
+    );
+  }
+
+  /// Returns the active transaction, or null when it is missing or deleted.
+  Future<FinanceTransaction?> getTransaction(String id) async {
+    final transaction = await _transactions.findById(id);
+    if (transaction == null || transaction.deletedAt != null) return null;
+    return transaction;
+  }
+
+  /// Updates the active transaction and returns the stored row.
+  ///
+  /// A null argument leaves that field unchanged. Clearing the category needs
+  /// [clearCategory]; setting and clearing it in the same call is rejected.
+  Future<FinanceTransaction> updateTransaction(
+    String id, {
+    String? kind,
+    int? amountMinor,
+    String? currency,
+    String? categoryId,
+    bool clearCategory = false,
+    String? note,
+    DateTime? occurredAt,
+  }) async {
+    if (clearCategory && categoryId != null) {
+      throw const FinanceException(
+        FinanceErrorCode.conflictingArguments,
+        'Cannot set and clear the category at once',
+      );
+    }
+    await _requireActiveTransaction(id);
+    final resolvedKind = kind == null ? null : _validateTransactionKind(kind);
+    if (amountMinor != null) _validatePositiveAmount(amountMinor);
+    if (currency != null) _validateCurrency(currency);
+    if (categoryId != null) await _requireActiveCategory(categoryId);
+    final occurred = occurredAt == null ? null : _normalizeDate(occurredAt);
+    final now = _clock();
+    return _runWrite(
+      () => _transactions.transaction(() async {
+        final rows = await _transactions.updateTransaction(
+          id,
+          FinanceTransactionsCompanion(
+            kind: resolvedKind == null
+                ? const Value.absent()
+                : Value(resolvedKind),
+            amountMinor: amountMinor == null
+                ? const Value.absent()
+                : Value(amountMinor),
+            currency: currency == null ? const Value.absent() : Value(currency),
+            categoryId: clearCategory
+                ? const Value(null)
+                : categoryId == null
+                ? const Value.absent()
+                : Value(categoryId),
+            note: note == null ? const Value.absent() : Value(note),
+            occurredAt: occurred == null
+                ? const Value.absent()
+                : Value(occurred),
+            updatedAt: Value(now),
+          ),
+        );
+        if (rows != 1) {
+          throw const FinanceException(
+            FinanceErrorCode.transactionNotFound,
+            'The transaction was not found',
+          );
+        }
+        final updated = await _transactions.findById(id);
+        if (updated == null) {
+          throw StateError('Failed to read back transaction $id');
+        }
+        return updated;
+      }),
+    );
+  }
+
+  /// Soft-deletes the active transaction.
+  Future<void> deleteTransaction(String id) async {
+    await _requireActiveTransaction(id);
+    await _runWrite(() async {
+      final rows = await _transactions.softDeleteTransaction(
+        id,
+        deletedAt: _clock(),
+      );
+      if (rows != 1) {
+        throw const FinanceException(
+          FinanceErrorCode.transactionNotFound,
+          'The transaction was not found',
+        );
+      }
+    });
+  }
+
+  /// Restores the soft-deleted transaction.
+  Future<void> restoreTransaction(String id) async {
+    final transaction = await _transactions.findById(id);
+    if (transaction == null || transaction.deletedAt == null) {
+      throw const FinanceException(
+        FinanceErrorCode.transactionNotFound,
+        'The transaction was not found',
+      );
+    }
+    final rows = await _runWrite(
+      () => _transactions.restoreTransaction(id, updatedAt: _clock()),
+    );
+    if (rows != 1) {
+      throw const FinanceException(
+        FinanceErrorCode.transactionNotFound,
+        'The transaction was not found',
+      );
+    }
+  }
+
+  /// Lists active transactions newest first.
+  ///
+  /// Both range bounds or neither: with both, only rows in the half-open range
+  /// `[from, to)` are returned. [limit] always bounds the result.
+  Future<List<FinanceTransaction>> listTransactions({
+    DateTime? from,
+    DateTime? to,
+    int limit = FinanceService.defaultLimit,
+  }) async {
+    _validateLimit(limit);
+    if ((from == null) != (to == null)) {
+      throw const FinanceException(
+        FinanceErrorCode.invalidDateRange,
+        'Both range bounds are required',
+      );
+    }
+    if (from == null) {
+      return _transactions.getActiveTransactions(limit: limit);
+    }
+    if (!from.isBefore(to!)) {
+      throw const FinanceException(
+        FinanceErrorCode.invalidDateRange,
+        'The range start must be before its end',
+      );
+    }
+    return _transactions.getTransactionsInRange(from, to, limit: limit);
+  }
+}

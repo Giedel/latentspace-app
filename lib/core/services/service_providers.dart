@@ -18,6 +18,7 @@ import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
+import '../finance/finance_service.dart';
 import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
 import '../notifications/flutter_local_notifications_gateway.dart';
@@ -64,6 +65,20 @@ final notesServiceProvider = Provider<NotesService>(
     journal: ref.watch(domainActionJournalDaoProvider),
   ),
 );
+
+/// Finance business rules over the three finance DAOs.
+///
+/// The service owns validation, integer minor-unit money and UTC-midnight
+/// dates; agent tools and UI only call it and never touch the DAOs or the
+/// database directly.
+final financeServiceProvider = Provider<FinanceService>((ref) {
+  final database = ref.watch(appDatabaseProvider);
+  return FinanceService(
+    categories: database.financeCategoryDao,
+    transactions: database.financeTransactionDao,
+    budgets: database.financeBudgetDao,
+  );
+});
 
 /// Wall-clock helpers bound to the machine time zone.
 ///
