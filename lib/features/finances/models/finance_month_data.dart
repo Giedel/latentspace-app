@@ -1,4 +1,5 @@
 import '../../../core/database/app_database.dart';
+import '../../../core/finance/finance_service.dart';
 import '../../../core/finance/finance_summary.dart';
 
 /// Everything one month of the Finances screen shows.
@@ -21,6 +22,11 @@ class FinanceMonthData {
 
   /// Active categories, in name order.
   final List<FinanceCategory> categories;
+
+  /// Whether the transaction list hit its read limit, so older rows of the
+  /// month are not shown while the summary still counts them.
+  bool get transactionsTruncated =>
+      transactions.length >= FinanceService.maxLimit;
 
   /// Whether the month has nothing to show yet.
   bool get isEmpty =>

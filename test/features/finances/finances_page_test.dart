@@ -32,7 +32,13 @@ void main() {
     await database.close();
   });
 
-  Future<FinanceCategory> seedCategory(String name, {String kind = 'expense'}) {
+  Future<FinanceCategory> seedCategory(
+    String name, {
+    String kind = 'expense',
+  }) async {
+    for (final category in await finance.listActiveCategories()) {
+      if (category.name == name) return category;
+    }
     return finance.createCategory(name: name, kind: kind);
   }
 

@@ -18,6 +18,7 @@ mixin _TransactionOperations on _FinanceCore {
     final resolvedKind = _validateTransactionKind(kind);
     _validatePositiveAmount(amountMinor);
     _validateCurrency(currency);
+    final resolvedNote = _validateNote(note);
     if (categoryId != null) await _requireActiveCategory(categoryId);
     final occurred = _normalizeDate(occurredAt);
     final now = _clock();
@@ -33,7 +34,9 @@ mixin _TransactionOperations on _FinanceCore {
             categoryId: categoryId == null
                 ? const Value.absent()
                 : Value(categoryId),
-            note: note.isEmpty ? const Value.absent() : Value(note),
+            note: resolvedNote.isEmpty
+                ? const Value.absent()
+                : Value(resolvedNote),
             occurredAt: occurred,
             createdAt: now,
             updatedAt: now,
@@ -79,6 +82,7 @@ mixin _TransactionOperations on _FinanceCore {
     final resolvedKind = kind == null ? null : _validateTransactionKind(kind);
     if (amountMinor != null) _validatePositiveAmount(amountMinor);
     if (currency != null) _validateCurrency(currency);
+    final resolvedNote = note == null ? null : _validateNote(note);
     if (categoryId != null) await _requireActiveCategory(categoryId);
     final occurred = occurredAt == null ? null : _normalizeDate(occurredAt);
     final now = _clock();
@@ -99,7 +103,9 @@ mixin _TransactionOperations on _FinanceCore {
                 : categoryId == null
                 ? const Value.absent()
                 : Value(categoryId),
-            note: note == null ? const Value.absent() : Value(note),
+            note: resolvedNote == null
+                ? const Value.absent()
+                : Value(resolvedNote),
             occurredAt: occurred == null
                 ? const Value.absent()
                 : Value(occurred),
@@ -177,12 +183,18 @@ mixin _TransactionOperations on _FinanceCore {
     if (from == null) {
       return _transactions.getActiveTransactions(limit: limit);
     }
-    if (!from.isBefore(to!)) {
+    final rangeStart = _normalizeDate(from);
+    final rangeEnd = _normalizeDate(to!);
+    if (!rangeStart.isBefore(rangeEnd)) {
       throw const FinanceException(
         FinanceErrorCode.invalidDateRange,
         'The range start must be before its end',
       );
     }
-    return _transactions.getTransactionsInRange(from, to, limit: limit);
+    return _transactions.getTransactionsInRange(
+      rangeStart,
+      rangeEnd,
+      limit: limit,
+    );
   }
 }

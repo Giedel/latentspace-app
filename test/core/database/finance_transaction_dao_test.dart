@@ -445,4 +445,19 @@ void main() {
       expect(rows, 0);
     });
   });
+
+  group('update guard', () {
+    test('updating a soft-deleted transaction changes nothing', () async {
+      await insertTransaction(deletedAt: base);
+
+      final rows = await dao.updateTransaction(
+        'transaction-1',
+        const FinanceTransactionsCompanion(amountMinor: Value(777)),
+      );
+
+      expect(rows, 0);
+      final transaction = await dao.findById('transaction-1');
+      expect(transaction!.amountMinor, 1000);
+    });
+  });
 }

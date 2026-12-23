@@ -23,9 +23,11 @@ class FinanceCategoryDao extends DatabaseAccessor<AppDatabase>
   Future<void> insertCategory(FinanceCategoriesCompanion category) =>
       into(financeCategories).insert(category);
 
-  /// Writes [changes] to [id]. Returns 0 when the row is missing.
+  /// Writes [changes] to [id]. Returns 0 when the row is missing or deleted.
   Future<int> updateCategory(String id, FinanceCategoriesCompanion changes) =>
-      (update(financeCategories)..where((t) => t.id.equals(id))).write(changes);
+      (update(
+        financeCategories,
+      )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).write(changes);
 
   /// Returns the category regardless of its soft-delete state, or null.
   Future<FinanceCategory?> findById(String id) => (select(

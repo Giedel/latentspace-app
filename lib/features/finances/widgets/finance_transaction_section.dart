@@ -20,6 +20,7 @@ class FinanceTransactionSection extends StatelessWidget {
     required this.now,
     required this.onAdd,
     required this.onOpen,
+    this.truncated = false,
   });
 
   final List<FinanceTransaction> transactions;
@@ -30,6 +31,9 @@ class FinanceTransactionSection extends StatelessWidget {
   final DateTime now;
   final VoidCallback onAdd;
   final ValueChanged<FinanceTransaction> onOpen;
+
+  /// Whether older transactions of the month are not listed.
+  final bool truncated;
 
   String? _categoryName(String? id) {
     if (id == null) return null;
@@ -52,6 +56,15 @@ class FinanceTransactionSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'Transactions'),
+        if (truncated)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(
+              'Only the newest transactions are listed. The summary still '
+              'counts every transaction of the month.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         if (transactions.isEmpty)
           AppSurface(
             tone: AppSurfaceTone.tonal,

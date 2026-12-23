@@ -2,6 +2,32 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.33] - Finance Verification Fixes
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Bound accepted money amounts (`FinanceService.maxAmountMinor`) in the service and in the finance tool schemas, made the budget percentage overflow-safe with `BigInt`, and made summary totals saturate instead of wrapping.
+- Bound transaction notes to 500 characters in the service and in the UI note field.
+- `deleteCategory` now soft-deletes the category's active budget in the same database transaction, and the delete dialog says so.
+- Active category names are unique (trimmed, case-insensitive) for create and rename.
+- The finance DAO update methods only write active rows (`deleted_at IS NULL`), closing a check-then-write race between the service guard and the write.
+- A budget write is only reported as `budgetAlreadyExists` for a real UNIQUE violation; other constraint failures are storage failures.
+- `listTransactions` treats non-midnight bounds as their calendar dates.
+
+### 3. Why It Changed
+- The independent M5 verification (TechLead APPROVE with minors, SecurityReliability FINDINGS) reported one Medium issue (silent integer overflow in money math) and several Low issues; these are fixed before the M5 closeout.
+
+### 4. Files Affected
+- Modified: `lib/core/finance/{finance_service,finance_service_core,finance_service_categories,finance_service_transactions,finance_summary,finance_errors}.dart`, `lib/core/database/daos/finance_{transaction,category,budget}_dao.dart`, `lib/core/ai/agent/tools/finance/{finance_tool_support,create_transaction_tool,update_transaction_tool,create_budget_tool,update_budget_tool}.dart`, `lib/features/finances/{models/finance_month_data.dart,pages/finances_page.dart,widgets/finance_transaction_sheet.dart,widgets/finance_transaction_section.dart,widgets/finance_categories_sheet.dart}`, `CHANGELOG.md`
+- Tests: `test/core/finance/{finance_service_transactions,finance_service_categories,finance_summary}_test.dart`, `test/core/database/finance_transaction_dao_test.dart`, `test/core/ai/agent/tools/finance/finance_permission_matrix_test.dart`, `test/core/services/service_providers_test.dart`, `test/features/finances/finances_page_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1893 tests passed (12 new regression tests).
+- Accepted as documented limitations: the month summary reads every row of the month (fine at personal data volumes), and a transaction's kind may differ from its category's kind (categories are labels, not types).
+
 ## [1.3.0-dev.32] - Finances UI
 
 ### 1. Date

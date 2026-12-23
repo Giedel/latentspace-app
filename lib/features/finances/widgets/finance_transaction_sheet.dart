@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/finance/finance_service.dart';
 import '../../../core/finance/money.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../models/finance_drafts.dart';
@@ -296,6 +297,7 @@ class _FinanceTransactionSheetState
               key: const ValueKey('finance-note-field'),
               controller: _note,
               enabled: !_busy,
+              maxLength: FinanceService.maxNoteLength,
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),

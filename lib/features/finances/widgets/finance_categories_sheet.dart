@@ -14,7 +14,7 @@ import 'finance_form_fields.dart';
 /// Lists active categories and lets the user add, rename and delete them.
 ///
 /// Deleting a category is a confirmed soft delete: its transactions stay and
-/// become uncategorized.
+/// become uncategorized, and its budget is deleted with it.
 class FinanceCategoriesSheet extends ConsumerStatefulWidget {
   const FinanceCategoriesSheet({super.key});
 
@@ -116,7 +116,8 @@ class _FinanceCategoriesSheetState
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete category?'),
         content: const Text(
-          'Its transactions stay, but they become uncategorized.',
+          'Its transactions stay, but they become uncategorized. Its budget '
+          'is deleted too.',
         ),
         actions: [
           TextButton(

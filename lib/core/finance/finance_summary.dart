@@ -63,8 +63,14 @@ class BudgetProgress {
   /// Spent as a whole percentage of the limit.
   ///
   /// Null when the limit is zero: no percentage exists, and [isOverBudget]
-  /// still reports spending against a zero limit.
-  int? get percent => limitMinor > 0 ? (spentMinor * 100) ~/ limitMinor : null;
+  /// still reports spending against a zero limit. The calculation cannot
+  /// overflow, because the wide multiplication is done in [BigInt].
+  int? get percent {
+    if (limitMinor <= 0) return null;
+    final value =
+        (BigInt.from(spentMinor) * BigInt.from(100)) ~/ BigInt.from(limitMinor);
+    return value.isValidInt ? value.toInt() : _maxInt;
+  }
 
   /// Whether spending is strictly above the limit.
   bool get isOverBudget => spentMinor > limitMinor;
@@ -158,11 +164,20 @@ class FinanceSummary {
         row.currency,
       ), _MutableTotals.new);
       if (row.kind == 'income') {
-        total.incomeMinor += row.amountMinor;
-        category.incomeMinor += row.amountMinor;
+        total.incomeMinor = _saturatingAdd(total.incomeMinor, row.amountMinor);
+        category.incomeMinor = _saturatingAdd(
+          category.incomeMinor,
+          row.amountMinor,
+        );
       } else if (row.kind == 'expense') {
-        total.expenseMinor += row.amountMinor;
-        category.expenseMinor += row.amountMinor;
+        total.expenseMinor = _saturatingAdd(
+          total.expenseMinor,
+          row.amountMinor,
+        );
+        category.expenseMinor = _saturatingAdd(
+          category.expenseMinor,
+          row.amountMinor,
+        );
         if (row.categoryId == null ||
             !categoryNames.containsKey(row.categoryId)) {
           hasUncategorizedSpending = true;
@@ -241,4 +256,16 @@ class FinanceSummary {
 class _MutableTotals {
   int incomeMinor = 0;
   int expenseMinor = 0;
+}
+
+/// The largest 64-bit signed integer.
+const int _maxInt = 0x7FFFFFFFFFFFFFFF;
+
+/// Adds [value] to [total], stopping at [_maxInt] instead of wrapping.
+///
+/// Stored amounts are bounded by the service, so saturation needs a
+/// pathological number of rows; it guarantees a wrong total is never negative.
+int _saturatingAdd(int total, int value) {
+  if (value > 0 && total > _maxInt - value) return _maxInt;
+  return total + value;
 }

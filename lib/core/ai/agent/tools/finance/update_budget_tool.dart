@@ -35,7 +35,11 @@ class UpdateBudgetTool implements AgentTool {
         'minLength': 1,
         'maxLength': FinanceToolSupport.maxIdLength,
       },
-      'amount_minor': {'type': 'integer', 'minimum': 0},
+      'amount_minor': {
+        'type': 'integer',
+        'minimum': 0,
+        'maximum': FinanceService.maxAmountMinor,
+      },
       'currency': {'type': 'string', 'minLength': 3, 'maxLength': 3},
     },
     'required': ['id'],
