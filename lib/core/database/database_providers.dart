@@ -8,6 +8,10 @@ import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
 import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
+import 'daos/memory_event_dao.dart';
+import 'daos/memory_item_dao.dart';
+import 'daos/memory_link_dao.dart';
+import 'daos/memory_tag_dao.dart';
 import 'daos/model_dao.dart';
 import 'daos/notes_dao.dart';
 import 'daos/reversal_failure_report_dao.dart';
@@ -70,6 +74,22 @@ final domainActionJournalDaoProvider = Provider<DomainActionJournalDao>(
 
 final reversalFailureReportDaoProvider = Provider<ReversalFailureReportDao>(
   (ref) => ref.watch(appDatabaseProvider).reversalFailureReportDao,
+);
+
+final memoryItemDaoProvider = Provider<MemoryItemDao>(
+  (ref) => ref.watch(appDatabaseProvider).memoryItemDao,
+);
+
+final memoryTagDaoProvider = Provider<MemoryTagDao>(
+  (ref) => ref.watch(appDatabaseProvider).memoryTagDao,
+);
+
+final memoryLinkDaoProvider = Provider<MemoryLinkDao>(
+  (ref) => ref.watch(appDatabaseProvider).memoryLinkDao,
+);
+
+final memoryEventDaoProvider = Provider<MemoryEventDao>(
+  (ref) => ref.watch(appDatabaseProvider).memoryEventDao,
 );
 
 final workspaceRepositoryProvider = Provider<WorkspaceRepository>(

@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.34] - Memory Data Foundation
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the M6 shared-memory schema: `memory_items`, `memory_tags`, `memory_links` and `memory_events` tables. Every memory has a kind, an optional topic key, a bounded value, a mandatory source (type, id, label), an origin (`user`/`agent`), a sensitivity level (`normal`/`sensitive`/`restricted`), a confidence, a revision and a content hash, plus soft delete, expiry and last-access timestamps.
+- Added a v8 -> v9 additive migration that only creates the four tables and their seven indexes (two partial). Every existing row is preserved and the v1-v8 path is unchanged.
+- Added typed `MemoryItemDao`, `MemoryTagDao`, `MemoryLinkDao` and `MemoryEventDao` with bounded, indexed reads and cascade-aware deletes, plus their Riverpod providers.
+
+### 3. Why It Changed
+- Every later M6 Shared Memory workstream (domain service, contributors, retrieval, tools, prompt integration, UI) depends on this durable, tested schema (M6 plan workstream W1).
+
+### 4. Files Affected
+- Added: `lib/core/database/tables/memory_{items,tags,links,events}_table.dart`, `lib/core/database/daos/memory_{item,tag,link,event}_dao.dart` (with generated parts), `test/helpers/schema_v8_downgrade.dart` usage in the new migration test.
+- Modified: `lib/core/database/app_database.dart`, `app_database.g.dart`, `lib/core/database/database_providers.dart`, `CHANGELOG.md`
+- Tests: `test/core/database/migration_v9_test.dart`, `memory_item_dao_test.dart`, `memory_tag_dao_test.dart`, `memory_link_dao_test.dart`, `memory_event_dao_test.dart`; existing schema-version assertions updated from 8 to 9.
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1962 tests passed (69 new memory tests), re-run by the CEO on the branch before merge.
+
 ## [1.3.0-dev.33] - Finance Verification Fixes
 
 ### 1. Date
