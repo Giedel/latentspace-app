@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../ai/agent/agent_coordinator.dart';
 import '../ai/agent/agent_runner.dart';
+import '../ai/agent/tools/finance/finance_tools.dart';
 import '../ai/agent/tools/notes/notes_tools.dart';
 import '../ai/agent/tools/research/research_tools.dart';
 import '../ai/agent/tools/scheduling/scheduling_tools.dart';
@@ -177,12 +178,14 @@ final researchServiceProvider = Provider<ResearchService>(
 /// through tool constructors, never through `ToolContext` or a global lookup.
 final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final notesService = ref.watch(notesServiceProvider);
+  final financeService = ref.watch(financeServiceProvider);
   final schedulingService = ref.watch(schedulingServiceProvider);
   final notifications = ref.watch(reminderNotificationServiceProvider);
   final researchService = ref.watch(researchServiceProvider);
   return createAgentToolRegistry(
     domainTools: [
       ...createNotesTools(notesService),
+      ...createFinanceTools(financeService),
       ...createSchedulingTools(schedulingService, notifications),
       ...createResearchTools(researchService),
     ],

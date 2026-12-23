@@ -2,6 +2,28 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.31] - Finance Agent Tools
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added 13 finance agent tools over `FinanceService` (`lib/core/ai/agent/tools/finance/`): safe reads (`list_finance_categories`, `list_transactions`, `summarize_spending`, `list_budgets`) and permissioned writes (`create/update/delete_transaction`, `create/update/delete_budget`, `create/update/delete_category`).
+- Added `FinanceToolSupport`: bounded result formatting (row caps, note and summary truncation with explicit flags), calendar-date parsing that rejects impossible dates, and fixed, data-free mapping of typed finance errors to tool errors.
+- Wired the finance tools into `toolRegistryProvider` through the existing `financeServiceProvider`. No schema, migration or UI change.
+
+### 3. Why It Changed
+- M5 Personal Finance needs the assistant to read and, with approval, change finance data through the domain service without touching the database directly (M5-T3, plan workstream W3).
+
+### 4. Files Affected
+- Added: `lib/core/ai/agent/tools/finance/*` (13 tool files, `finance_tools.dart`, `finance_tool_support.dart`)
+- Modified: `lib/core/services/service_providers.dart`, `test/core/ai/agent/agent_runner_test.dart`, `CHANGELOG.md`
+- Tests: `test/core/ai/agent/tools/finance/{finance_read_tools,finance_transaction_write_tools,finance_category_write_tools,finance_budget_write_tools,finance_permission_matrix,finance_tools}_test.dart`, `finance_tool_test_context.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1853 tests passed (46 new finance tool tests), re-run by the project lead on the branch.
+
 ## [1.3.0-dev.30] - Finance Domain Service
 
 ### 1. Date

@@ -1,0 +1,59 @@
+import '../../../../finance/finance_service.dart';
+import '../../agent_status.dart';
+import '../agent_tool.dart';
+import '../tool_reversibility.dart';
+import 'finance_tool_support.dart';
+
+/// Summarizes one month of spending, budgets and income.
+class SummarizeSpendingTool implements AgentTool {
+  SummarizeSpendingTool(this._finance);
+
+  final FinanceService _finance;
+
+  @override
+  String get name => 'summarize_spending';
+
+  @override
+  String get description =>
+      'Summarize one month of stored finance data: income, expense and net '
+      'per currency, totals per category, budget progress and whether '
+      'uncategorized spending or several currencies are present. Give the '
+      'month as an ISO-8601 date; any day of the month works. Amounts are '
+      'integer minor units and are never converted between currencies.';
+
+  @override
+  String get risk => ToolRisk.safe;
+
+  @override
+  ToolReversibility get reversibility => ToolReversibility.noSideEffects;
+
+  @override
+  Map<String, Object?> get parameterSchema => {
+    'type': 'object',
+    'properties': {
+      'month': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': FinanceToolSupport.maxDateLength,
+      },
+    },
+    'required': ['month'],
+    'additionalProperties': false,
+  };
+
+  @override
+  ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<ToolResult> execute(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final month = FinanceToolSupport.requireDate(arguments, 'month');
+
+    return FinanceToolSupport.guard(() async {
+      final summary = await _finance.getMonthSummary(month);
+      return ToolResult(FinanceToolSupport.summaryResult(summary));
+    });
+  }
+}
