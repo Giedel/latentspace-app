@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.32] - Finances UI
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Replaced the Finances placeholder with a working screen: month switcher (arrows and tap-to-pick month and year), per-currency summary header (income, expenses, net) with honest notices for multiple currencies and uncategorized spending, budget list with spent/limit, remaining or over, percent and progress, day-grouped transactions, and pull-to-refresh.
+- Added the sheets: add/edit transaction (kind, amount, currency, category, date, note) with confirmed soft delete; budget (category, limit, currency); and category management (add, rename, confirmed delete).
+- Added `FinanceController` and the Finances providers inside `lib/features/finances/`; every read and write goes through `FinanceService`, and money is formatted through the shared `Money` formatter (no floating-point money math in the UI).
+- Added loading skeleton, empty state and a safe error state with retry; failures show one safe sentence and never raw exceptions, ids or paths.
+
+### 3. Why It Changed
+- M5-T4 brings the finance domain service to the user through a modern, uncluttered UI (M5 Personal Finance, plan workstream W4).
+
+### 4. Files Affected
+- Modified: `lib/features/finances/pages/finances_page.dart`, `CHANGELOG.md`
+- Added: `lib/features/finances/providers/finance_providers.dart`, `models/finance_drafts.dart`, `models/finance_month_data.dart`, `utils/finance_display.dart`, `widgets/finance_{month_header,summary_section,budget_section,budget_sheet,categories_sheet,form_fields,transaction_section,transaction_sheet}.dart`
+- Tests: `test/features/finances/finances_page_test.dart`, `finance_display_test.dart`
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1835 tests passed (28 new Finances UI tests), re-run by the project lead on the branch after merging `main`.
+
 ## [1.3.0-dev.31] - Finance Agent Tools
 
 ### 1. Date
