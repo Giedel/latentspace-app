@@ -2,48 +2,279 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../chat/controllers/chat_controller.dart';
-import '../../shell/controllers/assistant_overlay_controller.dart';
-import '../../shell/widgets/future_destination_view.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/finance/finance_summary.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../models/finance_month_data.dart';
+import '../providers/finance_providers.dart';
+import '../widgets/finance_budget_section.dart';
+import '../widgets/finance_budget_sheet.dart';
+import '../widgets/finance_categories_sheet.dart';
+import '../widgets/finance_month_header.dart';
+import '../widgets/finance_summary_section.dart';
+import '../widgets/finance_transaction_section.dart';
+import '../widgets/finance_transaction_sheet.dart';
 
-/// Finances page: available funds, expenses, budgets, and spending summaries.
+/// Finances: the month's summary, budgets and transactions.
 ///
-/// The domain functionality arrives in a later phase. This view introduces the
-/// destination without simulating data or implying the feature is live.
+/// Every read and write goes through [FinanceService] via the Finances
+/// providers; the page only formats verified figures and shows plain,
+/// friendly states for loading, empty and failure.
 class FinancesPage extends ConsumerWidget {
   const FinancesPage({super.key});
 
+  Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(financeMonthDataProvider);
+    try {
+      await ref.read(financeMonthDataProvider.future);
+    } catch (_) {
+      // The page shows its own safe error state.
+    }
+  }
+
+  Future<void> _openTransactionSheet(
+    BuildContext context,
+    WidgetRef ref,
+    FinanceMonthData data, {
+    FinanceTransaction? existing,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => FinanceTransactionSheet(
+        existing: existing,
+        categories: data.categories,
+        defaultCurrency: data.defaultCurrency,
+        now: ref.read(financeClockProvider)(),
+      ),
+    );
+  }
+
+  Future<void> _openBudgetSheet(
+    BuildContext context,
+    FinanceMonthData data, {
+    BudgetProgress? existing,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => FinanceBudgetSheet(
+        existing: existing,
+        categories: data.categories,
+        budgetedCategoryIds: {
+          for (final item in data.summary.budgetProgress) item.categoryId,
+        },
+        defaultCurrency: data.defaultCurrency,
+      ),
+    );
+  }
+
+  Future<void> _openCategoriesSheet(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const FinanceCategoriesSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void askAssistant() {
-      ref.read(chatControllerProvider.notifier).startNewConversation();
-      ref.read(assistantOverlayControllerProvider.notifier).open();
+    final data = ref.watch(financeMonthDataProvider);
+    final loaded = data.value;
+
+    return Column(
+      children: [
+        FinanceMonthHeader(
+          onAddTransaction: loaded == null
+              ? null
+              : () => _openTransactionSheet(context, ref, loaded),
+          onManageCategories: loaded == null
+              ? null
+              : () => _openCategoriesSheet(context),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _refresh(ref),
+            child: data.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: true,
+              loading: () => const _FinanceLoading(),
+              error: (_, _) => _FinanceMessage(
+                child: EmptyState(
+                  icon: Symbols.error_rounded,
+                  title: 'Your finances could not be loaded',
+                  message:
+                      'Something went wrong while reading your finances. '
+                      'Nothing was changed.',
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(financeMonthDataProvider),
+                    child: const Text('Try again'),
+                  ),
+                ),
+              ),
+              data: (data) => data.isEmpty
+                  ? _FinanceMessage(
+                      child: EmptyState(
+                        icon: Symbols.account_balance_wallet_rounded,
+                        title: 'No finances yet',
+                        message:
+                            'Record income and expenses to see your month at '
+                            'a glance.',
+                        action: Wrap(
+                          spacing: AppSpacing.sm,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            FilledButton(
+                              onPressed: () =>
+                                  _openTransactionSheet(context, ref, data),
+                              child: const Text('Add transaction'),
+                            ),
+                            TextButton(
+                              onPressed: () => _openBudgetSheet(context, data),
+                              child: const Text('Add budget'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : _FinanceList(
+                      data: data,
+                      now: ref.read(financeClockProvider)(),
+                      onAddTransaction: () =>
+                          _openTransactionSheet(context, ref, data),
+                      onOpenTransaction: (transaction) => _openTransactionSheet(
+                        context,
+                        ref,
+                        data,
+                        existing: transaction,
+                      ),
+                      onAddBudget: () => _openBudgetSheet(context, data),
+                      onOpenBudget: (progress) =>
+                          _openBudgetSheet(context, data, existing: progress),
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FinanceList extends StatelessWidget {
+  const _FinanceList({
+    required this.data,
+    required this.now,
+    required this.onAddTransaction,
+    required this.onOpenTransaction,
+    required this.onAddBudget,
+    required this.onOpenBudget,
+  });
+
+  final FinanceMonthData data;
+  final DateTime now;
+  final VoidCallback onAddTransaction;
+  final ValueChanged<FinanceTransaction> onOpenTransaction;
+  final VoidCallback onAddBudget;
+  final ValueChanged<BudgetProgress> onOpenBudget;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      key: const ValueKey('finances-list'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.sm,
+        AppSpacing.xl,
+        AppSpacing.xxxl,
+      ),
+      children: [
+        FinanceSummarySection(summary: data.summary, month: data.month),
+        const SizedBox(height: AppSpacing.xl),
+        FinanceBudgetSection(
+          progress: data.summary.budgetProgress,
+          onAdd: onAddBudget,
+          onOpen: onOpenBudget,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        FinanceTransactionSection(
+          transactions: data.transactions,
+          categories: data.categories,
+          now: now,
+          onAdd: onAddTransaction,
+          onOpen: onOpenTransaction,
+        ),
+      ],
+    );
+  }
+}
+
+/// Centers a message and keeps it scrollable so pull-to-refresh still works.
+class _FinanceMessage extends StatelessWidget {
+  const _FinanceMessage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A quiet, static placeholder while the month loads.
+class _FinanceLoading extends StatelessWidget {
+  const _FinanceLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    Widget bar(double widthFactor, double height) {
+      return FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: widthFactor,
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+      );
     }
 
-    return FutureDestinationView(
-      title: 'Finances',
-      tagline: 'Clarity, not spreadsheets',
-      description:
-          'Available funds, expenses, budgets, and spending summaries will '
-          'live here, giving you a clear picture without the clutter.',
-      icon: Symbols.account_balance_wallet_rounded,
-      onAsk: askAssistant,
-      capabilities: const [
-        FutureCapability(
-          icon: Symbols.payments_rounded,
-          title: 'Expenses',
-          description: 'Record spending in a few effortless taps.',
-        ),
-        FutureCapability(
-          icon: Symbols.savings_rounded,
-          title: 'Budgets',
-          description: 'Set intentions and watch them gently take shape.',
-        ),
-        FutureCapability(
-          icon: Symbols.insights_rounded,
-          title: 'Insights',
-          description: 'Understand habits through plain-language summaries.',
-        ),
+    return ListView(
+      key: const ValueKey('finances-loading'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.lg,
+        AppSpacing.xl,
+        AppSpacing.xxxl,
+      ),
+      children: [
+        bar(1, 132),
+        const SizedBox(height: AppSpacing.xl),
+        bar(0.4, 16),
+        const SizedBox(height: AppSpacing.sm),
+        bar(1, 84),
+        const SizedBox(height: AppSpacing.xl),
+        bar(0.4, 16),
+        const SizedBox(height: AppSpacing.sm),
+        bar(1, 64),
       ],
     );
   }
