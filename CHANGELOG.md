@@ -2,6 +2,29 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.29] - Finance Data Foundation
+
+### 1. Date
+2026-12-23
+
+### 2. What Changed
+- Added the M5 finance schema: `finance_categories`, `finance_transactions` and `finance_budgets` tables. Money is stored as integers in minor units with an ISO 4217 currency code, dates use the existing UTC epoch millisecond converter, and every table supports soft delete.
+- Added a v7 -> v8 migration that only creates the three tables, their indexes and seven default categories (fixed ids, `INSERT OR IGNORE`, so seeding is idempotent). Every existing row is preserved and the v1-v7 path is unchanged.
+- Added bounded-query indexes: transactions by `occurred_at` and by `(category_id, occurred_at)`, categories and budgets by `deleted_at`, and a partial unique index allowing one active budget per category.
+- Added typed `FinanceCategoryDao`, `FinanceTransactionDao` and `FinanceBudgetDao` with insert, byId, active list, half-open `[from, to)` range reads, `SUM` aggregates by kind and by category, soft delete and restore.
+
+### 3. Why It Changed
+- Every later M5 Personal Finance task (domain service, tools, UI) depends on a durable, tested finance schema (M5-T1, plan workstream W1).
+
+### 4. Files Affected
+- Added: `lib/core/database/tables/finance_categories_table.dart`, `finance_transactions_table.dart`, `finance_budgets_table.dart`, `lib/core/database/daos/finance_category_dao.dart`, `finance_transaction_dao.dart`, `finance_budget_dao.dart` (with generated parts), `test/helpers/schema_v8_downgrade.dart`
+- Modified: `lib/core/database/app_database.dart`, `app_database.g.dart`, `CHANGELOG.md`
+- Tests: `test/core/database/finance_migration_test.dart`, `finance_category_dao_test.dart`, `finance_transaction_dao_test.dart`, `finance_budget_dao_test.dart`; existing schema-version assertions updated from 7 to 8.
+
+### 5. Testing
+- `flutter analyze` -> only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- `flutter test` -> 1703 tests passed (51 finance tests), run on the branch.
+
 ## [1.3.0-dev.28] - Research Verification Fixes
 
 ### 1. Date
