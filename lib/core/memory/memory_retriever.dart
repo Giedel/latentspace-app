@@ -181,7 +181,9 @@ class MemoryRetriever {
   static String _formatLine(MemoryHit hit) {
     final item = hit.item;
     final sanitized = item.value.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final source = item.sourceLabel ?? item.sourceType;
+    final source = (item.sourceLabel ?? item.sourceType)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     return '- [${item.kind}] $sanitized (source: $source)';
   }
 
