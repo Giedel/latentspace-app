@@ -17,6 +17,7 @@ import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
@@ -1058,7 +1059,11 @@ void main() {
     );
 
     expect(result.status, AgentTaskStatus.failed);
-    expect(result.errorDetails, contains('MODEL_NOT_LOADED'));
+    expect(
+      result.errorDetails,
+      inferenceFailureMessage(InferenceFailureKind.modelUnavailable),
+    );
+    expect(result.errorDetails, isNot(contains('MODEL_NOT_LOADED')));
 
     final task = await taskRepo.findById(result.taskId);
     expect(task?.status, AgentTaskStatus.failed);
@@ -3623,6 +3628,114 @@ void main() {
       expect(prompt, isNot(contains(MemoryRetriever.promptHeader)));
     }
   });
+
+  test('generationTimeout cancels active generation and preserves observations',
+      () async {
+    await fileSystem.writeText('notes.txt', 'hello');
+    final stalledController = StreamController<String>();
+    addTearDown(stalledController.close);
+
+    var step = 0;
+    var cancelCalled = false;
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Read then finish","proposed_actions":["Read"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
+      ),
+      (_) {
+        step++;
+        return stalledController.stream;
+      },
+    ]);
+    final cancellingEngine = _CancelAwareEngine(
+      engine,
+      onCancel: () async {
+        cancelCalled = true;
+        if (!stalledController.isClosed) {
+          await stalledController.close();
+        }
+      },
+    );
+
+    final runner = AgentRunner(
+      inferenceEngine: cancellingEngine,
+      toolRegistry: createFilesystemToolRegistry(),
+      taskRepository: taskRepo,
+      eventRepository: eventRepo,
+      toolCallDao: database.agentToolCallDao,
+      settingsRepository: settingsRepo,
+      generationTimeout: const Duration(milliseconds: 50),
+    );
+
+    final result = await runner.runTask(
+      userRequest: 'Read notes.txt',
+      workspaceId: workspaceId,
+      fileSystem: fileSystem,
+      snapshots: snapshots,
+      filesystemActions: filesystemActions,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(step, 1);
+    expect(cancelCalled, isTrue);
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      inferenceFailureMessage(InferenceFailureKind.timeout),
+    );
+    // Earlier completed tool observation must remain persisted.
+    final calls = await database.agentToolCallDao.getForTask(result.taskId);
+    expect(calls, hasLength(1));
+    expect(calls.single.toolName, 'read_file');
+  });
+
+  test('model failure errors fail honestly with safe user-facing messages',
+      () async {
+    final engine = _ScriptedInferenceEngine([
+      (_) => Stream<String>.error(
+        const InferenceEngineException(
+          code: 'CONTEXT_LIMIT',
+          message: 'secret prompt length 99999',
+        ),
+      ),
+    ]);
+    final runner = buildRunner(engine);
+
+    final result = await runner.runTask(
+      userRequest: 'Very long task',
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      inferenceFailureMessage(InferenceFailureKind.contextLimit),
+    );
+    expect(result.errorDetails, isNot(contains('99999')));
+  });
+}
+
+class _CancelAwareEngine implements InferenceEngine {
+  _CancelAwareEngine(this._inner, {required this.onCancel});
+
+  final InferenceEngine _inner;
+  final Future<void> Function() onCancel;
+
+  @override
+  Future<void> loadModel(String modelPath) => _inner.loadModel(modelPath);
+
+  @override
+  Stream<String> generate(String prompt) => _inner.generate(prompt);
+
+  @override
+  Future<void> cancel() => onCancel();
+
+  @override
+  Future<void> dispose() => _inner.dispose();
 }
 
 class _CountingMemoryRetriever extends MemoryRetriever {

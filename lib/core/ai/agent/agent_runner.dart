@@ -16,6 +16,7 @@ import '../../filesystem/sandbox_file_system.dart';
 import '../../memory/memory_models.dart';
 import '../../memory/memory_retriever.dart';
 import '../runtime/inference_coordinator.dart';
+import '../runtime/inference_failure.dart';
 import '../runtime/interfaces/inference_engine.dart';
 import 'agent_prompt_builder.dart';
 import 'agent_response.dart';
@@ -46,6 +47,7 @@ class AgentRunner {
     this.maxSteps = 10,
     this.maxUnderstandingRevisions = 5,
     this.maxUnderstandingParseRetries = 3,
+    this.generationTimeout,
     Uuid? uuid,
   }) : assert(
          (inferenceCoordinator == null) != (inferenceEngine == null),
@@ -54,6 +56,13 @@ class AgentRunner {
        inferenceCoordinator =
            inferenceCoordinator ?? InferenceCoordinator(inferenceEngine!),
        _uuid = uuid ?? const Uuid() {
+    if (generationTimeout != null && generationTimeout! <= Duration.zero) {
+      throw ArgumentError.value(
+        generationTimeout,
+        'generationTimeout',
+        'Must be positive when provided',
+      );
+    }
     if (maxSteps < 1) {
       throw ArgumentError.value(maxSteps, 'maxSteps', 'Must be at least 1');
     }
@@ -84,6 +93,10 @@ class AgentRunner {
   final int maxSteps;
   final int maxUnderstandingRevisions;
   final int maxUnderstandingParseRetries;
+
+  /// Optional per-call generation timeout. Defaults to `null` (no timeout)
+  /// so slower on-device models are not interrupted prematurely.
+  final Duration? generationTimeout;
   final Uuid _uuid;
 
   bool _isBusy = false;
@@ -255,12 +268,30 @@ class AgentRunner {
         );
       }
       rethrow;
+    } on InferenceFailureException catch (error) {
+      if (createdTaskId == null || _completionCommitted) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        error.userMessage,
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
+    } on InferenceCoordinatorBusyException catch (error) {
+      if (createdTaskId == null || _completionCommitted) rethrow;
+      return await _failTask(
+        createdTaskId,
+        attempt,
+        inferenceFailureMessage(classifyInferenceFailure(error)),
+        stepsUsed: stepsUsed,
+        understanding: approvedUnderstanding,
+      );
     } on InferenceEngineException catch (error) {
       if (createdTaskId == null || _completionCommitted) rethrow;
       return await _failTask(
         createdTaskId,
         attempt,
-        error.toString(),
+        inferenceFailureMessage(classifyInferenceFailure(error)),
         stepsUsed: stepsUsed,
         understanding: approvedUnderstanding,
       );
@@ -712,7 +743,7 @@ class AgentRunner {
       // The current task's token, not the mirrored flag, decides whether this
       // is a real cancellation. A tool must not be able to cancel its task by
       // throwing on its own.
-      if (!(_cancellationManager.isTokenCancelled)) {
+      if (!_cancellationManager.isTokenCancelled) {
         return recordFailure(error, stackTrace);
       }
       final cancelledAt = DateTime.now();
@@ -882,27 +913,60 @@ class AgentRunner {
   Future<String> _generateText(String taskId, String prompt) async {
     _isGenerating = true;
     final buffer = StringBuffer();
+    final operation = InferenceOperation(
+      id: taskId,
+      kind: InferenceOperationKind.agentTask,
+    );
+    final timeout = generationTimeout;
+    var timedOut = false;
+    Timer? timer;
     try {
+      if (timeout != null) {
+        timer = Timer(timeout, () {
+          timedOut = true;
+          unawaited(inferenceCoordinator.cancel(operation));
+        });
+      }
       final stream = inferenceCoordinator.generate(
-        operation: InferenceOperation(
-          id: taskId,
-          kind: InferenceOperationKind.agentTask,
-        ),
+        operation: operation,
         prompt: prompt,
       );
       await for (final chunk in stream) {
+        if (timedOut) {
+          throw const InferenceFailureException(InferenceFailureKind.timeout);
+        }
         if (_cancellationManager.isRequested) {
           throw const TaskCancelledSignal();
         }
         buffer.write(chunk);
       }
+      if (timedOut) {
+        throw const InferenceFailureException(InferenceFailureKind.timeout);
+      }
       return buffer.toString();
-    } on InferenceEngineException {
+    } on InferenceFailureException {
+      rethrow;
+    } on InferenceEngineException catch (error) {
+      if (timedOut) {
+        throw InferenceFailureException(
+          InferenceFailureKind.timeout,
+          cause: error,
+        );
+      }
       if (_cancellationManager.isRequested) {
         throw const TaskCancelledSignal();
       }
-      rethrow;
+      throw InferenceFailureException(
+        classifyInferenceFailure(error),
+        cause: error,
+      );
+    } on InferenceCoordinatorBusyException catch (error) {
+      throw InferenceFailureException(
+        classifyInferenceFailure(error),
+        cause: error,
+      );
     } finally {
+      timer?.cancel();
       _isGenerating = false;
     }
   }
@@ -1132,6 +1196,8 @@ class AgentRunner {
   }
 }
 
+/// Wraps an unexpected failure raised while obtaining tool permission so it is
+/// not mistaken for a tool failure or a user cancellation.
 class _PermissionRequestFailure implements Exception {
   const _PermissionRequestFailure(this.cause);
 

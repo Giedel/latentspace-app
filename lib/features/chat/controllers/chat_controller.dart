@@ -1,17 +1,21 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
+import '../../../core/ai/runtime/inference_failure.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
+import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
@@ -106,13 +110,13 @@ class ChatController extends Notifier<ChatState> {
 
     try {
       final context = await _manager.getContextMessages(conversationId);
-      final retrieved = await ref
-          .read(memoryRetrieverProvider)
-          .retrieve(query: trimmed);
+      if (_disposed || _cancelChatRequested) return;
+      final relevantMemories = await _retrieveMemoriesSafely(trimmed);
+      if (_disposed || _cancelChatRequested) return;
       final prompt = const ChatPromptBuilder().build(
         context: context,
         userMessage: trimmed,
-        relevantMemories: retrieved.memories,
+        relevantMemories: relevantMemories,
       );
       final operation = InferenceOperation(
         id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
@@ -132,11 +136,14 @@ class ChatController extends Notifier<ChatState> {
               if (_disposed) return;
               await buffer.fail();
               if (_disposed) return;
+              final message = inferenceFailureMessage(
+                classifyInferenceFailure(error),
+              );
               state = state.copyWith(
                 isGenerating: false,
                 streamingMessageId: () => null,
                 streamingContent: () => null,
-                errorMessage: () => 'Response failed: $error',
+                errorMessage: () => message,
               );
               _assistantBuffer = null;
               _chatOperation = null;
@@ -159,14 +166,41 @@ class ChatController extends Notifier<ChatState> {
     } catch (error) {
       await buffer.fail();
       if (_disposed) return;
+      final message = inferenceFailureMessage(classifyInferenceFailure(error));
       state = state.copyWith(
         isGenerating: false,
         streamingMessageId: () => null,
         streamingContent: () => null,
-        errorMessage: () => 'Could not start the response: $error',
+        errorMessage: () => message,
       );
       _assistantBuffer = null;
       _chatOperation = null;
+    }
+  }
+
+  /// Retrieves relevant memories for a chat turn.
+  ///
+  /// Degrades to empty memories on transient failures so the user can keep
+  /// chatting, logs the failure in debug builds, and rethrows serious SQLite
+  /// corruption or integrity errors instead of hiding them.
+  Future<List<MemoryHit>> _retrieveMemoriesSafely(String query) async {
+    try {
+      final retrieved = await ref
+          .read(memoryRetrieverProvider)
+          .retrieve(query: query);
+      return retrieved.memories;
+    } on SqliteException catch (error) {
+      const integrityCodes = <int>{11, 19, 26}; // CORRUPT, CONSTRAINT, NOTADB
+      if (integrityCodes.contains(error.resultCode)) rethrow;
+      if (kDebugMode) {
+        debugPrint('Memory retrieval degraded in chat: $error');
+      }
+      return const [];
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('Memory retrieval degraded in chat: $error');
+      }
+      return const [];
     }
   }
 

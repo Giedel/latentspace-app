@@ -47,6 +47,7 @@ class AgentPromptBuilder {
       buffer
         ..writeln()
         ..writeln(MemoryRetriever.formatForPrompt(relevantMemories))
+        ..writeln()
         ..writeln(
           'Avoid duplicate memories: update an existing memory instead of '
           'creating a duplicate, and do not save temporary details.',
@@ -111,6 +112,7 @@ class AgentPromptBuilder {
       buffer
         ..writeln()
         ..writeln(MemoryRetriever.formatForPrompt(relevantMemories))
+        ..writeln()
         ..writeln(
           'Avoid duplicate memories: update an existing memory instead of '
           'creating a duplicate, and do not save temporary details.',

@@ -281,11 +281,10 @@ class ConversationManager {
 /// latest content deterministically.
 class StreamingMessageBuffer {
   StreamingMessageBuffer({
-    required ConversationManager manager,
+    required this._manager,
     required this.messageId,
     this.flushInterval = const Duration(milliseconds: 500),
-  }) : _manager = manager,
-       assert(flushInterval > Duration.zero);
+  }) : assert(flushInterval > Duration.zero);
 
   final ConversationManager _manager;
   final String messageId;
