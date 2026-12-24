@@ -2,6 +2,36 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.37] - Memory UI
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Added the M6-T4 shared-memory UI (`lib/features/memory/`), merged in PR #111 (merge commit `fd4f537`, implementation commit `f511b44`): `MemoryPage` (search bar, horizontal category `FilterChip` bar, loading/empty/filtered-empty/safe-error states with retry), `MemoryTile` (value, category badge, sensitivity badge with lock icon for non-normal levels, up to 3 tags, source label with `sourceType` fallback, updated date), `MemoryEditSheet` (read-only metadata, value editor bounded by `MemoryPolicy.maxValueLength`, confirmed soft-delete dialog, early `_busy` double-tap guards, fixed content-free error messages), and `memory_providers.dart`.
+- Wired a Shared Memory entry button (`Symbols.psychology_rounded`) in `LibraryPage` (`lib/features/library/pages/library_page.dart`) opening `MemoryPage`.
+- Every read and write goes exclusively through `MemoryService` (`memoryServiceProvider`), enforcing `MemoryPolicy`; zero direct DAO/DB access from the UI.
+- Removed the unused `sensitivity` parameter from `MemoryUiController.updateMemory`, fixed nullable `sourceLabel` rendering in `MemoryEditSheet`, and used `AppSpacing.xxs`/`AppSpacing.xs` in `MemoryTile`.
+- Added 5 widget tests in `test/features/memory/memory_page_test.dart` covering empty state, display/search, edit/soft-delete, category chip filtering, and empty-value validation error.
+
+### 3. Why It Changed
+- M6-T4 (W4) gives users direct visibility and control over saved shared memories (view, search, filter, edit, confirmed soft-delete, and sensitivity/source/date inspection).
+
+### 4. Files Affected
+- Added: `lib/features/memory/providers/memory_providers.dart`, `lib/features/memory/widgets/memory_tile.dart`, `lib/features/memory/widgets/memory_edit_sheet.dart`, `lib/features/memory/pages/memory_page.dart`, `test/features/memory/memory_page_test.dart`
+- Modified: `lib/features/library/pages/library_page.dart`
+
+### 5. Testing
+- Targeted `flutter analyze` (`lib/features/memory/`, `library_page.dart`, `test/features/memory/`) → 0 issues.
+- Full `flutter analyze` → only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- Focused `test/features/memory/memory_page_test.dart` → 5 / 5 passed.
+- Full `flutter test` suite → 2,163 / 2,163 passed (+5 over the 2,158 baseline on `4475bd2`).
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Security review → APPROVE; Architecture review required fix (`sourceLabel` fallback) applied and verified.
+
+### 6. Known Limitations / Follow-ups
+- `memoriesListProvider` queries up to `MemoryQuery.maxLimit` (200) items across workspaces and applies text search client-side over that page.
+- Date formatting helper in `MemoryEditSheet` duplicates `MemoryTile`'s formatter (non-blocking nit).
+
 ## [1.3.0-dev.36] - Memory Agent Tools
 
 ### 1. Date
