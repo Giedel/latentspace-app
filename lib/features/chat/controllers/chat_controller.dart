@@ -16,6 +16,7 @@ import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
 import '../services/chat_prompt_builder.dart';
+import '../services/conversation_subscription_manager.dart';
 import '../models/chat_state.dart';
 
 /// Owns unified Chat state: normal local-model messages and Agent Task runs.
@@ -23,8 +24,7 @@ import '../models/chat_state.dart';
 /// The notifier is not auto-disposed so an in-flight task or response survives
 /// navigating away from Chat.
 class ChatController extends Notifier<ChatState> {
-  StreamSubscription<Conversation?>? _conversationSubscription;
-  StreamSubscription<List<ConversationMessage>>? _messageSubscription;
+  late final ConversationSubscriptionManager _subscriptionManager;
   StreamSubscription<AgentTask?>? _taskSubscription;
   StreamSubscription<List<AgentEvent>>? _eventSubscription;
   StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
@@ -42,6 +42,7 @@ class ChatController extends Notifier<ChatState> {
 
   @override
   ChatState build() {
+    _subscriptionManager = ConversationSubscriptionManager(_manager);
     ref.onDispose(_dispose);
     return const ChatState();
   }
@@ -377,33 +378,30 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void _subscribeToConversation(String conversationId) {
-    _conversationSubscription = _manager.watchById(conversationId).listen((
-      conversation,
-    ) {
-      if (state.conversationId != null &&
-          state.conversationId != conversationId) {
-        return;
-      }
-      state = state.copyWith(title: () => conversation?.title);
-    });
-    _messageSubscription = _manager
-        .watchMessages(conversationId)
-        .listen(
-          (messages) {
-            if (_disposed || state.conversationId != conversationId) return;
-            state = state.copyWith(
-              messages: messages,
-              isLoadingConversation: false,
-            );
-          },
-          onError: (Object error) {
-            if (_disposed) return;
-            state = state.copyWith(
-              isLoadingConversation: false,
-              errorMessage: () => 'Could not load messages: $error',
-            );
-          },
+    _subscriptionManager.subscribe(
+      conversationId,
+      onConversationUpdate: (subscribedId, conversation) {
+        if (state.conversationId != null &&
+            state.conversationId != subscribedId) {
+          return;
+        }
+        state = state.copyWith(title: () => conversation?.title);
+      },
+      onMessagesUpdate: (subscribedId, messages) {
+        if (_disposed || state.conversationId != subscribedId) return;
+        state = state.copyWith(
+          messages: messages,
+          isLoadingConversation: false,
         );
+      },
+      onMessagesError: (Object error) {
+        if (_disposed) return;
+        state = state.copyWith(
+          isLoadingConversation: false,
+          errorMessage: () => 'Could not load messages: $error',
+        );
+      },
+    );
   }
 
   void _setBusyChat(String messageId) {
@@ -632,18 +630,14 @@ class ChatController extends Notifier<ChatState> {
     _generationSubscription?.cancel();
     _generationSubscription = null;
     _chatOperation = null;
-    _conversationSubscription?.cancel();
-    _messageSubscription?.cancel();
-    _conversationSubscription = null;
-    _messageSubscription = null;
+    _subscriptionManager.cancel();
     _resetAgentSubscriptions();
   }
 
   void _dispose() {
     _disposed = true;
     _generationSubscription?.cancel();
-    _conversationSubscription?.cancel();
-    _messageSubscription?.cancel();
+    _subscriptionManager.dispose();
     _resetAgentSubscriptions();
     _resolvePendingPromptsAsCancelled();
   }
