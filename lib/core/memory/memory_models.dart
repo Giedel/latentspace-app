@@ -196,6 +196,9 @@ enum MemoryErrorCode {
   /// A memory key is empty or too long after normalization.
   invalidKey,
 
+  /// A workspace id is malformed, too long or contains unsafe content.
+  invalidWorkspace,
+
   /// A read limit or offset is outside its allowed bounds.
   invalidLimit,
 
@@ -287,6 +290,10 @@ class MemoryContribution {
 }
 
 /// A bounded read request over stored memories.
+///
+/// Read contract: query results are not filtered by authorization. Callers
+/// (retrieval, agent tools, UI in later work streams) must apply sensitivity
+/// and permission gating before exposing or acting on them.
 class MemoryQuery {
   const MemoryQuery({
     this.kind,
@@ -387,6 +394,19 @@ class MemoryRetentionSettings {
   static const int defaultRevisionKeepCount = 5;
   static const int defaultRevisionKeepDays = 90;
   static const int defaultActiveItemSoftCap = 10000;
+
+  /// Bounds for configured windows and counters.
+  ///
+  /// Day windows are at least one day (so a configured 0 cannot expire items
+  /// immediately) and capped far below `Duration` overflow (10 years). Counts
+  /// and the quota cap are non-negative. Malformed or out-of-range stored
+  /// values fall back to the defaults instead of being rewritten.
+  static const int minDayWindow = 1;
+  static const int maxDayWindow = 3650;
+  static const int minRevisionKeepCount = 0;
+  static const int maxRevisionKeepCount = 1000;
+  static const int minActiveItemSoftCap = 0;
+  static const int maxActiveItemSoftCap = 1000000;
 
   /// How long an inferred or projected memory stays before it expires.
   final int derivedMemoryDays;

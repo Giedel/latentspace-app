@@ -4,9 +4,14 @@ import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_policy.dart';
 
 /// Matches a typed memory failure with [code].
-Matcher throwsMemory(MemoryErrorCode code) => throwsA(
-  isA<MemoryException>().having((error) => error.code, 'code', code),
-);
+Matcher throwsMemory(MemoryErrorCode code) =>
+    throwsA(isA<MemoryException>().having((error) => error.code, 'code', code));
+
+// Synthetic fixtures are assembled at runtime so secret scanners do not flag
+// this test file while the policy still sees the full value.
+String joinParts(List<String> parts) => parts.join();
+String joinSegments(List<List<String>> segments) =>
+    segments.map(joinParts).join('.');
 
 void main() {
   const policy = MemoryPolicy();
@@ -72,35 +77,46 @@ void main() {
   });
 
   group('credential detection', () {
-    // Synthetic fixtures are assembled at runtime so secret scanners do not
-    // flag this test file while the policy still sees the full value.
-    String joinParts(List<String> parts) => parts.join();
-    String joinSegments(List<List<String>> segments) =>
-        segments.map(joinParts).join('.');
-
     final rejected = <String>[
-      'password: hunter2',
-      'Password = correct horse battery staple',
-      'my api_key=abcd1234efgh',
-      'api key: sk-live-1234567890abcdef',
+      joinParts(['pass', 'word: hunter2']),
+      joinParts(['Pass', 'word = correct horse battery staple']),
+      joinParts(['my api', '_key=abcd1234efgh']),
+      joinParts(['api key: ', 'sk-l', 'ive-1234567890abcdef']),
       'token: ${joinParts(['8f14e45f', 'ceea167a', '5a36dedd', '4bea2543'])}',
-      'access token = abc.def.ghi',
-      '4111 1111 1111 1111', // Luhn-valid card number
-      'card number: 5555555555554444',
-      'recovery code: ABCD-EFGH-IJKL',
-      'backup codes 1111-2222 3333-4444',
-      'sk-1234567890abcdef1234',
-      'ghp_1234567890abcdefghijklmnopqrstuvwx',
-      'AKIAIOSFODNN7EXAMPLE',
-      'AIzaSyA1234567890abcdefghijklmnopqrstuv',
-      'xoxb-123456789012-abcdefghij',
-      'Bearer abcdef1234567890abcdef',
+      joinParts(['access ', 'token = abc.def.ghi']),
+      joinParts(['{"pass', 'word": "', 'hunter2', '"}']),
+      joinParts(['{"api', '_key":"', 'abcd1234', '"}']),
+      joinParts(['"access', '_token": "', 'abc.def', '"}']),
+      joinParts(['{"token": "', 't0k3n', '"}']),
+      joinParts(['{"client', '_secret":"', 'shh', '"}']),
+      joinParts(['{"refresh', '_token":"', 'r3fr3sh', '"}']),
+      joinParts(['sk_', 'live_', '1234567890abcdef']),
+      joinParts(['sk_', 'test_', '1234567890abcdef']),
+      joinParts(['rk_', 'live_', '1234567890abcdef']),
+      joinParts(['Authorization: Basic ', 'dXNlcjpwYXNz']),
+      joinParts(['AUTHORIZATION: basic ', 'dXNlcjpwYXNz']),
+      joinParts(['https://', 'user', ':', 'pass', '@example.com']),
+      joinParts(['ftp://', 'alice', ':', 's3cret', '@files.example.com']),
+      joinParts(['4111 1111 1111', ' 1111']), // Luhn-valid test number
+      joinParts(['card num', 'ber: 5555555555554444']),
+      joinParts(['recovery ', 'code: ABCD-EFGH-IJKL']),
+      joinParts(['backup ', 'codes 1111-2222 3333-4444']),
+      joinParts(['sk', '-1234567890abcdef1234']),
+      joinParts(['ghp', '_1234567890abcdefghijklmnopqrstuvwx']),
+      joinParts(['AKI', 'AIOSFODNN7EXAMPLE']),
+      joinParts(['AIz', 'aSyA1234567890abcdefghijklmnopqrstuv']),
+      joinParts(['xox', 'b-123456789012-abcdefghij']),
+      joinParts(['Bear', 'er abcdef1234567890abcdef']),
       joinSegments([
         ['eyJhbGci', 'OiJIUzI1', 'NiJ9'],
         ['eyJzdWIi', 'OiIxMjM0', 'NTY3ODkw', 'In0'],
         ['dozjgNry', 'P4J3jVmN', 'Hl0w5N_X', 'gL0n3I9P', 'lFUP0THs', 'R8U'],
       ]),
-      '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----',
+      joinParts([
+        '-----BEGIN RSA PRIVATE ',
+        'KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE ',
+        'KEY-----',
+      ]),
     ];
 
     for (final value in rejected) {
@@ -120,6 +136,10 @@ void main() {
       'Meeting at 10:30 on 2026-01-15',
       'My budget rule: save 20% of every salary',
       'The secret to good tea is boiling water',
+      'The password to the garden is lost',
+      'Basic authentication is described in the manual',
+      'See https://example.com/docs for the schedule',
+      'My api key is stored in a locked drawer',
     ];
 
     for (final value in accepted) {
@@ -131,7 +151,11 @@ void main() {
 
   group('content shape', () {
     test('rejects HTML markup', () {
-      for (final value in ['<b>bold</b>', 'see <a href="x">link</a>', '<!-- c -->']) {
+      for (final value in [
+        '<b>bold</b>',
+        'see <a href="x">link</a>',
+        '<!-- c -->',
+      ]) {
         expect(
           () => policy.normalizeValue(value),
           throwsMemory(MemoryErrorCode.htmlContent),
@@ -170,6 +194,16 @@ void main() {
         throwsMemory(MemoryErrorCode.binaryContent),
       );
     });
+
+    test('rejects bidi override and isolate controls', () {
+      for (final value in ['a\u202Eevil', 'b\u2066isolate', 'c\u200Fmark']) {
+        expect(
+          () => policy.normalizeValue(value),
+          throwsMemory(MemoryErrorCode.controlCharacters),
+          reason: value,
+        );
+      }
+    });
   });
 
   group('hashing', () {
@@ -187,20 +221,23 @@ void main() {
   });
 
   group('sensitivity', () {
-    test('defaults to normal for facts, preferences, routines and profiles', () {
-      for (final kind in [
-        MemoryKind.fact,
-        MemoryKind.preference,
-        MemoryKind.routine,
-        MemoryKind.profile,
-      ]) {
-        expect(
-          policy.sensitivityFor(kind: kind, normalizedValue: 'likes tea'),
-          MemorySensitivity.normal,
-          reason: kind.wire,
-        );
-      }
-    });
+    test(
+      'defaults to normal for facts, preferences, routines and profiles',
+      () {
+        for (final kind in [
+          MemoryKind.fact,
+          MemoryKind.preference,
+          MemoryKind.routine,
+          MemoryKind.profile,
+        ]) {
+          expect(
+            policy.sensitivityFor(kind: kind, normalizedValue: 'likes tea'),
+            MemorySensitivity.normal,
+            reason: kind.wire,
+          );
+        }
+      },
+    );
 
     test('treats finance rules as sensitive', () {
       expect(
@@ -236,10 +273,7 @@ void main() {
         'lives at 12 Main Street, Springfield',
       ]) {
         expect(
-          policy.sensitivityFor(
-            kind: MemoryKind.fact,
-            normalizedValue: value,
-          ),
+          policy.sensitivityFor(kind: MemoryKind.fact, normalizedValue: value),
           MemorySensitivity.sensitive,
           reason: value,
         );
@@ -352,6 +386,53 @@ void main() {
         throwsMemory(MemoryErrorCode.invalidSource),
       );
     });
+
+    test('rejects an overlong id', () {
+      expect(
+        () => policy.validateSource(
+          MemorySource(
+            type: MemorySourceType.notes,
+            id: 'a' * (MemoryPolicy.maxSourceIdLength + 1),
+            label: 'Notes',
+          ),
+        ),
+        throwsMemory(MemoryErrorCode.invalidSource),
+      );
+    });
+
+    test('rejects unsafe or credential-like labels and ids', () {
+      final secret = joinParts(['pass', 'word: hunter2']);
+      for (final label in [
+        'Label\u0000x',
+        'Label\u0001x',
+        '<b>Label</b>',
+        secret,
+        'https://${joinParts(['user', ':', 'pass'])}@example.com',
+      ]) {
+        expect(
+          () => policy.validateSource(
+            MemorySource(type: MemorySourceType.user, label: label),
+          ),
+          throwsMemory(MemoryErrorCode.invalidSource),
+          reason: label,
+        );
+      }
+      for (final id in [
+        'id\u0000x',
+        'id\nx',
+        '<b>id</b>',
+        secret,
+        joinParts(['sk-', '1234567890', 'abcdef1234']),
+      ]) {
+        expect(
+          () => policy.validateSource(
+            MemorySource(type: MemorySourceType.notes, id: id, label: 'Notes'),
+          ),
+          throwsMemory(MemoryErrorCode.invalidSource),
+          reason: id,
+        );
+      }
+    });
   });
 
   group('memory key', () {
@@ -364,10 +445,7 @@ void main() {
         policy.normalizeMemoryKey('  Favorite   Drink  '),
         'favorite-drink',
       );
-      expect(
-        policy.normalizeMemoryKey('user.name:theme'),
-        'user.name:theme',
-      );
+      expect(policy.normalizeMemoryKey('user.name:theme'), 'user.name:theme');
     });
 
     test('rejects an empty key', () {
@@ -383,14 +461,32 @@ void main() {
         throwsMemory(MemoryErrorCode.invalidKey),
       );
     });
+
+    test('rejects control, NUL, HTML and credential-like keys', () {
+      final secret = joinParts(['pass', 'word: hunter2']);
+      for (final key in [
+        'key\u0000x',
+        'key\nx',
+        'key\tx',
+        '<b>key</b>',
+        secret,
+        joinParts(['sk_', 'live_', '1234567890abcdef']),
+      ]) {
+        expect(
+          () => policy.normalizeMemoryKey(key),
+          throwsMemory(MemoryErrorCode.invalidKey),
+          reason: key,
+        );
+      }
+    });
   });
 
   group('tags', () {
     test('normalizes, deduplicates and keeps order', () {
-      expect(
-        policy.normalizeTags(['  Food ', '#food', 'Quick  Meal']),
-        ['food', 'quick-meal'],
-      );
+      expect(policy.normalizeTags(['  Food ', '#food', 'Quick  Meal']), [
+        'food',
+        'quick-meal',
+      ]);
     });
 
     test('rejects an empty tag', () {
@@ -408,13 +504,29 @@ void main() {
     });
 
     test('rejects too many tags', () {
-      final tags = [
-        for (var i = 0; i <= MemoryPolicy.maxTags; i++) 'tag-$i',
-      ];
+      final tags = [for (var i = 0; i <= MemoryPolicy.maxTags; i++) 'tag-$i'];
       expect(
         () => policy.normalizeTags(tags),
         throwsMemory(MemoryErrorCode.invalidTag),
       );
+    });
+
+    test('rejects NUL, control, HTML and credential-like tags', () {
+      final secret = joinParts(['pass', 'word: hunter2']);
+      for (final tag in [
+        'tag\u0000x',
+        'tag\u0001x',
+        'tag\nx',
+        '<b>tag</b>',
+        secret,
+        joinParts(['Authorization: Basic ', 'dXNlcjpwYXNz']),
+      ]) {
+        expect(
+          () => policy.normalizeTags([tag]),
+          throwsMemory(MemoryErrorCode.invalidTag),
+          reason: tag,
+        );
+      }
     });
   });
 
@@ -438,7 +550,10 @@ void main() {
     test('rejects an expiry in the past', () {
       final now = DateTime.utc(2026, 1, 15, 12);
       expect(
-        () => policy.validateExpiry(now.subtract(const Duration(seconds: 1)), now),
+        () => policy.validateExpiry(
+          now.subtract(const Duration(seconds: 1)),
+          now,
+        ),
         throwsMemory(MemoryErrorCode.invalidExpiry),
       );
       expect(policy.validateExpiry(now, now), now);
@@ -480,6 +595,81 @@ void main() {
         () => policy.validateLinks(links),
         throwsMemory(MemoryErrorCode.invalidLink),
       );
+    });
+
+    test('rejects unsafe or credential-like link targets', () {
+      final secret = joinParts(['pass', 'word: hunter2']);
+      final bad = [
+        link('ty\u0000pe', 'id'),
+        link('type', 'id\u0000'),
+        link('type', 'id\nx'),
+        link('<b>type</b>', 'id'),
+        link('type', secret),
+        link('type', 'https://${joinParts(['u', ':', 'p'])}@example.com'),
+      ];
+      for (final value in bad) {
+        expect(
+          () => policy.validateLinks([value]),
+          throwsMemory(MemoryErrorCode.invalidLink),
+          reason: '${value.targetType}-${value.targetId}',
+        );
+      }
+    });
+  });
+
+  group('workspace id', () {
+    test('keeps null and blank as the global scope', () {
+      expect(policy.validateWorkspaceId(null), isNull);
+      expect(policy.validateWorkspaceId('   '), isNull);
+    });
+
+    test('trims a safe id', () {
+      expect(policy.validateWorkspaceId('  ws-1:a.b_c  '), 'ws-1:a.b_c');
+    });
+
+    test('rejects overlong, unsafe, control, NUL and credential-like ids', () {
+      for (final bad in [
+        'a' * (MemoryPolicy.maxWorkspaceIdLength + 1),
+        'ws 1',
+        'ws\u0000x',
+        'ws\nx',
+        'ws/1',
+        '<b>ws</b>',
+        joinParts(['sk_', 'live_', '1234567890abcdef']),
+      ]) {
+        expect(
+          () => policy.validateWorkspaceId(bad),
+          throwsMemory(MemoryErrorCode.invalidWorkspace),
+          reason: bad,
+        );
+      }
+    });
+  });
+
+  group('event reason', () {
+    test('keeps a short safe reason', () {
+      expect(
+        policy.sanitizeEventReason('source archived', fallback: 'suspended'),
+        'source archived',
+      );
+    });
+
+    test('falls back for empty, oversized, unsafe or credential reasons', () {
+      final secret = joinParts(['pass', 'word: hunter2']);
+      for (final reason in [
+        '   ',
+        'a' * (MemoryPolicy.maxEventReasonLength + 1),
+        'reason\u0000x',
+        'reason\nx',
+        '<b>reason</b>',
+        secret,
+      ]) {
+        expect(
+          policy.sanitizeEventReason(reason, fallback: 'suspended'),
+          'suspended',
+          reason: reason,
+        );
+      }
     });
   });
 }

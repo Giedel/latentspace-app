@@ -7,10 +7,23 @@ part of 'memory_service.dart';
 mixin _ContributeOperations on _MemoryCore {
   /// Stores one memory with its tags, links and `created` event.
   ///
-  /// De-duplicates by memory key and content hash: an identical memory is a
-  /// no-op that returns the stored one, while the same key with a different
-  /// value fails with [MemoryErrorCode.memoryConflict] because changing a
-  /// memory needs [correct].
+  /// De-duplication is scoped to the contribution's workspace: null/global
+  /// contributions match only global memories, and a specific workspace
+  /// matches only that workspace.
+  ///
+  /// Key/hash precedence within that workspace:
+  /// 1. A supplied key that matches an existing live memory is a duplicate
+  ///    when the content hash also matches, otherwise a
+  ///    [MemoryErrorCode.memoryConflict] because changing a memory needs
+  ///    [correct].
+  /// 2. Identical content (same hash) is always a duplicate, even when a
+  ///    different key was supplied; the supplied key is ignored and the
+  ///    existing item is returned.
+  /// 3. With no key match and no content match, a new memory is created.
+  ///
+  /// A duplicate can raise stored sensitivity (requested or computed) with an
+  /// `updated` event, but never lowers it; it never changes content, key,
+  /// revision or insertion.
   Future<MemoryWriteResult> contribute(MemoryContribution input) async {
     final normalized = _policy.normalizeValue(input.value);
     final hash = _policy.hashOf(normalized);
@@ -19,13 +32,14 @@ mixin _ContributeOperations on _MemoryCore {
     final tags = _policy.normalizeTags(input.tags);
     final links = _policy.validateLinks(input.links);
     final confidence = _policy.validateConfidence(input.confidence);
+    final workspaceId = _policy.validateWorkspaceId(input.workspaceId);
     final sensitivity = _policy.sensitivityFor(
       kind: input.kind,
       normalizedValue: normalized,
       requested: input.sensitivity,
     );
     final now = _clock();
-    final settings = await _loadRetentionSettings();
+    final settings = await _loadRetentionSettingsOrThrow();
     final expiresAt = _policy.validateExpiry(
       input.expiresAt ??
           (input.origin == MemoryOrigin.agent
@@ -33,14 +47,14 @@ mixin _ContributeOperations on _MemoryCore {
               : null),
       now,
     );
-    final requestedWorkspace = input.workspaceId?.trim();
-    final workspaceId = (requestedWorkspace == null || requestedWorkspace.isEmpty)
-        ? null
-        : requestedWorkspace;
 
     try {
       return await _items.transaction(() async {
-        final existing = await _findDuplicate(key: key, hash: hash);
+        final existing = await _findDuplicate(
+          key: key,
+          hash: hash,
+          workspaceId: workspaceId,
+        );
         if (existing != null) {
           if (existing.contentHash != hash) {
             throw MemoryException(
@@ -50,8 +64,17 @@ mixin _ContributeOperations on _MemoryCore {
               memoryKey: key,
             );
           }
-          return MemoryWriteResult(
+          final actor = input.origin == MemoryOrigin.user
+              ? MemoryEventActor.user
+              : MemoryEventActor.agent;
+          final updated = await _raiseSensitivityIfNeeded(
             item: existing,
+            desired: sensitivity,
+            actor: actor,
+            at: now,
+          );
+          return MemoryWriteResult(
+            item: updated,
             outcome: MemoryWriteOutcome.duplicate,
             quota: await _quotaState(settings),
           );
@@ -132,7 +155,14 @@ mixin _ContributeOperations on _MemoryCore {
   /// The item keeps its id; its value, hash, revision and update time change
   /// together, and a `corrected` event keeps the prior and new values. The
   /// stored sensitivity can only stay or rise. Correcting to the stored value
-  /// is a no-op with [MemoryWriteOutcome.unchanged].
+  /// is a no-op with [MemoryWriteOutcome.unchanged], except that the caller
+  /// may still raise the stored sensitivity through `sensitivity` or the
+  /// computed content level; that writes only sensitivity/updatedAt and an
+  /// `updated` event without incrementing the revision.
+  ///
+  /// Expiry handling: agent/derived memories refresh their expiry to the
+  /// configured derived window, while user memories keep their explicit expiry
+  /// (or remain without one).
   Future<MemoryWriteResult> correct({
     required String id,
     required String value,
@@ -142,19 +172,11 @@ mixin _ContributeOperations on _MemoryCore {
     final normalized = _policy.normalizeValue(value);
     final hash = _policy.hashOf(normalized);
     final now = _clock();
-    final settings = await _loadRetentionSettings();
+    final settings = await _loadRetentionSettingsOrThrow();
 
     try {
       return await _items.transaction(() async {
         final item = await _requireLiveItem(id);
-        if (item.contentHash == hash) {
-          return MemoryWriteResult(
-            item: item,
-            outcome: MemoryWriteOutcome.unchanged,
-            quota: await _quotaState(settings),
-          );
-        }
-
         final existingSensitivity =
             MemorySensitivity.fromWire(item.sensitivity) ??
             MemorySensitivity.normal;
@@ -167,9 +189,28 @@ mixin _ContributeOperations on _MemoryCore {
           normalizedValue: normalized,
           requested: requested,
         );
-        final expiresAt = item.expiresAt == null
-            ? null
-            : now.add(Duration(days: settings.derivedMemoryDays));
+        if (item.contentHash == hash) {
+          final updated = await _raiseSensitivityIfNeeded(
+            item: item,
+            desired: effectiveSensitivity,
+            actor: actor,
+            at: now,
+          );
+          return MemoryWriteResult(
+            item: updated,
+            outcome: MemoryWriteOutcome.unchanged,
+            quota: await _quotaState(settings),
+          );
+        }
+
+        final isDerived =
+            MemoryOrigin.fromWire(item.origin) == MemoryOrigin.agent;
+        // Agent/derived memories get a refreshed derived window. User memories
+        // keep their explicit expiry (or none) so correction never silently
+        // overwrites a user-chosen expiry.
+        final expiresAt = isDerived
+            ? now.add(Duration(days: settings.derivedMemoryDays))
+            : item.expiresAt;
 
         await _items.updateItem(
           id,
@@ -209,24 +250,35 @@ mixin _ContributeOperations on _MemoryCore {
     }
   }
 
-  /// The non-deleted memory that already holds [key] or [hash], if any.
+  /// The non-deleted memory in [workspaceId] that holds [key] or [hash].
   ///
-  /// With a key, every non-deleted memory with that key is a candidate: a
-  /// matching hash means duplicate and a different hash means conflict. When
-  /// the caller returned the first key match, [contribute] compares the hash.
+  /// Lookups page through every matching DAO row and filter by workspace in
+  /// the service, so more than the DAO default page cannot hide a match. Null
+  /// [workspaceId] matches only global memories.
+  ///
+  /// Key precedence: when [key] matches one or more items in the workspace, a
+  /// matching hash returns that item (duplicate) and a different hash returns
+  /// the key owner (conflict). Only when no item has the key is the content
+  /// hash checked; a matching hash is returned as a duplicate even if the
+  /// caller supplied a different key.
   Future<MemoryItem?> _findDuplicate({
     required String? key,
     required String hash,
+    required String? workspaceId,
   }) async {
     if (key != null) {
-      final byKey = await _items.findActiveByMemoryKey(key);
-      if (byKey.isEmpty) return null;
-      for (final item in byKey) {
-        if (item.contentHash == hash) return item;
+      final byKey = _filterWorkspace(await _activeItemsByKey(key), workspaceId);
+      if (byKey.isNotEmpty) {
+        for (final item in byKey) {
+          if (item.contentHash == hash) return item;
+        }
+        return byKey.first;
       }
-      return byKey.first;
     }
-    final byHash = await _items.findActiveByContentHash(hash);
+    final byHash = _filterWorkspace(
+      await _activeItemsByHash(hash),
+      workspaceId,
+    );
     return byHash.isEmpty ? null : byHash.first;
   }
 }

@@ -8,31 +8,34 @@ void main() {
   tearDown(() => database.close());
 
   group('correct', () {
-    test('creates a new revision and keeps the prior value in history', () async {
-      final created = await service.contribute(
-        contribution(value: 'Likes tea'),
-      );
-      now = base.add(const Duration(minutes: 10));
+    test(
+      'creates a new revision and keeps the prior value in history',
+      () async {
+        final created = await service.contribute(
+          contribution(value: 'Likes tea'),
+        );
+        now = base.add(const Duration(minutes: 10));
 
-      final result = await service.correct(
-        id: created.item.id,
-        value: '  Likes green tea  ',
-      );
+        final result = await service.correct(
+          id: created.item.id,
+          value: '  Likes green tea  ',
+        );
 
-      expect(result.outcome, MemoryWriteOutcome.corrected);
-      expect(result.item.id, created.item.id);
-      expect(result.item.value, 'Likes green tea');
-      expect(result.item.revision, 2);
-      expect(result.item.createdAt, base);
-      expect(result.item.updatedAt, now);
-      expect(result.item.contentHash, isNot(created.item.contentHash));
+        expect(result.outcome, MemoryWriteOutcome.corrected);
+        expect(result.item.id, created.item.id);
+        expect(result.item.value, 'Likes green tea');
+        expect(result.item.revision, 2);
+        expect(result.item.createdAt, base);
+        expect(result.item.updatedAt, now);
+        expect(result.item.contentHash, isNot(created.item.contentHash));
 
-      final history = await service.getHistory(created.item.id);
-      expect(history.map((event) => event.action), ['corrected', 'created']);
-      expect(history.first.priorValue, 'Likes tea');
-      expect(history.first.newValue, 'Likes green tea');
-      expect(history.first.actor, 'user');
-    });
+        final history = await service.getHistory(created.item.id);
+        expect(history.map((event) => event.action), ['corrected', 'created']);
+        expect(history.first.priorValue, 'Likes tea');
+        expect(history.first.newValue, 'Likes green tea');
+        expect(history.first.actor, 'user');
+      },
+    );
 
     test('keeps incrementing the revision', () async {
       final created = await service.contribute(contribution(value: 'v1'));
@@ -114,6 +117,71 @@ void main() {
       );
 
       expect(result.item.expiresAt, now.add(const Duration(days: 90)));
+    });
+
+    test('keeps an explicit user expiry when corrected', () async {
+      final expiresAt = base.add(const Duration(days: 5));
+      final created = await service.contribute(
+        contribution(value: 'v1', expiresAt: expiresAt),
+      );
+      now = base.add(const Duration(minutes: 10));
+
+      final result = await service.correct(id: created.item.id, value: 'v2');
+
+      expect(result.item.expiresAt, expiresAt);
+    });
+
+    test(
+      'unchanged correction can raise but never lower sensitivity',
+      () async {
+        final restricted = await service.contribute(
+          contribution(
+            value: 'restricted value',
+            sensitivity: MemorySensitivity.restricted,
+          ),
+        );
+        now = base.add(const Duration(minutes: 1));
+        final lowered = await service.correct(
+          id: restricted.item.id,
+          value: 'restricted value',
+          sensitivity: MemorySensitivity.normal,
+        );
+        expect(lowered.outcome, MemoryWriteOutcome.unchanged);
+        expect(lowered.item.sensitivity, 'restricted');
+        expect(lowered.item.updatedAt, base);
+        expect(await eventsOf(restricted.item.id), hasLength(1));
+
+        final plain = await service.contribute(
+          contribution(value: 'plain value'),
+        );
+        now = base.add(const Duration(minutes: 2));
+        final raised = await service.correct(
+          id: plain.item.id,
+          value: 'plain value',
+          sensitivity: MemorySensitivity.restricted,
+          actor: MemoryEventActor.agent,
+        );
+        expect(raised.outcome, MemoryWriteOutcome.unchanged);
+        expect(raised.item.sensitivity, 'restricted');
+        expect(raised.item.revision, 1);
+        expect(raised.item.updatedAt, now);
+        final events = await eventsOf(plain.item.id);
+        expect(events.map((event) => event.action), ['updated', 'created']);
+        expect(events.first.actor, 'agent');
+        expect(events.first.detailJson, contains('sensitivity_raised'));
+      },
+    );
+
+    test('maps a settings read failure to storageFailure', () async {
+      await database.close();
+      await setUpMemoryService(
+        settings: (db) => FailingReadSettingsRepository(db.settingsDao),
+      );
+
+      await expectLater(
+        service.correct(id: 'any-id', value: 'new value'),
+        throwsMemory(MemoryErrorCode.storageFailure),
+      );
     });
   });
 }

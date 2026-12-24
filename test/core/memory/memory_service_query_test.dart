@@ -63,9 +63,10 @@ void main() {
       );
 
       expect(
-        (await service.query(
-          const MemoryQuery(kind: MemoryKind.preference),
-        )).single.item.id,
+        (await service.query(const MemoryQuery(kind: MemoryKind.preference)))
+            .single
+            .item
+            .id,
         preference.item.id,
       );
       expect(
@@ -81,9 +82,7 @@ void main() {
         hasLength(1),
       );
       expect(
-        await service.query(
-          const MemoryQuery(state: MemoryState.suspended),
-        ),
+        await service.query(const MemoryQuery(state: MemoryState.suspended)),
         isEmpty,
       );
     });

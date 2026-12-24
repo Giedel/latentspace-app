@@ -4,7 +4,9 @@ part of 'memory_service.dart';
 /// permanent delete, suspension, orphaning and reattachment.
 ///
 /// Each change writes its `memory_events` row in the same transaction as the
-/// row update, so a memory never changes without its audit entry.
+/// row update, so a memory never changes without its audit entry. Permanent
+/// purge is the deliberate exception: it erases the item, tags, links and all
+/// audit rows through the foreign-key cascades, so no event can survive.
 mixin _LifecycleOperations on _MemoryCore {
   /// Soft-deletes a live memory and records a `deleted` event.
   Future<MemoryItem> softDelete(
@@ -32,6 +34,11 @@ mixin _LifecycleOperations on _MemoryCore {
   }
 
   /// Clears a soft delete and records a `restored` event.
+  ///
+  /// Restoring is rejected with [MemoryErrorCode.invalidExpiry] when the
+  /// memory is already expired, and with [MemoryErrorCode.memoryConflict]
+  /// when a non-deleted memory in the same workspace already holds the same
+  /// memory key or content hash.
   Future<MemoryItem> restore(
     String id, {
     MemoryEventActor actor = MemoryEventActor.user,
@@ -44,6 +51,40 @@ mixin _LifecycleOperations on _MemoryCore {
           throw MemoryException(
             MemoryErrorCode.invalidStateTransition,
             'Memory is not deleted',
+            memoryId: id,
+          );
+        }
+        final expiresAt = item.expiresAt;
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
+          throw MemoryException(
+            MemoryErrorCode.invalidExpiry,
+            'Memory has expired',
+            memoryId: id,
+          );
+        }
+        final key = item.memoryKey;
+        if (key != null) {
+          final sameKey = await _findActiveInWorkspaceByKey(
+            key,
+            item.workspaceId,
+          );
+          if (sameKey != null) {
+            throw MemoryException(
+              MemoryErrorCode.memoryConflict,
+              'A live memory already uses this key in the workspace',
+              memoryId: id,
+              memoryKey: key,
+            );
+          }
+        }
+        final sameContent = await _findActiveInWorkspaceByHash(
+          item.contentHash,
+          item.workspaceId,
+        );
+        if (sameContent != null) {
+          throw MemoryException(
+            MemoryErrorCode.memoryConflict,
+            'A live memory with this value already exists in the workspace',
             memoryId: id,
           );
         }
@@ -65,25 +106,20 @@ mixin _LifecycleOperations on _MemoryCore {
 
   /// Permanently deletes a memory.
   ///
-  /// Tags, links and events are removed by the table cascades. The `purged`
-  /// event is written before the row is deleted, inside the same transaction;
-  /// because it belongs to the deleted memory it is removed by the cascade
-  /// with it. The operation is therefore all-or-nothing: either the memory
-  /// and all its rows are gone, or nothing changed.
+  /// Permanent purge deliberately erases the item, its tags, its links and
+  /// all of its audit rows through the table foreign-key cascades. No
+  /// `purged` event is written because it would belong to the erased item and
+  /// be deleted by the cascade with it; [actor] is kept for API compatibility
+  /// only. The operation is all-or-nothing: either the memory and all its rows
+  /// are gone, or nothing changed.
   Future<void> purge(
     String id, {
     MemoryEventActor actor = MemoryEventActor.system,
   }) async {
-    final now = _clock();
+    // `actor` is intentionally unused: permanent purge leaves no event row.
     try {
       await _items.transaction(() async {
         await _requireItem(id);
-        await _recordEvent(
-          memoryId: id,
-          action: MemoryEventAction.purged,
-          actor: actor,
-          at: now,
-        );
         await _items.permanentlyDeleteItem(id);
       });
     } on MemoryException {
@@ -153,23 +189,31 @@ mixin _LifecycleOperations on _MemoryCore {
         : const {MemoryState.active};
     final reason = permanent ? 'source_deleted' : 'source_archived';
 
-    var changed = 0;
-    for (final id in await _idsForSource(sourceType, sourceId)) {
-      final item = await _items.findById(id);
-      if (item == null || item.deletedAt != null) continue;
-      final current = MemoryState.fromWire(item.state);
-      if (current == target || !allowedFrom.contains(current)) continue;
-      await _setState(
-        id: id,
-        target: target,
-        action: action,
-        allowedFrom: allowedFrom,
-        actor: MemoryEventActor.system,
-        reason: reason,
-      );
-      changed++;
+    try {
+      return await _items.transaction(() async {
+        var changed = 0;
+        for (final id in await _idsForSource(sourceType, sourceId)) {
+          final item = await _items.findById(id);
+          if (item == null || item.deletedAt != null) continue;
+          final current = MemoryState.fromWire(item.state);
+          if (current == target || !allowedFrom.contains(current)) continue;
+          await _setStateInTransaction(
+            id: id,
+            target: target,
+            action: action,
+            allowedFrom: allowedFrom,
+            actor: MemoryEventActor.system,
+            reason: reason,
+          );
+          changed++;
+        }
+        return changed;
+      });
+    } on MemoryException {
+      rethrow;
+    } on SqliteException {
+      _storageFailure();
     }
-    return changed;
   }
 
   /// Makes every suspended or orphaned memory of one source active again,
@@ -180,23 +224,31 @@ mixin _LifecycleOperations on _MemoryCore {
     required MemorySourceType sourceType,
     required String sourceId,
   }) async {
-    var changed = 0;
-    for (final id in await _idsForSource(sourceType, sourceId)) {
-      final item = await _items.findById(id);
-      if (item == null || item.deletedAt != null) continue;
-      final current = MemoryState.fromWire(item.state);
-      if (current == MemoryState.active) continue;
-      await _setState(
-        id: id,
-        target: MemoryState.active,
-        action: MemoryEventAction.restored,
-        allowedFrom: const {MemoryState.suspended, MemoryState.orphaned},
-        actor: MemoryEventActor.system,
-        reason: 'source_restored',
-      );
-      changed++;
+    try {
+      return await _items.transaction(() async {
+        var changed = 0;
+        for (final id in await _idsForSource(sourceType, sourceId)) {
+          final item = await _items.findById(id);
+          if (item == null || item.deletedAt != null) continue;
+          final current = MemoryState.fromWire(item.state);
+          if (current == MemoryState.active) continue;
+          await _setStateInTransaction(
+            id: id,
+            target: MemoryState.active,
+            action: MemoryEventAction.restored,
+            allowedFrom: const {MemoryState.suspended, MemoryState.orphaned},
+            actor: MemoryEventActor.system,
+            reason: 'source_restored',
+          );
+          changed++;
+        }
+        return changed;
+      });
+    } on MemoryException {
+      rethrow;
+    } on SqliteException {
+      _storageFailure();
     }
-    return changed;
   }
 
   /// Every non-deleted memory id of one source, paged without mutating rows.
@@ -220,7 +272,8 @@ mixin _LifecycleOperations on _MemoryCore {
     return ids;
   }
 
-  /// Moves one live memory to [target] and records [action].
+  /// Moves one live memory to [target] and records [action] in its own
+  /// transaction.
   Future<MemoryItem> _setState({
     required String id,
     required MemoryState target,
@@ -229,38 +282,61 @@ mixin _LifecycleOperations on _MemoryCore {
     required MemoryEventActor actor,
     required String reason,
   }) async {
-    final now = _clock();
     try {
-      return await _items.transaction(() async {
-        final item = await _requireLiveItem(id);
-        final current = MemoryState.fromWire(item.state);
-        if (current == target || !allowedFrom.contains(current)) {
-          throw MemoryException(
-            MemoryErrorCode.invalidStateTransition,
-            'Memory cannot change to that state',
-            memoryId: id,
-          );
-        }
-        await _items.updateItem(
-          id,
-          MemoryItemsCompanion(
-            state: Value(target.wire),
-            updatedAt: Value(now),
-          ),
-        );
-        await _recordEvent(
-          memoryId: id,
+      return await _items.transaction(
+        () => _setStateInTransaction(
+          id: id,
+          target: target,
           action: action,
+          allowedFrom: allowedFrom,
           actor: actor,
-          at: now,
-          detail: {'reason': reason},
-        );
-        return (await _items.findById(id))!;
-      });
+          reason: reason,
+        ),
+      );
     } on MemoryException {
       rethrow;
     } on SqliteException {
       _storageFailure();
     }
+  }
+
+  /// Body of [_setState] for callers that already own a transaction.
+  ///
+  /// Caller-supplied reasons are sanitized and bounded before they are stored
+  /// in `detail_json`; unsafe values use [action]'s wire value as fallback.
+  Future<MemoryItem> _setStateInTransaction({
+    required String id,
+    required MemoryState target,
+    required MemoryEventAction action,
+    required Set<MemoryState> allowedFrom,
+    required MemoryEventActor actor,
+    required String reason,
+  }) async {
+    final now = _clock();
+    final item = await _requireLiveItem(id);
+    final current = MemoryState.fromWire(item.state);
+    if (current == target || !allowedFrom.contains(current)) {
+      throw MemoryException(
+        MemoryErrorCode.invalidStateTransition,
+        'Memory cannot change to that state',
+        memoryId: id,
+      );
+    }
+    final safeReason = _policy.sanitizeEventReason(
+      reason,
+      fallback: action.wire,
+    );
+    await _items.updateItem(
+      id,
+      MemoryItemsCompanion(state: Value(target.wire), updatedAt: Value(now)),
+    );
+    await _recordEvent(
+      memoryId: id,
+      action: action,
+      actor: actor,
+      at: now,
+      detail: {'reason': safeReason},
+    );
+    return (await _items.findById(id))!;
   }
 }

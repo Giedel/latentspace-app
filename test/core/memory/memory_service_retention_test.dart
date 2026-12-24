@@ -10,8 +10,7 @@ void main() {
   Future<void> setSetting(String key, String value) =>
       database.settingsDao.setValue(key, value);
 
-  Future<String?> readSetting(String key) =>
-      database.settingsDao.getValue(key);
+  Future<String?> readSetting(String key) => database.settingsDao.getValue(key);
 
   group('expiry', () {
     test('expires a derived memory when its 90 days are reached', () async {
@@ -41,10 +40,7 @@ void main() {
       now = base.add(const Duration(days: 1000));
 
       expect((await service.runMaintenance()).expiredItems, 0);
-      expect(
-        (await service.getById(created.item.id))!.item.deletedAt,
-        isNull,
-      );
+      expect((await service.getById(created.item.id))!.item.deletedAt, isNull);
     });
 
     test('honors a configured derived window', () async {
@@ -111,6 +107,34 @@ void main() {
       now = base.add(const Duration(days: 30));
       expect((await service.runMaintenance()).purgedItems, 1);
     });
+
+    test(
+      'falls back to defaults for zero, negative and huge settings',
+      () async {
+        await setSetting(MemorySettingKeys.derivedMemoryDays, '0');
+        await setSetting(MemorySettingKeys.deletedMemoryDays, '-1');
+        await setSetting(MemorySettingKeys.revisionKeepCount, '999999');
+        await setSetting(MemorySettingKeys.revisionKeepDays, '0');
+        await setSetting(MemorySettingKeys.activeItemSoftCap, '-5');
+
+        final derived = await service.contribute(
+          contribution(origin: MemoryOrigin.agent),
+        );
+        expect(derived.item.expiresAt, base.add(const Duration(days: 90)));
+        expect(derived.quota.softCap, 10000);
+
+        await setSetting(
+          MemorySettingKeys.derivedMemoryDays,
+          '999999999999999999999999999',
+        );
+        final deleted = await service.contribute(contribution(value: 'x'));
+        await service.softDelete(deleted.item.id);
+        now = base.add(const Duration(days: 29));
+        expect((await service.runMaintenance()).purgedItems, 0);
+        now = base.add(const Duration(days: 30));
+        expect((await service.runMaintenance()).purgedItems, 1);
+      },
+    );
   });
 
   group('revision pruning', () {
@@ -118,17 +142,15 @@ void main() {
       final created = await service.contribute(contribution(value: 'v0'));
       for (var revision = 1; revision <= 7; revision++) {
         now = base.add(Duration(minutes: revision));
-        await service.correct(
-          id: created.item.id,
-          value: 'v$revision',
-        );
+        await service.correct(id: created.item.id, value: 'v$revision');
       }
       return created.item.id;
     }
 
-    Future<int> correctedEvents(String id) async => (await eventsOf(
-      id,
-    )).where((event) => event.action == 'corrected').length;
+    Future<int> correctedEvents(String id) async =>
+        (await eventsOf(id))
+            .where((event) => event.action == 'corrected')
+            .length;
 
     test('keeps every revision inside the day window', () async {
       final id = await memoryWithSevenRevisions();
@@ -221,9 +243,7 @@ void main() {
       await database.close();
       final failing = FailingMemoryItemDao.new;
       late FailingMemoryItemDao dao;
-      await setUpMemoryService(
-        items: (database) => dao = failing(database),
-      );
+      await setUpMemoryService(items: (database) => dao = failing(database));
       final derived = await service.contribute(
         contribution(origin: MemoryOrigin.agent),
       );
@@ -246,6 +266,24 @@ void main() {
         await service.getById(deleted.item.id, includeDeleted: true),
         isNotNull,
         reason: 'purge rolled back',
+      );
+      expect(await readSetting(MemorySettingKeys.derivedMemoryDays), isNull);
+      expect(await readSetting(MemorySettingKeys.deletedMemoryDays), isNull);
+      expect(await readSetting(MemorySettingKeys.revisionKeepCount), isNull);
+      expect(await readSetting(MemorySettingKeys.revisionKeepDays), isNull);
+      expect(await readSetting(MemorySettingKeys.activeItemSoftCap), isNull);
+    });
+
+    test('maps a settings read failure to storageFailure', () async {
+      await database.close();
+      await setUpMemoryService(
+        settings: (database) =>
+            FailingReadSettingsRepository(database.settingsDao),
+      );
+
+      await expectLater(
+        service.runMaintenance(),
+        throwsMemory(MemoryErrorCode.storageFailure),
       );
     });
   });

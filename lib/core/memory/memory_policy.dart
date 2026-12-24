@@ -15,6 +15,10 @@ import 'memory_models.dart';
 ///
 /// Failures are [MemoryException]s with a stable [MemoryErrorCode]. Their
 /// messages are fixed strings and never contain the rejected value.
+///
+/// Unicode normalization limitation: v1 does not apply NFC or other canonical
+/// normalization to values or identifiers, so visually equivalent strings can
+/// hash differently. Unicode bidi override/isolate controls are rejected.
 class MemoryPolicy {
   const MemoryPolicy();
 
@@ -37,18 +41,27 @@ class MemoryPolicy {
   /// The longest source label.
   static const int maxSourceLabelLength = 200;
 
+  /// The longest source id.
+  static const int maxSourceIdLength = 200;
+
   /// The longest link target type.
   static const int maxTargetTypeLength = 50;
 
   /// The longest link target id.
   static const int maxTargetIdLength = 200;
 
+  /// The longest workspace id.
+  static const int maxWorkspaceIdLength = 200;
+
+  /// The longest audit event reason stored in `detail_json`.
+  static const int maxEventReasonLength = 100;
+
   /// Normalizes [raw] and enforces every content rule.
   ///
   /// The result trims the value, unifies line endings to `\n` and removes
   /// trailing whitespace on each line. Empty values, values over
-  /// [maxValueLength], credential-like values, HTML markup, control characters
-  /// and binary-ish content are rejected.
+  /// [maxValueLength], credential-like values, HTML markup, control or bidi
+  /// spoofing characters and binary-ish content are rejected.
   String normalizeValue(String raw) {
     if (_binaryPattern.hasMatch(raw)) {
       throw const MemoryException(
@@ -56,7 +69,8 @@ class MemoryPolicy {
         'Memory value looks like binary data',
       );
     }
-    if (_controlCharacterPattern.hasMatch(raw)) {
+    if (_controlCharacterPattern.hasMatch(raw) ||
+        _bidiControlPattern.hasMatch(raw)) {
       throw const MemoryException(
         MemoryErrorCode.controlCharacters,
         'Memory value contains control characters',
@@ -137,21 +151,34 @@ class MemoryPolicy {
 
   /// Validates a contribution source and returns its trimmed form.
   MemorySource validateSource(MemorySource source) {
-    final label = source.label.trim();
+    final rawLabel = source.label;
+    final label = rawLabel.trim();
     if (label.isEmpty || label.length > maxSourceLabelLength) {
       throw const MemoryException(
         MemoryErrorCode.invalidSource,
         'Memory source needs a short label',
       );
     }
+    if (_hasUnsafeFieldContent(rawLabel) || _hasUnsafeFieldContent(label)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidSource,
+        'Memory source label contains unsupported content',
+      );
+    }
     final rawId = source.id;
     String? id;
     if (rawId != null) {
       id = rawId.trim();
-      if (id.isEmpty) {
+      if (id.isEmpty || id.length > maxSourceIdLength) {
         throw const MemoryException(
           MemoryErrorCode.invalidSource,
-          'Memory source id must not be empty',
+          'Memory source id must be 1-$maxSourceIdLength characters',
+        );
+      }
+      if (_hasUnsafeFieldContent(rawId) || _hasUnsafeFieldContent(id)) {
+        throw const MemoryException(
+          MemoryErrorCode.invalidSource,
+          'Memory source id contains unsupported content',
         );
       }
     }
@@ -161,6 +188,12 @@ class MemoryPolicy {
   /// Normalizes a topic key, or returns null when none was given.
   String? normalizeMemoryKey(String? raw) {
     if (raw == null) return null;
+    if (_hasUnsafeFieldContent(raw)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidKey,
+        'Memory key contains unsupported content',
+      );
+    }
     final key = raw
         .trim()
         .toLowerCase()
@@ -172,6 +205,12 @@ class MemoryPolicy {
         'Memory key must be 1-$maxKeyLength characters',
       );
     }
+    if (_hasUnsafeFieldContent(key)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidKey,
+        'Memory key contains unsupported content',
+      );
+    }
     return key;
   }
 
@@ -179,6 +218,12 @@ class MemoryPolicy {
   List<String> normalizeTags(Iterable<String> raw) {
     final result = <String>[];
     for (final tag in raw) {
+      if (_hasUnsafeFieldContent(tag)) {
+        throw const MemoryException(
+          MemoryErrorCode.invalidTag,
+          'Tag contains unsupported content',
+        );
+      }
       var normalized = tag.trim().toLowerCase();
       if (normalized.startsWith('#')) normalized = normalized.substring(1);
       normalized = normalized
@@ -186,7 +231,7 @@ class MemoryPolicy {
           .replaceAll(RegExp(r'^-+|-+$'), '');
       if (normalized.isEmpty ||
           normalized.length > maxTagLength ||
-          _controlCharacterPattern.hasMatch(normalized)) {
+          _hasUnsafeFieldContent(normalized)) {
         throw const MemoryException(
           MemoryErrorCode.invalidTag,
           'Tag must be 1-$maxTagLength printable characters',
@@ -218,6 +263,15 @@ class MemoryPolicy {
           'Link needs a target type and target id',
         );
       }
+      if (_hasUnsafeFieldContent(link.targetType) ||
+          _hasUnsafeFieldContent(link.targetId) ||
+          _hasUnsafeFieldContent(targetType) ||
+          _hasUnsafeFieldContent(targetId)) {
+        throw const MemoryException(
+          MemoryErrorCode.invalidLink,
+          'Link target contains unsupported content',
+        );
+      }
       final duplicate = result.any(
         (existing) =>
             existing.targetType == targetType &&
@@ -241,6 +295,49 @@ class MemoryPolicy {
       );
     }
     return result;
+  }
+
+  /// Validates an optional workspace id.
+  ///
+  /// Null and blank values mean the global scope and return null. A non-blank
+  /// id is trimmed and must be 1-[maxWorkspaceIdLength] safe identifier
+  /// characters (letters, digits, `.`, `_`, `:`, `-`) with no control
+  /// characters or credential-like content.
+  String? validateWorkspaceId(String? raw) {
+    if (raw == null) return null;
+    if (_binaryPattern.hasMatch(raw) || _strictControlPattern.hasMatch(raw)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidWorkspace,
+        'Workspace id contains unsupported content',
+      );
+    }
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > maxWorkspaceIdLength ||
+        !_workspaceIdPattern.hasMatch(trimmed) ||
+        _looksLikeCredential(trimmed)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidWorkspace,
+        'Workspace id must be 1-$maxWorkspaceIdLength safe characters',
+      );
+    }
+    return trimmed;
+  }
+
+  /// Returns a bounded, content-free audit reason.
+  ///
+  /// Caller-supplied reasons that are empty, over [maxEventReasonLength],
+  /// contain control characters, HTML markup or credentials are replaced by
+  /// [fallback], so `detail_json` never stores unbounded or unsafe values.
+  String sanitizeEventReason(String raw, {required String fallback}) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.length > maxEventReasonLength) {
+      return fallback;
+    }
+    if (_hasUnsafeFieldContent(raw) || _hasUnsafeFieldContent(trimmed)) {
+      return fallback;
+    }
+    return trimmed;
   }
 
   /// Validates a confidence in the closed 0.0-1.0 range.
@@ -306,6 +403,12 @@ class MemoryPolicy {
     return MemorySensitivity.normal;
   }
 
+  bool _hasUnsafeFieldContent(String value) =>
+      _binaryPattern.hasMatch(value) ||
+      _strictControlPattern.hasMatch(value) ||
+      _htmlPattern.hasMatch(value) ||
+      _looksLikeCredential(value);
+
   bool _looksLikeCredential(String value) {
     for (final pattern in _credentialPatterns) {
       if (pattern.hasMatch(value)) return true;
@@ -344,6 +447,17 @@ class MemoryPolicy {
     r'[\x01-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]',
   );
 
+  /// All C0/C1 controls, including NUL, tab, LF and CR, for single-line
+  /// fields such as keys, tags, links, source metadata and workspace ids.
+  static final RegExp _strictControlPattern = RegExp(r'[\x00-\x1F\x7F-\x9F]');
+
+  /// Unicode bidi override, isolate and mark controls that can spoof text.
+  static final RegExp _bidiControlPattern = RegExp(
+    r'[\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+  );
+
+  static final RegExp _workspaceIdPattern = RegExp(r'^[A-Za-z0-9._:-]+$');
+
   static final RegExp _htmlPattern = RegExp(r'</?[a-zA-Z][^>]*>|<!--');
 
   static final RegExp _cardCandidatePattern = RegExp(
@@ -363,11 +477,20 @@ class MemoryPolicy {
     _ci(
       r'\b(?:card[\s_-]?number|credit[\s_-]?card|cvv|cvc|pin)\b\s*[:=]\s*\S+',
     ),
+    // Quoted or JSON-style assignments such as "password": "x" or
+    // "access_token":"x".
+    _ci(
+      r'''["'](?:password|passwd|pwd|passphrase|api[\s_-]?key|apikey|secret|client[\s_-]?secret|token|auth[\s_-]?token|access[\s_-]?token|refresh[\s_-]?token|session[\s_-]?id|card[\s_-]?number|credit[\s_-]?card|cvv|cvc|pin)["']\s*[:=]\s*["']?[^\s"',}]+''',
+    ),
     _ci(
       r'\b(?:recovery|backup)[\s_-]?codes?\b[^\n]{0,20}?\b[A-Za-z0-9]{4,}(?:[-\s][A-Za-z0-9]{4,})+',
     ),
     _ci(r'\bbearer\s+[A-Za-z0-9\-._~+/]{8,}=*'),
+    _ci(r'\bauthorization\s*[:=]\s*basic\s+[A-Za-z0-9+/=]{8,}'),
+    // URL userinfo credentials: scheme://user:pass@host.
+    _ci(r'\b[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@[^\s/]+'),
     RegExp(r'\bsk-[A-Za-z0-9_-]{16,}'),
+    _ci(r'\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{8,}'),
     RegExp(r'\bgh[pousr]_[A-Za-z0-9]{20,}'),
     RegExp(r'\bgithub_pat_[A-Za-z0-9_]{20,}'),
     RegExp(r'\bAKIA[0-9A-Z]{16}\b'),
