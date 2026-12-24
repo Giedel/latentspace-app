@@ -185,6 +185,29 @@ class MemoryPolicy {
     return MemorySource(type: source.type, id: id, label: label);
   }
 
+  /// Validates an optional source id filter and returns its trimmed form.
+  ///
+  /// Mirrors the source.id rules: null passes through, non-null values are
+  /// trimmed, must be 1-[maxSourceIdLength] characters and must not contain
+  /// unsupported content.
+  String? validateSourceIdFilter(String? raw) {
+    if (raw == null) return null;
+    final id = raw.trim();
+    if (id.isEmpty || id.length > maxSourceIdLength) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidSource,
+        'Memory source id must be 1-$maxSourceIdLength characters',
+      );
+    }
+    if (_hasUnsafeFieldContent(raw) || _hasUnsafeFieldContent(id)) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidSource,
+        'Memory source id contains unsupported content',
+      );
+    }
+    return id;
+  }
+
   /// Normalizes a topic key, or returns null when none was given.
   String? normalizeMemoryKey(String? raw) {
     if (raw == null) return null;

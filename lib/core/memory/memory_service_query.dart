@@ -29,13 +29,14 @@ mixin _QueryOperations on _MemoryCore {
   Future<List<MemoryHit>> query(MemoryQuery request) async {
     _policy.validatePage(request.limit, request.offset);
     final workspaceId = _policy.validateWorkspaceId(request.workspaceId);
+    final sourceId = _policy.validateSourceIdFilter(request.sourceId);
     try {
       final items = await _items.getItems(
         state: request.state?.wire,
         sensitivity: request.sensitivity?.wire,
         kind: request.kind?.wire,
         sourceType: request.sourceType?.wire,
-        sourceId: request.sourceId,
+        sourceId: sourceId,
         workspaceId: workspaceId,
         includeDeleted: request.includeDeleted,
         limit: request.limit,

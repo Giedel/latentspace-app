@@ -87,6 +87,45 @@ void main() {
       );
     });
 
+    test('validates and applies sourceId filter', () async {
+      await service.contribute(
+        contribution(
+          source: const MemorySource(
+            type: MemorySourceType.notes,
+            id: 'note-1',
+            label: 'Note',
+          ),
+        ),
+      );
+      await service.contribute(
+        contribution(
+          value: 'other',
+          source: const MemorySource(
+            type: MemorySourceType.notes,
+            id: 'note-2',
+            label: 'Note',
+          ),
+        ),
+      );
+
+      final hits = await service.query(const MemoryQuery(sourceId: 'note-1'));
+      expect(hits, hasLength(1));
+      expect(hits.single.item.sourceId, 'note-1');
+
+      await expectLater(
+        service.query(MemoryQuery(sourceId: 'a' * 5000)),
+        throwsMemory(MemoryErrorCode.invalidSource),
+      );
+      await expectLater(
+        service.query(const MemoryQuery(sourceId: '<b>bad</b>')),
+        throwsMemory(MemoryErrorCode.invalidSource),
+      );
+      await expectLater(
+        service.query(const MemoryQuery(sourceId: 'token=abc123secret')),
+        throwsMemory(MemoryErrorCode.invalidSource),
+      );
+    });
+
     test('pages newest first', () async {
       for (var index = 0; index < 3; index++) {
         now = base.add(Duration(minutes: index));
