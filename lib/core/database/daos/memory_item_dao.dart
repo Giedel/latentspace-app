@@ -49,8 +49,9 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
 
   /// Non-deleted items matching every given filter, newest first.
   ///
-  /// Null filters match everything. Deleted items are excluded unless
-  /// [includeDeleted] is true.
+  /// Null filters match everything. When [globalOnly] is true, only rows with
+  /// a null `workspace_id` match; it cannot be combined with a non-null
+  /// [workspaceId]. Deleted items are excluded unless [includeDeleted] is true.
   Future<List<MemoryItem>> getItems({
     String? state,
     String? sensitivity,
@@ -58,11 +59,15 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
     String? sourceType,
     String? sourceId,
     String? workspaceId,
+    bool globalOnly = false,
     bool includeDeleted = false,
     int limit = defaultLimit,
     int offset = 0,
   }) {
     _validatePage(limit, offset);
+    if (globalOnly && workspaceId != null) {
+      throw ArgumentError('globalOnly cannot be combined with workspaceId');
+    }
     final query = select(memoryItems)
       ..where(
         (t) => _matches(
@@ -73,6 +78,7 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
           sourceType: sourceType,
           sourceId: sourceId,
           workspaceId: workspaceId,
+          globalOnly: globalOnly,
           includeDeleted: includeDeleted,
         ),
       )
@@ -89,6 +95,7 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
     required String? sourceType,
     required String? sourceId,
     required String? workspaceId,
+    required bool globalOnly,
     required bool includeDeleted,
   }) {
     Expression<bool> expression = const Constant(true);
@@ -102,7 +109,9 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
       expression = expression & t.sourceType.equals(sourceType);
     }
     if (sourceId != null) expression = expression & t.sourceId.equals(sourceId);
-    if (workspaceId != null) {
+    if (globalOnly) {
+      expression = expression & t.workspaceId.isNull();
+    } else if (workspaceId != null) {
       expression = expression & t.workspaceId.equals(workspaceId);
     }
     return expression;

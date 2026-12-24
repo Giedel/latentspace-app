@@ -29,6 +29,12 @@ mixin _QueryOperations on _MemoryCore {
   Future<List<MemoryHit>> query(MemoryQuery request) async {
     _policy.validatePage(request.limit, request.offset);
     final workspaceId = _policy.validateWorkspaceId(request.workspaceId);
+    if (request.globalOnly && workspaceId != null) {
+      throw const MemoryException(
+        MemoryErrorCode.invalidWorkspace,
+        'globalOnly cannot be combined with workspaceId',
+      );
+    }
     final sourceId = _policy.validateSourceIdFilter(request.sourceId);
     try {
       final items = await _items.getItems(
@@ -38,6 +44,7 @@ mixin _QueryOperations on _MemoryCore {
         sourceType: request.sourceType?.wire,
         sourceId: sourceId,
         workspaceId: workspaceId,
+        globalOnly: request.globalOnly,
         includeDeleted: request.includeDeleted,
         limit: request.limit,
         offset: request.offset,

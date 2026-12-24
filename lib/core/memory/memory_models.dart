@@ -302,6 +302,7 @@ class MemoryQuery {
     this.sourceType,
     this.sourceId,
     this.workspaceId,
+    this.globalOnly = false,
     this.includeDeleted = false,
     this.limit = defaultLimit,
     this.offset = 0,
@@ -319,6 +320,10 @@ class MemoryQuery {
   final MemorySourceType? sourceType;
   final String? sourceId;
   final String? workspaceId;
+
+  /// When true, restricts results to global memories (`workspaceId == null`).
+  /// Cannot be combined with a non-null [workspaceId].
+  final bool globalOnly;
   final bool includeDeleted;
   final int limit;
   final int offset;

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../memory/memory_models.dart';
+import '../../memory/memory_retriever.dart';
 import 'agent_response.dart';
 import 'tools/agent_tool.dart';
 
@@ -28,6 +30,7 @@ class AgentPromptBuilder {
     required List<AgentTool> tools,
     ToolEnvironment environment = const ToolEnvironment(),
     List<String> userCorrections = const [],
+    List<MemoryHit> relevantMemories = const [],
     String? parseErrorFeedback,
   }) {
     final toolLines = tools
@@ -38,7 +41,19 @@ class AgentPromptBuilder {
       ..writeln('You are an on-device personal assistant.')
       ..writeln('Explain your understanding of the user request and list the')
       ..writeln('proposed actions before any tool is executed.')
-      ..writeln(_environmentGuidance(environment))
+      ..writeln(_environmentGuidance(environment));
+
+    if (relevantMemories.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln(MemoryRetriever.formatForPrompt(relevantMemories))
+        ..writeln(
+          'Avoid duplicate memories: update an existing memory instead of '
+          'creating a duplicate, and do not save temporary details.',
+        );
+    }
+
+    buffer
       ..writeln('Respond ONLY with a JSON object matching:')
       ..writeln(
         '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...]}',
@@ -72,6 +87,7 @@ class AgentPromptBuilder {
     required List<AgentTool> tools,
     required List<AgentStepObservation> observations,
     ToolEnvironment environment = const ToolEnvironment(),
+    List<MemoryHit> relevantMemories = const [],
     String? parseErrorFeedback,
   }) {
     final toolSpecs = tools
@@ -89,7 +105,19 @@ class AgentPromptBuilder {
       ..writeln('You are an on-device personal assistant executing an')
       ..writeln('approved task.')
       ..writeln('Stay strictly within the approved task scope.')
-      ..writeln(_environmentGuidance(environment))
+      ..writeln(_environmentGuidance(environment));
+
+    if (relevantMemories.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln(MemoryRetriever.formatForPrompt(relevantMemories))
+        ..writeln(
+          'Avoid duplicate memories: update an existing memory instead of '
+          'creating a duplicate, and do not save temporary details.',
+        );
+    }
+
+    buffer
       ..writeln('Respond ONLY with a JSON object in one of two formats:')
       ..writeln(
         '1. Tool call: {"type": "tool_call", "tool": "<name>", "arguments": {...}}',

@@ -105,9 +105,13 @@ class ChatController extends Notifier<ChatState> {
 
     try {
       final context = await _manager.getContextMessages(conversationId);
+      final retrieved = await ref
+          .read(memoryRetrieverProvider)
+          .retrieve(query: trimmed);
       final prompt = const ChatPromptBuilder().build(
         context: context,
         userMessage: trimmed,
+        relevantMemories: retrieved.memories,
       );
       final operation = InferenceOperation(
         id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',

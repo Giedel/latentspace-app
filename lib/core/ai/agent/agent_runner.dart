@@ -13,6 +13,8 @@ import '../../database/repositories/settings_repository.dart';
 import '../../filesystem/file_snapshot_service.dart';
 import '../../filesystem/filesystem_action_journal.dart';
 import '../../filesystem/sandbox_file_system.dart';
+import '../../memory/memory_models.dart';
+import '../../memory/memory_retriever.dart';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/interfaces/inference_engine.dart';
 import 'agent_prompt_builder.dart';
@@ -39,6 +41,7 @@ class AgentRunner {
     required this.eventRepository,
     required this.toolCallDao,
     required this.settingsRepository,
+    this.memoryRetriever,
     this.promptBuilder = const AgentPromptBuilder(),
     this.maxSteps = 10,
     this.maxUnderstandingRevisions = 5,
@@ -76,6 +79,7 @@ class AgentRunner {
   final AgentEventRepository eventRepository;
   final AgentToolCallDao toolCallDao;
   final SettingsRepository settingsRepository;
+  final MemoryRetriever? memoryRetriever;
   final AgentPromptBuilder promptBuilder;
   final int maxSteps;
   final int maxUnderstandingRevisions;
@@ -186,10 +190,17 @@ class AgentRunner {
         },
       );
       final registry = _toolRegistryFor(environment);
+      final relevantMemories = memoryRetriever == null
+          ? const <MemoryHit>[]
+          : (await memoryRetriever!.retrieve(
+              query: task.userRequest,
+              workspaceId: workspaceId,
+            )).memories;
       approvedUnderstanding = await _confirmUnderstanding(
         task: task,
         registry: registry,
         environment: environment,
+        relevantMemories: relevantMemories,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
       if (_cancelRequested) {
@@ -234,6 +245,7 @@ class AgentRunner {
         snapshots: snapshots,
         filesystemActions: filesystemActions,
         environment: environment,
+        relevantMemories: relevantMemories,
         policy: policy,
         executor: executor,
         taskApprovedTools: taskApprovedTools,
@@ -295,6 +307,7 @@ class AgentRunner {
     required AgentTask task,
     required ToolRegistry registry,
     required ToolEnvironment environment,
+    required List<MemoryHit> relevantMemories,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
     final corrections = <String>[];
@@ -309,6 +322,7 @@ class AgentRunner {
         tools: registry.all,
         environment: environment,
         userCorrections: corrections,
+        relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
       );
       final raw = await _generateText(task.id, prompt);
@@ -360,6 +374,7 @@ class AgentRunner {
     required FileSnapshotService? snapshots,
     required FilesystemActionJournal? filesystemActions,
     required ToolEnvironment environment,
+    required List<MemoryHit> relevantMemories,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
@@ -380,6 +395,7 @@ class AgentRunner {
         tools: registry.all,
         observations: observations,
         environment: environment,
+        relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
       );
       final raw = await _generateText(task.id, prompt);
