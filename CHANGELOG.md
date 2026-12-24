@@ -2,6 +2,36 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.38] - Intelligent Memory Retrieval (M6 Complete)
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Added M6-T5 bounded, relevance-ranked shared-memory retrieval, merged in PR #113 (merge commit `9d3a6a9`, implementation commit `41370d3`):
+  - Added explicit `globalOnly` filtering across `MemoryItemDao.getItems`, `MemoryQuery`, and `MemoryService.query` (`t.workspaceId.isNull()` in SQL). Rejects combining `globalOnly: true` with a non-null `workspaceId` (`ArgumentError` in DAO, `MemoryException(MemoryErrorCode.invalidWorkspace)` in service).
+  - Added `MemoryRetriever` (`lib/core/memory/memory_retriever.dart`): zero DB queries on blank/stop-word-only queries, normalized `workspaceId` isolation (`globalOnly: true` when `null`, exact workspace match when non-null matching M6-T3 `isAgentAccessible`), boundary re-checks for `deletedAt`/`state`/`sensitivity`/`workspaceId`, keyword ranking (key `+3`, tags `+2`, value `+1` with origin/confidence/recency tie-breaks), exact `maxChars` budgeting covering header + newlines + lines + closing delimiter, and `sourceLabel ?? sourceType` fallback.
+  - Integrated single-pass retrieval into Agent (`AgentRunner`, `AgentPromptBuilder`, `service_providers.dart` `memoryRetrieverProvider`) and Chat (`ChatController`, `ChatPromptBuilder`). Memories are framed as untrusted reference data with an explicit closing delimiter (`End of saved memories.`), omitted entirely when empty, and paired with duplicate-avoidance guidance in Agent prompts.
+- Added 9 tests in `test/core/memory/memory_retriever_test.dart` and `test/core/ai/agent/agent_runner_test.dart` covering zero-query short-circuiting, gating, >100-row `globalOnly` isolation, conflict rejection, exact framing budget, prompt omission, and single retrieval per task.
+- All five M6 Shared Memory tasks (M6-T1 through M6-T5) are now merged and verified on `main`; M6 is marked **Complete**.
+
+### 3. Why It Changed
+- M6-T5 lets Chat and Agent tasks selectively recall relevant, safe, workspace-isolated memories without dumping every saved memory into local-model context or starving global memories behind workspace-scoped rows.
+
+### 4. Files Affected
+- Added: `lib/core/memory/memory_retriever.dart`, `test/core/memory/memory_retriever_test.dart`
+- Modified: `lib/core/database/daos/memory_item_dao.dart`, `lib/core/memory/memory_models.dart`, `lib/core/memory/memory_service_query.dart`, `lib/core/ai/agent/agent_prompt_builder.dart`, `lib/core/ai/agent/agent_runner.dart`, `lib/features/chat/services/chat_prompt_builder.dart`, `lib/features/chat/controllers/chat_controller.dart`, `lib/core/services/service_providers.dart`, `test/core/ai/agent/agent_runner_test.dart`
+
+### 5. Testing
+- Targeted `flutter analyze` (11 touched files) → 0 issues found.
+- Full `flutter analyze` → only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- Focused tests (`test/core/memory/`, `test/core/ai/agent/agent_runner_test.dart`, `test/features/chat/`) → 290 / 290 passed.
+- Full `flutter test` suite → 2,172 / 2,172 passed (+9 over the 2,163 baseline on `388a6c1`).
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture, Security, and QA reviews → APPROVE (0 blocking findings).
+
+### 6. Known Limitations / Follow-ups
+- Non-blocking reviewer follow-ups: collapse whitespace on `sourceLabel` inside `MemoryRetriever._formatLine`, add a blank line after `MemoryRetriever.promptFooter` and extract the duplicated prompt helper in `AgentPromptBuilder`, check `_disposed || _cancelChatRequested` after `await memoryRetriever.retrieve(...)` in `ChatController.sendMessage`, and add tests for `suspended` state, `sourceLabel == null` fallback, and exact `maxChars == formatted.length` boundary.
+
 ## [1.3.0-dev.37] - Memory UI
 
 ### 1. Date

@@ -78,7 +78,7 @@ Statuses must reflect verified repository work, not assumptions.
 | M3 | Scheduling and Reminders | Complete |
 | M4 | Internet Research | Complete |
 | M5 | Personal Finance | Complete |
-| M6 | Shared Memory | In Progress |
+| M6 | Shared Memory | Complete |
 | M7 | Integration, Reliability and Release Readiness | In Progress |
 
 ### Verified status notes (2026-12-23)
@@ -476,19 +476,20 @@ This is more than conversation history. It is a shared knowledge layer across th
 - [x] **M6-T1 (W1) - Memory data foundation.** Merged in PR #104 (merge commit `4754494`): the `memory_items`, `memory_tags`, `memory_links` and `memory_events` tables on schema v9, a v8 -> v9 additive migration that preserves every existing row, seven indexes (two partial), typed DAOs and providers. 69 new tests; the full suite passes (1962 tests).
 - [x] **M6-T2 (W2) - Memory domain service.** Merged in PR #107 (`d1972cc`) and PR #108 (`3131b9f`, fix commit `c694c3f`): `MemoryPolicy` and `MemoryService` (`contribute`, `correct`, soft delete/restore/purge, lifecycle, query, clock-injected retention maintenance, `memoryServiceProvider`). 185 new tests; the full suite passes (2,147 tests).
 - [x] **M6-T3 (W3) - Memory agent tools.** Merged in PR #109 (merge commit `ccbe209`, implementation commit `c5b1bca`): safe reads (`list_memories`, `read_memory`, `noSideEffects`) and permissioned destructive writes (`save_memory`, `correct_memory`, `delete_memory`, `irreversible`) wired into `toolRegistryProvider` over `MemoryService` with normalized workspace isolation, `normal`-sensitivity gating, pre-write sensitivity check, paginated conflict/global-scope lookups, cooperative cancellation, and fixed content-free errors. 11 new tests; focused suites (91/91) and full suite (2,158/2,158) pass; `flutter analyze` has only the pre-existing `info` in `lib/core/conversations/conversation_manager.dart:287`; `GitGuardian Security Checks` passed; independent Architecture and Security reviews returned APPROVE. M6 remains **In Progress** (M6-T4 and M6-T5 remain pending).
-- [x] **M6-T4 (W4) - Memory UI.** Merged in PR #111 (merge commit `fd4f537`, implementation commit `f511b44`): `MemoryPage` (search, category chips, loading/empty/safe-error states), `MemoryTile` (category, sensitivity badge, tags, source fallback, date), `MemoryEditSheet` (read-only metadata, policy-enforced edit, confirmed soft-delete, `_busy` guards), and `memory_providers.dart` over `MemoryService`, reachable from `LibraryPage`. 5 new widget tests; targeted analyze clean; full suite (2,163/2,163) passes; `GitGuardian Security Checks` passed; Security review APPROVE; Architecture review fix (`sourceLabel` fallback) applied. M6 remains **In Progress** (M6-T5 remains pending).
+- [x] **M6-T4 (W4) - Memory UI.** Merged in PR #111 (merge commit `fd4f537`, implementation commit `f511b44`): `MemoryPage` (search, category chips, loading/empty/safe-error states), `MemoryTile` (category, sensitivity badge, tags, source fallback, date), `MemoryEditSheet` (read-only metadata, policy-enforced edit, confirmed soft-delete, `_busy` guards), and `memory_providers.dart` over `MemoryService`, reachable from `LibraryPage`. 5 new widget tests; targeted analyze clean; full suite (2,163/2,163) passes; `GitGuardian Security Checks` passed; Security review APPROVE; Architecture review fix (`sourceLabel` fallback) applied.
+- [x] **M6-T5 (W5) - Intelligent memory retrieval.** Merged in PR #113 (merge commit `9d3a6a9`, implementation commit `41370d3`): explicit `globalOnly` SQL filter in `MemoryItemDao`/`MemoryQuery`/`MemoryService` (rejecting conflict with `workspaceId`), `MemoryRetriever` (zero DB queries on blank/stop-word-only queries, normalized workspace/global isolation, `active`/`normal`-sensitivity boundary gating, keyword ranking, exact `maxChars` budget including header and closing delimiter `End of saved memories.`), and single-pass untrusted-context integration into `AgentRunner`, `AgentPromptBuilder`, `ChatController`, `ChatPromptBuilder`, and `service_providers.dart`. 9 new tests; targeted analyze clean; focused suites (290/290) and full suite (2,172/2,172) pass; `GitGuardian Security Checks` passed; independent Architecture, Security, and QA reviews returned APPROVE. **M6 is Complete** (all tasks M6-T1 through M6-T5 merged and verified on `main`).
 
 ### Completion requirements
 
-- [ ] Shared memory rules are documented.
-- [ ] Relevant capabilities can contribute information.
-- [ ] The assistant can retrieve relevant stored information.
-- [ ] Sources and context are preserved.
-- [ ] Sensitive data is protected.
-- [ ] Memory can be corrected and deleted.
-- [ ] Tests cover retrieval, permissions, and data boundaries.
-- [ ] Documentation is updated.
-- [ ] Changes are reviewed and merged.
+- [x] Shared memory rules are documented.
+- [x] Relevant capabilities can contribute information.
+- [x] The assistant can retrieve relevant stored information.
+- [x] Sources and context are preserved.
+- [x] Sensitive data is protected.
+- [x] Memory can be corrected and deleted.
+- [x] Tests cover retrieval, permissions, and data boundaries.
+- [x] Documentation is updated.
+- [x] Changes are reviewed and merged.
 
 **Depends on:** M1 and the domain capabilities whose information will be shared.
 
@@ -767,6 +768,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | M6-T5 complete & M6 Complete: PR #113 merged as `9d3a6a9` (implementation commit `41370d3`; explicit `globalOnly` SQL filter in `MemoryItemDao`/`MemoryQuery`/`MemoryService`, `MemoryRetriever` with exact framing budget and closing delimiter, single-pass untrusted-context integration into Chat and Agent; 9 new tests; 2,172 tests pass; one pre-existing analyzer info remains; Architecture, Security, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.38`). All M6 tasks (M6-T1 through M6-T5) are merged and verified on `main`. |
 | 2026-12-24 | M6-T4 complete: PR #111 merged as `fd4f537` (implementation commit `f511b44`; Shared Memory UI under `lib/features/memory/` reachable from `LibraryPage`, over `MemoryService` with search, category filter, sensitivity/source/date display, edit, confirmed soft-delete, and safe errors; 5 new widget tests; 2,163 tests pass; one pre-existing analyzer info remains; `CHANGELOG.md` updated as `1.3.0-dev.37`). M6 remains In Progress; M6-T5 is next. |
 | 2026-12-24 | M6-T3 complete: PR #109 merged as `ccbe209` (implementation commit `c5b1bca`; five shared-memory agent tools over `MemoryService` wired into `toolRegistryProvider` with normalized workspace isolation, sensitivity pre-checks, paginated conflict and global-scope lookups, cooperative cancellation, and content-free errors; 11 new tests; 2,158 tests pass; one pre-existing analyzer info remains; Architecture and Security reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.36`). M6 remains In Progress; M6-T4 is next. |
 | 2026-12-22 | M3-T3 complete: PR #82 merged as `b4af82f` (implementation commits `ac1e155`, `0a614ef`, changelog commit `f71c95b`; scheduling agent tools - 14 tools over `SchedulingService`, 4 bounded safe reads and 10 permissioned destructive writes for events, reminders and todos, registered in `toolRegistryProvider`, with the IANA time-zone database loaded on first use; no schema change, no new dependency). M3 remains In Progress; the planner UI and local notifications are next. 1341 tests passed; one pre-existing analyzer info remains. |
