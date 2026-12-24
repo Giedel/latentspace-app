@@ -21,9 +21,9 @@ import 'agent_prompt_builder.dart';
 import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
+import 'cancellation_manager.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_arguments.dart';
-import 'tools/tool_cancellation.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
 import 'tools/tool_outcome.dart';
@@ -88,11 +88,9 @@ class AgentRunner {
 
   bool _isBusy = false;
   String? _activeTaskId;
-  bool _cancelRequested = false;
+  final CancellationManager _cancellationManager = CancellationManager();
   bool _isGenerating = false;
   bool _completionCommitted = false;
-  Completer<void>? _cancelCompleter;
-  ToolCancellation? _activeCancellation;
 
   bool get isRunning => _isBusy || _activeTaskId != null;
   String? get activeTaskId => _activeTaskId;
@@ -105,12 +103,7 @@ class AgentRunner {
   Future<void> cancelActiveTask({String? expectedTaskId}) async {
     if (expectedTaskId != null && expectedTaskId != _activeTaskId) return;
     if ((!_isBusy && _activeTaskId == null) || _completionCommitted) return;
-    _cancelRequested = true;
-    _activeCancellation?.cancel();
-    final completer = _cancelCompleter;
-    if (completer != null && !completer.isCompleted) {
-      completer.complete();
-    }
+    _cancellationManager.cancel();
     final taskId = _activeTaskId;
     if (_isGenerating && taskId != null) {
       await inferenceCoordinator.cancel(
@@ -149,10 +142,8 @@ class AgentRunner {
       );
     }
     _isBusy = true;
-    _cancelRequested = false;
     _completionCommitted = false;
-    _cancelCompleter = Completer<void>();
-    _activeCancellation = ToolCancellation();
+    _cancellationManager.begin();
 
     String? createdTaskId;
     var attempt = 1;
@@ -203,7 +194,7 @@ class AgentRunner {
         relevantMemories: relevantMemories,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
-      if (_cancelRequested) {
+      if (_cancellationManager.isRequested) {
         return await _cancelTask(
           task.id,
           attempt,
@@ -254,7 +245,7 @@ class AgentRunner {
         onPermissionDecision: onPermissionDecision,
         onStepStarted: (step) => stepsUsed = step,
       );
-    } on _TaskCancelledSignal {
+    } on TaskCancelledSignal {
       if (createdTaskId != null) {
         return await _cancelTask(
           createdTaskId,
@@ -295,11 +286,8 @@ class AgentRunner {
       _isBusy = false;
       _activeTaskId = null;
       _isGenerating = false;
-      _cancelRequested = false;
       _completionCommitted = false;
-      _cancelCompleter = null;
-      _activeCancellation?.dispose();
-      _activeCancellation = null;
+      _cancellationManager.reset();
     }
   }
 
@@ -354,8 +342,7 @@ class AgentRunner {
         case UnderstandingAction.approve:
           return proposal;
         case UnderstandingAction.cancel:
-          _cancelRequested = true;
-          _activeCancellation?.cancel();
+          _cancellationManager.cancel();
           return null;
         case UnderstandingAction.correct:
           corrections.add(decision.correction!);
@@ -565,7 +552,7 @@ class AgentRunner {
       );
       _logToolDiagnostic(call.toolName, outcome.diagnostic);
       final cancelledAtSettlement =
-          _activeCancellation?.isCancelled ?? false;
+          _cancellationManager.isTokenCancelled;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
@@ -574,7 +561,7 @@ class AgentRunner {
         completedAt: completedAt,
       );
       final cancellationObservedAtPersistenceCheckpoint =
-          _activeCancellation?.isCancelled ?? false;
+          _cancellationManager.isTokenCancelled;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -642,11 +629,11 @@ class AgentRunner {
           taskId: task.id,
           workspaceId: task.workspaceId,
           toolCallId: toolCallId,
-          cancellation: _activeCancellation,
+          cancellation: _cancellationManager.activeCancellation,
         ),
         approvalState: approvalState,
       );
-      final cancelledAtSettlement = _activeCancellation?.isCancelled ?? false;
+      final cancelledAtSettlement = _cancellationManager.isTokenCancelled;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
@@ -654,7 +641,7 @@ class AgentRunner {
         completedAt: completedAt,
       );
       final cancellationObservedAtPersistenceCheckpoint =
-          _activeCancellation?.isCancelled ?? false;
+          _cancellationManager.isTokenCancelled;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -675,7 +662,7 @@ class AgentRunner {
         output: result.toJson(),
         isError: false,
       );
-    } on _TaskCancelledSignal {
+    } on TaskCancelledSignal {
       final cancelledAt = DateTime.now();
       final resolvedApprovalState = approvalState == ApprovalState.pending
           ? ApprovalState.denied
@@ -725,7 +712,7 @@ class AgentRunner {
       // The current task's token, not the mirrored flag, decides whether this
       // is a real cancellation. A tool must not be able to cancel its task by
       // throwing on its own.
-      if (!(_activeCancellation?.isCancelled ?? false)) {
+      if (!(_cancellationManager.isTokenCancelled)) {
         return recordFailure(error, stackTrace);
       }
       final cancelledAt = DateTime.now();
@@ -739,7 +726,7 @@ class AgentRunner {
         completedAt: cancelledAt,
       );
       final cancellationObservedAtPersistenceCheckpoint =
-          _activeCancellation?.isCancelled ?? false;
+          _cancellationManager.isTokenCancelled;
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -754,7 +741,7 @@ class AgentRunner {
         ),
         completedAt: cancelledAt,
       );
-      throw const _TaskCancelledSignal();
+      throw const TaskCancelledSignal();
     } on ToolException catch (error, stackTrace) {
       return recordFailure(error, stackTrace);
     }
@@ -802,7 +789,7 @@ class AgentRunner {
       } else {
         grant = ToolPermissionGrant.deny;
       }
-    } on _TaskCancelledSignal {
+    } on TaskCancelledSignal {
       await eventRepository.append(
         taskId: task.id,
         attemptNumber: attempt,
@@ -888,31 +875,8 @@ class AgentRunner {
     return toolRegistry.availableIn(environment);
   }
 
-  Future<T> _raceWithCancel<T>(Future<T> future) async {
-    final cancelCompleter = _cancelCompleter;
-    if (cancelCompleter == null) {
-      _throwIfCancelled();
-      return future;
-    }
-    // Always observe [future]'s error, even when cancellation wins: a losing
-    // future must never surface as an unhandled async error.
-    final outcome = await Future.any<Object?>([
-      future.then<Object?>(
-        (value) => _RaceOutcome<T>.value(value),
-        onError: (Object error, StackTrace stackTrace) =>
-            _RaceOutcome<T>.error(error, stackTrace),
-      ),
-      cancelCompleter.future.then((_) => const _TaskCancelledSignal()),
-    ]);
-    if (outcome is _TaskCancelledSignal || _cancelRequested) {
-      throw const _TaskCancelledSignal();
-    }
-    final settled = outcome as _RaceOutcome<T>;
-    final error = settled.error;
-    if (error != null) {
-      Error.throwWithStackTrace(error, settled.stackTrace!);
-    }
-    return settled.value as T;
+  Future<T> _raceWithCancel<T>(Future<T> future) {
+    return _cancellationManager.raceWithCancel(future);
   }
 
   Future<String> _generateText(String taskId, String prompt) async {
@@ -927,15 +891,15 @@ class AgentRunner {
         prompt: prompt,
       );
       await for (final chunk in stream) {
-        if (_cancelRequested) {
-          throw const _TaskCancelledSignal();
+        if (_cancellationManager.isRequested) {
+          throw const TaskCancelledSignal();
         }
         buffer.write(chunk);
       }
       return buffer.toString();
     } on InferenceEngineException {
-      if (_cancelRequested) {
-        throw const _TaskCancelledSignal();
+      if (_cancellationManager.isRequested) {
+        throw const TaskCancelledSignal();
       }
       rethrow;
     } finally {
@@ -944,9 +908,7 @@ class AgentRunner {
   }
 
   void _throwIfCancelled() {
-    if (_cancelRequested) {
-      throw const _TaskCancelledSignal();
-    }
+    _cancellationManager.throwIfCancelled();
   }
 
   /// Builds cancellation metadata for a `TOOL_FINISHED` event.
@@ -1170,24 +1132,6 @@ class AgentRunner {
   }
 }
 
-class _TaskCancelledSignal implements Exception {
-  const _TaskCancelledSignal();
-}
-
-/// Captures a raced future's value or error without losing the error when
-/// cancellation wins the race.
-class _RaceOutcome<T> {
-  const _RaceOutcome.value(this.value) : error = null, stackTrace = null;
-
-  const _RaceOutcome.error(this.error, this.stackTrace) : value = null;
-
-  final T? value;
-  final Object? error;
-  final StackTrace? stackTrace;
-}
-
-/// Wraps an unexpected failure raised while obtaining tool permission so it is
-/// not mistaken for a tool failure or a user cancellation.
 class _PermissionRequestFailure implements Exception {
   const _PermissionRequestFailure(this.cause);
 
