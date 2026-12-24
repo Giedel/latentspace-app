@@ -2,6 +2,36 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.36] - Memory Agent Tools
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Added the M6-T3 shared-memory agent tools (`lib/core/ai/agent/tools/memory/`), merged in PR #109 (merge commit `ccbe209`, implementation commit `c5b1bca`): safe reads (`list_memories`, `read_memory`, `noSideEffects`) and permissioned destructive writes (`save_memory`, `correct_memory`, `delete_memory`, honestly marked `irreversible`).
+- Wired `createMemoryTools(memoryService)` into `toolRegistryProvider` (`lib/core/services/service_providers.dart`). Every tool receives `MemoryService` via constructor injection and never touches DAOs or the database directly.
+- Enforced `active`, non-deleted, `normal`-sensitivity, and normalized `workspaceId` gating across all five tools via `MemoryToolSupport.isAgentAccessible`; `read_memory`, `correct_memory`, `delete_memory`, and inaccessible duplicate/conflict paths in `save_memory` return the identical fixed message (`Memory not found or not accessible`).
+- Hardened `save_memory` from independent security review: pre-checks sensitivity via `MemoryPolicy` before calling `MemoryService.contribute` so non-`normal` new writes are rejected with zero DB writes, paginates `_hasAccessibleKeyConflict` past `MemoryQuery.maxLimit` (200), and marks agent writes `MemoryOrigin.agent`.
+- Paginated `list_memories` past foreign-workspace rows in global scope (`workspaceId == null`) so global items are never starved.
+- Added cooperative cancellation checks (`context.throwIfCancelled()`) before all writes and 11 new tests in `test/core/ai/agent/tools/memory/memory_tools_test.dart`; updated the expected tool list in `test/core/ai/agent/agent_runner_test.dart`.
+
+### 3. Why It Changed
+- M6-T3 (W3) lets the assistant read and, with user approval, save, correct, and soft-delete normal-sensitivity workspace-scoped memories through the shared domain service and permission system.
+
+### 4. Files Affected
+- Added: `lib/core/ai/agent/tools/memory/{correct_memory_tool,delete_memory_tool,list_memories_tool,memory_tool_support,memory_tools,read_memory_tool,save_memory_tool}.dart`, `test/core/ai/agent/tools/memory/memory_tools_test.dart`
+- Modified: `lib/core/services/service_providers.dart`, `test/core/ai/agent/agent_runner_test.dart`
+
+### 5. Testing
+- `flutter analyze` → only the pre-existing info-level `prefer_initializing_formals` in `lib/core/conversations/conversation_manager.dart:287`.
+- Focused suites (`memory_tools_test.dart`, `agent_runner_test.dart`, `service_providers_test.dart`, `tool_reversibility_test.dart`) → 91 / 91 passed.
+- `flutter test` (full suite) → 2,158 / 2,158 passed (+11 new tests over the 2,147 baseline on `3131b9f`).
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture and Security reviews → APPROVE.
+
+### 6. Known Limitations / Follow-ups
+- Inherent write-conflict/duplicate error oracle in `save_memory` (`notAccessibleMessage` vs `'already exists'` vs `'created'`) without silent discard.
+- Minor TOCTOU window between `getById` accessibility check and `MemoryService.correct`/`softDelete` (optional in-transaction preconditions can be tracked as a follow-up).
+
 ## [1.3.0-dev.35] - Memory Domain Service
 
 ### 1. Date
