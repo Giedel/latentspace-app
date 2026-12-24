@@ -20,6 +20,7 @@ import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
+import '../memory/memory_service.dart';
 import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
 import '../notifications/flutter_local_notifications_gateway.dart';
@@ -78,6 +79,21 @@ final financeServiceProvider = Provider<FinanceService>((ref) {
     categories: database.financeCategoryDao,
     transactions: database.financeTransactionDao,
     budgets: database.financeBudgetDao,
+  );
+});
+
+/// Memory business rules over the four memory DAOs.
+///
+/// The service is the only write path to the memory tables: adapters, agent
+/// tools and UI call it and never touch the DAOs or the database directly.
+final memoryServiceProvider = Provider<MemoryService>((ref) {
+  final database = ref.watch(appDatabaseProvider);
+  return MemoryService(
+    items: database.memoryItemDao,
+    tags: database.memoryTagDao,
+    links: database.memoryLinkDao,
+    events: database.memoryEventDao,
+    settings: ref.watch(settingsRepositoryProvider),
   );
 });
 
