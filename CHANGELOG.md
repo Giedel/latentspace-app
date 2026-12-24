@@ -2,6 +2,77 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.41] - Reliability Hardening (M7-T2)
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Completed M7-T2 reliability hardening, merged in PR #117 (merge commit `a377cde`, implementation commit `93557fd`):
+  - Added local-model `InferenceFailureKind` classification (`modelUnavailable`, `modelBusyOrSwitching`, `timeout`, `contextLimit`, `invalidOutput`, `interruptedStream`, `unknown`), `InferenceFailureException`, `classifyInferenceFailure`, and actionable content-free `inferenceFailureMessage` (`lib/core/ai/runtime/inference_failure.dart`). Local-models-only scope.
+  - Added optional `generationTimeout` (`null` default) on `AgentRunner`; when triggered, invokes `inferenceCoordinator.cancel(operation)` scoped strictly to that task's `operation.id`, cancels the timer in `finally`, fails honestly with timeout status (never `completed`), and preserves earlier recorded tool observations.
+  - Added post-`await` `_disposed || _cancelChatRequested` guards in `ChatController.sendMessage` after both `getContextMessages` and `_retrieveMemoriesSafely` so cancelling mid-lookup never starts orphaned inference. `_retrieveMemoriesSafely` logs transient failures in `kDebugMode` and degrades cleanly to empty memories while rethrowing SQLite integrity/corruption codes (`11`, `19`, `26`).
+  - Fixed the lone remaining `prefer_initializing_formals` info in `lib/core/conversations/conversation_manager.dart:287` (`StreamingMessageBuffer`), bringing `flutter analyze` to **0 issues (exit 0)**.
+  - Added minor hygiene fixes: collapsed whitespace on `source` in `MemoryRetriever._formatLine`, added a blank line after `MemoryRetriever.formatForPrompt` in `AgentPromptBuilder`, restored the doc comment above `_PermissionRequestFailure`, and removed redundant parentheses around `isTokenCancelled` in `AgentRunner`.
+- Added 11 tests across `test/core/ai/runtime/inference_failure_test.dart`, `test/features/chat/chat_controller_reliability_test.dart`, and `test/core/ai/agent/agent_runner_test.dart` (and updated `handles model errors safely` to assert the safe `modelUnavailable` message).
+
+### 3. Why It Changed
+- Ensures local model failures, timeouts, interrupted streams, and mid-retrieval cancellations fail honestly without losing task observations, starting orphaned inference, hiding database corruption, or exposing raw internal errors.
+
+### 4. Files Affected
+- Added: `lib/core/ai/runtime/inference_failure.dart`, `test/core/ai/runtime/inference_failure_test.dart`, `test/features/chat/chat_controller_reliability_test.dart`
+- Modified: `lib/core/ai/agent/agent_runner.dart`, `lib/core/ai/agent/agent_prompt_builder.dart`, `lib/core/conversations/conversation_manager.dart`, `lib/core/memory/memory_retriever.dart`, `lib/features/chat/controllers/chat_controller.dart`, `test/core/ai/agent/agent_runner_test.dart`
+
+### 5. Testing
+- Full `flutter analyze` → **No issues found! (exit 0)**.
+- Full `flutter test --reporter=compact` → **2,195 / 2,195 passed** (+11 over the `2,184` baseline on `828b507`).
+- `git diff --check` → clean.
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture, Security, and QA reviews → APPROVE (0 blocking findings).
+
+## [1.3.0-dev.40] - ConversationSubscriptionManager Extraction
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Extracted Drift conversation and message stream subscription lifecycle from `ChatController` into `ConversationSubscriptionManager` (`lib/features/chat/services/conversation_subscription_manager.dart`), merged in PR #116 (merge commit `828b507`, implementation commit `7484356`).
+- Scoped strictly to `watchById` and `watchMessages` subscriptions; inference generation, `_chatOperation`, `_cancelChatRequested`, agent subscriptions, stale-event guards, and M6-T5 `memoryRetrieverProvider` remain in `ChatController`.
+- Added 4 unit tests in `test/features/chat/conversation_subscription_manager_test.dart` covering captured IDs, resubscribe cancellation, `dispose()` ignoring later subscribes, and `onMessagesError` forwarding plus post-dispose suppression.
+
+### 3. Why It Changed
+- Separates Drift stream subscription management from inference generation and agent orchestration state in `ChatController`, improving readability and unit-testability.
+
+### 4. Files Affected
+- Added: `lib/features/chat/services/conversation_subscription_manager.dart`, `test/features/chat/conversation_subscription_manager_test.dart`
+- Modified: `lib/features/chat/controllers/chat_controller.dart`
+
+### 5. Testing
+- Targeted `flutter analyze` (3 files) → 0 issues; full `flutter analyze` → only the then-pre-existing info at `conversation_manager.dart:287`.
+- Focused `test/features/chat/` → 39 / 39 passed; full `flutter test` → 2,184 / 2,184 passed (+4 over `2,180`).
+- Independent Architecture and QA reviews → APPROVE (after QA test fix for post-dispose error suppression).
+
+## [1.3.0-dev.39] - CancellationManager Extraction
+
+### 1. Date
+2026-12-24
+
+### 2. What Changed
+- Extracted per-task cancellation state, cooperative `ToolCancellation` token lifecycle, and `Future.any` race handling from `AgentRunner` into `CancellationManager` (`lib/core/ai/agent/cancellation_manager.dart`), merged in PR #115 (merge commit `c4f3ca9`, implementation commit `eef0c35`).
+- Preserved all cancellation guarantees (`begin()` disposes prior token, idempotent `cancel()`, immediate pre-cancelled race resolution, losing-future error observation, stack-trace preservation, and `isTokenCancelled` spurious-cancellation protection) and M6-T5 `memoryRetriever` wiring.
+- Added 8 unit tests in `test/core/ai/agent/cancellation_manager_test.dart`.
+
+### 3. Why It Changed
+- Separates cancellation lifecycle and race-safety logic from task orchestration in `AgentRunner`, reducing complexity and making cancellation behavior independently unit-testable.
+
+### 4. Files Affected
+- Added: `lib/core/ai/agent/cancellation_manager.dart`, `test/core/ai/agent/cancellation_manager_test.dart`
+- Modified: `lib/core/ai/agent/agent_runner.dart`
+
+### 5. Testing
+- Targeted `flutter analyze` (3 files) → 0 issues; full `flutter analyze` → only the then-pre-existing info at `conversation_manager.dart:287`.
+- Focused agent tests → 70 / 70 passed; full `flutter test` → 2,180 / 2,180 passed (+8 over `2,172`).
+- Independent Architecture, Security & Race-Safety, and QA reviews → APPROVE.
+
 ## [1.3.0-dev.38] - Intelligent Memory Retrieval (M6 Complete)
 
 ### 1. Date
