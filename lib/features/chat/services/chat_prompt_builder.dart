@@ -1,5 +1,7 @@
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/memory/memory_models.dart';
+import '../../../core/memory/memory_retriever.dart';
 
 /// Builds the single local-model prompt for normal Chat turns.
 ///
@@ -11,6 +13,7 @@ class ChatPromptBuilder {
   String build({
     required List<ConversationMessage> context,
     required String userMessage,
+    List<MemoryHit> relevantMemories = const [],
   }) {
     final buffer = StringBuffer()
       ..writeln(
@@ -18,7 +21,15 @@ class ChatPromptBuilder {
         'concisely. You cannot run tools or access files in this chat. If the '
         'request needs file actions, explain that an Agent Task must be '
         'started explicitly.',
-      )
+      );
+
+    if (relevantMemories.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln(MemoryRetriever.formatForPrompt(relevantMemories));
+    }
+
+    buffer
       ..writeln()
       ..writeln('Conversation:');
 

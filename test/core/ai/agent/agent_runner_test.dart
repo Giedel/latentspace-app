@@ -29,6 +29,9 @@ import 'package:latentspace/core/filesystem/file_snapshot_service.dart';
 import 'package:latentspace/core/filesystem/filesystem_action_journal.dart';
 import 'package:latentspace/core/filesystem/snapshot_storage.dart';
 import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
+import 'package:latentspace/core/memory/memory_models.dart';
+import 'package:latentspace/core/memory/memory_retriever.dart';
+import 'package:latentspace/core/memory/memory_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
 import '../../../helpers/domain_tool_test_doubles.dart';
@@ -3515,4 +3518,131 @@ void main() {
     );
     expect(finished.description, 'read_file succeeded');
   });
+
+  test('retrieves relevant memories once per task and reuses them', () async {
+    final memoryService = MemoryService(
+      items: database.memoryItemDao,
+      tags: database.memoryTagDao,
+      links: database.memoryLinkDao,
+      events: database.memoryEventDao,
+      settings: settingsRepo,
+    );
+    await memoryService.contribute(
+      MemoryContribution(
+        value: 'Workspace notes use concise markdown bullets',
+        kind: MemoryKind.preference,
+        workspaceId: workspaceId,
+        tags: const ['notes', 'markdown'],
+        source: const MemorySource(
+          type: MemorySourceType.user,
+          label: 'Workspace pref',
+        ),
+      ),
+    );
+    await memoryService.contribute(
+      MemoryContribution(
+        value: 'Unrelated coffee preference is espresso',
+        kind: MemoryKind.preference,
+        workspaceId: workspaceId,
+        source: const MemorySource(
+          type: MemorySourceType.user,
+          label: 'Workspace pref',
+        ),
+      ),
+    );
+    await memoryService.contribute(
+      const MemoryContribution(
+        value: 'Global notes rule should not leak into workspace task',
+        kind: MemoryKind.preference,
+        tags: ['notes'],
+        source: MemorySource(
+          type: MemorySourceType.user,
+          label: 'Global pref',
+        ),
+      ),
+    );
+
+    final spyRetriever = _CountingMemoryRetriever(memoryService);
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Summarize notes","proposed_actions":["Answer"]}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
+    ]);
+    final runner = AgentRunner(
+      inferenceEngine: engine,
+      toolRegistry: createFilesystemToolRegistry(),
+      taskRepository: taskRepo,
+      eventRepository: eventRepo,
+      toolCallDao: database.agentToolCallDao,
+      settingsRepository: settingsRepo,
+      memoryRetriever: spyRetriever,
+    );
+
+    final result = await runner.runTask(
+      userRequest: 'Summarize my markdown notes',
+      workspaceId: workspaceId,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(spyRetriever.callCount, 1);
+    expect(engine.prompts, hasLength(2));
+    for (final prompt in engine.prompts) {
+      expect(prompt, contains(MemoryRetriever.promptHeader));
+      expect(prompt, contains(MemoryRetriever.promptFooter));
+      expect(prompt, contains('Workspace notes use concise markdown bullets'));
+      expect(prompt, isNot(contains('Unrelated coffee preference')));
+      expect(prompt, isNot(contains('Global notes rule')));
+    }
+
+    final noMatchEngine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Greet user","proposed_actions":["Say hi"]}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Hi"}'),
+    ]);
+    final noMatchRunner = AgentRunner(
+      inferenceEngine: noMatchEngine,
+      toolRegistry: createFilesystemToolRegistry(),
+      taskRepository: taskRepo,
+      eventRepository: eventRepo,
+      toolCallDao: database.agentToolCallDao,
+      settingsRepository: settingsRepo,
+      memoryRetriever: spyRetriever,
+    );
+    await noMatchRunner.runTask(
+      userRequest: 'Greet me warmly',
+      workspaceId: workspaceId,
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+    expect(spyRetriever.callCount, 2);
+    for (final prompt in noMatchEngine.prompts) {
+      expect(prompt, isNot(contains(MemoryRetriever.promptHeader)));
+    }
+  });
+}
+
+class _CountingMemoryRetriever extends MemoryRetriever {
+  _CountingMemoryRetriever(super.memory);
+
+  int callCount = 0;
+
+  @override
+  Future<MemoryRetrievalResult> retrieve({
+    required String query,
+    String? workspaceId,
+    int maxItems = MemoryRetriever.defaultMaxItems,
+    int maxChars = MemoryRetriever.defaultMaxChars,
+  }) {
+    callCount++;
+    return super.retrieve(
+      query: query,
+      workspaceId: workspaceId,
+      maxItems: maxItems,
+      maxChars: maxChars,
+    );
+  }
 }

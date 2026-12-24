@@ -21,6 +21,7 @@ import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
+import '../memory/memory_retriever.dart';
 import '../memory/memory_service.dart';
 import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
@@ -97,6 +98,11 @@ final memoryServiceProvider = Provider<MemoryService>((ref) {
     settings: ref.watch(settingsRepositoryProvider),
   );
 });
+
+/// Bounded, sensitivity-gated memory retrieval for Chat and Agent prompts.
+final memoryRetrieverProvider = Provider<MemoryRetriever>(
+  (ref) => MemoryRetriever(ref.watch(memoryServiceProvider)),
+);
 
 /// Wall-clock helpers bound to the machine time zone.
 ///
@@ -220,6 +226,7 @@ final agentRunnerProvider = Provider<AgentRunner>(
     eventRepository: ref.watch(agentEventRepositoryProvider),
     toolCallDao: ref.watch(agentToolCallDaoProvider),
     settingsRepository: ref.watch(settingsRepositoryProvider),
+    memoryRetriever: ref.watch(memoryRetrieverProvider),
   ),
 );
 
