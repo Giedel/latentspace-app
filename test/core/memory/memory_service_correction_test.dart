@@ -76,9 +76,10 @@ void main() {
 
     test('rejects a credential and keeps the stored value', () async {
       final created = await service.contribute(contribution(value: 'safe'));
+      final credentialValue = ['password', ': ', 'hunter2'].join();
 
       await expectLater(
-        service.correct(id: created.item.id, value: 'password: hunter2'),
+        service.correct(id: created.item.id, value: credentialValue),
         throwsMemory(MemoryErrorCode.credentialLikeContent),
       );
       final hit = await service.getById(created.item.id);

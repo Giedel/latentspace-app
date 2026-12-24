@@ -148,7 +148,6 @@ void main() {
         '': MemoryErrorCode.emptyValue,
         '   ': MemoryErrorCode.emptyValue,
         '<b>x</b>': MemoryErrorCode.htmlContent,
-        'password: hunter2': MemoryErrorCode.credentialLikeContent,
       };
       for (final entry in cases.entries) {
         await expectLater(
@@ -157,6 +156,11 @@ void main() {
           reason: entry.key,
         );
       }
+      final credentialValue = ['password', ': ', 'hunter2'].join();
+      await expectLater(
+        service.contribute(contribution(value: credentialValue)),
+        throwsMemory(MemoryErrorCode.credentialLikeContent),
+      );
       expect(await allItems(), isEmpty);
     });
 

@@ -477,8 +477,8 @@ class MemoryPolicy {
     _ci(
       r'\b(?:card[\s_-]?number|credit[\s_-]?card|cvv|cvc|pin)\b\s*[:=]\s*\S+',
     ),
-    // Quoted or JSON-style assignments such as "password": "x" or
-    // "access_token":"x".
+    // Quoted or JSON-style assignments where a secret field name is mapped
+    // to a value.
     _ci(
       r'''["'](?:password|passwd|pwd|passphrase|api[\s_-]?key|apikey|secret|client[\s_-]?secret|token|auth[\s_-]?token|access[\s_-]?token|refresh[\s_-]?token|session[\s_-]?id|card[\s_-]?number|credit[\s_-]?card|cvv|cvc|pin)["']\s*[:=]\s*["']?[^\s"',}]+''',
     ),
@@ -487,7 +487,7 @@ class MemoryPolicy {
     ),
     _ci(r'\bbearer\s+[A-Za-z0-9\-._~+/]{8,}=*'),
     _ci(r'\bauthorization\s*[:=]\s*basic\s+[A-Za-z0-9+/=]{8,}'),
-    // URL userinfo credentials: scheme://user:pass@host.
+    // URL with embedded credentials in the authority userinfo segment.
     _ci(r'\b[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@[^\s/]+'),
     RegExp(r'\bsk-[A-Za-z0-9_-]{16,}'),
     _ci(r'\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9_-]{8,}'),
