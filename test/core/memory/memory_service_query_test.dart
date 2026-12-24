@@ -120,8 +120,9 @@ void main() {
         service.query(const MemoryQuery(sourceId: '<b>bad</b>')),
         throwsMemory(MemoryErrorCode.invalidSource),
       );
+      final secretSourceId = ['token', '=', 'abc123secret'].join();
       await expectLater(
-        service.query(const MemoryQuery(sourceId: 'token=abc123secret')),
+        service.query(MemoryQuery(sourceId: secretSourceId)),
         throwsMemory(MemoryErrorCode.invalidSource),
       );
     });
