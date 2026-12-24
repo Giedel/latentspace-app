@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../memory/pages/memory_page.dart';
 import '../providers/library_providers.dart';
 import '../widgets/note_tile.dart';
 import 'note_editor_page.dart';
@@ -84,7 +85,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                key: const ValueKey('library-open-memory'),
+                tooltip: 'Shared memory',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MemoryPage()),
+                ),
+                icon: const Icon(Symbols.psychology_rounded),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               FilledButton.tonalIcon(
                 key: const ValueKey('library-new-note'),
                 onPressed: () => _openEditor(),
