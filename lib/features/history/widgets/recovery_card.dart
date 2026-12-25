@@ -239,6 +239,16 @@ class _RecoveryDetails extends StatelessWidget {
                 Text(message, style: theme.textTheme.bodySmall),
               ],
             ],
+            if (assessment.hasUncertainActions) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Outcome uncertain: this task was interrupted before pending '
+                'actions were confirmed. Do not repeat them blindly.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.error,
+                ),
+              ),
+            ],
             if (assessment.state != RecoveryState.complete) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -290,9 +300,15 @@ class _RecoveryDetails extends StatelessWidget {
   List<String> _entryLines() {
     return [
       if (assessment.pendingCount > 0)
-        assessment.pendingCount == 1
-            ? '1 action is waiting to be undone.'
-            : '${assessment.pendingCount} actions are waiting to be undone.',
+        assessment.hasUncertainActions
+            ? (assessment.pendingCount == 1
+                  ? '1 action has an uncertain outcome after interruption.'
+                  : '${assessment.pendingCount} actions have an uncertain '
+                        'outcome after interruption.')
+            : (assessment.pendingCount == 1
+                  ? '1 action is waiting to be undone.'
+                  : '${assessment.pendingCount} actions are waiting to be '
+                        'undone.'),
       if (assessment.reversingCount > 0)
         assessment.reversingCount == 1
             ? '1 action was interrupted while being undone.'
