@@ -13,12 +13,14 @@ import '../../../core/ai/runtime/inference_failure.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
+import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
+import '../services/assistant_request_router.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
 import '../models/chat_state.dart';
@@ -92,6 +94,16 @@ class ChatController extends Notifier<ChatState> {
   Future<void> sendMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
+
+    final hasRecentAgentContext =
+        state.agent.taskId != null && state.conversationId != null;
+    if (AssistantRequestRouter.shouldStartAgentTask(
+      trimmed,
+      hasRecentAgentContext: hasRecentAgentContext,
+    )) {
+      await startAgentTask(trimmed);
+      return;
+    }
 
     final interaction = await _ensureConversation(trimmed);
     if (interaction == null) return;
@@ -178,6 +190,31 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Formats bounded completed conversation turns for follow-up Agent Tasks.
+  List<String> _formatConversationContext(
+    List<ConversationMessage> messages, {
+    required String excludeUserMessageId,
+  }) {
+    const maxTurns = 6;
+    const maxCharsPerLine = 300;
+    final lines = <String>[];
+    for (final message in messages) {
+      if (message.id == excludeUserMessageId) continue;
+      if (message.status != ConversationMessageStatus.completed) continue;
+      final content = message.content.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (content.isEmpty) continue;
+      final label = message.role == ConversationRole.user
+          ? 'User'
+          : 'Assistant';
+      final clipped = content.length > maxCharsPerLine
+          ? '${content.substring(0, maxCharsPerLine - 3)}...'
+          : content;
+      lines.add('$label: $clipped');
+    }
+    if (lines.length <= maxTurns) return lines;
+    return lines.sublist(lines.length - maxTurns);
+  }
+
   /// Retrieves relevant memories for a chat turn.
   ///
   /// Degrades to empty memories on transient failures so the user can keep
@@ -255,6 +292,11 @@ class ChatController extends Notifier<ChatState> {
     );
 
     try {
+      final contextMessages = await _manager.getContextMessages(conversationId);
+      final conversationContext = _formatConversationContext(
+        contextMessages,
+        excludeUserMessageId: interaction.userMessageId,
+      );
       final result = await ref
           .read(agentCoordinatorProvider)
           .runTask(
@@ -262,6 +304,7 @@ class ChatController extends Notifier<ChatState> {
             conversationId: conversationId,
             userMessageId: interaction.userMessageId,
             assistantMessageId: assistantMessage.id,
+            conversationContext: conversationContext,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onUnderstandingConfirmation: _handleUnderstanding,

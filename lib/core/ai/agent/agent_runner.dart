@@ -136,6 +136,7 @@ class AgentRunner {
     String? title,
     String? userMessageId,
     String? assistantMessageId,
+    List<String> conversationContext = const [],
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     FilesystemActionJournal? filesystemActions,
@@ -204,6 +205,7 @@ class AgentRunner {
         task: task,
         registry: registry,
         environment: environment,
+        conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         onUnderstandingConfirmation: onUnderstandingConfirmation,
       );
@@ -249,6 +251,7 @@ class AgentRunner {
         snapshots: snapshots,
         filesystemActions: filesystemActions,
         environment: environment,
+        conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         policy: policy,
         executor: executor,
@@ -326,6 +329,7 @@ class AgentRunner {
     required AgentTask task,
     required ToolRegistry registry,
     required ToolEnvironment environment,
+    required List<String> conversationContext,
     required List<MemoryHit> relevantMemories,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
@@ -341,6 +345,7 @@ class AgentRunner {
         tools: registry.all,
         environment: environment,
         userCorrections: corrections,
+        conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
       );
@@ -392,6 +397,7 @@ class AgentRunner {
     required FileSnapshotService? snapshots,
     required FilesystemActionJournal? filesystemActions,
     required ToolEnvironment environment,
+    required List<String> conversationContext,
     required List<MemoryHit> relevantMemories,
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
@@ -413,6 +419,7 @@ class AgentRunner {
         tools: registry.all,
         observations: observations,
         environment: environment,
+        conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
       );

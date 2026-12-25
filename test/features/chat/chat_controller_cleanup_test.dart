@@ -122,6 +122,7 @@ class _StubCoordinator extends AgentCoordinator {
     String? title,
     String? userMessageId,
     String? assistantMessageId,
+    List<String> conversationContext = const [],
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
