@@ -2,6 +2,33 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.42] - Cross-Capability Integration & Permissions Audit (M7-T3)
+
+### 1. Date
+2026-12-25
+
+### 2. What Changed
+- Completed M7-T3 cross-capability integration and permissions audit, merged in PR #119 (merge commit `72de57b`, implementation commit `6ed8ae1`):
+  - Added full production `toolRegistryProvider` audit (`test/core/ai/agent/full_registry_permission_audit_test.dart`, 4 tests): verifies unique non-empty metadata, valid `ToolRisk`, `type: 'object'` parameter schemas, risk vs `ToolReversibility` (`noSideEffects` → `safe`/`external`; mutating tools never `safe`; `web_search`/`read_webpage` → `external`), all three `PermissionPromptMode` policies (`askEveryTime`, `askDestructive`, `neverAsk`), denied-operation blocking, missing approval handler fail-safe (`ApprovalState.denied`, zero writes), and single audited execution of approved destructive actions.
+  - Added focused cross-capability integration tests (`test/core/ai/agent/cross_capability_integration_test.dart`, 4 tests): verifies Memory + Notes + Scheduling flow, `ws-a` vs `ws-b` workspace and sensitivity isolation with zero value leakage, post-action error observation preserving prior persisted Todo exactly once, denied write executing zero side effects, and mid-task model failure ending in `AgentTaskStatus.failed` (never `completed`).
+  - Zero production defects or permission-bypass paths were found; zero production code files were modified.
+
+### 3. Why It Changed
+- Verifies that every real registered tool (not only test doubles) honors risk, reversibility, permission modes, workspace/sensitivity isolation, error preservation, and honest task completion.
+
+### 4. Files Affected
+- Added: `test/core/ai/agent/full_registry_permission_audit_test.dart`, `test/core/ai/agent/cross_capability_integration_test.dart`
+
+### 5. Testing
+- Full `flutter analyze` → **No issues found! (exit 0)**.
+- New M7-T3 suites → **8 / 8 passed** (4 in `full_registry_permission_audit_test.dart`, 4 in `cross_capability_integration_test.dart`).
+- Full `flutter test --reporter=compact` → **2,203 / 2,203 passed** (+8 over the `2,195` baseline on `5012aed`).
+- `git diff --check` → clean.
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture, Security, and QA reviews → APPROVE (0 blocking findings).
+
+### 6. Known Limitations / Follow-ups
+- Non-blocking reviewer follow-ups: drive `AgentRunner` directly for each persisted `PermissionPromptMode` (and assert against `PermissionPromptMode.all`), split the denied-write and model-failure test into two separate tests using an explicit inference exception, and extend non-leakage assertions in the isolation test to `call.errorDetails` and `engine.prompts.last`.
+
 ## [1.3.0-dev.41] - Reliability Hardening (M7-T2)
 
 ### 1. Date
