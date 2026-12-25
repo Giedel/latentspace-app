@@ -297,6 +297,12 @@ assistant.
 
 ### Implemented
 
+- **M7 integration and release-readiness verification:** M0-M6 and M7-T1 through M7-T4
+  are complete, unified natural-language routing is implemented, `flutter analyze`
+  reports zero issues, the full suite passes 2,215 tests, and the Android debug APK
+  builds successfully. Live Android runtime verification is not claimed in this
+  environment because no Android device or emulator was available.
+
 - **Responsive application shell:** compact layouts use a floating pill bottom bar with
   four primary destinations (Home, Planner, Library, Finances) and a center Assistant
   action; wide layouts use a `NavigationRail` instead, so navigation is never
@@ -370,6 +376,9 @@ assistant.
   13 finance agent tools (safe reads and permissioned writes), and the Finances screen
   (month switcher, per-currency summary, budget progress, day-grouped transactions,
   transaction/budget/category sheets, and safe loading, empty and error states).
+- **Shared Memory (M6):** shared memory tables, typed domain service and DAOs, memory
+  agent tools with workspace and sensitivity isolation, memory retrieval framing, and
+  the Library memory UI.
 
 ### Planned / Not Yet Started
 
@@ -381,9 +390,9 @@ assistant.
 - Android SAF workspace backend and workspace permission-review UI.
 - Background/foreground-service execution and startup invocation of `RecoveryService`.
 - The full 11-table domain schema described in the architecture documents. The current
-  implemented schema has 19 tables at schema version 8 (agent, conversation, notes,
-  scheduling, finance and supporting tables).
-- AI memory system (`user_context_memory`, `memory_embeddings`) and semantic search.
+  implemented schema is at version 9 and includes agent, conversation, notes,
+  scheduling, finance, shared-memory and supporting tables.
+- Semantic memory embeddings and meaning-based retrieval.
 - Cloud synchronization, encrypted cloud backup/recovery, account management, and
   cross-device synchronization.
 - Encryption of all personal data (local database encryption is a design goal).
@@ -545,9 +554,9 @@ app deletes its private data.
 
 ### Database Foundation Notes
 
-- The **implemented** schema is a Drift/SQLite database with 19 tables (agent,
-  conversation, notes, scheduling, finance and supporting tables).
-- Schema version `8`, with foreign keys enabled, WAL journal mode,
+- The **implemented** schema is a Drift/SQLite database (agent, conversation, notes,
+  scheduling, finance, shared-memory and supporting tables).
+- Schema version `9`, with foreign keys enabled, WAL journal mode,
   `synchronous = NORMAL`, and `busy_timeout = 5000`.
 - The **11-table domain schema** in the architecture documents (finance ledger, admin
   tasks, schedule events, reminders, validation staging, memory, and so on) is a
@@ -622,6 +631,10 @@ flutter build apk --debug
 ```
 
 The compiled APK is written to `build/app/outputs/flutter-apk/app-debug.apk`.
+The current verified build is `1.2.0` with version code `19` and application ID
+`com.latentspace.app`. A build is not a live-device verification: no Android device or
+emulator was available in this environment, so launch and hardware interaction remain
+unverified.
 
 ## Testing
 
