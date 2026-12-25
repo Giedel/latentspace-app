@@ -80,6 +80,14 @@ class TaskRecoveryAssessment {
     return RecoveryState.complete;
   }
 
+  /// Whether this interrupted task has `pending` actions whose actual outcome
+  /// cannot be proven from the journal alone (for example, the process crashed
+  /// after a write succeeded but before completion was recorded).
+  ///
+  /// Uncertain actions must never be automatically repeated or reversed.
+  bool get hasUncertainActions =>
+      pendingCount > 0 && taskStatus == AgentTaskStatus.interrupted;
+
   /// Snapshot availability is reported separately from journal recovery.
   ///
   /// A missing or unchecked backup never proves that an action was reversed.
