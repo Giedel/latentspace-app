@@ -2,6 +2,36 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.44] - Unified Natural-Language Request Routing
+
+### 1. Date
+2026-12-25
+
+### 2. What Changed
+- Completed Project-Owner-approved unified natural-language request routing, merged in PR #123 (merge commit `cdd1541`, implementation commit `6af5038`):
+  - Added pure, deterministic `AssistantRequestRouter` (`lib/features/chat/services/assistant_request_router.dart`) to classify natural-language messages with zero extra model latency on normal chat. Ambiguous requests (such as `"Take care of my schedule."`) stay on the chat path to ask for clarification.
+  - Updated `ChatController` (`lib/features/chat/controllers/chat_controller.dart`) so actionable/personal-data requests sent through the single Chat input route through the existing `AgentCoordinator` → `AgentRunner` → `ToolExecutor` → `ToolPermissionPolicy` pipeline with `enableFilesystem: false` (explicit *Start Agent Task* remains for toggling workspace filesystem access).
+  - Threaded bounded prior conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`, completed turns only, whitespace-collapsed, labeled `"Recent conversation (reference context only):"`) through `AgentCoordinator`, `AgentRunner`, and `AgentPromptBuilder` so follow-up action requests retain context.
+  - Updated `ChatPromptBuilder` and `docs/architecture/C4_UNIFIED_ASSISTANT.md` to document the unified routing flow, clarification behavior, permission guarantees, and context boundaries.
+  - Added `test/features/chat/assistant_request_router_test.dart`, `test/features/chat/unified_routing_integration_test.dart`, and updated `test/features/chat/chat_controller_cleanup_test.dart`.
+
+### 3. Why It Changed
+- Normal messages sent through the Chat input previously ran only the tool-free `ChatPromptBuilder` path, forcing users to manually choose *Start Agent Task* for everyday actions. Unified routing lets users communicate naturally through one input while keeping all existing permission, understanding-approval, and cancellation safeguards intact.
+
+### 4. Files Affected
+- Added: `lib/features/chat/services/assistant_request_router.dart`, `test/features/chat/assistant_request_router_test.dart`, `test/features/chat/unified_routing_integration_test.dart`
+- Modified: `lib/features/chat/controllers/chat_controller.dart`, `lib/features/chat/services/chat_prompt_builder.dart`, `lib/core/ai/agent/agent_coordinator.dart`, `lib/core/ai/agent/agent_runner.dart`, `lib/core/ai/agent/agent_prompt_builder.dart`, `test/features/chat/chat_controller_cleanup_test.dart`, `docs/architecture/C4_UNIFIED_ASSISTANT.md`
+
+### 5. Testing
+- Full `flutter analyze` → **No issues found! (exit 0)**.
+- Full `flutter test --reporter=compact` → **2,215 / 2,215 passed** (+6 over the `2,209` baseline on `d0eb033`).
+- `git diff --check` → clean.
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture, Security & Permissions, and QA reviews → APPROVE (0 blocking findings).
+
+### 6. Known Limitations / Follow-ups
+- Non-blocking reviewer follow-ups: add `meetings?` to the `my|our|...` alternation in `_personalDataPattern`, narrow conceptual filtering for phrases like `"explain research methodology"` or conceptual URL mentions, allow leading `"Can you ..."` in `_ambiguousRequestPattern`, and tighten `ChatPromptBuilder` wording to `"No tools run in this reply..."`.
+- Live device/APK verification remains queued for **M7-T5 — Release Readiness**.
+
 ## [1.3.0-dev.43] - Recovery & Data Reliability (M7-T4)
 
 ### 1. Date
