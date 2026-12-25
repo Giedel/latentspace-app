@@ -2,6 +2,34 @@
 
 All notable changes to the LatentSpace project will be documented in this file.
 
+## [1.3.0-dev.43] - Recovery & Data Reliability (M7-T4)
+
+### 1. Date
+2026-12-25
+
+### 2. What Changed
+- Completed M7-T4 recovery and data reliability hardening, merged in PR #121 (merge commit `2df2f0f`, implementation commit `f7b8332`):
+  - Added `TaskRecoveryAssessment.hasUncertainActions` (`pendingCount > 0 && taskStatus == AgentTaskStatus.interrupted`) in `lib/core/reversal/recovery_assessment.dart` and updated `RecoveryCard` (`lib/features/history/widgets/recovery_card.dart`) to warn clearly that interrupted pending actions have an uncertain outcome and must not be repeated blindly. Pending entries are never automatically retried, reversed, or deleted.
+  - Added per-task failure isolation in `RecoveryService.recoverInterruptedTasks` (`lib/core/services/recovery_service.dart`), recording `failedTaskIds` on `RecoveryResult` (backward-compatible default `const []`) so one damaged task record never blocks recovery of other valid orphaned tasks.
+  - Added `DatabaseBackupService` (`lib/core/database/database_backup_service.dart`): `createBackup` (`VACUUM INTO` with SQLite single-quote escaping to a staged file in `destination.parent`, integrity check, overwrite protection), `verifyBackup` (read-only `PRAGMA integrity_check == 'ok'`, rejecting missing/empty/corrupted files), and `restoreBackup` (enforces `required bool databaseClosed`, verifies both source backup and staged copy, moves `-wal`/`-shm` sidecars to temp backup paths, deletes old sidecars only after rename succeeds, rolls back original + sidecars on any failure, and returns typed content-free `DatabaseBackupException` values). Documents the required close-before-restore caller workflow.
+  - Added 6 focused tests across `test/core/services/crash_recovery_integration_test.dart` (3× restart idempotency, `hasUncertainActions`, `RecoveryCard` warning, per-task failure isolation), `test/core/database/database_backup_service_test.dart` (round-trip fidelity for Notes/Todos/Memory, `databaseClosed: false` rejection, stale WAL/SHM cleanup, overwrite protection, preservation on bad backups), and `test/core/database/migration_v1_to_v9_test.dart` (genuine SQLite v1 → v9 upgrade, `user_version == 9`, `PRAGMA integrity_check == 'ok'`, v1 data survival, v5–v9 durability across close/reopen).
+
+### 3. Why It Changed
+- Ensures LatentSpace handles crashes without repeating uncertain actions or letting one damaged task block recovery, and provides a safe, verified local SQLite backup/restore foundation.
+
+### 4. Files Affected
+- Added: `lib/core/database/database_backup_service.dart`, `test/core/services/crash_recovery_integration_test.dart`, `test/core/database/database_backup_service_test.dart`, `test/core/database/migration_v1_to_v9_test.dart`
+- Modified: `lib/core/reversal/recovery_assessment.dart`, `lib/core/services/recovery_service.dart`, `lib/features/history/widgets/recovery_card.dart`
+
+### 5. Testing
+- Full `flutter analyze` → **No issues found! (exit 0)**.
+- Full `flutter test --reporter=compact` → **2,209 / 2,209 passed** (+6 over the `2,203` baseline on `91cfe2b`).
+- `git diff --check` → clean.
+- GitHub required check (`GitGuardian Security Checks`) → passed; independent Architecture, Security & Data-Safety, and QA reviews → APPROVE (0 blocking findings).
+
+### 6. Known Limitations / Follow-ups
+- Non-blocking reviewer follow-ups: stricter `rows.length == 1 && rows.first.values.first == 'ok'` check in `verifyBackup`, `-journal` sidecar handling for non-WAL DBs, guarding `_rollbackRestore` against masking the original exception, softening pre-existing `"The task can be retried."` copy in `RecoveryService` when uncertain actions may exist, and minor test tightening (`overwrite: true`, `addTearDown` for `db.close()`, epoch-millis v1 timestamps and sample event/tool-call rows).
+
 ## [1.3.0-dev.42] - Cross-Capability Integration & Permissions Audit (M7-T3)
 
 ### 1. Date
