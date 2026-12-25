@@ -79,7 +79,7 @@ Statuses must reflect verified repository work, not assumptions.
 | M4 | Internet Research | Complete |
 | M5 | Personal Finance | Complete |
 | M6 | Shared Memory | Complete |
-| M7 | Integration, Reliability and Release Readiness | In Progress |
+| M7 | Integration, Reliability and Release Readiness | Complete |
 
 ### Verified status notes (2026-12-23)
 
@@ -592,19 +592,20 @@ This milestone checks the complete system rather than adding another major domai
 - [x] **M7-T3 — Cross-capability integration and permissions audit.** Merged in PR #119 (merge commit `72de57b`, implementation commit `6ed8ae1`): full production `toolRegistryProvider` audit (`test/core/ai/agent/full_registry_permission_audit_test.dart`, 4 tests) verifying unique metadata, valid `ToolRisk`, `type: 'object'` schemas, risk vs `ToolReversibility`, all three `PermissionPromptMode` policies, denied-operation blocking, missing approval handler fail-safe, and single audited execution; focused cross-capability integration tests (`test/core/ai/agent/cross_capability_integration_test.dart`, 4 tests) covering Memory + Notes + Scheduling flow, workspace/sensitivity isolation with zero value leakage, post-action error observation preserving prior Todo, denied write zero side effects, and honest non-completion on model failure. Zero production defects found. Full `flutter analyze` → **0 issues (exit 0)**; full `flutter test` → **2,203 / 2,203 passed**; `GitGuardian Security Checks` passed; independent Architecture, Security, and QA reviews returned APPROVE. M7 remains **In Progress** (M7-T4 and M7-T5 remain pending).
 - [x] **M7-T4 — Recovery and data reliability.** Merged in PR #121 (merge commit `2df2f0f`, implementation commit `f7b8332`): `TaskRecoveryAssessment.hasUncertainActions` with `RecoveryCard` uncertain-outcome warning for interrupted `pending` actions (never auto-retried/reversed/deleted), per-task failure isolation (`failedTaskIds`) in `RecoveryService.recoverInterruptedTasks`, and `DatabaseBackupService` (`VACUUM INTO`, double read-only `PRAGMA integrity_check`, `databaseClosed` guard, same-dir staging, WAL/SHM sidecar handling with rollback, typed content-free errors, documented close-before-restore workflow). Added crash-recovery, backup/restore round-trip, and genuine SQLite v1 → v9 migration tests (6 new tests). Full `flutter analyze` → **0 issues (exit 0)**; full `flutter test` → **2,209 / 2,209 passed**; `GitGuardian Security Checks` passed; independent Architecture, Security & Data-Safety, and QA reviews returned APPROVE. M7 remains **In Progress** (M7-T5 remains pending).
 - [x] **Project-Owner-approved improvement — Unified natural-language request routing.** Merged in PR #123 (merge commit `cdd1541`, implementation commit `6af5038`): added deterministic `AssistantRequestRouter` and wired `ChatController` so natural-language action/data requests sent through the single Chat input route through the existing `AgentCoordinator` → `AgentRunner` → `ToolExecutor` → `ToolPermissionPolicy` pipeline (`enableFilesystem: false`; explicit *Start Agent Task* remains for filesystem access), threaded bounded prior conversation context (`maxTurns = 6`, `maxCharsPerLine = 300`, reference-only label) into `AgentPromptBuilder`, kept ambiguous requests on chat to clarify, preserved understanding-approval vs tool-permission separation, and updated `docs/architecture/C4_UNIFIED_ASSISTANT.md`. 6 new tests; full `flutter analyze` → **0 issues (exit 0)**; full `flutter test` → **2,215 / 2,215 passed**; `GitGuardian Security Checks` passed; independent Architecture, Security & Permissions, and QA reviews returned APPROVE. M7 remains **In Progress** (M7-T5 remains pending).
+- [x] **M7-T5 — Release Readiness and M7 closeout.** Verified on 2026-12-25: `flutter pub get` resolved dependencies; `flutter analyze` reported 0 issues; `flutter test --reporter=compact` passed all 2,215 tests; `flutter build apk --debug` produced `build/app/outputs/flutter-apk/app-debug.apk`; `apkanalyzer` verified application ID `com.latentspace.app`, version name `1.2.0`, and version code `19`. `flutter devices` found Linux and Chrome targets but no Android device or emulator, so real-device launch, on-device inference, and hardware interaction remain explicitly unverified. The closeout updates the README and roadmap without changing runtime behavior or claiming unperformed hardware checks.
 
 ### Completion requirements
 
-- [ ] All completed capabilities work together.
-- [ ] The shared agent can use the available domain tools.
-- [ ] Permissions are enforced consistently.
-- [ ] Personal data remains reliable across restarts.
-- [ ] Interrupted operations recover safely where supported.
-- [ ] Backup and recovery behavior is documented and tested.
-- [ ] Supported platform builds are verified.
-- [ ] Critical tests pass.
-- [ ] Known limitations are documented.
-- [ ] Release documentation is complete.
+- [x] All completed capabilities work together, through merged implementation and integration tests.
+- [x] The shared agent can use the available domain tools.
+- [x] Permissions are enforced consistently, through M7-T3 and the full registry audit.
+- [x] Personal data remains reliable across restarts, through migration, backup, and recovery tests.
+- [x] Interrupted operations recover safely where supported, with uncertain pending actions preserved and reported.
+- [x] Backup and recovery behavior is documented and tested.
+- [x] Supported Android debug build verification is complete; live Android runtime verification is unavailable in this environment.
+- [x] Critical tests pass.
+- [x] Known limitations are documented.
+- [x] Release documentation is complete.
 
 **Depends on:** M1 through M6, with any unsupported or deferred capability clearly documented.
 
@@ -773,6 +774,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | M7-T5 Release Readiness and M7 closeout complete: `flutter pub get` resolved dependencies; `flutter analyze` 0 issues; `flutter test --reporter=compact` 2,215/2,215 passed; `flutter build apk --debug` produced and `apkanalyzer` verified `com.latentspace.app` version `1.2.0` code `19`. No Android device or emulator was available, so live-device launch and hardware interaction remain explicitly unverified. README and roadmap release status updated; M7 is Complete. |
 | 2026-12-25 | Unified natural-language request routing (Project-Owner-approved) complete: PR #123 merged as `cdd1541` (implementation commit `6af5038`; deterministic `AssistantRequestRouter`, `ChatController` single-input routing through existing `AgentCoordinator`/`AgentRunner`/`ToolExecutor`/`ToolPermissionPolicy` with `enableFilesystem: false`, bounded prior `conversationContext` in `AgentPromptBuilder`, clarification-preserving chat fallback, `C4_UNIFIED_ASSISTANT.md` update; 6 new tests; 2,215 tests pass; `flutter analyze` 0 issues; Architecture, Security & Permissions, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.44`). M7 remains In Progress; M7-T5 is next. |
 | 2026-12-25 | M7-T4 complete: PR #121 merged as `2df2f0f` (implementation commit `f7b8332`; `TaskRecoveryAssessment.hasUncertainActions` with `RecoveryCard` uncertain-outcome warning, per-task failure isolation in `RecoveryService.recoverInterruptedTasks`, `DatabaseBackupService` with `databaseClosed` guard, double integrity check, WAL/SHM sidecar handling and rollback, plus crash-recovery, backup/restore, and genuine SQLite v1 → v9 migration tests; 6 new tests; 2,209 tests pass; `flutter analyze` 0 issues; Architecture, Security & Data-Safety, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.43`). M7 remains In Progress; M7-T5 is next. |
 | 2026-12-25 | M7-T3 complete: PR #119 merged as `72de57b` (implementation commit `6ed8ae1`; full production `toolRegistryProvider` permission/metadata audit + focused cross-capability integration tests; zero production defects found; 8 new tests; 2,203 tests pass; `flutter analyze` 0 issues; Architecture, Security, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.42`). M7 remains In Progress; M7-T4 is next. |
