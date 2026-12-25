@@ -3,10 +3,11 @@ import '../../../core/database/app_database.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/memory/memory_retriever.dart';
 
-/// Builds the single local-model prompt for normal Chat turns.
+/// Builds the single local-model prompt for conversational turns that do not
+/// require tool execution.
 ///
-/// Chat is intentionally tool-free. Users who need file or agent actions start
-/// an Agent Task explicitly, so the model is told not to claim tool access.
+/// Actionable requests enter the existing Agent Task pipeline through
+/// `ChatController.sendMessage` so all tool permissions and audit trails apply.
 class ChatPromptBuilder {
   const ChatPromptBuilder();
 
@@ -18,9 +19,10 @@ class ChatPromptBuilder {
     final buffer = StringBuffer()
       ..writeln(
         'You are the local assistant inside LatentSpace. Answer clearly and '
-        'concisely. You cannot run tools or access files in this chat. If the '
-        'request needs file actions, explain that an Agent Task must be '
-        'started explicitly.',
+        'concisely. If a request is ambiguous or needs more detail before '
+        'taking an action, ask a brief clarifying question. Never claim to '
+        'have created, edited, deleted, or looked up records unless a tool '
+        'actually ran.',
       );
 
     if (relevantMemories.isNotEmpty) {

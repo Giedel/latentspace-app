@@ -451,3 +451,30 @@ here instead of being silently assumed:
     classified as retryable and surfaced in History and Today's Focus, but there is no
     retry action. Decide whether to add one and what safety checks (fresh approval,
     attempt counting, permission scope) it requires.
+
+---
+
+## Unified Natural-Language Request Routing (Approved Update)
+
+Ordinary messages sent through the single Chat input (`ChatController.sendMessage`)
+now route automatically without requiring users to press a separate Agent Task button:
+
+- **Routing:** `AssistantRequestRouter.shouldStartAgentTask` classifies messages
+  deterministically (zero extra local-model latency on normal chat):
+  - Conceptual questions and ambiguous requests (e.g. *"What is photosynthesis?"*,
+    *"Take care of my schedule."*) stay on the streaming `ChatPromptBuilder` path so
+    normal answers remain fast and ambiguous requests ask for clarification.
+  - Actionable domain requests (Notes, Scheduling/Reminders/Todos/Events, Research/URLs,
+    Finance, Memory) and referential follow-ups after a recent Agent Task delegate
+    directly to `ChatController.startAgentTask(text, enableFilesystem: false)`.
+- **Security & permissions:** No second agent loop or tool executor exists. Every
+  routed action flows through `AgentCoordinator` → `AgentRunner` → `ToolExecutor` →
+  `ToolPermissionPolicy`, keeping `enableFilesystem: false` by default. Understanding
+  approval confirms only the proposed task and never grants tool permission.
+- **Follow-up context:** `ChatController.startAgentTask` passes a bounded slice of
+  recent completed conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`,
+  whitespace-collapsed) into `AgentPromptBuilder` as reference context.
+- **Honest responses:** `ChatPromptBuilder` no longer claims tools are unavailable and
+  instructs the model never to claim unexecuted actions.
+- **Explicit filesystem access:** The existing *Start Agent Task* button remains for
+  users who explicitly want to toggle workspace filesystem access (`enableFilesystem: true`).

@@ -30,6 +30,7 @@ class AgentPromptBuilder {
     required List<AgentTool> tools,
     ToolEnvironment environment = const ToolEnvironment(),
     List<String> userCorrections = const [],
+    List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
     String? parseErrorFeedback,
   }) {
@@ -61,7 +62,11 @@ class AgentPromptBuilder {
       )
       ..writeln()
       ..writeln('Available tools:')
-      ..writeln(toolLines)
+      ..writeln(toolLines);
+
+    _appendConversationContext(buffer, conversationContext);
+
+    buffer
       ..writeln()
       ..writeln('User request:')
       ..writeln(userRequest);
@@ -88,6 +93,7 @@ class AgentPromptBuilder {
     required List<AgentTool> tools,
     required List<AgentStepObservation> observations,
     ToolEnvironment environment = const ToolEnvironment(),
+    List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
     String? parseErrorFeedback,
   }) {
@@ -127,7 +133,11 @@ class AgentPromptBuilder {
       ..writeln('2. Final answer: {"type": "final_answer", "answer": "<text>"}')
       ..writeln()
       ..writeln('Tools (JSON):')
-      ..writeln(jsonEncode(toolSpecs))
+      ..writeln(jsonEncode(toolSpecs));
+
+    _appendConversationContext(buffer, conversationContext);
+
+    buffer
       ..writeln()
       ..writeln('User request: $userRequest')
       ..writeln(
@@ -166,6 +176,19 @@ class AgentPromptBuilder {
     return 'Filesystem tools are unavailable for this task. '
         'Use only the tools listed below; do not claim to read, create, edit, '
         'or search files.';
+  }
+
+  void _appendConversationContext(
+    StringBuffer buffer,
+    List<String> conversationContext,
+  ) {
+    if (conversationContext.isEmpty) return;
+    buffer
+      ..writeln()
+      ..writeln('Recent conversation (reference context only):');
+    for (final line in conversationContext) {
+      buffer.writeln(line);
+    }
   }
 
   /// Strips non-standard validator keys (such as `requiredByOperation`) before
