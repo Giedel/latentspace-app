@@ -22,6 +22,7 @@ import 'agent_prompt_builder.dart';
 import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
+import 'audit_payload.dart';
 import 'cancellation_manager.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_arguments.dart';
@@ -190,9 +191,7 @@ class AgentRunner {
       onTaskCreated?.call(task.id);
 
       final environment = ToolEnvironment(
-        capabilities: {
-          if (fileSystem != null) ToolCapability.fileSystem,
-        },
+        capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
       );
       final registry = _toolRegistryFor(environment);
       final relevantMemories = memoryRetriever == null
@@ -562,7 +561,7 @@ class AgentRunner {
         taskId: task.id,
         toolName: safeToolName,
         riskLevel: Value(risk),
-        argumentsJson: jsonEncode(call.arguments),
+        argumentsJson: jsonEncode(redactAuditPayload(call.arguments)),
         approvalState: const Value(ApprovalState.pending),
         startedAt: startedAt,
       ),
@@ -589,12 +588,11 @@ class AgentRunner {
         stackTrace: stackTrace,
       );
       _logToolDiagnostic(call.toolName, outcome.diagnostic);
-      final cancelledAtSettlement =
-          _cancellationManager.isTokenCancelled;
+      final cancelledAtSettlement = _cancellationManager.isTokenCancelled;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
-        resultJson: jsonEncode(outcome.toAuditJson()),
+        resultJson: jsonEncode(redactAuditPayload(outcome.toAuditJson())),
         errorDetails: outcome.userMessage,
         completedAt: completedAt,
       );
@@ -610,7 +608,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.failed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -675,7 +674,7 @@ class AgentRunner {
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
-        resultJson: jsonEncode(result.toJson()),
+        resultJson: jsonEncode(redactAuditPayload(result.toJson())),
         completedAt: completedAt,
       );
       final cancellationObservedAtPersistenceCheckpoint =
@@ -690,7 +689,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.completed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -775,7 +775,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.cancelled,
           cancelledAtSettlement: true,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: cancelledAt,
       );
@@ -993,7 +994,8 @@ class AgentRunner {
     required bool cancelledAtSettlement,
     required bool cancellationObservedAtPersistenceCheckpoint,
   }) {
-    if (!cancelledAtSettlement && !cancellationObservedAtPersistenceCheckpoint) {
+    if (!cancelledAtSettlement &&
+        !cancellationObservedAtPersistenceCheckpoint) {
       return null;
     }
     return jsonEncode({
