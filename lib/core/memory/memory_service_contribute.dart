@@ -49,7 +49,7 @@ mixin _ContributeOperations on _MemoryCore {
     );
 
     try {
-      return await _items.transaction(() async {
+      final result = await _items.transaction(() async {
         final existing = await _findDuplicate(
           key: key,
           hash: hash,
@@ -143,6 +143,13 @@ mixin _ContributeOperations on _MemoryCore {
           quota: await _quotaState(settings),
         );
       });
+      _publishMemoryChange(
+        result.outcome == MemoryWriteOutcome.duplicate
+            ? DomainDataOperation.update
+            : DomainDataOperation.create,
+        result.item.id,
+      );
+      return result;
     } on MemoryException {
       rethrow;
     } on SqliteException {
@@ -175,7 +182,7 @@ mixin _ContributeOperations on _MemoryCore {
     final settings = await _loadRetentionSettingsOrThrow();
 
     try {
-      return await _items.transaction(() async {
+      final result = await _items.transaction(() async {
         final item = await _requireLiveItem(id);
         final existingSensitivity =
             MemorySensitivity.fromWire(item.sensitivity) ??
@@ -243,6 +250,8 @@ mixin _ContributeOperations on _MemoryCore {
           quota: await _quotaState(settings),
         );
       });
+      _publishMemoryChange(DomainDataOperation.update, result.item.id);
+      return result;
     } on MemoryException {
       rethrow;
     } on SqliteException {

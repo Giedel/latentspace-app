@@ -7,6 +7,16 @@ mixin _FinanceCore {
   FinanceBudgetDao get _budgets;
   Uuid get _uuid;
   DateTime Function() get _clock;
+  DomainDataChangePublisher? get _onChanged;
+
+  void _publishFinanceChange(DomainDataOperation operation) {
+    _onChanged?.call(
+      DomainDataChange(
+        category: DomainDataCategory.finance,
+        operation: operation,
+      ),
+    );
+  }
 
   String _validateCategoryName(String name) {
     final trimmed = name.trim();
@@ -159,9 +169,12 @@ mixin _FinanceCore {
   Future<T> _runWrite<T>(
     Future<T> Function() action, {
     FinanceException Function(SqliteException error)? onSqlite,
+    DomainDataOperation operation = DomainDataOperation.aggregate,
   }) async {
     try {
-      return await action();
+      final result = await action();
+      _publishFinanceChange(operation);
+      return result;
     } on SqliteException catch (error) {
       if (onSqlite != null) throw onSqlite(error);
       throw const FinanceException(

@@ -94,6 +94,7 @@ final notesServiceProvider = Provider<NotesService>(
   (ref) => NotesService(
     ref.watch(notesDaoProvider),
     journal: ref.watch(domainActionJournalDaoProvider),
+    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
   ),
 );
 
@@ -108,6 +109,7 @@ final financeServiceProvider = Provider<FinanceService>((ref) {
     categories: database.financeCategoryDao,
     transactions: database.financeTransactionDao,
     budgets: database.financeBudgetDao,
+    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
   );
 });
 
@@ -123,6 +125,7 @@ final memoryServiceProvider = Provider<MemoryService>((ref) {
     links: database.memoryLinkDao,
     events: database.memoryEventDao,
     settings: ref.watch(settingsRepositoryProvider),
+    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
   );
 });
 
@@ -156,6 +159,7 @@ final schedulingServiceProvider = Provider<SchedulingService>((ref) {
     reminders: database.reminderDao,
     todos: database.todoItemDao,
     time: _machineSchedulingTime(),
+    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
   );
 });
 

@@ -23,7 +23,9 @@ mixin _TodoOperations on _SchedulingCore {
         updatedAt: now,
       ),
     );
-    return _requireTodoRow(id);
+    final created = await _requireTodoRow(id);
+    _publishPlannerChange(DomainDataOperation.create, created.id);
+    return created;
   }
 
   /// Returns the active todo, or null when it is missing or deleted.
@@ -84,7 +86,9 @@ mixin _TodoOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Todo $id could not be updated');
     }
-    return _requireTodoRow(id);
+    final updated = await _requireTodoRow(id);
+    _publishPlannerChange(DomainDataOperation.update, updated.id);
+    return updated;
   }
 
   /// Marks the active todo done and disables its linked reminders.
@@ -110,7 +114,9 @@ mixin _TodoOperations on _SchedulingCore {
         await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
       }
     });
-    return _requireTodoRow(id);
+    final completed = await _requireTodoRow(id);
+    _publishPlannerChange(DomainDataOperation.update, completed.id);
+    return completed;
   }
 
   /// Reopens the completed todo and clears its completion instant.
@@ -130,7 +136,9 @@ mixin _TodoOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Todo $id could not be reopened');
     }
-    return _requireTodoRow(id);
+    final reopened = await _requireTodoRow(id);
+    _publishPlannerChange(DomainDataOperation.update, reopened.id);
+    return reopened;
   }
 
   /// Soft-deletes the todo and its linked active reminders.
@@ -149,6 +157,7 @@ mixin _TodoOperations on _SchedulingCore {
         await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
       }
     });
+    _publishPlannerChange(DomainDataOperation.delete, id);
   }
 
   /// Restores a soft-deleted todo.
@@ -164,5 +173,6 @@ mixin _TodoOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Todo $id could not be restored');
     }
+    _publishPlannerChange(DomainDataOperation.restore, id);
   }
 }

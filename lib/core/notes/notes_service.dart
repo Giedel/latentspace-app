@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../database/app_database.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/notes_dao.dart';
+import '../data/domain_data_change.dart';
 import 'note_state.dart';
 
 /// Trusted ownership data for journaling a Notes mutation.
@@ -46,9 +47,11 @@ class NotesService {
   NotesService(
     this._dao, {
     DomainActionJournalDao? journal,
+    DomainDataChangePublisher? onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _journal = journal, // ignore: prefer_initializing_formals
+       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
 
@@ -56,15 +59,26 @@ class NotesService {
 
   final NotesDao _dao;
   final DomainActionJournalDao? _journal;
+  final DomainDataChangePublisher? _onChanged;
   final Uuid _uuid;
   final DateTime Function() _clock;
+
+  void _publish(DomainDataOperation operation, String targetId) {
+    _onChanged?.call(
+      DomainDataChange(
+        category: DomainDataCategory.notes,
+        operation: operation,
+        targetId: targetId,
+      ),
+    );
+  }
 
   Future<Note> createNote({
     String? title,
     required String content,
     JournalContext? journal,
-  }) {
-    return _dao.transaction(() async {
+  }) async {
+    final created = await _dao.transaction(() async {
       final resolvedTitle = _resolveTitle(title, content);
       final now = _clock();
       final id = _uuid.v4();
@@ -98,6 +112,8 @@ class NotesService {
       );
       return created;
     });
+    _publish(DomainDataOperation.create, created.id);
+    return created;
   }
 
   Future<Note?> getActiveNote(String id) async {
@@ -125,8 +141,8 @@ class NotesService {
     String? title,
     String? content,
     JournalContext? journal,
-  }) {
-    return _dao.transaction(() async {
+  }) async {
+    final updated = await _dao.transaction(() async {
       if (title == null && content == null) {
         throw ArgumentError(
           'At least one of title or content must be provided',
@@ -172,10 +188,12 @@ class NotesService {
       );
       return updated;
     });
+    _publish(DomainDataOperation.update, updated.id);
+    return updated;
   }
 
-  Future<void> softDeleteNote(String id, {JournalContext? journal}) {
-    return _dao.transaction(() async {
+  Future<void> softDeleteNote(String id, {JournalContext? journal}) async {
+    await _dao.transaction(() async {
       final note = await _requireNote(id);
       if (note.deletedAt != null) {
         throw StateError('Note $id is already deleted');
@@ -199,6 +217,7 @@ class NotesService {
         now: now,
       );
     });
+    _publish(DomainDataOperation.delete, id);
   }
 
   Future<void> restoreNote(String id) async {
@@ -211,6 +230,7 @@ class NotesService {
     if (rows == 0) {
       throw StateError('Note $id could not be restored');
     }
+    _publish(DomainDataOperation.restore, id);
   }
 
   Future<void> permanentlyDeleteNote(String id) async {
@@ -222,6 +242,7 @@ class NotesService {
     if (rows == 0) {
       throw StateError('Note $id could not be permanently deleted');
     }
+    _publish(DomainDataOperation.delete, id);
   }
 
   /// Reverses a journaled create by permanently deleting the note.
@@ -231,8 +252,8 @@ class NotesService {
   Future<NoteReversalOutcome> reverseCreatedNote(
     String id, {
     required NoteState expected,
-  }) {
-    return _dao.transaction(() async {
+  }) async {
+    final outcome = await _dao.transaction(() async {
       final note = await _dao.findById(id);
       if (note == null) return NoteReversalOutcome.targetMissing;
       if (!expected.matches(note)) return NoteReversalOutcome.stateChanged;
@@ -245,6 +266,10 @@ class NotesService {
       }
       return NoteReversalOutcome.restored;
     });
+    if (outcome == NoteReversalOutcome.restored) {
+      _publish(DomainDataOperation.delete, id);
+    }
+    return outcome;
   }
 
   /// Restores the state recorded before a journaled update.
@@ -257,8 +282,8 @@ class NotesService {
     String id, {
     required NoteState expected,
     required NoteState prior,
-  }) {
-    return _dao.transaction(() async {
+  }) async {
+    final outcome = await _dao.transaction(() async {
       final note = await _dao.findById(id);
       if (note == null) return NoteReversalOutcome.targetMissing;
       if (prior.matches(note)) return NoteReversalOutcome.alreadyReversed;
@@ -278,6 +303,10 @@ class NotesService {
       }
       return NoteReversalOutcome.restored;
     });
+    if (outcome == NoteReversalOutcome.restored) {
+      _publish(DomainDataOperation.update, id);
+    }
+    return outcome;
   }
 
   /// Restores the state recorded before a journaled soft delete.
@@ -290,8 +319,8 @@ class NotesService {
     String id, {
     required NoteState expected,
     required NoteState prior,
-  }) {
-    return _dao.transaction(() async {
+  }) async {
+    final outcome = await _dao.transaction(() async {
       final note = await _dao.findById(id);
       if (note == null) return NoteReversalOutcome.targetMissing;
       if (prior.matches(note)) return NoteReversalOutcome.alreadyReversed;
@@ -306,6 +335,10 @@ class NotesService {
       }
       return NoteReversalOutcome.restored;
     });
+    if (outcome == NoteReversalOutcome.restored) {
+      _publish(DomainDataOperation.restore, id);
+    }
+    return outcome;
   }
 
   /// Writes the journal entry inside the caller's transaction.

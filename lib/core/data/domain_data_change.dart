@@ -1,5 +1,7 @@
 import 'dart:async';
 
+typedef DomainDataChangePublisher = void Function(DomainDataChange change);
+
 enum DomainDataCategory { notes, planner, finance, memory, other }
 
 enum DomainDataOperation { create, update, delete, restore, aggregate }

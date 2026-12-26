@@ -41,7 +41,9 @@ mixin _EventOperations on _SchedulingCore {
         updatedAt: now,
       ),
     );
-    return _requireEventRow(id);
+    final created = await _requireEventRow(id);
+    _publishPlannerChange(DomainDataOperation.create, created.id);
+    return created;
   }
 
   /// Returns the active event, or null when it is missing or deleted.
@@ -103,7 +105,9 @@ mixin _EventOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Event $id could not be updated');
     }
-    return _requireEventRow(id);
+    final updated = await _requireEventRow(id);
+    _publishPlannerChange(DomainDataOperation.update, updated.id);
+    return updated;
   }
 
   /// Soft-deletes the event and its linked active reminders.
@@ -122,6 +126,7 @@ mixin _EventOperations on _SchedulingCore {
         await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
       }
     });
+    _publishPlannerChange(DomainDataOperation.delete, id);
   }
 
   /// Restores a soft-deleted event.
@@ -138,5 +143,6 @@ mixin _EventOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Event $id could not be restored');
     }
+    _publishPlannerChange(DomainDataOperation.restore, id);
   }
 }

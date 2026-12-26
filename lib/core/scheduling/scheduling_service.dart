@@ -5,6 +5,7 @@ import '../database/app_database.dart';
 import '../database/daos/reminder_dao.dart';
 import '../database/daos/schedule_event_dao.dart';
 import '../database/daos/todo_item_dao.dart';
+import '../data/domain_data_change.dart';
 import 'recurrence.dart';
 import 'scheduling_errors.dart';
 import 'scheduling_time.dart';
@@ -39,12 +40,14 @@ class SchedulingService
     required ScheduleEventDao events,
     required ReminderDao reminders,
     required TodoItemDao todos,
+    DomainDataChangePublisher? onChanged,
     SchedulingTime? time,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _events = events, // ignore: prefer_initializing_formals
        _reminders = reminders, // ignore: prefer_initializing_formals
        _todos = todos, // ignore: prefer_initializing_formals
+       _onChanged = onChanged,
        _time = time ?? SchedulingTime(),
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
@@ -61,6 +64,8 @@ class SchedulingService
   final ReminderDao _reminders;
   @override
   final TodoItemDao _todos;
+  @override
+  final DomainDataChangePublisher? _onChanged;
   final SchedulingTime _time;
   @override
   final Uuid _uuid;

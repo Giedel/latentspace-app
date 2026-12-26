@@ -15,7 +15,7 @@ mixin _LifecycleOperations on _MemoryCore {
   }) async {
     final now = _clock();
     try {
-      return await _items.transaction(() async {
+      final deleted = await _items.transaction(() async {
         await _requireLiveItem(id);
         await _items.softDeleteItem(id, deletedAt: now);
         await _recordEvent(
@@ -26,6 +26,8 @@ mixin _LifecycleOperations on _MemoryCore {
         );
         return (await _items.findById(id))!;
       });
+      _publishMemoryChange(DomainDataOperation.delete, deleted.id);
+      return deleted;
     } on MemoryException {
       rethrow;
     } on SqliteException {
@@ -45,7 +47,7 @@ mixin _LifecycleOperations on _MemoryCore {
   }) async {
     final now = _clock();
     try {
-      return await _items.transaction(() async {
+      final restored = await _items.transaction(() async {
         final item = await _requireItem(id);
         if (item.deletedAt == null) {
           throw MemoryException(
@@ -97,6 +99,8 @@ mixin _LifecycleOperations on _MemoryCore {
         );
         return (await _items.findById(id))!;
       });
+      _publishMemoryChange(DomainDataOperation.restore, restored.id);
+      return restored;
     } on MemoryException {
       rethrow;
     } on SqliteException {
@@ -122,6 +126,7 @@ mixin _LifecycleOperations on _MemoryCore {
         await _requireItem(id);
         await _items.permanentlyDeleteItem(id);
       });
+      _publishMemoryChange(DomainDataOperation.delete, id);
     } on MemoryException {
       rethrow;
     } on SqliteException {

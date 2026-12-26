@@ -21,7 +21,7 @@ mixin _RetentionOperations on _MemoryCore {
   Future<MemoryMaintenanceReport> runMaintenance() async {
     final now = _clock();
     try {
-      return await _items.transaction(() async {
+      final report = await _items.transaction(() async {
         final settings = await _loadRetentionSettings();
         await _persistRetentionDefaults();
         final expired = await _expireDue(now);
@@ -34,6 +34,8 @@ mixin _RetentionOperations on _MemoryCore {
           quota: await _quotaState(settings),
         );
       });
+      _publishMemoryChange(DomainDataOperation.aggregate);
+      return report;
     } on MemoryException {
       rethrow;
     } on SqliteException {

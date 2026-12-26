@@ -13,9 +13,13 @@ import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
+import 'package:latentspace/core/data/domain_data_change.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
+import 'package:latentspace/core/memory/memory_models.dart';
+import 'package:latentspace/core/memory/memory_service.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/research/research_service.dart';
+import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/core/services/agent_workspace_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
@@ -99,6 +103,95 @@ void main() {
     expect(service, isA<NotesService>());
     final note = await service.createNote(title: 'Title', content: 'Body');
     expect(await database.notesDao.findById(note.id), isNotNull);
+  });
+
+  test('committed notes mutations publish one domain change', () async {
+    final changes = container.read(domainDataChangeNotifierProvider);
+    final received = <DomainDataChange>[];
+    final subscription = changes.stream.listen(received.add);
+    addTearDown(subscription.cancel);
+
+    await container
+        .read(notesServiceProvider)
+        .createNote(title: 'Title', content: 'Body');
+    await pumpEventQueue();
+
+    expect(received, hasLength(1));
+    expect(received.single.category, DomainDataCategory.notes);
+    expect(received.single.operation, DomainDataOperation.create);
+  });
+
+  test('failed notes mutations publish no domain change', () async {
+    final changes = container.read(domainDataChangeNotifierProvider);
+    final received = <DomainDataChange>[];
+    final subscription = changes.stream.listen(received.add);
+    addTearDown(subscription.cancel);
+
+    await expectLater(
+      container
+          .read(notesServiceProvider)
+          .updateNote('missing-note', content: 'New body'),
+      throwsStateError,
+    );
+    await pumpEventQueue();
+
+    expect(received, isEmpty);
+  });
+
+  test('committed finance mutations publish one finance change', () async {
+    final changes = container.read(domainDataChangeNotifierProvider);
+    final received = <DomainDataChange>[];
+    final subscription = changes.stream.listen(received.add);
+    addTearDown(subscription.cancel);
+
+    await container
+        .read(financeServiceProvider)
+        .createCategory(name: 'Test category', kind: 'expense');
+    await pumpEventQueue();
+
+    expect(received, hasLength(1));
+    expect(received.single.category, DomainDataCategory.finance);
+  });
+
+  test('committed scheduling mutations publish one planner change', () async {
+    final changes = container.read(domainDataChangeNotifierProvider);
+    final received = <DomainDataChange>[];
+    final subscription = changes.stream.listen(received.add);
+    addTearDown(subscription.cancel);
+
+    await container
+        .read(schedulingServiceProvider)
+        .createTodo(title: 'Test todo');
+    await pumpEventQueue();
+
+    expect(received, hasLength(1));
+    expect(received.single.category, DomainDataCategory.planner);
+  });
+
+  test('committed memory mutations publish one memory change', () async {
+    final changes = container.read(domainDataChangeNotifierProvider);
+    final received = <DomainDataChange>[];
+    final subscription = changes.stream.listen(received.add);
+    addTearDown(subscription.cancel);
+
+    await container
+        .read(memoryServiceProvider)
+        .contribute(
+          MemoryContribution(
+            value: 'Prefers concise summaries',
+            kind: MemoryKind.preference,
+            origin: MemoryOrigin.user,
+            sensitivity: MemorySensitivity.normal,
+            source: const MemorySource(
+              type: MemorySourceType.user,
+              label: 'User',
+            ),
+          ),
+        );
+    await pumpEventQueue();
+
+    expect(received, hasLength(1));
+    expect(received.single.category, DomainDataCategory.memory);
   });
 
   test('finance service persists through the shared database', () async {
@@ -232,11 +325,7 @@ void main() {
       await ToolExecutor(registry: container.read(toolRegistryProvider))
           .execute(
             toolName: 'edit_file',
-            arguments: {
-              'path': 'a.txt',
-              'old_text': 'old',
-              'new_text': 'new',
-            },
+            arguments: {'path': 'a.txt', 'old_text': 'old', 'new_text': 'new'},
             context: ToolContext(
               fileSystem: workspace.fileSystem,
               snapshots: workspace.snapshots,

@@ -32,7 +32,9 @@ mixin _ReminderOperations on _SchedulingCore {
         updatedAt: now,
       ),
     );
-    return _requireReminderRow(id);
+    final created = await _requireReminderRow(id);
+    _publishPlannerChange(DomainDataOperation.create, created.id);
+    return created;
   }
 
   /// Returns the active reminder, or null when it is missing or deleted.
@@ -90,7 +92,9 @@ mixin _ReminderOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Reminder $id could not be updated');
     }
-    return _requireReminderRow(id);
+    final updated = await _requireReminderRow(id);
+    _publishPlannerChange(DomainDataOperation.update, updated.id);
+    return updated;
   }
 
   /// Soft-deletes the active reminder.
@@ -103,6 +107,7 @@ mixin _ReminderOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Reminder $id could not be deleted');
     }
+    _publishPlannerChange(DomainDataOperation.delete, id);
   }
 
   /// Restores a soft-deleted reminder.
@@ -119,6 +124,7 @@ mixin _ReminderOperations on _SchedulingCore {
     if (rows != 1) {
       throw SchedulingValidationException('Reminder $id could not be restored');
     }
+    _publishPlannerChange(DomainDataOperation.restore, id);
   }
 
   Future<void> _validateReminderTarget({

@@ -11,6 +11,7 @@ import '../database/daos/memory_item_dao.dart';
 import '../database/daos/memory_link_dao.dart';
 import '../database/daos/memory_tag_dao.dart';
 import '../database/repositories/settings_repository.dart';
+import '../data/domain_data_change.dart';
 import 'memory_errors.dart';
 import 'memory_models.dart';
 import 'memory_policy.dart';
@@ -33,6 +34,17 @@ mixin _MemoryCore {
   Uuid get _uuid;
   DateTime Function() get _clock;
   MemoryPolicy get _policy;
+  DomainDataChangePublisher? get _onChanged;
+
+  void _publishMemoryChange(DomainDataOperation operation, [String? targetId]) {
+    _onChanged?.call(
+      DomainDataChange(
+        category: DomainDataCategory.memory,
+        operation: operation,
+        targetId: targetId,
+      ),
+    );
+  }
 
   /// Reads one memory or fails when it does not exist.
   Future<MemoryItem> _requireItem(String id) async {
@@ -319,6 +331,7 @@ class MemoryService
     required MemoryLinkDao links,
     required MemoryEventDao events,
     required SettingsRepository settings,
+    DomainDataChangePublisher? onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
     MemoryPolicy policy = const MemoryPolicy(),
@@ -327,6 +340,7 @@ class MemoryService
        _links = links, // ignore: prefer_initializing_formals
        _events = events, // ignore: prefer_initializing_formals
        _settings = settings, // ignore: prefer_initializing_formals
+       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now,
        _policy = policy; // ignore: prefer_initializing_formals
@@ -341,6 +355,8 @@ class MemoryService
   final MemoryEventDao _events;
   @override
   final SettingsRepository _settings;
+  @override
+  final DomainDataChangePublisher? _onChanged;
   @override
   final Uuid _uuid;
   @override

@@ -6,6 +6,7 @@ import '../database/app_database.dart';
 import '../database/daos/finance_budget_dao.dart';
 import '../database/daos/finance_category_dao.dart';
 import '../database/daos/finance_transaction_dao.dart';
+import '../data/domain_data_change.dart';
 import 'finance_errors.dart';
 import 'finance_summary.dart';
 import 'money.dart';
@@ -41,11 +42,13 @@ class FinanceService
     required FinanceCategoryDao categories,
     required FinanceTransactionDao transactions,
     required FinanceBudgetDao budgets,
+    DomainDataChangePublisher? onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _categories = categories, // ignore: prefer_initializing_formals
        _transactions = transactions, // ignore: prefer_initializing_formals
        _budgets = budgets, // ignore: prefer_initializing_formals
+       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
 
@@ -73,6 +76,8 @@ class FinanceService
   final FinanceTransactionDao _transactions;
   @override
   final FinanceBudgetDao _budgets;
+  @override
+  final DomainDataChangePublisher? _onChanged;
   @override
   final Uuid _uuid;
   @override

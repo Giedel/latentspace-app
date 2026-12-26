@@ -7,6 +7,20 @@ mixin _SchedulingCore {
   TodoItemDao get _todos;
   Uuid get _uuid;
   DateTime Function() get _clock;
+  DomainDataChangePublisher? get _onChanged;
+
+  void _publishPlannerChange(
+    DomainDataOperation operation, [
+    String? targetId,
+  ]) {
+    _onChanged?.call(
+      DomainDataChange(
+        category: DomainDataCategory.planner,
+        operation: operation,
+        targetId: targetId,
+      ),
+    );
+  }
 
   String _validateTitle(String title) {
     final trimmed = title.trim();
