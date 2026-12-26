@@ -2,6 +2,7 @@ import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/memory/memory_retriever.dart';
+import 'assistant_intent.dart';
 
 /// Builds the single local-model prompt for conversational turns that do not
 /// require tool execution.
@@ -15,6 +16,7 @@ class ChatPromptBuilder {
     required List<ConversationMessage> context,
     required String userMessage,
     List<MemoryHit> relevantMemories = const [],
+    AssistantIntent? pendingIntent,
   }) {
     final buffer = StringBuffer()
       ..writeln(
@@ -29,6 +31,16 @@ class ChatPromptBuilder {
       buffer
         ..writeln()
         ..writeln(MemoryRetriever.formatForPrompt(relevantMemories));
+    }
+
+    if (pendingIntent != null) {
+      buffer
+        ..writeln()
+        ..writeln(
+          'Pending intent context (reference only; do not execute tools):',
+        )
+        ..writeln('Outcome: ${pendingIntent.outcome}')
+        ..writeln('Missing: ${pendingIntent.missing.join(', ')}');
     }
 
     buffer

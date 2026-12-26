@@ -20,7 +20,9 @@ import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
-import '../services/assistant_request_router.dart';
+import '../services/assistant_intent.dart';
+import '../services/assistant_intent_router.dart';
+import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
 import '../models/chat_state.dart';
@@ -38,6 +40,7 @@ class ChatController extends Notifier<ChatState> {
 
   StreamingMessageBuffer? _assistantBuffer;
   InferenceOperation? _chatOperation;
+  InferenceOperation? _intentOperation;
   Completer<UnderstandingDecision>? _understandingCompleter;
   Completer<ToolPermissionGrant>? _permissionCompleter;
   bool _disposed = false;
@@ -95,19 +98,64 @@ class ChatController extends Notifier<ChatState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
-    final hasRecentAgentContext =
-        state.agent.taskId != null && state.conversationId != null;
-    if (AssistantRequestRouter.shouldStartAgentTask(
-      trimmed,
-      hasRecentAgentContext: hasRecentAgentContext,
-    )) {
-      await startAgentTask(trimmed);
+    final resolvedInteraction = await _ensureConversation(trimmed);
+    if (resolvedInteraction == null) return;
+    final conversationId = resolvedInteraction.conversationId;
+
+    _cancelChatRequested = false;
+    final intentOperation = InferenceOperation(
+      id: 'intent:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
+      kind: InferenceOperationKind.chat,
+    );
+    _intentOperation = intentOperation;
+    state = state.copyWith(isGenerating: true);
+
+    final contextMessages = await _manager.getContextMessages(conversationId);
+    if (_disposed || _cancelChatRequested) {
+      _intentOperation = null;
+      state = state.copyWith(isGenerating: false);
+      return;
+    }
+    final conversationContext = _formatConversationContext(
+      contextMessages,
+      excludeUserMessageId: resolvedInteraction.userMessageId,
+    );
+    final registry = ref
+        .read(toolRegistryProvider)
+        .availableIn(const ToolEnvironment());
+    final intent = await AssistantIntentRouter.classify(
+      inference: ref.read(inferenceCoordinatorProvider),
+      message: trimmed,
+      conversationContext: conversationContext,
+      pendingIntent: state.pendingIntent,
+      availableCapabilities: registry.all.map((tool) => tool.name).toSet(),
+      operation: intentOperation,
+    );
+    _intentOperation = null;
+    if (_disposed || _cancelChatRequested) {
+      state = state.copyWith(isGenerating: false);
       return;
     }
 
-    final interaction = await _ensureConversation(trimmed);
-    if (interaction == null) return;
-    final conversationId = interaction.conversationId;
+    final actionable =
+        intent.executionAuthorized &&
+        (intent.category == AssistantIntentCategory.action ||
+            intent.category == AssistantIntentCategory.information ||
+            intent.category == AssistantIntentCategory.mixed);
+    if (actionable) {
+      state = state.copyWith(isGenerating: false, pendingIntent: () => null);
+      await startAgentTask(trimmed, existingInteraction: resolvedInteraction);
+      return;
+    }
+
+    if (intent.category == AssistantIntentCategory.ambiguous ||
+        intent.clarificationNeeded) {
+      state = state.copyWith(isGenerating: false, pendingIntent: () => intent);
+    } else if (intent.negativeOrRejected) {
+      state = state.copyWith(isGenerating: false, pendingIntent: () => null);
+    } else {
+      state = state.copyWith(isGenerating: false, pendingIntent: () => null);
+    }
 
     final assistantMessage = await _manager.startAssistantMessage(
       conversationId,
@@ -129,6 +177,11 @@ class ChatController extends Notifier<ChatState> {
         context: context,
         userMessage: trimmed,
         relevantMemories: relevantMemories,
+        pendingIntent:
+            intent.category == AssistantIntentCategory.ambiguous ||
+                intent.clarificationNeeded
+            ? intent
+            : null,
       );
       final operation = InferenceOperation(
         id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
@@ -244,6 +297,11 @@ class ChatController extends Notifier<ChatState> {
   Future<void> cancelChat() async {
     if (!state.isGenerating) return;
     _cancelChatRequested = true;
+    final intentOperation = _intentOperation;
+    _intentOperation = null;
+    if (intentOperation != null) {
+      await ref.read(inferenceCoordinatorProvider).cancel(intentOperation);
+    }
     final operation = _chatOperation;
     _chatOperation = null;
     if (operation != null) {
@@ -267,13 +325,15 @@ class ChatController extends Notifier<ChatState> {
   Future<void> startAgentTask(
     String text, {
     bool enableFilesystem = false,
+    ({String conversationId, String userMessageId})? existingInteraction,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
-    final interaction = await _ensureConversation(trimmed);
-    if (interaction == null) return;
-    final conversationId = interaction.conversationId;
+    final resolvedInteraction =
+        existingInteraction ?? await _ensureConversation(trimmed);
+    if (resolvedInteraction == null) return;
+    final conversationId = resolvedInteraction.conversationId;
 
     final run = ++_runSerial;
     // Reset the previous run before starting this one so its subscriptions and
@@ -295,14 +355,14 @@ class ChatController extends Notifier<ChatState> {
       final contextMessages = await _manager.getContextMessages(conversationId);
       final conversationContext = _formatConversationContext(
         contextMessages,
-        excludeUserMessageId: interaction.userMessageId,
+        excludeUserMessageId: resolvedInteraction.userMessageId,
       );
       final result = await ref
           .read(agentCoordinatorProvider)
           .runTask(
             userRequest: trimmed,
             conversationId: conversationId,
-            userMessageId: interaction.userMessageId,
+            userMessageId: resolvedInteraction.userMessageId,
             assistantMessageId: assistantMessage.id,
             conversationContext: conversationContext,
             enableFilesystem: enableFilesystem,
@@ -349,6 +409,7 @@ class ChatController extends Notifier<ChatState> {
     if (!state.hasActiveAgent) return;
     final taskId = state.agent.taskId;
     state = state.copyWith(
+      pendingIntent: () => null,
       agent: state.agent.copyWith(phase: AgentSessionPhase.cancelling),
     );
     _resolvePendingPromptsAsCancelled();
@@ -448,10 +509,7 @@ class ChatController extends Notifier<ChatState> {
 
     state = state.copyWith(conversationId: () => conversation!.id);
     _subscribeToConversation(conversation.id);
-    return (
-      conversationId: conversation.id,
-      userMessageId: userMessageId,
-    );
+    return (conversationId: conversation.id, userMessageId: userMessageId);
   }
 
   void _subscribeToConversation(String conversationId) {
@@ -499,6 +557,7 @@ class ChatController extends Notifier<ChatState> {
     _resetAgentSubscriptions();
     state = state.copyWith(
       isStartingAgent: false,
+      pendingIntent: () => null,
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.running,
         taskId: () => taskId,
@@ -707,6 +766,7 @@ class ChatController extends Notifier<ChatState> {
     _generationSubscription?.cancel();
     _generationSubscription = null;
     _chatOperation = null;
+    _intentOperation = null;
     _subscriptionManager.cancel();
     _resetAgentSubscriptions();
   }

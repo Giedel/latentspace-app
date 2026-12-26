@@ -9,6 +9,7 @@ import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 import 'package:latentspace/features/chat/models/chat_state.dart';
+import 'package:latentspace/features/chat/services/assistant_intent.dart';
 
 import '../../helpers/test_database.dart';
 
@@ -24,6 +25,15 @@ class _ControllableEngine implements InferenceEngine {
   @override
   Stream<String> generate(String prompt) {
     prompts.add(prompt);
+    if (prompt.contains("You are LatentSpace's intent interpreter")) {
+      return Stream<String>.fromIterable(const [
+        '{"category":"conversation","outcome":"Answer conversationally",'
+            '"actions":[],"entities":{},"parameters":{},"missing":[],'
+            '"confidence":0.99,"references":[],"capabilities":[],'
+            '"clarification_needed":false,"execution_authorized":false,'
+            '"negative_or_rejected":false}',
+      ]);
+    }
     _active = StreamController<String>();
     return _active!.stream;
   }
@@ -71,6 +81,31 @@ void main() {
     await database.close();
   });
 
+  test('ChatState carries and clears pending intent', () {
+    const pending = AssistantIntent(
+      category: AssistantIntentCategory.ambiguous,
+      outcome: 'Add a reminder',
+      actions: ['Create reminder'],
+      entities: {},
+      parameters: {},
+      missing: ['time'],
+      confidence: 0.8,
+      references: [],
+      capabilities: ['create_reminder'],
+      clarificationNeeded: true,
+      executionAuthorized: false,
+      negativeOrRejected: false,
+    );
+
+    final withPending = const ChatState().copyWith(
+      pendingIntent: () => pending,
+    );
+    expect(withPending.pendingIntent, same(pending));
+
+    final cleared = withPending.copyWith(pendingIntent: () => null);
+    expect(cleared.pendingIntent, isNull);
+  });
+
   ProviderContainer buildContainer(_ControllableEngine engine) {
     final container = ProviderContainer(
       overrides: [
@@ -89,7 +124,12 @@ void main() {
 
     await controller.sendMessage('Hello assistant');
     await _pump();
-    expect(engine.prompts, hasLength(1));
+    expect(
+      engine.prompts
+          .where((prompt) => prompt.contains('You are LatentSpace'))
+          .length,
+      1,
+    );
 
     engine.emit('Hi ');
     engine.emit('there');

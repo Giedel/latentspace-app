@@ -10,11 +10,14 @@ abstract final class AssistantIntentRouter {
     required List<String> conversationContext,
     AssistantIntent? pendingIntent,
     required Set<String> availableCapabilities,
+    InferenceOperation? operation,
   }) async {
-    final operation = InferenceOperation(
-      id: 'intent:${DateTime.now().microsecondsSinceEpoch}',
-      kind: InferenceOperationKind.chat,
-    );
+    final intentOperation =
+        operation ??
+        InferenceOperation(
+          id: 'intent:${DateTime.now().microsecondsSinceEpoch}',
+          kind: InferenceOperationKind.chat,
+        );
     final prompt = _buildPrompt(
       message: message,
       conversationContext: conversationContext,
@@ -25,7 +28,7 @@ abstract final class AssistantIntentRouter {
     try {
       final buffer = StringBuffer();
       await for (final token in inference.generate(
-        operation: operation,
+        operation: intentOperation,
         prompt: prompt,
       )) {
         buffer.write(token);
