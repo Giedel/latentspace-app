@@ -313,12 +313,10 @@ assistant.
   understanding review, agent activity, errors, permission prompts, and cancellation,
   and preserves the conversation when collapsed or closed.
 - **Home dashboard:** greeting, a single Assistant entry point, recent conversations,
-  a local AI runtime shortcut, and a recent finished-tasks list built from existing
-  agent task data.
+  and a recent finished-tasks list built from existing agent task data.
 - **Settings:** System, Light, and Dark theme selection; a persistent text-size
   preference applied on top of platform (including non-linear) text scaling; the
-  Permission Prompt Mode setting; and shortcuts to task history and the AI runtime
-  model-management tools.
+  Permission Prompt Mode setting; and a shortcut to task history.
 - On-device inference bridge: `InferenceEngine` contract and `LiteRtEngine` over
   Android platform channels.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
