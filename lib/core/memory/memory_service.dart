@@ -331,7 +331,7 @@ class MemoryService
     required MemoryLinkDao links,
     required MemoryEventDao events,
     required SettingsRepository settings,
-    DomainDataChangePublisher? onChanged,
+    this._onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
     MemoryPolicy policy = const MemoryPolicy(),
@@ -340,7 +340,6 @@ class MemoryService
        _links = links, // ignore: prefer_initializing_formals
        _events = events, // ignore: prefer_initializing_formals
        _settings = settings, // ignore: prefer_initializing_formals
-       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now,
        _policy = policy; // ignore: prefer_initializing_formals

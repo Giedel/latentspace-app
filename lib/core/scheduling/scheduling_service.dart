@@ -40,14 +40,13 @@ class SchedulingService
     required ScheduleEventDao events,
     required ReminderDao reminders,
     required TodoItemDao todos,
-    DomainDataChangePublisher? onChanged,
+    this._onChanged,
     SchedulingTime? time,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _events = events, // ignore: prefer_initializing_formals
        _reminders = reminders, // ignore: prefer_initializing_formals
        _todos = todos, // ignore: prefer_initializing_formals
-       _onChanged = onChanged,
        _time = time ?? SchedulingTime(),
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;

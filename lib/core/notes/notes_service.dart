@@ -47,11 +47,10 @@ class NotesService {
   NotesService(
     this._dao, {
     DomainActionJournalDao? journal,
-    DomainDataChangePublisher? onChanged,
+    this._onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _journal = journal, // ignore: prefer_initializing_formals
-       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
 

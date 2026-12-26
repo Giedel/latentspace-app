@@ -42,13 +42,12 @@ class FinanceService
     required FinanceCategoryDao categories,
     required FinanceTransactionDao transactions,
     required FinanceBudgetDao budgets,
-    DomainDataChangePublisher? onChanged,
+    this._onChanged,
     Uuid? uuid,
     DateTime Function()? clock,
   }) : _categories = categories, // ignore: prefer_initializing_formals
        _transactions = transactions, // ignore: prefer_initializing_formals
        _budgets = budgets, // ignore: prefer_initializing_formals
-       _onChanged = onChanged,
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
 
