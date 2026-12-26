@@ -16,10 +16,8 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/data/domain_data_change.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
-import 'package:latentspace/core/memory/memory_service.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/research/research_service.dart';
-import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/core/services/agent_workspace_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
