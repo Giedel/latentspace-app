@@ -23,6 +23,26 @@ Future<void> _disposeApp(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('dashboard does not show the AI runtime test entry', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        child: const LatentSpaceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.aiRuntimeTitle), findsNothing);
+
+    await _disposeApp(tester);
+  });
+
   testWidgets('dashboard shows a real finished task', (tester) async {
     _useSurface(tester);
     final database = createTestDatabase();
