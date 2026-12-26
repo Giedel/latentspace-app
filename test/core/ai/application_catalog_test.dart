@@ -22,4 +22,13 @@ void main() {
     expect(catalog.byId('unknown'), isNull);
     expect(catalog.byId('library')!.purpose, contains('notes'));
   });
+
+  test('registered routes reject unknown IDs and require typed parameters', () {
+    final catalog = ApplicationCatalog();
+
+    expect(catalog.byId('library')!.routeId, 'library');
+    expect(catalog.byId('note_editor')!.routeId, 'note_editor');
+    expect(catalog.byId('note_editor')!.requiredParameters, ['noteId']);
+    expect(catalog.routeById('/unknown'), isNull);
+  });
 }

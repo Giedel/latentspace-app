@@ -3,11 +3,15 @@ class ApplicationPageRecord {
     required this.id,
     required this.label,
     required this.purpose,
-  });
+    String? routeId,
+    this.requiredParameters = const [],
+  }) : routeId = routeId ?? id;
 
   final String id;
   final String label;
   final String purpose;
+  final String routeId;
+  final List<String> requiredParameters;
 }
 
 class ApplicationCatalog {
@@ -67,6 +71,7 @@ class ApplicationCatalog {
           id: 'note_editor',
           label: 'Note Editor',
           purpose: 'Create or edit one note',
+          requiredParameters: ['noteId'],
         ),
       ];
 
@@ -75,6 +80,14 @@ class ApplicationCatalog {
   ApplicationPageRecord? byId(String id) {
     for (final page in pages) {
       if (page.id == id) return page;
+    }
+    return null;
+  }
+
+  ApplicationPageRecord? routeById(String routeId) {
+    final normalized = routeId.startsWith('/') ? routeId.substring(1) : routeId;
+    for (final page in pages) {
+      if (page.routeId == normalized) return page;
     }
     return null;
   }
