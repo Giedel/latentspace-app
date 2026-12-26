@@ -16,6 +16,8 @@ import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
+import '../ai/runtime/model_manager/model_download_service.dart';
+import '../ai/runtime/model_manager/model_file_manager.dart';
 import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
@@ -57,6 +59,21 @@ final inferenceCoordinatorProvider = Provider<InferenceCoordinator>((ref) {
   final coordinator = InferenceCoordinator(ref.watch(inferenceEngineProvider));
   ref.onDispose(() => unawaited(coordinator.dispose()));
   return coordinator;
+});
+
+/// Platform file access for models in the app-private runtime directory.
+final modelFileManagerProvider = Provider<ModelFileManager>(
+  (ref) => ModelFileManager(),
+);
+
+/// Integrity-checked model download service with app-private storage checks.
+final modelDownloadServiceProvider = Provider<ModelDownloadService>((ref) {
+  final service = ModelDownloadService(
+    availableStorageBytes: () =>
+        ref.read(modelFileManagerProvider).getAvailableStorageBytes(),
+  );
+  ref.onDispose(service.close);
+  return service;
 });
 
 /// Notes business rules over the shared Notes DAO.

@@ -16,7 +16,7 @@ abstract final class AppStrings {
   static const String greetingAfternoon = 'Good afternoon';
   static const String greetingEvening = 'Good evening';
   static const String dashboardWelcome =
-      'Your on-device agent is ready to help.';
+      'A personal assistant for everyday life.';
   static const String todaysFocusTitle = 'Today\'s Focus';
   static const String todaysFocusEmptyTitle = 'Nothing needs your attention';
   static const String todaysFocusEmptyMessage =
@@ -30,9 +30,40 @@ abstract final class AppStrings {
   static const String recentChatsTitle = 'Recent chats';
   static const String recentChatsEmptyTitle = 'No chats yet';
   static const String recentChatsEmptyMessage = 'Start a chat to see it here.';
-  static const String aiRuntimeTitle = 'Local AI runtime';
+  static const String assistantModelTitle = 'Your assistant';
+  static const String assistantModelChecking = 'Getting your assistant ready';
+  static const String assistantModelNeedsSetup = 'Set up your assistant';
+  static const String assistantModelDownloading = 'Downloading your assistant';
+  static const String assistantModelLoading = 'Loading your assistant';
+  static const String assistantModelReady = 'Your assistant is ready';
+  static const String assistantModelFailed = 'Assistant setup needs attention';
+  static const String assistantModelCheckingDescription =
+      'Checking your device…';
+  static const String assistantModelNeedsSetupDescription =
+      'Choose a model to start chatting.';
+  static const String assistantModelDownloadingDescription =
+      'Your on-device model is downloading.';
+  static const String assistantModelLoadingDescription =
+      'Your assistant is loading in the background.';
+  static const String assistantModelReadyDescription =
+      'Ready for a conversation.';
+  static const String assistantModelFailedDescription =
+      'Tap to retry setup or open troubleshooting.';
+  static const String assistantModelSettingsTitle = 'Assistant model';
+  static const String troubleshootingSection = 'Troubleshooting';
+  static const String advancedAiDiagnostics = 'Advanced AI diagnostics';
+  static const String modelSetupTitle = 'Set up your assistant';
+  static const String modelSetupIntro =
+      'Choose an on-device model. Your conversations stay on this device.';
+  static const String modelSetupStorageNote =
+      'This download is about 2.5 GB and needs additional free space to verify safely.';
+  static const String downloadModel = 'Download model';
+  static const String retryDownload = 'Retry download';
+  static const String cancelDownload = 'Cancel download';
+  static const String openTroubleshooting = 'Open troubleshooting';
+  static const String aiRuntimeTitle = 'Advanced AI diagnostics';
   static const String aiRuntimeDescription =
-      'Manage local models and test on-device inference.';
+      'Import models and inspect local inference for troubleshooting.';
   static const String openAiRuntimeTest = 'AI Runtime Test';
   static const String recentTasksTitle = 'Recent tasks';
   static const String recentTasksEmptyTitle = 'No finished tasks yet';

@@ -1,11 +1,13 @@
 package com.latentspace.app
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import io.flutter.plugin.common.EventChannel
@@ -64,8 +66,96 @@ class ModelImportChannelHandler(
             }
             "listImportedModels" -> {
                 scope.launch {
-                    val models = getImportedModelsList()
-                    mainHandler.post { result.success(models) }
+                    try {
+                        val models = getImportedModelsList()
+                        mainHandler.post { result.success(models) }
+                    } catch (e: IOException) {
+                        reportPlatformError(result, "LIST_FAILED", "Unable to list model files.", e)
+                    } catch (e: SecurityException) {
+                        reportPlatformError(result, "LIST_FAILED", "Unable to access model files.", e)
+                    }
+                }
+            }
+            "getAvailableStorageBytes" -> {
+                scope.launch {
+                    try {
+                        val targetDir = modelDirectory()
+                        if (!targetDir.exists() && !targetDir.mkdirs()) {
+                            throw IOException("Unable to create the model directory.")
+                        }
+                        if (!targetDir.isDirectory) {
+                            throw IOException("The model path is not a directory.")
+                        }
+                        val availableBytes = targetDir.usableSpace
+                        mainHandler.post { result.success(availableBytes) }
+                    } catch (e: IOException) {
+                        reportPlatformError(
+                            result,
+                            "STORAGE_QUERY_FAILED",
+                            "Unable to check model storage.",
+                            e
+                        )
+                    } catch (e: SecurityException) {
+                        reportPlatformError(
+                            result,
+                            "STORAGE_QUERY_FAILED",
+                            "Unable to access model storage.",
+                            e
+                        )
+                    }
+                }
+            }
+            "getModelDirectoryPath" -> {
+                scope.launch {
+                    try {
+                        val directory = modelDirectory()
+                        if (!directory.exists() && !directory.mkdirs()) {
+                            throw IOException("Unable to create the model directory.")
+                        }
+                        if (!directory.isDirectory) {
+                            throw IOException("The model path is not a directory.")
+                        }
+                        mainHandler.post { result.success(directory.canonicalPath) }
+                    } catch (e: IOException) {
+                        reportPlatformError(
+                            result,
+                            "MODEL_DIRECTORY_FAILED",
+                            "Unable to access the model directory.",
+                            e
+                        )
+                    } catch (e: SecurityException) {
+                        reportPlatformError(
+                            result,
+                            "MODEL_DIRECTORY_FAILED",
+                            "Unable to access the model directory.",
+                            e
+                        )
+                    }
+                }
+            }
+            "getDeviceProfile" -> {
+                scope.launch {
+                    try {
+                        val activityManager = activity.getSystemService(
+                            Context.ACTIVITY_SERVICE
+                        ) as ActivityManager
+                        val memoryInfo = ActivityManager.MemoryInfo()
+                        activityManager.getMemoryInfo(memoryInfo)
+                        val profile = mapOf(
+                            "androidApiLevel" to Build.VERSION.SDK_INT,
+                            "totalPhysicalMemoryBytes" to memoryInfo.totalMem,
+                            "availablePhysicalMemoryBytes" to memoryInfo.availMem,
+                            "isLowRamDevice" to activityManager.isLowRamDevice
+                        )
+                        mainHandler.post { result.success(profile) }
+                    } catch (e: SecurityException) {
+                        reportPlatformError(
+                            result,
+                            "DEVICE_PROFILE_FAILED",
+                            "Unable to check device resources.",
+                            e
+                        )
+                    }
                 }
             }
             "deleteModel" -> {
@@ -144,7 +234,7 @@ class ModelImportChannelHandler(
                 return
             }
 
-            val targetDir = File(activity.filesDir, "models/litert")
+            val targetDir = modelDirectory()
             if (!targetDir.exists()) targetDir.mkdirs()
 
             val usableSpace = targetDir.usableSpace
@@ -223,24 +313,40 @@ class ModelImportChannelHandler(
     }
 
     private fun getImportedModelsList(): List<Map<String, Any>> {
-        val targetDir = File(activity.filesDir, "models/litert")
+        val targetDir = modelDirectory()
         if (!targetDir.exists()) return emptyList()
+        if (!targetDir.isDirectory) {
+            throw IOException("The model path is not a directory.")
+        }
 
-        return targetDir.listFiles { file ->
+        val modelFiles = targetDir.listFiles { file ->
             file.isFile && file.name.endsWith(".litertlm", ignoreCase = true)
-        }?.map { file ->
+        } ?: throw IOException("Unable to list files in the model directory.")
+        return modelFiles.map { file ->
             mapOf<String, Any>(
                 "name" to file.name,
                 "path" to file.canonicalPath,
                 "relativePath" to "models/litert/${file.name}",
                 "sizeBytes" to file.length()
             )
-        } ?: emptyList()
+        }
+    }
+
+    private fun reportPlatformError(
+        result: MethodChannel.Result,
+        code: String,
+        message: String,
+        exception: Exception
+    ) {
+        Log.e(TAG, "$message ${exception.message}", exception)
+        mainHandler.post { result.error(code, message, exception.message) }
     }
 
     private fun deleteImportedModel(fileName: String): Boolean {
-        val targetDir = File(activity.filesDir, "models/litert")
+        val targetDir = modelDirectory()
         val file = File(targetDir, fileName)
         return if (file.exists() && file.isFile) file.delete() else false
     }
+
+    private fun modelDirectory(): File = File(activity.filesDir, "models/litert")
 }

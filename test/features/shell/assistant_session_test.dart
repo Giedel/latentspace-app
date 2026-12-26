@@ -8,6 +8,7 @@ import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 import 'package:latentspace/features/chat/widgets/chat_message_bubble.dart';
 import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
 import 'package:latentspace/features/shell/widgets/assistant_overlay.dart';
+import 'package:latentspace/features/shell/widgets/assistant_composer.dart';
 import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,6 +99,31 @@ void main() {
     // The sheet handle is the only chrome left above the conversation.
     expect(find.byKey(const Key('assistant-sheet-handle')), findsOneWidget);
     expect(find.text('How can I help?'), findsOneWidget);
+
+    await _closeApp(tester);
+  });
+
+  testWidgets('keeps a typed draft when the model is still loading', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    final container = await _pumpApp(tester);
+    await _openAssistant(tester);
+
+    final composer = find.byType(AssistantComposer);
+    final field = find.descendant(
+      of: composer,
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'Keep this draft');
+    await tester.pump();
+
+    expect(find.text('Your assistant is still loading.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+
+    expect(tester.widget<TextField>(field).controller!.text, 'Keep this draft');
+    expect(container.read(chatControllerProvider).conversationId, isNull);
 
     await _closeApp(tester);
   });

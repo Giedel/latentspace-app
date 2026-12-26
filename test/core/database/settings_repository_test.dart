@@ -44,5 +44,25 @@ void main() {
       expect(await repository.remove('theme'), 1);
       expect(await repository.getString('theme'), isNull);
     });
+
+    test('persists a supported selected model ID', () async {
+      await repository.setSelectedModelId('gemma-4-e2b-it');
+
+      expect(await repository.getSelectedModelId(), 'gemma-4-e2b-it');
+      expect(await repository.getString('selected_model_id'), 'gemma-4-e2b-it');
+    });
+
+    test('rejects an unsupported selected model ID', () {
+      expect(
+        () => repository.setSelectedModelId('unknown-model'),
+        throwsArgumentError,
+      );
+    });
+
+    test('treats a stale persisted model ID as unset', () async {
+      await repository.setString('selected_model_id', 'removed-model');
+
+      expect(await repository.getSelectedModelId(), isNull);
+    });
   });
 }

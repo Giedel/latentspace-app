@@ -6,6 +6,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../history/pages/task_history_page.dart';
+import '../../model_setup/pages/model_setup_page.dart';
 import '../../testing/pages/ai_runtime_test_page.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
@@ -52,7 +53,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
   }
 
-  void _openAiRuntimeTest() {
+  void _openModelSetup() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ModelSetupPage()));
+  }
+
+  void _openTroubleshooting() {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const AiRuntimeTestPage()));
@@ -153,11 +159,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       _SettingEntry(
         area: _SettingsArea.tools,
-        keywords: 'ai runtime test local models inference tools',
+        keywords: 'assistant model setup local download',
         child: SettingsRow(
-          icon: Symbols.science_rounded,
-          title: AppStrings.aiRuntimeTest,
-          onTap: _openAiRuntimeTest,
+          icon: Symbols.smart_toy_rounded,
+          title: AppStrings.assistantModelSettingsTitle,
+          onTap: _openModelSetup,
+        ),
+      ),
+      _SettingEntry(
+        area: _SettingsArea.troubleshooting,
+        keywords: 'troubleshooting advanced ai diagnostics import models',
+        child: SettingsRow(
+          icon: Symbols.info_rounded,
+          title: AppStrings.advancedAiDiagnostics,
+          onTap: _openTroubleshooting,
         ),
       ),
       _SettingEntry(
@@ -197,6 +212,7 @@ enum _SettingsArea {
   appearance(AppStrings.appearanceSection),
   tools(AppStrings.toolsSection),
   permissions(AppStrings.permissionsSection),
+  troubleshooting(AppStrings.troubleshootingSection),
   about(AppStrings.aboutSection);
 
   const _SettingsArea(this.title);

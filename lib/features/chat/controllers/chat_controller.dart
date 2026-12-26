@@ -10,6 +10,8 @@ import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/inference_failure.dart';
+import '../../../core/ai/runtime/model_manager/model_runtime_controller.dart';
+import '../../../core/ai/runtime/model_manager/model_runtime_state.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
@@ -94,6 +96,10 @@ class ChatController extends Notifier<ChatState> {
   Future<void> sendMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
+    if (!_modelIsReady) {
+      _setModelNotReadyMessage();
+      return;
+    }
 
     final hasRecentAgentContext =
         state.agent.taskId != null && state.conversationId != null;
@@ -270,6 +276,10 @@ class ChatController extends Notifier<ChatState> {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
+    if (!_modelIsReady) {
+      _setModelNotReadyMessage();
+      return;
+    }
 
     final interaction = await _ensureConversation(trimmed);
     if (interaction == null) return;
@@ -448,10 +458,7 @@ class ChatController extends Notifier<ChatState> {
 
     state = state.copyWith(conversationId: () => conversation!.id);
     _subscribeToConversation(conversation.id);
-    return (
-      conversationId: conversation.id,
-      userMessageId: userMessageId,
-    );
+    return (conversationId: conversation.id, userMessageId: userMessageId);
   }
 
   void _subscribeToConversation(String conversationId) {
@@ -492,6 +499,26 @@ class ChatController extends Notifier<ChatState> {
 
   void _setError(String message) {
     state = state.copyWith(errorMessage: () => message);
+  }
+
+  bool get _modelIsReady =>
+      ref.read(modelRuntimeControllerProvider).status ==
+      ModelRuntimeStatus.ready;
+
+  void _setModelNotReadyMessage() {
+    final status = ref.read(modelRuntimeControllerProvider).status;
+    final message = switch (status) {
+      ModelRuntimeStatus.checking || ModelRuntimeStatus.loading =>
+        'Your assistant is still loading. Try again in a moment.',
+      ModelRuntimeStatus.needsSetup =>
+        'Choose a model in assistant setup before chatting.',
+      ModelRuntimeStatus.downloading =>
+        'Your model is downloading. Your message has not been sent.',
+      ModelRuntimeStatus.ready => 'Your assistant is ready.',
+      ModelRuntimeStatus.failed =>
+        'Your assistant needs attention. Retry setup or open troubleshooting.',
+    };
+    _setError(message);
   }
 
   void _handleTaskCreated(String taskId) {

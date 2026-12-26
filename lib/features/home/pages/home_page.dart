@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/ai/runtime/model_manager/model_runtime_controller.dart';
+import '../../../core/ai/runtime/model_manager/model_runtime_state.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
@@ -16,8 +18,8 @@ import '../../history/pages/task_detail_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
+import '../../model_setup/pages/model_setup_page.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
-import '../../testing/pages/ai_runtime_test_page.dart';
 import '../widgets/today_focus_section.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -34,6 +36,7 @@ class HomePage extends ConsumerWidget {
     final theme = Theme.of(context);
     final recentTasks = ref.watch(terminalTasksProvider);
     final recentConversations = ref.watch(conversationListProvider);
+    final modelRuntime = ref.watch(modelRuntimeControllerProvider);
 
     void openAssistant([String? conversationId]) {
       final chat = ref.read(chatControllerProvider.notifier);
@@ -51,10 +54,10 @@ class HomePage extends ConsumerWidget {
       ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
     }
 
-    void openAiRuntimeTest() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AiRuntimeTestPage()),
-      );
+    void openModelSetup() {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const ModelSetupPage()));
     }
 
     final now = DateTime.now();
@@ -134,26 +137,27 @@ class HomePage extends ConsumerWidget {
         AppReveal(
           offset: 10,
           child: AppSurface(
+            key: const ValueKey('assistant-model-status'),
             tone: AppSurfaceTone.plain,
             padding: const EdgeInsets.all(AppSpacing.lg),
             border: true,
-            onTap: openAiRuntimeTest,
-            semanticLabel: AppStrings.aiRuntimeTitle,
+            onTap: openModelSetup,
+            semanticLabel: _modelStatusTitle(modelRuntime.status),
             child: Row(
               children: [
-                const AppIconBadge(icon: Symbols.memory_rounded),
+                AppIconBadge(icon: _modelStatusIcon(modelRuntime.status)),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        AppStrings.aiRuntimeTitle,
+                        _modelStatusTitle(modelRuntime.status),
                         style: theme.textTheme.titleSmall,
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
-                        AppStrings.aiRuntimeDescription,
+                        _modelStatusDescription(modelRuntime),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -282,6 +286,38 @@ class HomePage extends ConsumerWidget {
     return '$weekday · $month ${date.day}';
   }
 }
+
+String _modelStatusTitle(ModelRuntimeStatus status) => switch (status) {
+  ModelRuntimeStatus.checking => AppStrings.assistantModelChecking,
+  ModelRuntimeStatus.needsSetup => AppStrings.assistantModelNeedsSetup,
+  ModelRuntimeStatus.downloading => AppStrings.assistantModelDownloading,
+  ModelRuntimeStatus.loading => AppStrings.assistantModelLoading,
+  ModelRuntimeStatus.ready => AppStrings.assistantModelReady,
+  ModelRuntimeStatus.failed => AppStrings.assistantModelFailed,
+};
+
+String _modelStatusDescription(ModelRuntimeState state) =>
+    switch (state.status) {
+      ModelRuntimeStatus.checking =>
+        AppStrings.assistantModelCheckingDescription,
+      ModelRuntimeStatus.needsSetup =>
+        AppStrings.assistantModelNeedsSetupDescription,
+      ModelRuntimeStatus.downloading =>
+        AppStrings.assistantModelDownloadingDescription,
+      ModelRuntimeStatus.loading => AppStrings.assistantModelLoadingDescription,
+      ModelRuntimeStatus.ready => AppStrings.assistantModelReadyDescription,
+      ModelRuntimeStatus.failed =>
+        state.errorMessage ?? AppStrings.assistantModelFailedDescription,
+    };
+
+IconData _modelStatusIcon(ModelRuntimeStatus status) => switch (status) {
+  ModelRuntimeStatus.checking ||
+  ModelRuntimeStatus.loading => Symbols.memory_rounded,
+  ModelRuntimeStatus.needsSetup => Symbols.download_rounded,
+  ModelRuntimeStatus.downloading => Symbols.downloading_rounded,
+  ModelRuntimeStatus.ready => Symbols.check_circle_outline_rounded,
+  ModelRuntimeStatus.failed => Symbols.error_outline_rounded,
+};
 
 class _WelcomeHeader extends StatelessWidget {
   const _WelcomeHeader({required this.greeting, required this.dateLabel});

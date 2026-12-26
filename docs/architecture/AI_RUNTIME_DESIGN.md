@@ -36,7 +36,7 @@ The runtime is designed to operate stably across two distinct hardware tiers:
 | **Physical RAM** | 12 GB LPDDR5X | 8 GB LPDDR4X |
 | **Theoretical Memory Bandwidth** | ~64 GB/s | ~17 GB/s |
 | **Memory Extension** | Not treated as physical RAM. See §2.2 for architectural policy. | N/A |
-| **Android Version** | Android 15 / 16 | Android 11 / 12 |
+| **Android Version** | Android 15 / 16 | Android 13 (observed on RMX3085, 2026-12-26) |
 
 ### 2.2 Physical RAM vs. Virtual Memory Extension
 Modern Android OEM distributions (MIUI/HyperOS, Realme UI) offer "RAM Expansion" or "Memory Extension" (virtual swap on flash storage or compressed zRAM).  
@@ -205,6 +205,24 @@ Official repository:
 | **Cancellation** | Coroutine `Job.cancel()` via `MethodChannel` | Atomic flag check (`std::atomic<bool>`) in C++ generation loop |
 | **Resource Cleanup** | Managed via `LlmEngine.close()` | Managed via `llama_free()`, `llama_free_model()` |
 
+### 6.2 Model Selection and Startup
+
+The Flutter model catalog pins one Gemma 4 E2B `.litertlm` artifact. An explicit
+selection starts a resumable download into the same app-private directory used by the
+SAF importer. The downloader checks available storage, expected file size, and SHA-256
+before promoting the partial file; only then is the selected model ID persisted.
+
+`ModelRuntimeController` checks the saved selection, installed file, Android API floor,
+and current physical-memory headroom after the first frame, then loads through the
+existing shared `InferenceCoordinator`. The Home and Assistant surfaces reflect the
+controller's truthful lifecycle state; Chat submissions remain blocked until native
+loading succeeds, with drafts retained and a user-facing explanation. Advanced import
+and diagnostics remain under Settings troubleshooting.
+
+Automated tests cover the setup, recovery, and readiness paths. A physical Realme
+RMX3085 smoke test verified app launch and access to the setup screen only; the large
+model download, native load, inference, and performance remain unverified on hardware.
+
 ---
 
 ## 7. Dynamic Memory Management & OOM Defense
@@ -215,7 +233,7 @@ Official repository:
 
 ### 7.2 Android 14+ Memory Signal Changes
 
-> **IMPORTANT:** `ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE`, `TRIM_MEMORY_RUNNING_LOW`, and `TRIM_MEMORY_RUNNING_CRITICAL` are **no longer delivered to foreground applications from Android 14 onward** (AOSP change). Any code that depends on these three levels to trigger model eviction will silently fail on the Xiaomi Pad 8 (Android 15/16) and will be unreliable on the Realme RMX3085 (Android 11/12).
+> **IMPORTANT:** `ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE`, `TRIM_MEMORY_RUNNING_LOW`, and `TRIM_MEMORY_RUNNING_CRITICAL` are **no longer delivered to foreground applications from Android 14 onward** (AOSP change). Any code that depends on these three levels to trigger model eviction will silently fail on the Xiaomi Pad 8 (Android 15/16). The connected Realme RMX3085 was observed running Android 13 on 2026-12-26; model runtime and memory behavior on that device remain unverified.
 
 **Supported memory signals across all target Android versions:**
 
@@ -468,4 +486,13 @@ separate instance and should be corrected in a future code change, not during M0
 
 ## Current status
 
-**Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
+**Current status:** LiteRT-LM, the shared inference coordinator, pinned model setup,
+verified resumable download, and post-frame selected-model loading are implemented.
+On 2026-12-26 the app launched on a Realme RMX3085 (Android 13) and displayed the
+first-run setup screen. Automated verification reports no analyzer issues and all
+2,248 tests passing; the debug APK also built and installed. A device resource snapshot
+reported 2,713,980 kB `MemAvailable` and 13 GB free on `/data`, only about 75 MiB above
+the app's 2.7-billion-byte peak-memory estimate. This is a variable system snapshot and
+an estimate, not a certified device requirement. No model was downloaded or loaded on
+that device; compatibility, inference, runtime memory behavior, and performance remain
+unverified.

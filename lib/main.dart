@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/ai/runtime/model_manager/model_runtime_controller.dart';
 import 'core/database/app_database.dart';
 import 'core/database/database_providers.dart';
 import 'core/database/repositories/settings_repository.dart';
@@ -73,7 +74,7 @@ Future<void> main() async {
           () => TextScaleController(initial: preferences.textScale),
         ),
       ],
-      child: const LatentSpaceApp(),
+      child: const _ModelRuntimeStartup(child: LatentSpaceApp()),
     ),
   );
 
@@ -101,4 +102,31 @@ void _runNotificationTask(Future<void> Function() task) {
       debugPrint('Notification task failed: $error\n$stackTrace');
     }),
   );
+}
+
+class _ModelRuntimeStartup extends ConsumerStatefulWidget {
+  const _ModelRuntimeStartup({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_ModelRuntimeStartup> createState() =>
+      _ModelRuntimeStartupState();
+}
+
+class _ModelRuntimeStartupState extends ConsumerState<_ModelRuntimeStartup> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(
+          ref.read(modelRuntimeControllerProvider.notifier).initialize(),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

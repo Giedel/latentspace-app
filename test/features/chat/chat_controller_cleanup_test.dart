@@ -6,6 +6,8 @@ import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_controller.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_state.dart';
 import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
 import 'package:latentspace/core/cancellation/cancellation_report_reader.dart';
 import 'package:latentspace/core/cancellation/cancellation_report_reason.dart';
@@ -163,6 +165,8 @@ void main() {
         status: AgentTaskStatus.completed,
       ),
     );
+    container.read(modelRuntimeControllerProvider.notifier).state =
+        const ModelRuntimeState(status: ModelRuntimeStatus.ready);
   });
 
   tearDown(() async {

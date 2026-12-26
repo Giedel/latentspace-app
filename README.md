@@ -297,11 +297,14 @@ assistant.
 
 ### Implemented
 
-- **M7 integration and release-readiness verification:** M0-M6 and M7-T1 through M7-T4
-  are complete, unified natural-language routing is implemented, `flutter analyze`
-  reports zero issues, the full suite passes 2,215 tests, and the Android debug APK
-  builds successfully. Live Android runtime verification is not claimed in this
-  environment because no Android device or emulator was available.
+- **M7 integration and release-readiness verification:** M0-M6 and M7-T1 through M7-T5
+  are complete and unified natural-language routing is implemented. At the 2026-12-25
+  M7 closeout, `flutter analyze` reported zero issues, 2,215 tests passed, and the
+  Android debug APK built; no Android device was available then. The subsequent
+  model-onboarding change passes `flutter analyze` and all 2,248 tests, and its debug
+  APK built and installed. A physical smoke test on 2026-12-26 launched the app and
+  displayed the Home and first-run setup screens on a Realme RMX3085 running Android
+  13. Model download, native loading, inference, and performance remain unverified.
 
 - **Responsive application shell:** compact layouts use a floating pill bottom bar with
   four primary destinations (Home, Planner, Library, Finances) and a center Assistant
@@ -313,20 +316,27 @@ assistant.
   understanding review, agent activity, errors, permission prompts, and cancellation,
   and preserves the conversation when collapsed or closed.
 - **Home dashboard:** greeting, a single Assistant entry point, recent conversations,
-  a local AI runtime shortcut, and a recent finished-tasks list built from existing
-  agent task data.
+  an assistant setup/status entry for the local model, and a recent finished-tasks
+  list built from existing agent task data.
 - **Settings:** System, Light, and Dark theme selection; a persistent text-size
   preference applied on top of platform (including non-linear) text scaling; the
-  Permission Prompt Mode setting; and shortcuts to task history and the AI runtime
-  test screen.
+  Permission Prompt Mode setting; and shortcuts to task history and assistant setup.
+  Advanced model import and runtime diagnostics remain available under Troubleshooting.
 - On-device inference bridge: `InferenceEngine` contract and `LiteRtEngine` over
   Android platform channels.
+- **Local model setup and lifecycle:** a pinned Gemma 4 E2B artifact can be downloaded
+  with resumable transfer, storage checks, file-size and SHA-256 verification.
+  Selection is saved only after verification; subsequent launches check the saved
+  model and load it through the shared inference coordinator after the first frame.
+  Chat keeps drafts and explains when the model is not ready. Automated tests cover
+  setup, retry, and readiness; physical-device model download and inference remain
+  unverified.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
   cleanup.
 - Android Storage Access Framework (SAF) **model importer** and Dart model-file
   manager. (This is model import only; it is not the workspace filesystem backend.)
-- Temporary AI Runtime Test screen for importing, loading, and prompting a local
-  `.litertlm` model.
+- Advanced AI Runtime Test screen for importing, loading, and prompting a local
+  `.litertlm` model, reachable from Settings > Troubleshooting.
 - **Phase A database foundation:** Drift/SQLite with an agent-centric schema, DAOs,
   repositories, Riverpod dependency injection, and a `RecoveryService` skeleton. The
   recovery service is implemented but not yet invoked from app startup.
@@ -442,7 +452,8 @@ data flow:
 - **Inference** (`core/ai/runtime/`) is accessed through the `InferenceEngine`
   interface; the only concrete engine is `LiteRtEngine` over Android platform channels.
   The shared `InferenceCoordinator` serializes generation for Chat, Agent Tasks, and the
-  runtime test screen.
+  runtime test screen. `ModelRuntimeController` owns the selected-model lifecycle,
+  post-frame startup loading, and truthful readiness state consumed by Chat and Home.
 - **Unified assistant (C4.1):** a Conversation Manager owns conversation/message
   lifecycle, an Agent Coordinator wraps `AgentRunner`, and `ChatController` composes
   them into one conversation surface used by both the Chat page and the global
@@ -530,7 +541,7 @@ latentspace/
 | :--- | :--- | :--- |
 | `com.latentspace/inference` | MethodChannel | `getDefaultModelDir`, `loadModel`, `generate`, `cancel`, `closeEngine` |
 | `com.latentspace/token_stream` | EventChannel | Streamed token chunks; closes on the `endOfStream` sentinel |
-| `com.latentspace/model_import` | MethodChannel | `pickAndImportModel`, `listImportedModels`, `deleteModel` |
+| `com.latentspace/model_import` | MethodChannel | `pickAndImportModel`, `listImportedModels`, `deleteModel`, `getAvailableStorageBytes`, `getModelDirectoryPath`, `getDeviceProfile` |
 | `com.latentspace/import_progress` | EventChannel | Import progress events (`status`, `progress`, `message`) |
 
 Models are stored in the app-private directory `files/models/litert/` and are never
@@ -631,9 +642,10 @@ flutter build apk --debug
 ```
 
 The compiled APK is written to `build/app/outputs/flutter-apk/app-debug.apk`.
-The current verified build is `1.2.0` with version code `19` and application ID
-`com.latentspace.app`. A build is not a live-device verification: no Android device or
-emulator was available in this environment, so launch and hardware interaction remain
+The M7 closeout build was `1.2.0` with version code `19` and application ID
+`com.latentspace.app`. That closeout had no Android device available. A later build
+verified installation, launch, and the first-run model setup screen on a Realme RMX3085
+running Android 13. Model download, on-device inference, and performance remain
 unverified.
 
 ## Testing

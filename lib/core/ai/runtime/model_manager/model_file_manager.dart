@@ -1,6 +1,44 @@
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 
 import 'model_descriptor.dart';
+
+class ModelDeviceProfile {
+  const ModelDeviceProfile({
+    required this.androidApiLevel,
+    required this.totalPhysicalMemoryBytes,
+    required this.availablePhysicalMemoryBytes,
+    required this.isLowRamDevice,
+  });
+
+  factory ModelDeviceProfile.fromMap(Map<dynamic, dynamic> map) {
+    final apiLevel = map['androidApiLevel'];
+    final totalMemory = map['totalPhysicalMemoryBytes'];
+    final availableMemory = map['availablePhysicalMemoryBytes'];
+    final isLowRamDevice = map['isLowRamDevice'];
+    if (apiLevel is! int ||
+        totalMemory is! int ||
+        availableMemory is! int ||
+        isLowRamDevice is! bool ||
+        apiLevel < 1 ||
+        totalMemory <= 0 ||
+        availableMemory < 0 ||
+        availableMemory > totalMemory) {
+      throw const FormatException('The Android device profile was invalid.');
+    }
+    return ModelDeviceProfile(
+      androidApiLevel: apiLevel,
+      totalPhysicalMemoryBytes: totalMemory,
+      availablePhysicalMemoryBytes: availableMemory,
+      isLowRamDevice: isLowRamDevice,
+    );
+  }
+
+  final int androidApiLevel;
+  final int totalPhysicalMemoryBytes;
+  final int availablePhysicalMemoryBytes;
+  final bool isLowRamDevice;
+}
 
 /// Progress event emitted during Storage Access Framework model file import.
 class ModelImportProgress {
@@ -74,27 +112,58 @@ class ModelFileManager {
 
   /// Lists all `.litertlm` models currently residing in the app's internal storage.
   Future<List<ModelDescriptor>> listImportedModels() async {
-    try {
-      final dynamic result = await _methodChannel.invokeMethod(
-        'listImportedModels',
-      );
-      if (result is List) {
-        return result.whereType<Map>().map((map) {
-          final path = map['path'] as String? ?? '';
-          final name = map['name'] as String? ?? 'Unknown Model';
-          final canonicalId = path.isNotEmpty ? path : name;
-          return ModelDescriptor(
-            id: canonicalId,
-            displayName: name,
-            modelPath: path,
-            includesMtpDrafter: false,
-          );
-        }).toList();
-      }
-      return [];
-    } on PlatformException {
-      return [];
+    final dynamic result = await _methodChannel.invokeMethod(
+      'listImportedModels',
+    );
+    if (result is! List) {
+      throw const FormatException('The model listing response was invalid.');
     }
+    return result.whereType<Map>().map((map) {
+      final path = map['path'] as String? ?? '';
+      final name = map['name'] as String? ?? 'Unknown Model';
+      final canonicalId = path.isNotEmpty ? path : name;
+      return ModelDescriptor(
+        id: canonicalId,
+        displayName: name,
+        modelPath: path,
+        includesMtpDrafter: false,
+      );
+    }).toList();
+  }
+
+  /// Returns free bytes in the shared app-private model directory.
+  Future<int> getAvailableStorageBytes() async {
+    final availableBytes = await _methodChannel.invokeMethod<num>(
+      'getAvailableStorageBytes',
+    );
+    if (availableBytes == null || availableBytes < 0) {
+      throw const FormatException(
+        'The available model storage response was invalid.',
+      );
+    }
+    return availableBytes.toInt();
+  }
+
+  /// Returns the shared app-private model directory used by imports and downloads.
+  Future<String> getModelDirectoryPath() async {
+    final path = await _methodChannel.invokeMethod<String>(
+      'getModelDirectoryPath',
+    );
+    if (path == null || path.isEmpty || !p.isAbsolute(path)) {
+      throw const FormatException('The model directory path was invalid.');
+    }
+    return path;
+  }
+
+  /// Reads Android API and physical-memory availability for model preflight.
+  Future<ModelDeviceProfile> getDeviceProfile() async {
+    final result = await _methodChannel.invokeMethod<dynamic>(
+      'getDeviceProfile',
+    );
+    if (result is! Map) {
+      throw const FormatException('The Android device profile was invalid.');
+    }
+    return ModelDeviceProfile.fromMap(result);
   }
 
   /// Deletes a model from the app's internal storage.

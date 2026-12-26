@@ -12,6 +12,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_database.dart';
 
+Future<void> _openRuntimeTroubleshooting(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Settings'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('settings-search')),
+    'troubleshooting',
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(AppStrings.advancedAiDiagnostics));
+  await tester.pumpAndSettle();
+}
+
 class MockInferenceEngine implements InferenceEngine {
   @override
   Future<void> loadModel(String modelPath) async {}
@@ -154,8 +166,7 @@ void main() {
       );
 
       // 1st open
-      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
-      await tester.pumpAndSettle();
+      await _openRuntimeTroubleshooting(tester);
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
       // Close (pop)
@@ -164,7 +175,7 @@ void main() {
       expect(find.byType(AiRuntimeTestPage), findsNothing);
 
       // 2nd open
-      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
+      await tester.tap(find.text(AppStrings.advancedAiDiagnostics));
       await tester.pumpAndSettle();
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);
 
@@ -216,8 +227,7 @@ void main() {
           ),
         );
 
-        await tester.tap(find.text(AppStrings.aiRuntimeTitle));
-        await tester.pumpAndSettle();
+        await _openRuntimeTroubleshooting(tester);
 
         // Ensure page rendered without any DropdownButton duplicate value crash
         expect(find.byType(AiRuntimeTestPage), findsOneWidget);
@@ -238,12 +248,14 @@ void main() {
         const modelA = ModelDescriptor(
           id: '/data/user/0/com.latentspace.app/files/models/litert/a.litertlm',
           displayName: 'a.litertlm',
-          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/a.litertlm',
+          modelPath:
+              '/data/user/0/com.latentspace.app/files/models/litert/a.litertlm',
         );
         const modelB = ModelDescriptor(
           id: '/data/user/0/com.latentspace.app/files/models/litert/b.litertlm',
           displayName: 'b.litertlm',
-          modelPath: '/data/user/0/com.latentspace.app/files/models/litert/b.litertlm',
+          modelPath:
+              '/data/user/0/com.latentspace.app/files/models/litert/b.litertlm',
         );
 
         final fileManager = ConfigurableModelFileManager(

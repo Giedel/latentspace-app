@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_controller.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_state.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
@@ -78,6 +80,8 @@ void main() {
         inferenceEngineProvider.overrideWithValue(engine),
       ],
     );
+    container.read(modelRuntimeControllerProvider.notifier).state =
+        const ModelRuntimeState(status: ModelRuntimeStatus.ready);
     addTearDown(container.dispose);
     return container;
   }

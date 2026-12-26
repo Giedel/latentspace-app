@@ -117,6 +117,23 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('runtime diagnostics are only exposed under troubleshooting', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    await _pumpSettings(tester);
+
+    expect(find.text('AI Runtime Test'), findsNothing);
+    expect(find.text('Assistant model'), findsOneWidget);
+
+    await _search(tester, 'troubleshooting');
+
+    expect(find.text('Advanced AI diagnostics'), findsOneWidget);
+    expect(find.text('AI Runtime Test'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('settings wrap at a narrow width without overflow', (
     tester,
   ) async {

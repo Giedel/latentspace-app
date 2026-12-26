@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_controller.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_state.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
@@ -111,156 +113,187 @@ void main() {
         memoryRetrieverProvider.overrideWithValue(retriever),
       ],
     );
+    container.read(modelRuntimeControllerProvider.notifier).state =
+        const ModelRuntimeState(status: ModelRuntimeStatus.ready);
     addTearDown(container.dispose);
     return container;
   }
 
-  test('cancelling chat during memory retrieval never starts inference',
-      () async {
-    final retrieveCompleter = Completer<MemoryRetrievalResult>();
-    final retrieveStarted = Completer<void>();
-    final engine = _ControlledEngine();
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(
-        createTestMemoryService(database),
-        onRetrieve: (_) {
-          if (!retrieveStarted.isCompleted) retrieveStarted.complete();
-          return retrieveCompleter.future;
-        },
-      ),
-    );
-    final controller = container.read(chatControllerProvider.notifier);
-
-    final sendFuture = controller.sendMessage('Hello with slow memory');
-    await retrieveStarted.future;
-    await controller.cancelChat();
-    retrieveCompleter.complete(MemoryRetrievalResult.empty);
-    await sendFuture;
-    await _pump();
-
-    expect(engine.prompts, isEmpty);
-    final messages = await database.conversationDao.getMessages(
-      container.read(chatControllerProvider).conversationId!,
-    );
-    final assistant = messages.singleWhere(
-      (m) => m.role == ConversationRole.assistant,
-    );
-    expect(assistant.status, ConversationMessageStatus.cancelled);
-  });
-
-  test('transient memory retrieval failure degrades safely and chat completes',
-      () async {
-    final engine = _ControlledEngine();
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(
-        createTestMemoryService(database),
-        onRetrieve: (_) async => throw StateError('temporary glitch'),
-      ),
-    );
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Still answer me');
-    await _pump();
-    expect(engine.prompts, hasLength(1));
-
-    engine.emit('Sure!');
-    await engine.finish();
-    await _waitFor(container, (s) => !s.isGenerating);
-
-    expect(container.read(chatControllerProvider).errorMessage, isNull);
-    final messages = await database.conversationDao.getMessages(
-      container.read(chatControllerProvider).conversationId!,
-    );
-    final assistant = messages.singleWhere(
-      (m) => m.role == ConversationRole.assistant,
-    );
-    expect(assistant.status, ConversationMessageStatus.completed);
-    expect(assistant.content, 'Sure!');
-  });
-
-  test('database corruption during memory retrieval is not silently hidden',
-      () async {
-    final engine = _ControlledEngine();
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(
-        createTestMemoryService(database),
-        onRetrieve: (_) async => throw SqliteException(
-          extendedResultCode: 11,
-          message: 'corrupt',
+  test(
+    'cancelling chat during memory retrieval never starts inference',
+    () async {
+      final retrieveCompleter = Completer<MemoryRetrievalResult>();
+      final retrieveStarted = Completer<void>();
+      final engine = _ControlledEngine();
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(
+          createTestMemoryService(database),
+          onRetrieve: (_) {
+            if (!retrieveStarted.isCompleted) retrieveStarted.complete();
+            return retrieveCompleter.future;
+          },
         ),
-      ),
-    );
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Trigger corruption');
-    await _waitFor(container, (s) => !s.isGenerating);
-
-    expect(engine.prompts, isEmpty);
-    expect(container.read(chatControllerProvider).errorMessage, isNotNull);
-    final messages = await database.conversationDao.getMessages(
-      container.read(chatControllerProvider).conversationId!,
-    );
-    final assistant = messages.singleWhere(
-      (m) => m.role == ConversationRole.assistant,
-    );
-    expect(assistant.status, ConversationMessageStatus.failed);
-  });
-
-  test('model-unavailable and interrupted stream fail honestly with safe messages',
-      () async {
-    final engine = _ControlledEngine()
-      ..errorToThrow = const InferenceEngineException(
-        code: 'MODEL_NOT_LOADED',
-        message: 'internal path /secret/model.litertlm',
       );
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(createTestMemoryService(database)),
-    );
-    final controller = container.read(chatControllerProvider.notifier);
+      final controller = container.read(chatControllerProvider.notifier);
 
-    await controller.sendMessage('Hello');
-    await _waitFor(container, (s) => !s.isGenerating);
+      final sendFuture = controller.sendMessage('Hello with slow memory');
+      await retrieveStarted.future;
+      await controller.cancelChat();
+      retrieveCompleter.complete(MemoryRetrievalResult.empty);
+      await sendFuture;
+      await _pump();
 
-    final state = container.read(chatControllerProvider);
-    expect(
-      state.errorMessage,
-      inferenceFailureMessage(InferenceFailureKind.modelUnavailable),
-    );
-    expect(state.errorMessage, isNot(contains('/secret')));
+      expect(engine.prompts, isEmpty);
+      final messages = await database.conversationDao.getMessages(
+        container.read(chatControllerProvider).conversationId!,
+      );
+      final assistant = messages.singleWhere(
+        (m) => m.role == ConversationRole.assistant,
+      );
+      expect(assistant.status, ConversationMessageStatus.cancelled);
+    },
+  );
 
-    final messages = await database.conversationDao.getMessages(
-      state.conversationId!,
-    );
-    final assistant = messages.singleWhere(
-      (m) => m.role == ConversationRole.assistant,
-    );
-    expect(assistant.status, ConversationMessageStatus.failed);
+  test(
+    'keeps chat requests unpersisted while the model is not ready',
+    () async {
+      final engine = _ControlledEngine();
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(createTestMemoryService(database)),
+      );
+      container.read(modelRuntimeControllerProvider.notifier).state =
+          const ModelRuntimeState(status: ModelRuntimeStatus.loading);
+      final controller = container.read(chatControllerProvider.notifier);
 
-    // Interrupted mid-stream
-    engine.errorToThrow = null;
-    await controller.sendMessage('Stream test');
-    await _pump();
-    engine.emit('Partial ');
-    await _pump();
-    await engine.failStream(
-      const InferenceEngineException(
-        code: 'STREAM_ABORT',
-        message: 'native crash detail',
-      ),
-    );
-    await _waitFor(container, (s) => !s.isGenerating);
+      await controller.sendMessage('Keep this message for later');
 
-    final afterStream = container.read(chatControllerProvider);
-    expect(
-      afterStream.errorMessage,
-      inferenceFailureMessage(InferenceFailureKind.interruptedStream),
-    );
-    expect(afterStream.errorMessage, isNot(contains('native crash')));
-  });
+      expect(engine.prompts, isEmpty);
+      expect(container.read(chatControllerProvider).conversationId, isNull);
+      expect(
+        container.read(chatControllerProvider).errorMessage,
+        contains('still loading'),
+      );
+    },
+  );
+
+  test(
+    'transient memory retrieval failure degrades safely and chat completes',
+    () async {
+      final engine = _ControlledEngine();
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(
+          createTestMemoryService(database),
+          onRetrieve: (_) async => throw StateError('temporary glitch'),
+        ),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      await controller.sendMessage('Still answer me');
+      await _pump();
+      expect(engine.prompts, hasLength(1));
+
+      engine.emit('Sure!');
+      await engine.finish();
+      await _waitFor(container, (s) => !s.isGenerating);
+
+      expect(container.read(chatControllerProvider).errorMessage, isNull);
+      final messages = await database.conversationDao.getMessages(
+        container.read(chatControllerProvider).conversationId!,
+      );
+      final assistant = messages.singleWhere(
+        (m) => m.role == ConversationRole.assistant,
+      );
+      expect(assistant.status, ConversationMessageStatus.completed);
+      expect(assistant.content, 'Sure!');
+    },
+  );
+
+  test(
+    'database corruption during memory retrieval is not silently hidden',
+    () async {
+      final engine = _ControlledEngine();
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(
+          createTestMemoryService(database),
+          onRetrieve: (_) async =>
+              throw SqliteException(extendedResultCode: 11, message: 'corrupt'),
+        ),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      await controller.sendMessage('Trigger corruption');
+      await _waitFor(container, (s) => !s.isGenerating);
+
+      expect(engine.prompts, isEmpty);
+      expect(container.read(chatControllerProvider).errorMessage, isNotNull);
+      final messages = await database.conversationDao.getMessages(
+        container.read(chatControllerProvider).conversationId!,
+      );
+      final assistant = messages.singleWhere(
+        (m) => m.role == ConversationRole.assistant,
+      );
+      expect(assistant.status, ConversationMessageStatus.failed);
+    },
+  );
+
+  test(
+    'model-unavailable and interrupted stream fail honestly with safe messages',
+    () async {
+      final engine = _ControlledEngine()
+        ..errorToThrow = const InferenceEngineException(
+          code: 'MODEL_NOT_LOADED',
+          message: 'internal path /secret/model.litertlm',
+        );
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(createTestMemoryService(database)),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      await controller.sendMessage('Hello');
+      await _waitFor(container, (s) => !s.isGenerating);
+
+      final state = container.read(chatControllerProvider);
+      expect(
+        state.errorMessage,
+        inferenceFailureMessage(InferenceFailureKind.modelUnavailable),
+      );
+      expect(state.errorMessage, isNot(contains('/secret')));
+
+      final messages = await database.conversationDao.getMessages(
+        state.conversationId!,
+      );
+      final assistant = messages.singleWhere(
+        (m) => m.role == ConversationRole.assistant,
+      );
+      expect(assistant.status, ConversationMessageStatus.failed);
+
+      // Interrupted mid-stream
+      engine.errorToThrow = null;
+      await controller.sendMessage('Stream test');
+      await _pump();
+      engine.emit('Partial ');
+      await _pump();
+      await engine.failStream(
+        const InferenceEngineException(
+          code: 'STREAM_ABORT',
+          message: 'native crash detail',
+        ),
+      );
+      await _waitFor(container, (s) => !s.isGenerating);
+
+      final afterStream = container.read(chatControllerProvider);
+      expect(
+        afterStream.errorMessage,
+        inferenceFailureMessage(InferenceFailureKind.interruptedStream),
+      );
+      expect(afterStream.errorMessage, isNot(contains('native crash')));
+    },
+  );
 }
 
 MemoryService createTestMemoryService(AppDatabase db) {

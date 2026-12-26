@@ -90,7 +90,9 @@ class FakeModelFileManager extends ModelFileManager {
 
 void main() {
   group('AiRuntimeTestPage Widget Tests', () {
-    testWidgets('navigates from HomePage to AiRuntimeTestPage', (tester) async {
+    testWidgets('opens diagnostics from Settings troubleshooting', (
+      tester,
+    ) async {
       final database = createTestDatabase();
       addTearDown(database.close);
 
@@ -102,9 +104,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.aiRuntimeTitle), findsOneWidget);
-
-      await tester.tap(find.text(AppStrings.aiRuntimeTitle));
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('settings-search')),
+        'troubleshooting',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.advancedAiDiagnostics));
       await tester.pumpAndSettle();
 
       expect(find.byType(AiRuntimeTestPage), findsOneWidget);

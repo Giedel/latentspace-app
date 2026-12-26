@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_controller.dart';
+import 'package:latentspace/core/ai/runtime/model_manager/model_runtime_state.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
@@ -68,27 +70,34 @@ void main() {
         inferenceEngineProvider.overrideWithValue(engine),
       ],
     );
+    container.read(modelRuntimeControllerProvider.notifier).state =
+        const ModelRuntimeState(status: ModelRuntimeStatus.ready);
     addTearDown(container.dispose);
     return container;
   }
 
-  test('ordinary question stays on fast chat path with zero agent tasks',
-      () async {
-    final engine = _QueueEngine(['Photosynthesis converts sunlight to energy.']);
-    final container = buildContainer(engine);
-    final chat = container.read(chatControllerProvider.notifier);
+  test(
+    'ordinary question stays on fast chat path with zero agent tasks',
+    () async {
+      final engine = _QueueEngine([
+        'Photosynthesis converts sunlight to energy.',
+      ]);
+      final container = buildContainer(engine);
+      final chat = container.read(chatControllerProvider.notifier);
 
-    await chat.sendMessage('What is photosynthesis?');
-    await _waitFor(container, (s) => !s.isGenerating);
+      await chat.sendMessage('What is photosynthesis?');
+      await _waitFor(container, (s) => !s.isGenerating);
 
-    final tasks = await db.agentTaskDao.getByStatuses(AgentTaskStatus.all);
-    expect(tasks, isEmpty);
-    expect(container.read(chatControllerProvider).messages.last.content,
-        contains('Photosynthesis'));
-  });
+      final tasks = await db.agentTaskDao.getByStatuses(AgentTaskStatus.all);
+      expect(tasks, isEmpty);
+      expect(
+        container.read(chatControllerProvider).messages.last.content,
+        contains('Photosynthesis'),
+      );
+    },
+  );
 
-  test('natural action request routes through AgentRunner and enforces permissions',
-      () async {
+  test('natural action request routes through AgentRunner and enforces permissions', () async {
     final engine = _QueueEngine([
       jsonEncode({
         'understanding': 'Create a meeting note',
@@ -111,7 +120,10 @@ void main() {
       container,
       (s) => s.agent.phase == AgentSessionPhase.awaitingUnderstanding,
     );
-    expect(await container.read(notesServiceProvider).listActiveNotes(), isEmpty);
+    expect(
+      await container.read(notesServiceProvider).listActiveNotes(),
+      isEmpty,
+    );
 
     chat.approveUnderstanding();
 
@@ -120,7 +132,10 @@ void main() {
       container,
       (s) => s.agent.phase == AgentSessionPhase.awaitingPermission,
     );
-    expect(await container.read(notesServiceProvider).listActiveNotes(), isEmpty);
+    expect(
+      await container.read(notesServiceProvider).listActiveNotes(),
+      isEmpty,
+    );
 
     chat.resolvePermission(ToolPermissionGrant.allowOnce);
     await sendFuture;
@@ -151,41 +166,46 @@ void main() {
     await followUp;
   });
 
-  test('denying permission on auto-routed write leaves zero side effects',
-      () async {
-    final engine = _QueueEngine([
-      jsonEncode({
-        'understanding': 'Create a note',
-        'proposed_actions': ['Create a note'],
-      }),
-      jsonEncode({
-        'type': 'tool_call',
-        'tool': 'create_note',
-        'arguments': {'title': 'Denied', 'content': 'Must not exist'},
-      }),
-      jsonEncode({'type': 'final_answer', 'answer': 'Skipped.'}),
-    ]);
-    final container = buildContainer(engine);
-    final chat = container.read(chatControllerProvider.notifier);
+  test(
+    'denying permission on auto-routed write leaves zero side effects',
+    () async {
+      final engine = _QueueEngine([
+        jsonEncode({
+          'understanding': 'Create a note',
+          'proposed_actions': ['Create a note'],
+        }),
+        jsonEncode({
+          'type': 'tool_call',
+          'tool': 'create_note',
+          'arguments': {'title': 'Denied', 'content': 'Must not exist'},
+        }),
+        jsonEncode({'type': 'final_answer', 'answer': 'Skipped.'}),
+      ]);
+      final container = buildContainer(engine);
+      final chat = container.read(chatControllerProvider.notifier);
 
-    final sendFuture = chat.sendMessage('Create a note about my ideas.');
-    await _waitFor(
-      container,
-      (s) => s.agent.phase == AgentSessionPhase.awaitingUnderstanding,
-    );
-    chat.approveUnderstanding();
+      final sendFuture = chat.sendMessage('Create a note about my ideas.');
+      await _waitFor(
+        container,
+        (s) => s.agent.phase == AgentSessionPhase.awaitingUnderstanding,
+      );
+      chat.approveUnderstanding();
 
-    await _waitFor(
-      container,
-      (s) => s.agent.phase == AgentSessionPhase.awaitingPermission,
-    );
-    chat.resolvePermission(ToolPermissionGrant.deny);
-    await sendFuture;
+      await _waitFor(
+        container,
+        (s) => s.agent.phase == AgentSessionPhase.awaitingPermission,
+      );
+      chat.resolvePermission(ToolPermissionGrant.deny);
+      await sendFuture;
 
-    expect(await container.read(notesServiceProvider).listActiveNotes(), isEmpty);
-    final call = (await db.agentToolCallDao.getForTask(
-      container.read(chatControllerProvider).agent.taskId!,
-    )).single;
-    expect(call.approvalState, ApprovalState.denied);
-  });
+      expect(
+        await container.read(notesServiceProvider).listActiveNotes(),
+        isEmpty,
+      );
+      final call = (await db.agentToolCallDao.getForTask(
+        container.read(chatControllerProvider).agent.taskId!,
+      )).single;
+      expect(call.approvalState, ApprovalState.denied);
+    },
+  );
 }
