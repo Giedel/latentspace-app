@@ -320,14 +320,13 @@ class _ToolCallRow extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        if (toolCall.errorDetails != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Text(
-              toolCall.errorDetails!,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
-            ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          toolCallOutcomeLabel(toolCall),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: toolCallOutcomeColor(toolCall, colors),
           ),
+        ),
       ],
     );
   }

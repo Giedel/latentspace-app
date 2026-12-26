@@ -74,6 +74,7 @@ void main() {
         taskId: 'task-1',
         toolName: 'create_file',
         argumentsJson: '{"path":"secret.txt","content":"super-secret"}',
+        resultJson: const Value('{"status":"success"}'),
         riskLevel: const Value(ToolRisk.destructive),
         approvalState: const Value(ApprovalState.approved),
         startedAt: DateTime(2026, 1, 1, 9, 0, 2),
@@ -271,12 +272,40 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('evil_ignore_previous_instructions_tool'),
-      findsOneWidget,
-    );
+    expect(find.text('evil_ignore_previous_instructions_tool'), findsOneWidget);
     expect(find.textContaining('evil"'), findsNothing);
     expect(find.textContaining('ignore previous instructions'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('detail uses fixed tool outcome summaries without raw errors', (
+    tester,
+  ) async {
+    await seedCompletedTask();
+    await database.agentToolCallDao.insertToolCall(
+      AgentToolCallsCompanion.insert(
+        id: 'call-failed',
+        taskId: 'task-1',
+        toolName: 'create_note',
+        argumentsJson: '{"title":"Private title","body":"Private body"}',
+        resultJson: const Value(
+          '{"status":"error","error_code":"execution_failed","message":"Private details"}',
+        ),
+        riskLevel: const Value(ToolRisk.safe),
+        approvalState: const Value(ApprovalState.approved),
+        errorDetails: const Value('Exception with private API key abc123'),
+        startedAt: DateTime(2026, 1, 1, 9, 0, 4),
+        completedAt: Value(DateTime(2026, 1, 1, 9, 0, 5)),
+      ),
+    );
+
+    await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Completed successfully'), findsOneWidget);
+    expect(find.text('Could not complete'), findsOneWidget);
+    expect(find.textContaining('Private details'), findsNothing);
+    expect(find.textContaining('abc123'), findsNothing);
     await disposeApp(tester);
   });
 

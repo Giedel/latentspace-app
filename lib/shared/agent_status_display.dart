@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ai/agent/agent_status.dart';
+import '../core/database/app_database.dart';
 
 /// Shared, presentation-only helpers for agent status values.
 ///
@@ -91,6 +94,51 @@ String approvalStateLabel(String state) {
     default:
       return state;
   }
+}
+
+String toolCallOutcomeLabel(AgentToolCall call) {
+  if (call.approvalState == ApprovalState.denied) {
+    return 'Permission denied';
+  }
+  if (call.completedAt == null) {
+    return 'Outcome uncertain';
+  }
+  if (call.resultJson == null || call.resultJson!.trim().isEmpty) {
+    return call.errorDetails == null
+        ? 'Outcome uncertain'
+        : 'Could not complete';
+  }
+
+  try {
+    final decoded = jsonDecode(call.resultJson!);
+    if (decoded is! Map<String, Object?>) {
+      return 'Outcome uncertain';
+    }
+    if (decoded['status'] == 'error' ||
+        decoded.containsKey('error_code') ||
+        decoded.containsKey('error')) {
+      return 'Could not complete';
+    }
+    return 'Completed successfully';
+  } on FormatException {
+    return 'Outcome uncertain';
+  }
+}
+
+Color toolCallOutcomeColor(AgentToolCall call, ColorScheme colors) {
+  if (call.approvalState == ApprovalState.denied ||
+      call.errorDetails != null ||
+      call.resultJson?.contains('"status":"error"') == true ||
+      call.resultJson?.contains('"error_code"') == true ||
+      call.resultJson?.contains('"error"') == true) {
+    return colors.error;
+  }
+  if (call.completedAt == null ||
+      call.resultJson == null ||
+      call.resultJson!.trim().isEmpty) {
+    return colors.onSurfaceVariant;
+  }
+  return Colors.green;
 }
 
 Color approvalStateColor(String state) {
