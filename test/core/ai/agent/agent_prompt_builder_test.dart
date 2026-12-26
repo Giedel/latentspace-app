@@ -52,6 +52,25 @@ void main() {
   final allTools = [...createFilesystemToolRegistry().all, domainTool];
 
   group('understanding prompt', () {
+    test('requires semantic clarification and correction-aware understanding', () {
+      final prompt = const AgentPromptBuilder().buildUnderstandingPrompt(
+        userRequest:
+            'Actually, make that 7 PM. Check the weather as well, if you can.',
+        tools: [domainTool],
+        environment: withoutFilesystem,
+        conversationContext: const [
+          'User: I need a reminder to leave for dinner.',
+          'Assistant: What time should I remind you?',
+        ],
+      );
+
+      expect(prompt, contains('discussion'));
+      expect(prompt, contains('Do not execute tools'));
+      expect(prompt, contains('mixed'));
+      expect(prompt, contains('missing'));
+      expect(prompt, contains('conversation context'));
+    });
+
     test('describes workspace tools when the filesystem is available', () {
       final prompt = const AgentPromptBuilder().buildUnderstandingPrompt(
         userRequest: 'Read notes.txt',
@@ -84,6 +103,32 @@ void main() {
   });
 
   group('execution prompt', () {
+    test('requires verification of tool observations before success', () {
+      final prompt = const AgentPromptBuilder().buildExecutionPrompt(
+        userRequest: 'Do that for tomorrow.',
+        approvedUnderstanding: proposal,
+        tools: [domainTool],
+        observations: const [
+          AgentStepObservation(
+            toolName: 'create_note',
+            arguments: {'title': 'Dinner'},
+            output: {'status': 'failed', 'error_code': 'permission_denied'},
+            isError: true,
+          ),
+        ],
+        environment: withoutFilesystem,
+        conversationContext: const [
+          'User: I need a note for dinner.',
+          'Assistant: Should I create it?',
+        ],
+      );
+
+      expect(prompt, contains('failed/denied/cancelled'));
+      expect(prompt, contains('Verify'));
+      expect(prompt, contains('Previous tool observations'));
+      expect(prompt, contains('Recent conversation'));
+    });
+
     test('describes workspace tools when the filesystem is available', () {
       final prompt = const AgentPromptBuilder().buildExecutionPrompt(
         userRequest: 'Read notes.txt',

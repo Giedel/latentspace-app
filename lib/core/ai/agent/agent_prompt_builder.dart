@@ -42,6 +42,17 @@ class AgentPromptBuilder {
       ..writeln('You are an on-device personal assistant.')
       ..writeln('Explain your understanding of the user request and list the')
       ..writeln('proposed actions before any tool is executed.')
+      ..writeln(
+        'Use recent conversation context to resolve corrections and references.',
+      )
+      ..writeln(
+        'Distinguish discussion or a negative/rejected request from authorized '
+        'action. Do not execute tools for clarification or ambiguous intent.',
+      )
+      ..writeln(
+        'Separate mixed intents into distinct proposed actions and identify '
+        'missing required details before execution.',
+      )
       ..writeln(_environmentGuidance(environment));
 
     if (relevantMemories.isNotEmpty) {
@@ -112,6 +123,14 @@ class AgentPromptBuilder {
       ..writeln('You are an on-device personal assistant executing an')
       ..writeln('approved task.')
       ..writeln('Stay strictly within the approved task scope.')
+      ..writeln(
+        'Resolve references using the recent conversation context and the '
+        'approved understanding.',
+      )
+      ..writeln(
+        'Verify each tool observation. Never claim success for a '
+        'failed/denied/cancelled tool outcome.',
+      )
       ..writeln(_environmentGuidance(environment));
 
     if (relevantMemories.isNotEmpty) {
