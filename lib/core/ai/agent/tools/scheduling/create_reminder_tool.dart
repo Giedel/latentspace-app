@@ -26,8 +26,7 @@ class CreateReminderTool implements AgentTool {
   String get risk => ToolRisk.destructive;
 
   @override
-  ToolReversibility get reversibility =>
-      ToolReversibility.conditionallyReversible;
+  ToolReversibility get reversibility => ToolReversibility.irreversible;
 
   @override
   Map<String, Object?> get parameterSchema => {

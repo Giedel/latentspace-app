@@ -17,18 +17,17 @@ import 'notification_test_support.dart';
 
 /// The explicit reversibility decision for every Scheduling tool.
 ///
-/// Scheduling writes are not journaled by the scheduling domain service yet,
-/// so only the actions with a documented compensating service operation are
-/// conditionally reversible. An update records no prior state, so it is
-/// irreversible.
+/// Scheduling writes are not journaled by the scheduling domain service.
+/// Every mutation is therefore explicitly irreversible until a verified
+/// prior-state journal and reversal handler exists.
 const _reversibility = <String, ToolReversibility>{
-  'complete_todo': ToolReversibility.conditionallyReversible,
-  'create_event': ToolReversibility.conditionallyReversible,
-  'create_reminder': ToolReversibility.conditionallyReversible,
-  'create_todo': ToolReversibility.conditionallyReversible,
-  'delete_event': ToolReversibility.conditionallyReversible,
-  'delete_reminder': ToolReversibility.conditionallyReversible,
-  'delete_todo': ToolReversibility.conditionallyReversible,
+  'complete_todo': ToolReversibility.irreversible,
+  'create_event': ToolReversibility.irreversible,
+  'create_reminder': ToolReversibility.irreversible,
+  'create_todo': ToolReversibility.irreversible,
+  'delete_event': ToolReversibility.irreversible,
+  'delete_reminder': ToolReversibility.irreversible,
+  'delete_todo': ToolReversibility.irreversible,
   'list_upcoming': ToolReversibility.noSideEffects,
   'read_event': ToolReversibility.noSideEffects,
   'read_reminder': ToolReversibility.noSideEffects,

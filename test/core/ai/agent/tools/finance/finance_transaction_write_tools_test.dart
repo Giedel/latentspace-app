@@ -5,6 +5,7 @@ import 'package:latentspace/core/ai/agent/tools/finance/delete_transaction_tool.
 import 'package:latentspace/core/ai/agent/tools/finance/update_transaction_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_cancellation.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
 
@@ -239,6 +240,13 @@ void main() {
   });
 
   group('delete_transaction', () {
+    test('explicitly declares deletion as irreversible', () {
+      expect(
+        DeleteTransactionTool(service).reversibility,
+        ToolReversibility.irreversible,
+      );
+    });
+
     test('soft-deletes and keeps the row', () async {
       final transaction = await service.createTransaction(
         kind: 'expense',
