@@ -20,6 +20,7 @@ class AssistantIntent {
     required this.clarificationNeeded,
     required this.executionAuthorized,
     required this.negativeOrRejected,
+    this.isSafeFallback = false,
   });
 
   final AssistantIntentCategory category;
@@ -34,4 +35,5 @@ class AssistantIntent {
   final bool clarificationNeeded;
   final bool executionAuthorized;
   final bool negativeOrRejected;
+  final bool isSafeFallback;
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
@@ -142,6 +144,153 @@ void main() {
     expect(persisted, hasLength(1));
   });
 
+  test('busyStateRemainsOwnedAcrossPreflightToChatHandoff', () async {
+    final engine = _ControllableEngine();
+    final container = buildContainer(engine);
+    final controller = container.read(chatControllerProvider.notifier);
+    final busyTransitions = <bool>[];
+    final subscription = container.listen(
+      chatControllerProvider,
+      (previous, next) => busyTransitions.add(next.isGenerating),
+    );
+
+    await controller.sendMessage('Hello assistant');
+
+    expect(busyTransitions, isNotEmpty);
+    expect(busyTransitions.first, isTrue);
+    expect(busyTransitions.skip(1), everyElement(isTrue));
+
+    await _waitFor(container, (_) => engine.prompts.length == 2);
+    engine.emit('Hi.');
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+    subscription.close();
+  });
+
+  test(
+    'clarificationFollowUpReusesPendingIntentAndAppliesCorrections',
+    () async {
+      final engine = _ControllableEngine()
+        ..intentResponse = _intentJson(
+          category: 'ambiguous',
+          outcome: 'Create a reminder',
+          actions: const ['Create a reminder'],
+          capabilities: const ['create_reminder'],
+          missing: const ['time'],
+          clarificationNeeded: true,
+        );
+      final container = buildContainer(engine);
+      final controller = container.read(chatControllerProvider.notifier);
+
+      await controller.sendMessage('Remind me to call Alex.');
+      await _pump();
+      engine.emit('What time should I remind you?');
+      await engine.finish();
+      await _waitFor(container, (state) => !state.isGenerating);
+      expect(container.read(chatControllerProvider).pendingIntent, isNotNull);
+
+      engine.intentResponse = _intentJson(
+        category: 'ambiguous',
+        outcome: 'Create a reminder for Alex at 7 PM',
+        actions: const ['Create a reminder'],
+        parameters: const {'time': '7 PM'},
+        capabilities: const ['create_reminder'],
+        missing: const ['date'],
+        clarificationNeeded: true,
+        executable: false,
+      );
+      await controller.sendMessage('Actually, at 7 PM.');
+      await _pump();
+      engine.emit('Which date?');
+      await engine.finish();
+      await _waitFor(container, (state) => !state.isGenerating);
+
+      final intentPrompts = engine.prompts
+          .where(
+            (prompt) =>
+                prompt.contains("You are LatentSpace's intent interpreter"),
+          )
+          .toList();
+      expect(intentPrompts, hasLength(2));
+      expect(intentPrompts.last, contains('"outcome":"Create a reminder"'));
+      expect(
+        container
+            .read(chatControllerProvider)
+            .pendingIntent!
+            .parameters['time'],
+        '7 PM',
+      );
+    },
+  );
+
+  test('changedActionReplacesPendingIntentCapability', () async {
+    final engine = _ControllableEngine()
+      ..intentResponse = _intentJson(
+        category: 'ambiguous',
+        outcome: 'Create a reminder',
+        actions: const ['Create a reminder'],
+        capabilities: const ['create_reminder'],
+        missing: const ['time'],
+        clarificationNeeded: true,
+      );
+    final container = buildContainer(engine);
+    final controller = container.read(chatControllerProvider.notifier);
+
+    await controller.sendMessage('Remind me to call Alex.');
+    await _waitFor(container, (_) => engine.prompts.length == 2);
+    engine.emit('What time should I remind you?');
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+
+    engine.intentResponse = _intentJson(
+      category: 'ambiguous',
+      outcome: 'Create a note instead',
+      actions: const ['Create a note'],
+      capabilities: const ['create_note'],
+      missing: const ['content'],
+      clarificationNeeded: true,
+      executable: false,
+    );
+    await controller.sendMessage('Actually, make that a note instead.');
+    await _waitFor(container, (_) => engine.prompts.length == 4);
+    engine.emit('What should the note contain?');
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+
+    final pending = container.read(chatControllerProvider).pendingIntent!;
+    expect(pending.actions, ['Create a note']);
+    expect(pending.capabilities, ['create_note']);
+    expect(pending.missing, ['content']);
+  });
+
+  test('switchingConversationClearsPendingIntent', () async {
+    final engine = _ControllableEngine()
+      ..intentResponse = _intentJson(
+        category: 'ambiguous',
+        outcome: 'Create a reminder',
+        actions: const ['Create a reminder'],
+        capabilities: const ['create_reminder'],
+        missing: const ['time'],
+        clarificationNeeded: true,
+      );
+    final container = buildContainer(engine);
+    final controller = container.read(chatControllerProvider.notifier);
+
+    await controller.sendMessage('Remind me to call Alex.');
+    await _pump();
+    engine.emit('What time?');
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+    expect(container.read(chatControllerProvider).pendingIntent, isNotNull);
+
+    final other = await container
+        .read(conversationManagerProvider)
+        .createConversation(title: 'Other chat');
+    expect(controller.openConversation(other.id), isTrue);
+
+    expect(container.read(chatControllerProvider).pendingIntent, isNull);
+  });
+
   test('malformed intent output fails safe to normal chat', () async {
     final engine = _ControllableEngine();
     engine.intentResponse = 'not json';
@@ -261,5 +410,33 @@ void main() {
 
     await engine.finish();
     await _waitFor(container, (state) => !state.isGenerating);
+  });
+}
+
+String _intentJson({
+  String category = 'action',
+  String outcome = 'Create a reminder',
+  List<String> actions = const ['Create a reminder'],
+  Map<String, Object?> entities = const {},
+  Map<String, Object?> parameters = const {},
+  List<String> missing = const [],
+  List<String> capabilities = const ['create_reminder'],
+  bool clarificationNeeded = false,
+  bool executable = true,
+  bool negativeOrRejected = false,
+}) {
+  return jsonEncode({
+    'category': category,
+    'outcome': outcome,
+    'actions': actions,
+    'entities': entities,
+    'parameters': parameters,
+    'missing': missing,
+    'confidence': 0.9,
+    'references': <String>[],
+    'capabilities': capabilities,
+    'clarification_needed': clarificationNeeded,
+    'execution_authorized': executable,
+    'negative_or_rejected': negativeOrRejected,
   });
 }
