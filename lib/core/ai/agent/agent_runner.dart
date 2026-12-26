@@ -963,6 +963,14 @@ class AgentRunner {
         throw const InferenceFailureException(InferenceFailureKind.timeout);
       }
       return buffer.toString();
+    } on InferenceCancelledException {
+      if (timedOut) {
+        throw const InferenceFailureException(InferenceFailureKind.timeout);
+      }
+      if (_cancellationManager.isRequested) {
+        throw const TaskCancelledSignal();
+      }
+      rethrow;
     } on InferenceFailureException {
       rethrow;
     } on InferenceEngineException catch (error) {

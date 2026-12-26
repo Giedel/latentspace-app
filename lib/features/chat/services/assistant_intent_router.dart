@@ -75,6 +75,8 @@ abstract final class AssistantIntentRouter {
           for (final capability in capabilities) capability.tool.name,
         },
       );
+    } on InferenceCancelledException {
+      rethrow;
     } on FormatException catch (error, stackTrace) {
       _logFallback(error, stackTrace);
       return safeFallback();
@@ -296,7 +298,7 @@ abstract final class AssistantIntentParser {
     String raw, {
     required Set<String> availableCapabilities,
   }) {
-    final decoded = jsonDecode(_extractJsonObject(raw));
+    final decoded = jsonDecode(raw.trim());
     if (decoded is! Map) {
       throw const FormatException('Intent output must be a JSON object');
     }
@@ -372,16 +374,6 @@ abstract final class AssistantIntentParser {
           confidence >= 0.5,
       negativeOrRejected: negativeOrRejected,
     );
-  }
-
-  static String _extractJsonObject(String raw) {
-    final trimmed = raw.trim();
-    final start = trimmed.indexOf('{');
-    final end = trimmed.lastIndexOf('}');
-    if (start < 0 || end <= start) {
-      throw const FormatException('Intent output has no JSON object');
-    }
-    return trimmed.substring(start, end + 1);
   }
 
   static String _requiredString(Map<String, Object?> map, String key) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,26 @@ void main() {
         ),
         throwsFormatException,
       );
+    });
+
+    test('rejectsProseMultipleObjectsAndMalformedJson', () {
+      final invalidOutputs = [
+        'Here is the result: $validIntentJson',
+        '$validIntentJson I hope this helps.',
+        '$validIntentJson\n$validIntentJson',
+        '{"category":"action",}',
+      ];
+
+      for (final output in invalidOutputs) {
+        expect(
+          () => AssistantIntentParser.parse(
+            output,
+            availableCapabilities: availableCapabilities,
+          ),
+          throwsFormatException,
+          reason: 'output must be exactly one JSON object: $output',
+        );
+      }
     });
 
     test('safe fallback never authorizes execution', () {
@@ -373,6 +394,32 @@ void main() {
       expect(engine.consumedTokenCount, 3);
     });
 
+    test('doesNotParseValidPartialOutputAfterCancellation', () async {
+      final engine = _BlockingInferenceEngine(validIntentJson);
+      final inference = InferenceCoordinator(engine);
+      final operation = InferenceOperation(
+        id: 'intent:cancellation-test',
+        kind: InferenceOperationKind.chat,
+      );
+      final classification =
+          AssistantIntentRouter.classify(
+            inference: inference,
+            message: 'Set a reminder.',
+            conversationContext: const [],
+            availableTools: _availableTools,
+            operation: operation,
+          ).then<Object?>(
+            (intent) => intent,
+            onError: (Object error, StackTrace stackTrace) => error,
+          );
+
+      await engine.outputEmitted.future;
+      await inference.cancel(operation);
+
+      final cancellation = await classification;
+      expect(cancellation, isA<InferenceCancelledException>());
+    });
+
     test('skipsPreflightForOversizedLatestUserMessage', () async {
       final engine = _ScriptedInferenceEngine([validIntentJson]);
 
@@ -529,6 +576,32 @@ class _ScriptedInferenceEngine implements InferenceEngine {
   @override
   Future<void> cancel() async {
     cancelCount++;
+  }
+
+  @override
+  Future<void> loadModel(String modelPath) async {}
+}
+
+class _BlockingInferenceEngine implements InferenceEngine {
+  _BlockingInferenceEngine(this.output);
+
+  final String output;
+  final Completer<void> outputEmitted = Completer<void>();
+  final Completer<void> _cancelled = Completer<void>();
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Stream<String> generate(String prompt) async* {
+    yield output;
+    outputEmitted.complete();
+    await _cancelled.future;
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
   @override
