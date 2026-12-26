@@ -774,6 +774,8 @@ class ChatController extends Notifier<ChatState> {
   void _dispose() {
     _disposed = true;
     _generationSubscription?.cancel();
+    _chatOperation = null;
+    _intentOperation = null;
     _subscriptionManager.dispose();
     _resetAgentSubscriptions();
     _resolvePendingPromptsAsCancelled();

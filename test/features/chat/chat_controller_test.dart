@@ -18,6 +18,8 @@ class _ControllableEngine implements InferenceEngine {
   final List<String> prompts = [];
   StreamController<String>? _active;
   bool cancelCalled = false;
+  String intentResponse =
+      '{"category":"conversation","outcome":"Answer conversationally","actions":[],"entities":{},"parameters":{},"missing":[],"confidence":0.99,"references":[],"capabilities":[],"clarification_needed":false,"execution_authorized":false,"negative_or_rejected":false}';
 
   @override
   Future<void> loadModel(String modelPath) async {}
@@ -26,13 +28,7 @@ class _ControllableEngine implements InferenceEngine {
   Stream<String> generate(String prompt) {
     prompts.add(prompt);
     if (prompt.contains("You are LatentSpace's intent interpreter")) {
-      return Stream<String>.fromIterable(const [
-        '{"category":"conversation","outcome":"Answer conversationally",'
-            '"actions":[],"entities":{},"parameters":{},"missing":[],'
-            '"confidence":0.99,"references":[],"capabilities":[],'
-            '"clarification_needed":false,"execution_authorized":false,'
-            '"negative_or_rejected":false}',
-      ]);
+      return Stream<String>.fromIterable([intentResponse]);
     }
     _active = StreamController<String>();
     return _active!.stream;
@@ -81,6 +77,17 @@ void main() {
     await database.close();
   });
 
+  ProviderContainer buildContainer(_ControllableEngine engine) {
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        inferenceEngineProvider.overrideWithValue(engine),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
   test('ChatState carries and clears pending intent', () {
     const pending = AssistantIntent(
       category: AssistantIntentCategory.ambiguous,
@@ -106,17 +113,6 @@ void main() {
     expect(cleared.pendingIntent, isNull);
   });
 
-  ProviderContainer buildContainer(_ControllableEngine engine) {
-    final container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(database),
-        inferenceEngineProvider.overrideWithValue(engine),
-      ],
-    );
-    addTearDown(container.dispose);
-    return container;
-  }
-
   test('sendMessage streams a response and persists the exchange', () async {
     final engine = _ControllableEngine();
     final container = buildContainer(engine);
@@ -124,12 +120,7 @@ void main() {
 
     await controller.sendMessage('Hello assistant');
     await _pump();
-    expect(
-      engine.prompts
-          .where((prompt) => prompt.contains('You are LatentSpace'))
-          .length,
-      1,
-    );
+    expect(engine.prompts, hasLength(2));
 
     engine.emit('Hi ');
     engine.emit('there');
@@ -149,6 +140,25 @@ void main() {
         .read(conversationManagerProvider)
         .listConversations();
     expect(persisted, hasLength(1));
+  });
+
+  test('malformed intent output fails safe to normal chat', () async {
+    final engine = _ControllableEngine();
+    engine.intentResponse = 'not json';
+    final container = buildContainer(engine);
+    final controller = container.read(chatControllerProvider.notifier);
+
+    await controller.sendMessage('Hello assistant');
+    await _pump();
+
+    expect(engine.prompts, hasLength(2));
+    engine.emit('Safe fallback');
+    await engine.finish();
+    await _waitFor(container, (state) => !state.isGenerating);
+
+    final state = container.read(chatControllerProvider);
+    expect(state.pendingIntent, isNotNull);
+    expect(state.pendingIntent!.executionAuthorized, isFalse);
   });
 
   test('cancelChat stops generation and marks the message cancelled', () async {

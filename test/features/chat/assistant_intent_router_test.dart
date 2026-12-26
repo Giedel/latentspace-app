@@ -14,7 +14,7 @@ void main() {
   "parameters":{"time":"tomorrow"},
   "missing":[],"confidence":0.91,
   "references":["travel tomorrow"],
-  "capabilities":["research","create_reminder","invented"],
+  "capabilities":["research","create_reminder"],
   "clarification_needed":false,
   "execution_authorized":true,
   "negative_or_rejected":false
@@ -104,6 +104,30 @@ void main() {
       );
 
       expect(intent.clarificationNeeded, isTrue);
+      expect(intent.executionAuthorized, isFalse);
+    });
+
+    test('unknown capabilities cannot authorize execution', () {
+      const raw = '''
+{
+  "category":"action",
+  "outcome":"Invent an action",
+  "actions":["Invent action"],
+  "entities":{},"parameters":{},
+  "missing":[],"confidence":0.99,
+  "references":[],"capabilities":["invented"],
+  "clarification_needed":false,
+  "execution_authorized":true,
+  "negative_or_rejected":false
+}
+''';
+
+      final intent = AssistantIntentParser.parse(
+        raw,
+        availableCapabilities: const {'create_note'},
+      );
+
+      expect(intent.capabilities, isEmpty);
       expect(intent.executionAuthorized, isFalse);
     });
 

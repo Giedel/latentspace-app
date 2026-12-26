@@ -169,6 +169,9 @@ abstract final class AssistantIntentParser {
     final clarificationNeeded = _requiredBool(map, 'clarification_needed');
     final negativeOrRejected = _requiredBool(map, 'negative_or_rejected');
     final parsedAuthorized = _requiredBool(map, 'execution_authorized');
+    final onlyAvailableCapabilities =
+        requestedCapabilities.isNotEmpty &&
+        requestedCapabilities.every(availableCapabilities.contains);
 
     return AssistantIntent(
       category: category,
@@ -185,6 +188,7 @@ abstract final class AssistantIntentParser {
           !negativeOrRejected &&
           !clarificationNeeded &&
           parsedAuthorized &&
+          onlyAvailableCapabilities &&
           confidence >= 0.5,
       negativeOrRejected: negativeOrRejected,
     );
