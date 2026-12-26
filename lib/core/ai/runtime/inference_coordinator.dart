@@ -4,7 +4,7 @@ import 'interfaces/inference_engine.dart';
 
 /// Application-level owner of the shared inference runtime.
 ///
-/// Chat, Agent Tasks, and AI Runtime Test all generate through this service.
+/// Chat and Agent Tasks share this coordinator.
 /// The coordinator serializes access so only one generation uses the runtime
 /// at a time, and cancellation is scoped to the owning operation.
 class InferenceCoordinator {
@@ -180,7 +180,7 @@ class InferenceOperation {
   final InferenceOperationKind kind;
 }
 
-enum InferenceOperationKind { chat, agentTask, runtimeTest }
+enum InferenceOperationKind { chat, agentTask }
 
 /// Thrown when model lifecycle work conflicts with active generation.
 class InferenceCoordinatorBusyException implements Exception {
