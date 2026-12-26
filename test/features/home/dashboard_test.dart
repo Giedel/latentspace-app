@@ -38,7 +38,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.aiRuntimeTitle), findsNothing);
+    expect(find.text('Local AI runtime'), findsNothing);
 
     await _disposeApp(tester);
   });

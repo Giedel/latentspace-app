@@ -40,13 +40,11 @@ Future<void> _search(WidgetTester tester, String query) async {
 }
 
 void main() {
-  testWidgets('settings do not show the AI runtime test entry', (
-    tester,
-  ) async {
+  testWidgets('settings do not show the AI runtime test entry', (tester) async {
     _useSurface(tester);
     await _pumpSettings(tester);
 
-    expect(find.text(AppStrings.aiRuntimeTest), findsNothing);
+    expect(find.text('AI Runtime Test'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -30,10 +30,6 @@ abstract final class AppStrings {
   static const String recentChatsTitle = 'Recent chats';
   static const String recentChatsEmptyTitle = 'No chats yet';
   static const String recentChatsEmptyMessage = 'Start a chat to see it here.';
-  static const String aiRuntimeTitle = 'Local AI runtime';
-  static const String aiRuntimeDescription =
-      'Manage local models and test on-device inference.';
-  static const String openAiRuntimeTest = 'AI Runtime Test';
   static const String recentTasksTitle = 'Recent tasks';
   static const String recentTasksEmptyTitle = 'No finished tasks yet';
   static const String recentTasksEmptyMessage =
@@ -60,7 +56,6 @@ abstract final class AppStrings {
   static const String themeDark = 'Dark';
   static const String textSizeLabel = 'Text size';
   static const String taskHistory = 'Task History';
-  static const String aiRuntimeTest = 'AI Runtime Test';
   static const String aboutDescription =
       'LatentSpace runs its AI models locally on your device. Core features are '
       'designed to work offline, with your data under your control.';

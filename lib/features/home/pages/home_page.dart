@@ -17,7 +17,6 @@ import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
-import '../../testing/pages/ai_runtime_test_page.dart';
 import '../widgets/today_focus_section.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -49,12 +48,6 @@ class HomePage extends ConsumerWidget {
       Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
-    }
-
-    void openAiRuntimeTest() {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AiRuntimeTestPage()),
-      );
     }
 
     final now = DateTime.now();
@@ -127,46 +120,6 @@ class HomePage extends ConsumerWidget {
             child: EmptyState(
               icon: Symbols.cloud_off_rounded,
               title: AppStrings.recentTasksUnavailable,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-        AppReveal(
-          offset: 10,
-          child: AppSurface(
-            tone: AppSurfaceTone.plain,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            border: true,
-            onTap: openAiRuntimeTest,
-            semanticLabel: AppStrings.aiRuntimeTitle,
-            child: Row(
-              children: [
-                const AppIconBadge(icon: Symbols.memory_rounded),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppStrings.aiRuntimeTitle,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        AppStrings.aiRuntimeDescription,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Symbols.arrow_forward_rounded,
-                  size: AppSizes.iconSm,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
             ),
           ),
         ),
