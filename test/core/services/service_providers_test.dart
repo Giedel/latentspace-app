@@ -106,7 +106,7 @@ void main() {
   });
 
   test('committed notes mutations publish one domain change', () async {
-    final changes = container.read(domainDataChangeNotifierProvider);
+    final changes = container.read(domainDataChangeNotifierProvider.notifier);
     final received = <DomainDataChange>[];
     final subscription = changes.stream.listen(received.add);
     addTearDown(subscription.cancel);
@@ -122,7 +122,7 @@ void main() {
   });
 
   test('failed notes mutations publish no domain change', () async {
-    final changes = container.read(domainDataChangeNotifierProvider);
+    final changes = container.read(domainDataChangeNotifierProvider.notifier);
     final received = <DomainDataChange>[];
     final subscription = changes.stream.listen(received.add);
     addTearDown(subscription.cancel);
@@ -139,7 +139,7 @@ void main() {
   });
 
   test('committed finance mutations publish one finance change', () async {
-    final changes = container.read(domainDataChangeNotifierProvider);
+    final changes = container.read(domainDataChangeNotifierProvider.notifier);
     final received = <DomainDataChange>[];
     final subscription = changes.stream.listen(received.add);
     addTearDown(subscription.cancel);
@@ -154,7 +154,7 @@ void main() {
   });
 
   test('committed scheduling mutations publish one planner change', () async {
-    final changes = container.read(domainDataChangeNotifierProvider);
+    final changes = container.read(domainDataChangeNotifierProvider.notifier);
     final received = <DomainDataChange>[];
     final subscription = changes.stream.listen(received.add);
     addTearDown(subscription.cancel);
@@ -169,7 +169,7 @@ void main() {
   });
 
   test('committed memory mutations publish one memory change', () async {
-    final changes = container.read(domainDataChangeNotifierProvider);
+    final changes = container.read(domainDataChangeNotifierProvider.notifier);
     final received = <DomainDataChange>[];
     final subscription = changes.stream.listen(received.add);
     addTearDown(subscription.cancel);

@@ -46,13 +46,17 @@ import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 
 /// Shared post-commit stream for mounted feature providers.
-final domainDataChangeNotifierProvider = Provider<DomainDataChangeNotifier>((
-  ref,
-) {
-  final notifier = DomainDataChangeNotifier();
-  ref.onDispose(notifier.dispose);
-  return notifier;
-});
+final domainDataChangeNotifierProvider =
+    NotifierProvider<DomainDataChangeNotifier, DomainDataChange?>(
+      DomainDataChangeNotifier.new,
+    );
+
+/// A revision that changes only for the requested domain category.
+final domainDataChangeRevisionProvider =
+    Provider.family<int, DomainDataCategory>((ref, category) {
+      final change = ref.watch(domainDataChangeNotifierProvider);
+      return change?.category == category ? change!.sequence : 0;
+    });
 
 /// Startup/recovery service for interrupted tasks.
 final recoveryServiceProvider = Provider<RecoveryService>(
@@ -94,7 +98,7 @@ final notesServiceProvider = Provider<NotesService>(
   (ref) => NotesService(
     ref.watch(notesDaoProvider),
     journal: ref.watch(domainActionJournalDaoProvider),
-    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
+    onChanged: ref.read(domainDataChangeNotifierProvider.notifier).publish,
   ),
 );
 
@@ -109,7 +113,7 @@ final financeServiceProvider = Provider<FinanceService>((ref) {
     categories: database.financeCategoryDao,
     transactions: database.financeTransactionDao,
     budgets: database.financeBudgetDao,
-    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
+    onChanged: ref.read(domainDataChangeNotifierProvider.notifier).publish,
   );
 });
 
@@ -125,7 +129,7 @@ final memoryServiceProvider = Provider<MemoryService>((ref) {
     links: database.memoryLinkDao,
     events: database.memoryEventDao,
     settings: ref.watch(settingsRepositoryProvider),
-    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
+    onChanged: ref.read(domainDataChangeNotifierProvider.notifier).publish,
   );
 });
 
@@ -159,7 +163,7 @@ final schedulingServiceProvider = Provider<SchedulingService>((ref) {
     reminders: database.reminderDao,
     todos: database.todoItemDao,
     time: _machineSchedulingTime(),
-    onChanged: ref.watch(domainDataChangeNotifierProvider).publish,
+    onChanged: ref.read(domainDataChangeNotifierProvider.notifier).publish,
   );
 });
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/data/domain_data_change.dart';
 import '../../../core/finance/finance_service.dart';
 import '../../../core/services/service_providers.dart';
 import '../models/finance_drafts.dart';
@@ -37,6 +38,7 @@ final financeSelectedMonthProvider =
 final financeMonthDataProvider = FutureProvider.autoDispose<FinanceMonthData>((
   ref,
 ) async {
+  ref.watch(domainDataChangeRevisionProvider(DomainDataCategory.finance));
   final service = ref.watch(financeServiceProvider);
   final month = ref.watch(financeSelectedMonthProvider);
   final (from, to) = financeMonthRange(month);
@@ -60,6 +62,7 @@ final financeMonthDataProvider = FutureProvider.autoDispose<FinanceMonthData>((
 /// Active categories for the category sheet, refreshed after every change.
 final financeCategoriesProvider =
     FutureProvider.autoDispose<List<FinanceCategory>>((ref) {
+      ref.watch(domainDataChangeRevisionProvider(DomainDataCategory.finance));
       return ref
           .watch(financeServiceProvider)
           .listActiveCategories(limit: FinanceService.maxLimit);

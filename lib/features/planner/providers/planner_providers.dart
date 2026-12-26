@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/data/domain_data_change.dart';
 import '../../../core/notifications/reminder_notification_service.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
@@ -89,6 +90,7 @@ class PlannerAgendaData {
 final plannerAgendaProvider = FutureProvider.autoDispose<PlannerAgendaData>((
   ref,
 ) async {
+  ref.watch(domainDataChangeRevisionProvider(DomainDataCategory.planner));
   final service = ref.watch(schedulingServiceProvider);
   final now = ref.watch(plannerClockProvider)();
 
