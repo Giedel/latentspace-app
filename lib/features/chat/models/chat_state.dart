@@ -1,5 +1,6 @@
 import '../../../core/database/app_database.dart';
 import '../../agent/models/agent_task_session_state.dart';
+import '../services/assistant_intent.dart';
 
 /// Immutable UI state for the unified Chat experience.
 class ChatState {
@@ -14,6 +15,7 @@ class ChatState {
     this.streamingContent,
     this.agent = const AgentTaskSessionState(),
     this.errorMessage,
+    this.pendingIntent,
   });
 
   final String? conversationId;
@@ -35,6 +37,8 @@ class ChatState {
 
   final String? errorMessage;
 
+  final AssistantIntent? pendingIntent;
+
   bool get hasActiveAgent => isStartingAgent || agent.phase.isActive;
 
   bool get isBusy => isGenerating || hasActiveAgent;
@@ -50,6 +54,7 @@ class ChatState {
     String? Function()? streamingContent,
     AgentTaskSessionState? agent,
     String? Function()? errorMessage,
+    AssistantIntent? Function()? pendingIntent,
   }) {
     return ChatState(
       conversationId: conversationId != null
@@ -69,6 +74,9 @@ class ChatState {
           : this.streamingContent,
       agent: agent ?? this.agent,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
+      pendingIntent: pendingIntent != null
+          ? pendingIntent()
+          : this.pendingIntent,
     );
   }
 }

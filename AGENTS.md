@@ -379,6 +379,9 @@ Never:
 For a PR:
 
 - Keep the diff focused and reviewable.
+- Format PR titles as `<type>(<area>): <summary>`, using the standard prefix types
+  listed in `README.md` (`feat`, `fix`, `docs`, `refactor`, `test`, or `chore`).
+  Example: `fix(chat): block ambiguous intent execution`.
 - Include a clear summary, reason, test evidence, and known limitations.
 - Check CI status, review comments, mergeability, and the final diff.
 - Address blocking findings before requesting approval.

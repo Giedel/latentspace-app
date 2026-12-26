@@ -817,6 +817,9 @@ void main() {
         (_) => _emitText(
           '{"understanding":"Create right.txt","proposed_actions":["Create right.txt"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"create_file","arguments":{"path":"right.txt","content":"ok"}}',
+        ),
         (_) =>
             _emitText('{"type":"final_answer","answer":"Done with right.txt"}'),
       ]);
@@ -836,10 +839,12 @@ void main() {
           }
           return const UnderstandingDecision.approve();
         },
+        onPermissionRequest: (_) async => true,
       );
 
       expect(result.status, AgentTaskStatus.completed);
       expect(result.finalAnswer, 'Done with right.txt');
+      expect(await fileSystem.readText('right.txt'), 'ok');
       expect(proposals, hasLength(2));
       expect(proposals[1].understanding, 'Create right.txt');
       expect(engine.prompts[1], contains('Use right.txt instead'));
@@ -992,7 +997,7 @@ void main() {
     expect(await fileSystem.readText('auto.txt'), 'ok');
   });
 
-  test('handles invalid tool calls safely and allows recovery', () async {
+  test('runnerAdaptsAfterToolFailureWithoutClaimingSuccess', () async {
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Read missing","proposed_actions":["Read file"]}',
@@ -1007,7 +1012,7 @@ void main() {
         '{"type":"final_answer","answer":"Could not complete safely."}',
       ),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(engine, maxSteps: 3);
 
     final result = await runner.runTask(
       userRequest: 'Read file',
@@ -1019,7 +1024,11 @@ void main() {
           const UnderstandingDecision.approve(),
     );
 
-    expect(result.status, AgentTaskStatus.completed);
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      contains('No successful tool observation supports completion'),
+    );
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(calls, hasLength(2));
     expect(
@@ -1035,6 +1044,111 @@ void main() {
       (jsonDecode(calls[1].resultJson!) as Map<String, Object?>)['error_code'],
       ToolErrorCode.executionFailed,
     );
+  });
+
+  test(
+    'does not complete from a final answer without a successful observation',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Create a note","proposed_actions":["Create a note"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"final_answer","answer":"The note was created."}',
+        ),
+        (_) => _emitText(
+          '{"type":"final_answer","answer":"The note was created."}',
+        ),
+      ]);
+      final runner = buildRunner(engine, maxSteps: 2);
+
+      final result = await runner.runTask(
+        userRequest: 'Create a note',
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.finalAnswer, isNull);
+      expect(engine.prompts, hasLength(3));
+      expect(
+        engine.prompts.last,
+        contains('No successful tool observation supports completion'),
+      );
+    },
+  );
+
+  test(
+    'does not claim success after the latest tool observation failed',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Create a note","proposed_actions":["Create a note"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"failing_probe","arguments":{}}',
+        ),
+        (_) => _emitText(
+          '{"type":"final_answer","answer":"The note was created."}',
+        ),
+        (_) => _emitText(
+          '{"type":"final_answer","answer":"The note was created."}',
+        ),
+      ]);
+      final runner = buildRunner(
+        engine,
+        registry: createFilesystemToolRegistry()
+          ..register(_FailingTool(const ToolExecutionException('failed'))),
+        maxSteps: 3,
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Create a note',
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.finalAnswer, isNull);
+      expect(engine.prompts.last, contains('No successful tool observation'));
+    },
+  );
+
+  test('runnerCompletesOnlyAfterSuccessfulRecoveryObservation', () async {
+    final recoveryTool = _WorkspaceFreeTool();
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Create a note","proposed_actions":["Create a note"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"failing_probe","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"final_answer","answer":"The recovery completed successfully."}',
+      ),
+    ]);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()
+        ..register(_FailingTool(const ToolExecutionException('failed')))
+        ..register(recoveryTool),
+      maxSteps: 3,
+    );
+
+    final result = await runner.runTask(
+      userRequest: 'Create a note',
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'The recovery completed successfully.');
+    expect(recoveryTool.executions, 1);
+    expect(engine.prompts.last, contains('"is_error":true'));
+    expect(engine.prompts.last, contains('"is_error":false'));
   });
 
   test('handles model errors safely', () async {
@@ -1294,15 +1408,25 @@ void main() {
       final understandingStarted = Completer<void>();
       final engine = _ScriptedInferenceEngine([
         (_) => _emitText(
-          '{"understanding":"First","proposed_actions":["Do first"]}',
+          '{"understanding":"First","proposed_actions":["Run probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
         ),
         (_) => _emitText('{"type":"final_answer","answer":"First done"}'),
         (_) => _emitText(
-          '{"understanding":"Second","proposed_actions":["Do second"]}',
+          '{"understanding":"Second","proposed_actions":["Run probe"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Second done"}'),
       ]);
-      final runner = buildRunner(engine);
+      final runner = buildRunner(
+        engine,
+        registry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
+      );
 
       final first = await runner.runTask(
         userRequest: 'First',
@@ -1456,7 +1580,7 @@ void main() {
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
       ]);
-      final runner = buildRunner(engine, registry: registry);
+      final runner = buildRunner(engine, registry: registry, maxSteps: 2);
 
       final result = await runner.runTask(
         userRequest: 'Run spurious',
@@ -1468,8 +1592,11 @@ void main() {
             const UnderstandingDecision.approve(),
       );
 
-      expect(result.status, AgentTaskStatus.completed);
-      expect(result.finalAnswer, 'Recovered');
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        contains('No successful tool observation supports completion'),
+      );
 
       final calls = await database.agentToolCallDao.getForTask(result.taskId);
       expect(calls, hasLength(1));
@@ -1750,9 +1877,15 @@ void main() {
     final gate = Completer<UnderstandingDecision>();
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText('{"understanding":"Wait","proposed_actions":["Wait"]}'),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()..register(_WorkspaceFreeTool()),
+    );
 
     final firstRun = runner.runTask(
       userRequest: 'First task',
@@ -1855,9 +1988,15 @@ void main() {
     final gate = Completer<UnderstandingDecision>();
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText('{"understanding":"Wait","proposed_actions":["Wait"]}'),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()..register(_WorkspaceFreeTool()),
+    );
 
     final firstFuture = runner.runTask(
       userRequest: 'First simultaneous task',
@@ -2073,9 +2212,17 @@ void main() {
         (_) => _emitText(
           'Sure! {"understanding":"Read a.txt","proposed_actions":["Read a.txt"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
         (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
       ]);
-      final runner = buildRunner(engine, maxUnderstandingParseRetries: 2);
+      final runner = buildRunner(
+        engine,
+        registry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
+        maxUnderstandingParseRetries: 2,
+      );
 
       final result = await runner.runTask(
         userRequest: 'Read a.txt',
@@ -2153,13 +2300,22 @@ void main() {
       (_) => _emitText(
         '{"understanding":"Task one","proposed_actions":["Finish"]}',
       ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"First done"}'),
       (_) => _emitText(
         '{"understanding":"Task two","proposed_actions":["Finish"]}',
       ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Second done"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()..register(_WorkspaceFreeTool()),
+    );
 
     final first = await runner.runTask(
       userRequest: 'SECRET_FIRST_REQUEST',
@@ -2182,8 +2338,8 @@ void main() {
 
     expect(first.status, AgentTaskStatus.completed);
     expect(second.status, AgentTaskStatus.completed);
-    expect(engine.prompts[2], isNot(contains('SECRET_FIRST_REQUEST')));
     expect(engine.prompts[3], isNot(contains('SECRET_FIRST_REQUEST')));
+    expect(engine.prompts[4], isNot(contains('SECRET_FIRST_REQUEST')));
   });
 
   test(
@@ -2312,7 +2468,7 @@ void main() {
           '{"type":"final_answer","answer":"Could not create the file."}',
         ),
       ]);
-      final runner = buildRunner(engine);
+      final runner = buildRunner(engine, maxSteps: 2);
       final permissionRequests = <ToolPermissionRequest>[];
 
       final result = await runner.runTask(
@@ -2329,7 +2485,11 @@ void main() {
         },
       );
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        contains('No successful tool observation supports completion'),
+      );
       expect(permissionRequests, isEmpty);
       expect(await fileSystem.exists('invalid.txt'), isFalse);
 
@@ -2348,14 +2508,14 @@ void main() {
       expect(calls.first.approvalState, isNot(ApprovalState.pending));
 
       final task = await taskRepo.findById(result.taskId);
-      expect(task?.status, AgentTaskStatus.completed);
+      expect(task?.status, AgentTaskStatus.failed);
 
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
         AgentEventType.toolStarted,
         AgentEventType.toolFinished,
-        AgentEventType.taskCompleted,
+        AgentEventType.taskFailed,
       ]);
       expect(events[2].status, AgentEventStatus.failed);
     },
@@ -2376,11 +2536,15 @@ void main() {
         (_) => _emitText(
           '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
         (_) => _emitText('{"type":"final_answer","answer":"Should not win"}'),
       ]);
       final runner = AgentRunner(
         inferenceEngine: engine,
-        toolRegistry: createFilesystemToolRegistry(),
+        toolRegistry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
         taskRepository: delayedTaskRepo,
         eventRepository: eventRepo,
         toolCallDao: database.agentToolCallDao,
@@ -2405,7 +2569,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(result.status, AgentTaskStatus.cancelled);
-      expect(result.stepsUsed, 1);
+      expect(result.stepsUsed, 2);
 
       final task = await taskRepo.findById(result.taskId);
       expect(task?.status, AgentTaskStatus.cancelled);
@@ -2414,6 +2578,8 @@ void main() {
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
         AgentEventType.taskCancelled,
       ]);
       expect(
@@ -2430,10 +2596,17 @@ void main() {
         (_) => _emitText(
           '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
         (_) =>
             _emitText('{"type":"final_answer","answer":"Final answer saved."}'),
       ]);
-      final runner = buildRunner(engine);
+      final runner = buildRunner(
+        engine,
+        registry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
+      );
 
       final result = await runner.runTask(
         userRequest: 'Answer directly',
@@ -2447,7 +2620,7 @@ void main() {
 
       expect(result.status, AgentTaskStatus.completed);
       expect(result.finalAnswer, 'Final answer saved.');
-      expect(result.stepsUsed, 1);
+      expect(result.stepsUsed, 2);
 
       final task = await taskRepo.findById(result.taskId);
       expect(task?.status, AgentTaskStatus.completed);
@@ -2456,6 +2629,8 @@ void main() {
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
         AgentEventType.taskCompleted,
       ]);
       expect(events.last.status, AgentEventStatus.success);
@@ -2477,12 +2652,16 @@ void main() {
         (_) => _emitText(
           '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
         (_) =>
             _emitText('{"type":"final_answer","answer":"Committed answer."}'),
       ]);
       final runner = AgentRunner(
         inferenceEngine: engine,
-        toolRegistry: createFilesystemToolRegistry(),
+        toolRegistry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
         taskRepository: taskRepo,
         eventRepository: delayedEventRepo,
         toolCallDao: database.agentToolCallDao,
@@ -2514,6 +2693,8 @@ void main() {
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
         AgentEventType.taskCompleted,
       ]);
       expect(
@@ -2538,11 +2719,15 @@ void main() {
         (_) => _emitText(
           '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
         ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+        ),
         (_) => _emitText('{"type":"final_answer","answer":"Committed first."}'),
       ]);
       final runner = AgentRunner(
         inferenceEngine: engine,
-        toolRegistry: createFilesystemToolRegistry(),
+        toolRegistry: createFilesystemToolRegistry()
+          ..register(_WorkspaceFreeTool()),
         taskRepository: raceTaskRepo,
         eventRepository: eventRepo,
         toolCallDao: database.agentToolCallDao,
@@ -2566,7 +2751,7 @@ void main() {
       final result = await future;
       expect(result.status, AgentTaskStatus.completed);
       expect(result.finalAnswer, 'Committed first.');
-      expect(result.stepsUsed, 1);
+      expect(result.stepsUsed, 2);
 
       final task = await taskRepo.findById(result.taskId);
       expect(task?.status, AgentTaskStatus.completed);
@@ -2575,6 +2760,8 @@ void main() {
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
         AgentEventType.taskCompleted,
       ]);
       expect(
@@ -2593,11 +2780,15 @@ void main() {
       (_) => _emitText(
         '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
       ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Saved answer."}'),
     ]);
     final runner = AgentRunner(
       inferenceEngine: engine,
-      toolRegistry: createFilesystemToolRegistry(),
+      toolRegistry: createFilesystemToolRegistry()
+        ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
       eventRepository: failingEventRepo,
       toolCallDao: database.agentToolCallDao,
@@ -2623,7 +2814,11 @@ void main() {
     expect(tasks.first.resultPayload, 'Saved answer.');
 
     final events = await eventRepo.getForTask(tasks.first.id);
-    expect(events.map((e) => e.eventType), [AgentEventType.taskStarted]);
+    expect(events.map((e) => e.eventType), [
+      AgentEventType.taskStarted,
+      AgentEventType.toolStarted,
+      AgentEventType.toolFinished,
+    ]);
   });
 
   test('conditional completion update affecting zero rows handles externally '
@@ -2635,11 +2830,15 @@ void main() {
       (_) => _emitText(
         '{"understanding":"Answer directly","proposed_actions":["Return answer"]}',
       ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Should not win"}'),
     ]);
     final runner = AgentRunner(
       inferenceEngine: engine,
-      toolRegistry: createFilesystemToolRegistry(),
+      toolRegistry: createFilesystemToolRegistry()
+        ..register(_WorkspaceFreeTool()),
       taskRepository: externalCancelRepo,
       eventRepository: eventRepo,
       toolCallDao: database.agentToolCallDao,
@@ -2664,6 +2863,8 @@ void main() {
     final events = await eventRepo.getForTask(result.taskId);
     expect(events.map((e) => e.eventType), [
       AgentEventType.taskStarted,
+      AgentEventType.toolStarted,
+      AgentEventType.toolFinished,
       AgentEventType.taskCancelled,
     ]);
   });
@@ -3022,7 +3223,7 @@ void main() {
       (_) =>
           _emitText('{"type":"final_answer","answer":"Stopped after denial"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(engine, maxSteps: 2);
 
     final result = await runner.runTask(
       userRequest: 'Try editing protected.txt',
@@ -3035,7 +3236,11 @@ void main() {
       onPermissionDecision: (_) async => ToolPermissionGrant.deny,
     );
 
-    expect(result.status, AgentTaskStatus.completed);
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      contains('No successful tool observation supports completion'),
+    );
     expect(await fileSystem.readText('protected.txt'), 'original');
     final toolCalls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(toolCalls, hasLength(1));
@@ -3134,11 +3339,17 @@ void main() {
   test('onTaskCreated fires once with the persisted task id', () async {
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Answer directly","proposed_actions":["Answer"]}',
+        '{"understanding":"Answer directly","proposed_actions":["Run probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(
+      engine,
+      registry: createFilesystemToolRegistry()..register(_WorkspaceFreeTool()),
+    );
     final createdIds = <String>[];
 
     final result = await runner.runTask(
@@ -3154,52 +3365,50 @@ void main() {
     expect(createdIds, [result.taskId]);
   });
 
-  test(
-    'tool execution failure produces a structured failure and allows recovery',
-    () async {
-      final registry = ToolRegistry()
-        ..register(
-          _FailingTool(const ToolExecutionException('RAW_SECRET boom')),
-        );
-      final engine = _ScriptedInferenceEngine([
-        (_) => _emitText(
-          '{"understanding":"Run failing tool","proposed_actions":["Run failing_probe"]}',
-        ),
-        (_) => _emitText(
-          '{"type":"tool_call","tool":"failing_probe","arguments":{}}',
-        ),
-        (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
-      ]);
-      final runner = buildRunner(engine, registry: registry);
+  test('tool execution failure prevents unsupported completion', () async {
+    final registry = ToolRegistry()
+      ..register(_FailingTool(const ToolExecutionException('RAW_SECRET boom')));
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Run failing tool","proposed_actions":["Run failing_probe"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"failing_probe","arguments":{}}',
+      ),
+      (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
+    ]);
+    final runner = buildRunner(engine, registry: registry, maxSteps: 2);
 
-      final result = await runner.runTask(
-        userRequest: 'Run failing tool',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
-      );
+    final result = await runner.runTask(
+      userRequest: 'Run failing tool',
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.approve(),
+    );
 
-      expect(result.status, AgentTaskStatus.completed);
-      expect(result.finalAnswer, 'Recovered');
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      contains('No successful tool observation supports completion'),
+    );
 
-      final calls = await database.agentToolCallDao.getForTask(result.taskId);
-      expect(calls, hasLength(1));
-      final call = calls.single;
-      final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(audit, {
-        'status': 'error',
-        'error_code': ToolErrorCode.executionFailed,
-        'message': 'Tool "failing_probe" failed.',
-        'diagnostic': {'type': 'ToolExecutionException'},
-      });
-      expect(call.errorDetails, '"failing_probe" could not complete.');
-      expect(call.resultJson, isNot(contains('RAW_SECRET')));
-      expect(call.approvalState, ApprovalState.notRequired);
-      expect(call.completedAt, isNotNull);
+    final calls = await database.agentToolCallDao.getForTask(result.taskId);
+    expect(calls, hasLength(1));
+    final call = calls.single;
+    final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
+    expect(audit, {
+      'status': 'error',
+      'error_code': ToolErrorCode.executionFailed,
+      'message': 'Tool "failing_probe" failed.',
+      'diagnostic': {'type': 'ToolExecutionException'},
+    });
+    expect(call.errorDetails, '"failing_probe" could not complete.');
+    expect(call.resultJson, isNot(contains('RAW_SECRET')));
+    expect(call.approvalState, ApprovalState.notRequired);
+    expect(call.completedAt, isNotNull);
 
-      expect(engine.prompts[2], contains(ToolErrorCode.executionFailed));
-      expect(engine.prompts[2], isNot(contains('RAW_SECRET')));
-    },
-  );
+    expect(engine.prompts[2], contains(ToolErrorCode.executionFailed));
+    expect(engine.prompts[2], isNot(contains('RAW_SECRET')));
+  });
 
   test(
     'unknown tool produces a structured failure without a permission prompt',
@@ -3213,7 +3422,7 @@ void main() {
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
       ]);
-      final runner = buildRunner(engine);
+      final runner = buildRunner(engine, maxSteps: 2);
       final promptedTools = <String>[];
 
       final result = await runner.runTask(
@@ -3226,7 +3435,11 @@ void main() {
         },
       );
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        contains('No successful tool observation supports completion'),
+      );
       expect(promptedTools, isEmpty);
 
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
@@ -3264,7 +3477,7 @@ void main() {
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(engine, maxSteps: 2);
 
     final result = await runner.runTask(
       userRequest: 'Call hostile tool',
@@ -3272,7 +3485,11 @@ void main() {
           const UnderstandingDecision.approve(),
     );
 
-    expect(result.status, AgentTaskStatus.completed);
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      contains('No successful tool observation supports completion'),
+    );
     final events = await eventRepo.getForTask(result.taskId);
     final started = events.firstWhere(
       (event) => event.eventType == AgentEventType.toolStarted,
@@ -3399,7 +3616,7 @@ void main() {
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
     ]);
-    final runner = buildRunner(engine);
+    final runner = buildRunner(engine, maxSteps: 2);
     final promptedTools = <String>[];
 
     final result = await runner.runTask(
@@ -3416,7 +3633,11 @@ void main() {
       },
     );
 
-    expect(result.status, AgentTaskStatus.completed);
+    expect(result.status, AgentTaskStatus.failed);
+    expect(
+      result.errorDetails,
+      contains('No successful tool observation supports completion'),
+    );
     expect(promptedTools, isEmpty);
     expect(await fileSystem.exists('invalid.txt'), isFalse);
 
@@ -3449,7 +3670,7 @@ void main() {
           '{"type":"final_answer","answer":"Stopped after denial"}',
         ),
       ]);
-      final runner = buildRunner(engine);
+      final runner = buildRunner(engine, maxSteps: 2);
 
       final result = await runner.runTask(
         userRequest: 'Try editing protected.txt',
@@ -3462,7 +3683,11 @@ void main() {
         onPermissionDecision: (_) async => ToolPermissionGrant.deny,
       );
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        contains('No successful tool observation supports completion'),
+      );
       expect(await fileSystem.readText('protected.txt'), 'original');
 
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
@@ -3560,23 +3785,24 @@ void main() {
         value: 'Global notes rule should not leak into workspace task',
         kind: MemoryKind.preference,
         tags: ['notes'],
-        source: MemorySource(
-          type: MemorySourceType.user,
-          label: 'Global pref',
-        ),
+        source: MemorySource(type: MemorySourceType.user, label: 'Global pref'),
       ),
     );
 
     final spyRetriever = _CountingMemoryRetriever(memoryService);
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Summarize notes","proposed_actions":["Answer"]}',
+        '{"understanding":"Summarize notes","proposed_actions":["Summarize notes"]}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
     final runner = AgentRunner(
       inferenceEngine: engine,
-      toolRegistry: createFilesystemToolRegistry(),
+      toolRegistry: createFilesystemToolRegistry()
+        ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
       toolCallDao: database.agentToolCallDao,
@@ -3593,7 +3819,7 @@ void main() {
 
     expect(result.status, AgentTaskStatus.completed);
     expect(spyRetriever.callCount, 1);
-    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts, hasLength(3));
     for (final prompt in engine.prompts) {
       expect(prompt, contains(MemoryRetriever.promptHeader));
       expect(prompt, contains(MemoryRetriever.promptFooter));
@@ -3606,11 +3832,15 @@ void main() {
       (_) => _emitText(
         '{"understanding":"Greet user","proposed_actions":["Say hi"]}',
       ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"workspace_free_probe","arguments":{}}',
+      ),
       (_) => _emitText('{"type":"final_answer","answer":"Hi"}'),
     ]);
     final noMatchRunner = AgentRunner(
       inferenceEngine: noMatchEngine,
-      toolRegistry: createFilesystemToolRegistry(),
+      toolRegistry: createFilesystemToolRegistry()
+        ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
       toolCallDao: database.agentToolCallDao,
@@ -3629,94 +3859,98 @@ void main() {
     }
   });
 
-  test('generationTimeout cancels active generation and preserves observations',
-      () async {
-    await fileSystem.writeText('notes.txt', 'hello');
-    final stalledController = StreamController<String>();
-    addTearDown(stalledController.close);
+  test(
+    'generationTimeout cancels active generation and preserves observations',
+    () async {
+      await fileSystem.writeText('notes.txt', 'hello');
+      final stalledController = StreamController<String>();
+      addTearDown(stalledController.close);
 
-    var step = 0;
-    var cancelCalled = false;
-    final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Read then finish","proposed_actions":["Read"]}',
-      ),
-      (_) => _emitText(
-        '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
-      ),
-      (_) {
-        step++;
-        return stalledController.stream;
-      },
-    ]);
-    final cancellingEngine = _CancelAwareEngine(
-      engine,
-      onCancel: () async {
-        cancelCalled = true;
-        if (!stalledController.isClosed) {
-          await stalledController.close();
-        }
-      },
-    );
-
-    final runner = AgentRunner(
-      inferenceEngine: cancellingEngine,
-      toolRegistry: createFilesystemToolRegistry(),
-      taskRepository: taskRepo,
-      eventRepository: eventRepo,
-      toolCallDao: database.agentToolCallDao,
-      settingsRepository: settingsRepo,
-      generationTimeout: const Duration(milliseconds: 50),
-    );
-
-    final result = await runner.runTask(
-      userRequest: 'Read notes.txt',
-      workspaceId: workspaceId,
-      fileSystem: fileSystem,
-      snapshots: snapshots,
-      filesystemActions: filesystemActions,
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
-    );
-
-    expect(step, 1);
-    expect(cancelCalled, isTrue);
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      inferenceFailureMessage(InferenceFailureKind.timeout),
-    );
-    // Earlier completed tool observation must remain persisted.
-    final calls = await database.agentToolCallDao.getForTask(result.taskId);
-    expect(calls, hasLength(1));
-    expect(calls.single.toolName, 'read_file');
-  });
-
-  test('model failure errors fail honestly with safe user-facing messages',
-      () async {
-    final engine = _ScriptedInferenceEngine([
-      (_) => Stream<String>.error(
-        const InferenceEngineException(
-          code: 'CONTEXT_LIMIT',
-          message: 'secret prompt length 99999',
+      var step = 0;
+      var cancelCalled = false;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Read then finish","proposed_actions":["Read"]}',
         ),
-      ),
-    ]);
-    final runner = buildRunner(engine);
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
+        ),
+        (_) {
+          step++;
+          return stalledController.stream;
+        },
+      ]);
+      final cancellingEngine = _CancelAwareEngine(
+        engine,
+        onCancel: () async {
+          cancelCalled = true;
+          if (!stalledController.isClosed) {
+            await stalledController.close();
+          }
+        },
+      );
 
-    final result = await runner.runTask(
-      userRequest: 'Very long task',
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
-    );
+      final runner = AgentRunner(
+        inferenceEngine: cancellingEngine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: taskRepo,
+        eventRepository: eventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+        generationTimeout: const Duration(milliseconds: 50),
+      );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      inferenceFailureMessage(InferenceFailureKind.contextLimit),
-    );
-    expect(result.errorDetails, isNot(contains('99999')));
-  });
+      final result = await runner.runTask(
+        userRequest: 'Read notes.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        filesystemActions: filesystemActions,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(step, 1);
+      expect(cancelCalled, isTrue);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        inferenceFailureMessage(InferenceFailureKind.timeout),
+      );
+      // Earlier completed tool observation must remain persisted.
+      final calls = await database.agentToolCallDao.getForTask(result.taskId);
+      expect(calls, hasLength(1));
+      expect(calls.single.toolName, 'read_file');
+    },
+  );
+
+  test(
+    'model failure errors fail honestly with safe user-facing messages',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => Stream<String>.error(
+          const InferenceEngineException(
+            code: 'CONTEXT_LIMIT',
+            message: 'secret prompt length 99999',
+          ),
+        ),
+      ]);
+      final runner = buildRunner(engine);
+
+      final result = await runner.runTask(
+        userRequest: 'Very long task',
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        inferenceFailureMessage(InferenceFailureKind.contextLimit),
+      );
+      expect(result.errorDetails, isNot(contains('99999')));
+    },
+  );
 }
 
 class _CancelAwareEngine implements InferenceEngine {

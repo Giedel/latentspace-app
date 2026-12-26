@@ -65,6 +65,7 @@ class InferenceCoordinator {
   ///
   /// Requests are served first-in, first-out. A queued request starts only
   /// after the preceding generation releases the runtime.
+  /// Throws [InferenceCancelledException] when [operation] is cancelled.
   Stream<String> generate({
     required InferenceOperation operation,
     required String prompt,
@@ -82,14 +83,20 @@ class InferenceCoordinator {
     await request.ready.future;
     if (request.cancelled) {
       _release(request);
-      return;
+      throw const InferenceCancelledException();
     }
 
     try {
       await for (final token in _engine.generate(request.prompt)) {
-        if (request.cancelled) return;
+        if (request.cancelled) throw const InferenceCancelledException();
         yield token;
       }
+      if (request.cancelled) throw const InferenceCancelledException();
+    } catch (error) {
+      if (request.cancelled && error is! InferenceCancelledException) {
+        throw const InferenceCancelledException();
+      }
+      rethrow;
     } finally {
       _release(request);
     }
@@ -183,6 +190,14 @@ class InferenceCoordinatorBusyException implements Exception {
 
   @override
   String toString() => 'InferenceCoordinatorBusyException: $message';
+}
+
+/// Thrown when the owner explicitly cancels a queued or active generation.
+class InferenceCancelledException implements Exception {
+  const InferenceCancelledException();
+
+  @override
+  String toString() => 'InferenceCancelledException';
 }
 
 class _GenerationRequest {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,9 @@ import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
-import '../services/assistant_request_router.dart';
+import '../services/assistant_intent.dart';
+import '../services/assistant_intent_router.dart';
+import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
 import '../models/chat_state.dart';
@@ -38,11 +41,13 @@ class ChatController extends Notifier<ChatState> {
 
   StreamingMessageBuffer? _assistantBuffer;
   InferenceOperation? _chatOperation;
+  InferenceOperation? _intentOperation;
   Completer<UnderstandingDecision>? _understandingCompleter;
   Completer<ToolPermissionGrant>? _permissionCompleter;
   bool _disposed = false;
   bool _cancelChatRequested = false;
   int _runSerial = 0;
+  int _sendSerial = 0;
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
 
@@ -95,40 +100,104 @@ class ChatController extends Notifier<ChatState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
-    final hasRecentAgentContext =
-        state.agent.taskId != null && state.conversationId != null;
-    if (AssistantRequestRouter.shouldStartAgentTask(
-      trimmed,
-      hasRecentAgentContext: hasRecentAgentContext,
-    )) {
-      await startAgentTask(trimmed);
-      return;
-    }
-
-    final interaction = await _ensureConversation(trimmed);
-    if (interaction == null) return;
-    final conversationId = interaction.conversationId;
-
-    final assistantMessage = await _manager.startAssistantMessage(
-      conversationId,
-    );
-    final buffer = StreamingMessageBuffer(
-      manager: _manager,
-      messageId: assistantMessage.id,
-    );
-    _assistantBuffer = buffer;
     _cancelChatRequested = false;
-    _setBusyChat(assistantMessage.id);
-
+    final sendSerial = ++_sendSerial;
+    state = state.copyWith(isGenerating: true);
+    final preflightStopwatch = Stopwatch()..start();
+    InferenceOperation? intentOperation;
+    var handedOff = false;
+    StreamingMessageBuffer? buffer;
+    String? assistantMessageId;
+    var assistantMessageFinalized = false;
     try {
+      final resolvedInteraction = await _ensureConversation(
+        trimmed,
+        sendSerial: sendSerial,
+      );
+      if (resolvedInteraction == null || !_isCurrentSend(sendSerial)) return;
+      final conversationId = resolvedInteraction.conversationId;
+      final assistantMessage = await _manager.startAssistantMessage(
+        conversationId,
+      );
+      assistantMessageId = assistantMessage.id;
+      if (!_isCurrentSend(sendSerial)) {
+        await _manager.cancelAssistantMessage(
+          assistantMessage.id,
+          content: 'Response cancelled.',
+        );
+        assistantMessageFinalized = true;
+        return;
+      }
+      intentOperation = InferenceOperation(
+        id: 'intent:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
+        kind: InferenceOperationKind.chat,
+      );
+      _intentOperation = intentOperation;
+
       final context = await _manager.getContextMessages(conversationId);
-      if (_disposed || _cancelChatRequested) return;
+      if (!_isCurrentSend(sendSerial)) return;
+      final conversationContext = _formatConversationContext(
+        context,
+        excludeUserMessageId: resolvedInteraction.userMessageId,
+      );
       final relevantMemories = await _retrieveMemoriesSafely(trimmed);
-      if (_disposed || _cancelChatRequested) return;
+      if (!_isCurrentSend(sendSerial)) return;
+      final registry = ref
+          .read(toolRegistryProvider)
+          .availableIn(const ToolEnvironment());
+      if (!_isCurrentSend(sendSerial)) return;
+
+      final intent = await AssistantIntentRouter.classify(
+        inference: ref.read(inferenceCoordinatorProvider),
+        message: trimmed,
+        conversationContext: conversationContext,
+        pendingIntent: state.pendingIntent,
+        availableTools: registry.all,
+        relevantMemories: relevantMemories,
+        operation: intentOperation,
+      );
+      if (!_isCurrentSend(sendSerial)) return;
+      _intentOperation = null;
+
+      final actionable =
+          intent.executionAuthorized &&
+          (intent.category == AssistantIntentCategory.action ||
+              intent.category == AssistantIntentCategory.information ||
+              intent.category == AssistantIntentCategory.mixed);
+      if (actionable) {
+        state = state.copyWith(pendingIntent: () => null);
+        handedOff = true;
+        await startAgentTask(
+          trimmed,
+          existingInteraction: resolvedInteraction,
+          existingAssistantMessageId: assistantMessage.id,
+        );
+        return;
+      }
+
+      final pendingIntent =
+          intent.category == AssistantIntentCategory.ambiguous ||
+              intent.clarificationNeeded
+          ? intent
+          : null;
+      state = state.copyWith(pendingIntent: () => pendingIntent);
+
+      final assistantBuffer = StreamingMessageBuffer(
+        manager: _manager,
+        messageId: assistantMessage.id,
+      );
+      buffer = assistantBuffer;
+      _assistantBuffer = assistantBuffer;
+      state = state.copyWith(
+        streamingMessageId: () => assistantMessage.id,
+        streamingContent: () => '',
+        errorMessage: () => null,
+      );
       final prompt = const ChatPromptBuilder().build(
         context: context,
         userMessage: trimmed,
         relevantMemories: relevantMemories,
+        pendingIntent: pendingIntent ?? (intent.isSafeFallback ? intent : null),
       );
       final operation = InferenceOperation(
         id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
@@ -140,45 +209,59 @@ class ChatController extends Notifier<ChatState> {
           .generate(operation: operation, prompt: prompt)
           .listen(
             (token) {
-              if (_disposed || _cancelChatRequested) return;
-              buffer.append(token);
-              state = state.copyWith(streamingContent: () => buffer.content);
+              if (!_isCurrentSend(sendSerial)) return;
+              assistantBuffer.append(token);
+              state = state.copyWith(
+                streamingContent: () => assistantBuffer.content,
+              );
             },
             onError: (Object error, StackTrace stackTrace) async {
-              if (_disposed) return;
-              await buffer.fail();
-              if (_disposed) return;
-              final message = inferenceFailureMessage(
-                classifyInferenceFailure(error),
+              await _finalizeChatStream(
+                assistantBuffer,
+                sendSerial,
+                inferenceError: error,
+                errorStackTrace: stackTrace,
               );
-              state = state.copyWith(
-                isGenerating: false,
-                streamingMessageId: () => null,
-                streamingContent: () => null,
-                errorMessage: () => message,
-              );
-              _assistantBuffer = null;
-              _chatOperation = null;
             },
             onDone: () async {
-              if (_disposed) return;
-              if (_cancelChatRequested) return;
-              await buffer.complete();
-              if (_disposed) return;
-              state = state.copyWith(
-                isGenerating: false,
-                streamingMessageId: () => null,
-                streamingContent: () => null,
-              );
-              _assistantBuffer = null;
-              _chatOperation = null;
+              await _finalizeChatStream(assistantBuffer, sendSerial);
             },
             cancelOnError: true,
           );
-    } catch (error) {
-      await buffer.fail();
-      if (_disposed) return;
+    } catch (error, stackTrace) {
+      developer.log(
+        'Chat preflight or handoff failed.',
+        name: 'ChatController',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (buffer != null) {
+        await _finalizeChatStream(
+          buffer,
+          sendSerial,
+          inferenceError: error,
+          errorStackTrace: stackTrace,
+        );
+        return;
+      }
+      if (!_isCurrentSend(sendSerial)) return;
       final message = inferenceFailureMessage(classifyInferenceFailure(error));
+      if (assistantMessageId != null && buffer == null) {
+        try {
+          await _manager.failAssistantMessage(
+            assistantMessageId,
+            content: message,
+          );
+          assistantMessageFinalized = true;
+        } catch (finalizeError, finalizeStackTrace) {
+          developer.log(
+            'Could not persist the failed preflight response.',
+            name: 'ChatController',
+            error: finalizeError,
+            stackTrace: finalizeStackTrace,
+          );
+        }
+      }
       state = state.copyWith(
         isGenerating: false,
         streamingMessageId: () => null,
@@ -187,8 +270,109 @@ class ChatController extends Notifier<ChatState> {
       );
       _assistantBuffer = null;
       _chatOperation = null;
+    } finally {
+      preflightStopwatch.stop();
+      developer.log(
+        'Intent preflight completed in '
+        '${preflightStopwatch.elapsedMilliseconds} ms.',
+        name: 'ChatController',
+      );
+      if (identical(_intentOperation, intentOperation)) {
+        _intentOperation = null;
+      }
+      if (!_isCurrentSend(sendSerial) &&
+          !handedOff &&
+          buffer == null &&
+          assistantMessageId != null &&
+          !assistantMessageFinalized) {
+        try {
+          await _manager.cancelAssistantMessage(
+            assistantMessageId,
+            content: 'Response cancelled.',
+          );
+        } catch (error, stackTrace) {
+          developer.log(
+            'Could not persist the cancelled preflight response.',
+            name: 'ChatController',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+      if (_isCurrentSend(sendSerial) &&
+          !handedOff &&
+          _chatOperation == null &&
+          state.isGenerating) {
+        state = state.copyWith(
+          isGenerating: false,
+          streamingMessageId: () => null,
+          streamingContent: () => null,
+        );
+      }
     }
   }
+
+  Future<void> _finalizeChatStream(
+    StreamingMessageBuffer buffer,
+    int sendSerial, {
+    Object? inferenceError,
+    StackTrace? errorStackTrace,
+  }) async {
+    if (!_isCurrentSend(sendSerial)) return;
+    if (inferenceError != null) {
+      developer.log(
+        'Chat inference failed.',
+        name: 'ChatController',
+        error: inferenceError,
+        stackTrace: errorStackTrace,
+      );
+    }
+    String? errorMessage = inferenceError == null
+        ? null
+        : inferenceFailureMessage(classifyInferenceFailure(inferenceError));
+    try {
+      if (inferenceError == null) {
+        await buffer.complete();
+      } else {
+        await buffer.fail();
+      }
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not persist the assistant response status.',
+        name: 'ChatController',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      errorMessage = 'Could not save the assistant response.';
+      if (inferenceError == null) {
+        try {
+          await _manager.failAssistantMessage(
+            buffer.messageId,
+            content: errorMessage,
+          );
+        } catch (failureError, failureStackTrace) {
+          developer.log(
+            'Could not persist the failed assistant response.',
+            name: 'ChatController',
+            error: failureError,
+            stackTrace: failureStackTrace,
+          );
+        }
+      }
+    }
+    if (!_isCurrentSend(sendSerial)) return;
+    state = state.copyWith(
+      isGenerating: false,
+      streamingMessageId: () => null,
+      streamingContent: () => null,
+      errorMessage: errorMessage == null ? null : () => errorMessage,
+    );
+    _assistantBuffer = null;
+    _chatOperation = null;
+  }
+
+  bool _isCurrentSend(int sendSerial) =>
+      !_disposed && !_cancelChatRequested && _sendSerial == sendSerial;
 
   /// Formats bounded completed conversation turns for follow-up Agent Tasks.
   List<String> _formatConversationContext(
@@ -243,67 +427,114 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> cancelChat() async {
     if (!state.isGenerating) return;
+    final cancellationSerial = ++_sendSerial;
     _cancelChatRequested = true;
-    final operation = _chatOperation;
+    final intentOperation = _intentOperation;
+    _intentOperation = null;
+    final chatOperation = _chatOperation;
     _chatOperation = null;
-    if (operation != null) {
-      await ref.read(inferenceCoordinatorProvider).cancel(operation);
+    Object? cancellationFailure;
+
+    void recordCancellationFailure(Object error, StackTrace stackTrace) {
+      cancellationFailure ??= error;
+      developer.log(
+        'Could not stop chat inference cleanly.',
+        name: 'ChatController',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
-    await _generationSubscription?.cancel();
+
+    if (intentOperation != null) {
+      try {
+        await ref.read(inferenceCoordinatorProvider).cancel(intentOperation);
+      } catch (error, stackTrace) {
+        recordCancellationFailure(error, stackTrace);
+      }
+    }
+    if (chatOperation != null) {
+      try {
+        await ref.read(inferenceCoordinatorProvider).cancel(chatOperation);
+      } catch (error, stackTrace) {
+        recordCancellationFailure(error, stackTrace);
+      }
+    }
+    final generationSubscription = _generationSubscription;
     _generationSubscription = null;
+    try {
+      await generationSubscription?.cancel();
+    } catch (error, stackTrace) {
+      recordCancellationFailure(error, stackTrace);
+    }
     final buffer = _assistantBuffer;
     _assistantBuffer = null;
     if (buffer != null) {
-      await buffer.cancel();
+      try {
+        await buffer.cancel();
+      } catch (error, stackTrace) {
+        recordCancellationFailure(error, stackTrace);
+      }
     }
-    if (_disposed) return;
+    if (_disposed || cancellationSerial != _sendSerial) return;
     state = state.copyWith(
       isGenerating: false,
       streamingMessageId: () => null,
       streamingContent: () => null,
+      errorMessage: cancellationFailure == null
+          ? null
+          : () => 'Could not stop the response cleanly. Please try again.',
     );
   }
 
   Future<void> startAgentTask(
     String text, {
     bool enableFilesystem = false,
+    ({String conversationId, String userMessageId})? existingInteraction,
+    String? existingAssistantMessageId,
   }) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || state.isBusy) return;
+    if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
+      return;
+    }
 
-    final interaction = await _ensureConversation(trimmed);
-    if (interaction == null) return;
-    final conversationId = interaction.conversationId;
+    final resolvedInteraction =
+        existingInteraction ?? await _ensureConversation(trimmed);
+    if (resolvedInteraction == null) return;
+    final conversationId = resolvedInteraction.conversationId;
 
     final run = ++_runSerial;
     // Reset the previous run before starting this one so its subscriptions and
     // pending prompts never leak into the new run.
     _resetAgentState();
-    final assistantMessage = await _manager.startAssistantMessage(
-      conversationId,
-    );
     state = state.copyWith(
+      isGenerating: existingInteraction != null,
       isStartingAgent: true,
       errorMessage: () => null,
+      pendingIntent: () => null,
       agent: AgentTaskSessionState(
         phase: AgentSessionPhase.submitting,
         userRequest: trimmed,
       ),
     );
 
+    String? assistantMessageId;
     try {
+      final messageId =
+          existingAssistantMessageId ??
+          (await _manager.startAssistantMessage(conversationId)).id;
+      assistantMessageId = messageId;
       final contextMessages = await _manager.getContextMessages(conversationId);
       final conversationContext = _formatConversationContext(
         contextMessages,
-        excludeUserMessageId: interaction.userMessageId,
+        excludeUserMessageId: resolvedInteraction.userMessageId,
       );
       final result = await ref
           .read(agentCoordinatorProvider)
           .runTask(
             userRequest: trimmed,
             conversationId: conversationId,
-            userMessageId: interaction.userMessageId,
-            assistantMessageId: assistantMessage.id,
+            userMessageId: resolvedInteraction.userMessageId,
+            assistantMessageId: messageId,
             conversationContext: conversationContext,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
@@ -311,37 +542,47 @@ class ChatController extends Notifier<ChatState> {
             onPermissionDecision: _handlePermissionDecision,
           );
       if (_disposed || run != _runSerial) return;
-      await _finishAgentRun(
-        result,
-        run: run,
-        assistantMessageId: assistantMessage.id,
-      );
+      await _finishAgentRun(result, run: run, assistantMessageId: messageId);
     } on AgentTaskStartCancelledException {
-      await _finishAgentRun(
-        const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
-        run: run,
-        assistantMessageId: assistantMessage.id,
-      );
+      if (assistantMessageId != null) {
+        await _finishAgentRun(
+          const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
+          run: run,
+          assistantMessageId: assistantMessageId,
+        );
+      }
     } on AgentRunnerBusyException catch (error) {
-      await _finishAgentRun(
-        AgentRunResult(
-          taskId: '',
-          status: AgentTaskStatus.failed,
-          errorDetails: error.message,
-        ),
-        run: run,
-        assistantMessageId: assistantMessage.id,
-      );
+      if (assistantMessageId != null) {
+        await _finishAgentRun(
+          AgentRunResult(
+            taskId: '',
+            status: AgentTaskStatus.failed,
+            errorDetails: error.message,
+          ),
+          run: run,
+          assistantMessageId: assistantMessageId,
+        );
+      }
     } catch (error) {
-      await _finishAgentRun(
-        AgentRunResult(
-          taskId: state.agent.taskId ?? '',
-          status: AgentTaskStatus.failed,
-          errorDetails: 'Failed to start task: $error',
-        ),
-        run: run,
-        assistantMessageId: assistantMessage.id,
-      );
+      if (assistantMessageId != null) {
+        await _finishAgentRun(
+          AgentRunResult(
+            taskId: state.agent.taskId ?? '',
+            status: AgentTaskStatus.failed,
+            errorDetails: 'Failed to start task: $error',
+          ),
+          run: run,
+          assistantMessageId: assistantMessageId,
+        );
+      } else if (!_disposed && run == _runSerial) {
+        state = state.copyWith(
+          isStartingAgent: false,
+          agent: state.agent.copyWith(
+            phase: AgentSessionPhase.failed,
+            errorMessage: () => 'Failed to start task: $error',
+          ),
+        );
+      }
     }
   }
 
@@ -349,6 +590,7 @@ class ChatController extends Notifier<ChatState> {
     if (!state.hasActiveAgent) return;
     final taskId = state.agent.taskId;
     state = state.copyWith(
+      pendingIntent: () => null,
       agent: state.agent.copyWith(phase: AgentSessionPhase.cancelling),
     );
     _resolvePendingPromptsAsCancelled();
@@ -415,15 +657,19 @@ class ChatController extends Notifier<ChatState> {
   }
 
   Future<({String conversationId, String userMessageId})?> _ensureConversation(
-    String text,
-  ) async {
+    String text, {
+    int? sendSerial,
+  }) async {
     final existing = state.conversationId;
     if (existing != null) {
       try {
         final message = await _manager.saveUserMessage(existing, text);
+        if (sendSerial != null && !_isCurrentSend(sendSerial)) return null;
         return (conversationId: existing, userMessageId: message.id);
       } catch (error) {
-        _setError('Could not save the message: $error');
+        if (sendSerial == null || _isCurrentSend(sendSerial)) {
+          _setError('Could not save the message: $error');
+        }
         return null;
       }
     }
@@ -434,6 +680,10 @@ class ChatController extends Notifier<ChatState> {
       conversation = await _manager.createConversation();
       final message = await _manager.saveUserMessage(conversation.id, text);
       userMessageId = message.id;
+      if (sendSerial != null && !_isCurrentSend(sendSerial)) {
+        await _manager.deleteConversation(conversation.id);
+        return null;
+      }
     } catch (error) {
       if (conversation != null) {
         try {
@@ -442,16 +692,15 @@ class ChatController extends Notifier<ChatState> {
           // The draft is already unusable; deleting is best-effort.
         }
       }
-      _setError('Could not create the chat: $error');
+      if (sendSerial == null || _isCurrentSend(sendSerial)) {
+        _setError('Could not create the chat: $error');
+      }
       return null;
     }
 
     state = state.copyWith(conversationId: () => conversation!.id);
     _subscribeToConversation(conversation.id);
-    return (
-      conversationId: conversation.id,
-      userMessageId: userMessageId,
-    );
+    return (conversationId: conversation.id, userMessageId: userMessageId);
   }
 
   void _subscribeToConversation(String conversationId) {
@@ -481,15 +730,6 @@ class ChatController extends Notifier<ChatState> {
     );
   }
 
-  void _setBusyChat(String messageId) {
-    state = state.copyWith(
-      isGenerating: true,
-      streamingMessageId: () => messageId,
-      streamingContent: () => '',
-      errorMessage: () => null,
-    );
-  }
-
   void _setError(String message) {
     state = state.copyWith(errorMessage: () => message);
   }
@@ -498,7 +738,9 @@ class ChatController extends Notifier<ChatState> {
     if (_disposed) return;
     _resetAgentSubscriptions();
     state = state.copyWith(
+      isGenerating: false,
       isStartingAgent: false,
+      pendingIntent: () => null,
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.running,
         taskId: () => taskId,
@@ -544,6 +786,7 @@ class ChatController extends Notifier<ChatState> {
     final completer = Completer<UnderstandingDecision>();
     _understandingCompleter = completer;
     state = state.copyWith(
+      isGenerating: false,
       isStartingAgent: false,
       agent: state.agent.copyWith(
         phase: AgentSessionPhase.awaitingUnderstanding,
@@ -620,6 +863,7 @@ class ChatController extends Notifier<ChatState> {
       _ => AgentSessionPhase.failed,
     };
     state = state.copyWith(
+      isGenerating: false,
       isStartingAgent: false,
       agent: state.agent.copyWith(
         phase: phase,
@@ -704,16 +948,21 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void _resetConversation() {
+    _sendSerial++;
     _generationSubscription?.cancel();
     _generationSubscription = null;
     _chatOperation = null;
+    _intentOperation = null;
     _subscriptionManager.cancel();
     _resetAgentSubscriptions();
   }
 
   void _dispose() {
     _disposed = true;
+    _sendSerial++;
     _generationSubscription?.cancel();
+    _chatOperation = null;
+    _intentOperation = null;
     _subscriptionManager.dispose();
     _resetAgentSubscriptions();
     _resolvePendingPromptsAsCancelled();

@@ -190,9 +190,7 @@ class AgentRunner {
       onTaskCreated?.call(task.id);
 
       final environment = ToolEnvironment(
-        capabilities: {
-          if (fileSystem != null) ToolCapability.fileSystem,
-        },
+        capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
       );
       final registry = _toolRegistryFor(environment);
       final relevantMemories = memoryRetriever == null
@@ -437,6 +435,13 @@ class AgentRunner {
 
       switch (parsed) {
         case FinalAnswerResponse(:final answer):
+          if (observations.isEmpty || observations.last.isError) {
+            parseErrorFeedback =
+                'No successful tool observation supports completion. '
+                'Perform an available action and verify its result, or report '
+                'that the task could not be completed.';
+            continue;
+          }
           _throwIfCancelled();
           final now = DateTime.now();
           final didComplete = await _raceWithCancel(
@@ -525,10 +530,15 @@ class AgentRunner {
       }
     }
 
+    final latestObservation = observations.isEmpty ? null : observations.last;
+    final failureDetails =
+        latestObservation == null || latestObservation.isError
+        ? 'No successful tool observation supports completion.'
+        : 'Execution limit reached ($maxSteps steps) without a final answer';
     return _failTask(
       task.id,
       attempt,
-      'Execution limit reached ($maxSteps steps) without a final answer',
+      failureDetails,
       stepsUsed: maxSteps,
       understanding: approvedUnderstanding,
     );
@@ -589,8 +599,7 @@ class AgentRunner {
         stackTrace: stackTrace,
       );
       _logToolDiagnostic(call.toolName, outcome.diagnostic);
-      final cancelledAtSettlement =
-          _cancellationManager.isTokenCancelled;
+      final cancelledAtSettlement = _cancellationManager.isTokenCancelled;
       final completedAt = DateTime.now();
       await toolCallDao.complete(
         toolCallId,
@@ -610,7 +619,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.failed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -690,7 +700,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.completed,
           cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: completedAt,
       );
@@ -775,7 +786,8 @@ class AgentRunner {
         metadataJson: _toolOutcomeMetadata(
           outcome: AgentEventMetadata.cancelled,
           cancelledAtSettlement: true,
-          cancellationObservedAtPersistenceCheckpoint: cancellationObservedAtPersistenceCheckpoint,
+          cancellationObservedAtPersistenceCheckpoint:
+              cancellationObservedAtPersistenceCheckpoint,
         ),
         completedAt: cancelledAt,
       );
@@ -951,6 +963,14 @@ class AgentRunner {
         throw const InferenceFailureException(InferenceFailureKind.timeout);
       }
       return buffer.toString();
+    } on InferenceCancelledException {
+      if (timedOut) {
+        throw const InferenceFailureException(InferenceFailureKind.timeout);
+      }
+      if (_cancellationManager.isRequested) {
+        throw const TaskCancelledSignal();
+      }
+      rethrow;
     } on InferenceFailureException {
       rethrow;
     } on InferenceEngineException catch (error) {
@@ -993,7 +1013,8 @@ class AgentRunner {
     required bool cancelledAtSettlement,
     required bool cancellationObservedAtPersistenceCheckpoint,
   }) {
-    if (!cancelledAtSettlement && !cancellationObservedAtPersistenceCheckpoint) {
+    if (!cancelledAtSettlement &&
+        !cancellationObservedAtPersistenceCheckpoint) {
       return null;
     }
     return jsonEncode({
