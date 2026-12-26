@@ -13,6 +13,7 @@ import '../ai/agent/tools/research/research_tools.dart';
 import '../ai/agent/tools/scheduling/scheduling_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
 import '../ai/agent/tools/tool_registry_factory.dart';
+import '../ai/application_catalog.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
@@ -65,6 +66,11 @@ final recoveryServiceProvider = Provider<RecoveryService>(
 
 /// Startup recovery summary retained for History and user-visible alerts.
 final startupRecoveryResultProvider = Provider<RecoveryResult?>((ref) => null);
+
+/// Central read-only catalog of real application pages.
+final applicationCatalogProvider = Provider<ApplicationCatalog>(
+  (ref) => ApplicationCatalog(),
+);
 
 /// Active local inference engine. Tests override this provider with a mock.
 final inferenceEngineProvider = Provider<InferenceEngine>((ref) {
