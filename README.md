@@ -318,15 +318,13 @@ assistant.
 - **Settings:** System, Light, and Dark theme selection; a persistent text-size
   preference applied on top of platform (including non-linear) text scaling; the
   Permission Prompt Mode setting; and shortcuts to task history and the AI runtime
-  test screen.
+  model-management tools.
 - On-device inference bridge: `InferenceEngine` contract and `LiteRtEngine` over
   Android platform channels.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
   cleanup.
 - Android Storage Access Framework (SAF) **model importer** and Dart model-file
   manager. (This is model import only; it is not the workspace filesystem backend.)
-- Temporary AI Runtime Test screen for importing, loading, and prompting a local
-  `.litertlm` model.
 - **Phase A database foundation:** Drift/SQLite with an agent-centric schema, DAOs,
   repositories, Riverpod dependency injection, and a `RecoveryService` skeleton. The
   recovery service is implemented but not yet invoked from app startup.
@@ -442,7 +440,7 @@ data flow:
 - **Inference** (`core/ai/runtime/`) is accessed through the `InferenceEngine`
   interface; the only concrete engine is `LiteRtEngine` over Android platform channels.
   The shared `InferenceCoordinator` serializes generation for Chat, Agent Tasks, and the
-  runtime test screen.
+  model-loading operations.
 - **Unified assistant (C4.1):** a Conversation Manager owns conversation/message
   lifecycle, an Agent Coordinator wraps `AgentRunner`, and `ChatController` composes
   them into one conversation surface used by both the Chat page and the global
@@ -503,8 +501,7 @@ latentspace/
 │   │   │                                      #   permission-mode controllers
 │   │   ├── agent/                             # Agent widgets: understanding review,
 │   │   │   │                                  #   progress timeline, session state
-│   │   ├── history/                           # Finished-task list and detail views
-│   │   └── testing/                           # AI runtime test screen
+│   │   └── history/                           # Finished-task list and detail views
 │   │
 │   └── shared/                                # Shared status/risk/approval helpers
 │       └── widgets/                           # SectionHeader, EmptyState, StatusChip

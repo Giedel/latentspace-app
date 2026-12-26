@@ -417,8 +417,7 @@ Based on the empirical benchmark data from Phases 1 and 2, select the final prod
 ## 13. Shared Inference Coordinator (Implemented)
 
 **Status:** Implemented in `lib/core/ai/runtime/inference_coordinator.dart`. Chat and
-Agent Tasks use it through `inferenceCoordinatorProvider`; the runtime test currently
-owns a separate coordinator and engine instance.
+Agent Tasks use it through `inferenceCoordinatorProvider`.
 
 Chat and `AgentRunner` share one **application-level Inference Coordinator**. The
 coordinator sits above the existing `InferenceEngine`; it does not replace or duplicate
@@ -451,18 +450,10 @@ the low-level runtime contract.
 ### 13.3 Current state (implemented)
 
 `InferenceCoordinator` queues requests first-in, first-out, allows one active generation
-at a time, identifies the owning operation (`chat`, `agentTask`, or `runtimeTest`),
+at a time, identifies the owning operation (`chat` or `agentTask`),
 cancels only the owner's request, rejects model load/unload while work is active or
 queued, and cancels active work on disposal. Chat and `AgentRunner` share the instance
-from `inferenceCoordinatorProvider`. The runtime test screen also generates through an
-`InferenceCoordinator`, but `AiRuntimeTestNotifier` constructs its own instance (with its
-own `LiteRtEngine` when none is injected) instead of reading the application provider.
-Whether that isolation is intentional is tracked in `C4_UNIFIED_ASSISTANT.md` §14.
-
-**Code cleanup follow-up:** the class doc comment in
-`lib/core/ai/runtime/inference_coordinator.dart` says Chat, Agent Tasks, and AI Runtime
-Test all generate through this service. That is inaccurate for the runtime test's
-separate instance and should be corrected in a future code change, not during M0.
+from `inferenceCoordinatorProvider`.
 
 ---
 

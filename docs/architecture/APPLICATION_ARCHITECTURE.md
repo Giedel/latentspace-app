@@ -60,8 +60,7 @@ document keeps implemented functionality separate from approved future direction
   composition point for constructor-injected domain tools.
 - Sandboxed filesystem tools with path safety, snapshots, and rollback (Phase B).
 - On-device inference through `InferenceEngine`/`LiteRtEngine` (LiteRT-LM). Chat and
-  Agent Tasks share the application-level `InferenceCoordinator`; the AI Runtime Test
-  currently owns a separate coordinator and engine instance.
+  Agent Tasks share the application-level `InferenceCoordinator`.
 - Drift/SQLite schema **version 4** with 10 tables, including conversations and
   conversation messages (Phases A/C/C4.1).
 - Startup recovery of interrupted Agent Tasks (`RecoveryService` called from `main()`).
@@ -225,8 +224,7 @@ settingsRepositoryProvider ──┘                         │
   for startup recovery.
 - **Inference:** `inferenceEngineProvider` creates the `LiteRtEngine`;
   `inferenceCoordinatorProvider` wraps it. Chat replies and Agent Task generation both
-  go through this coordinator. The AI Runtime Test is the exception: its notifier
-  constructs its own coordinator and engine (see `C4_UNIFIED_ASSISTANT.md` §14).
+  go through this coordinator.
 - **Agent wiring:** `agentRunnerProvider` injects the coordinator, tool registry,
   task/event repositories, tool-call DAO, and settings repository.
   `agentCoordinatorProvider` injects the runner and `agentWorkspaceProvider.future`.
@@ -242,7 +240,7 @@ settingsRepositoryProvider ──┘                         │
   tool-call DAO.
 - **Not one linear chain:** Chat reaches the inference coordinator for plain replies and
   the agent coordinator for Agent Tasks; audit views read repositories directly; the
-  runtime test bypasses the shared coordinator.
+  model-loading infrastructure remains available through the shared runtime services.
 
 The future General Agent Foundation (M1) is not part of this implemented graph.
 

@@ -27,7 +27,7 @@ test/core/database/*                         Database and repository tests
 test/core/services/recovery_service_test.dart
 ```
 
-The runtime test screen, `InferenceEngine`, `LiteRtEngine`, and native Kotlin handlers were not modified.
+The `InferenceEngine`, `LiteRtEngine`, and native Kotlin handlers were not modified.
 
 ## 2. Schema (schemaVersion 1)
 
