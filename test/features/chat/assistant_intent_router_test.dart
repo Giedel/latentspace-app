@@ -83,6 +83,30 @@ void main() {
       expect(intent.executionAuthorized, isFalse);
     });
 
+    test('clarification-required intent cannot authorize execution', () {
+      const raw = '''
+{
+  "category":"ambiguous",
+  "outcome":"Clarify the reminder",
+  "actions":["Create reminder"],
+  "entities":{},"parameters":{},
+  "missing":["time"],"confidence":0.99,
+  "references":[],"capabilities":["create_reminder"],
+  "clarification_needed":true,
+  "execution_authorized":true,
+  "negative_or_rejected":false
+}
+''';
+
+      final intent = AssistantIntentParser.parse(
+        raw,
+        availableCapabilities: const {'create_reminder'},
+      );
+
+      expect(intent.clarificationNeeded, isTrue);
+      expect(intent.executionAuthorized, isFalse);
+    });
+
     test('bounds confidence and collected text lists', () {
       final longText = 'x' * 5000;
       final raw =

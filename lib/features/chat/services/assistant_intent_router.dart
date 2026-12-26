@@ -182,7 +182,10 @@ abstract final class AssistantIntentParser {
       capabilities: capabilities,
       clarificationNeeded: clarificationNeeded,
       executionAuthorized:
-          !negativeOrRejected && parsedAuthorized && confidence >= 0.5,
+          !negativeOrRejected &&
+          !clarificationNeeded &&
+          parsedAuthorized &&
+          confidence >= 0.5,
       negativeOrRejected: negativeOrRejected,
     );
   }
