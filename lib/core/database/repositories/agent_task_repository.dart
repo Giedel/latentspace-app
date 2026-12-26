@@ -171,6 +171,9 @@ class AgentTaskRepository {
     String status, {
     DateTime? validatedAt,
   }) async {
+    if (!AgentValidationStatus.all.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unknown validation status');
+    }
     final rows = await _dao.setValidationStatus(
       id,
       status,

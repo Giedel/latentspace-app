@@ -63,6 +63,9 @@ final recoveryServiceProvider = Provider<RecoveryService>(
   (ref) => RecoveryService(ref.watch(appDatabaseProvider)),
 );
 
+/// Startup recovery summary retained for History and user-visible alerts.
+final startupRecoveryResultProvider = Provider<RecoveryResult?>((ref) => null);
+
 /// Active local inference engine. Tests override this provider with a mock.
 final inferenceEngineProvider = Provider<InferenceEngine>((ref) {
   return LiteRtEngine();

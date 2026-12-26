@@ -82,6 +82,16 @@ class RecoveryService {
               completedAt: Value(timestamp),
             ),
           );
+          final unfinishedCalls = (await _db.agentToolCallDao.getForTask(
+            task.id,
+          )).where((call) => call.completedAt == null).toList();
+          for (final call in unfinishedCalls) {
+            await _db.agentToolCallDao.complete(
+              call.id,
+              errorDetails: 'The tool call was interrupted by app restart and its outcome is uncertain.',
+              completedAt: timestamp,
+            );
+          }
           return true;
         });
 

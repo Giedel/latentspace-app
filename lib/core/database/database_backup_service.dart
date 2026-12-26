@@ -109,6 +109,13 @@ class DatabaseBackupService {
           'Backup file failed integrity verification.',
         );
       }
+      final foreignKeyViolations = handle.select('PRAGMA foreign_key_check');
+      if (foreignKeyViolations.isNotEmpty) {
+        throw const DatabaseBackupException(
+          DatabaseBackupErrorCode.backupCorrupted,
+          'Backup file failed foreign-key verification.',
+        );
+      }
     } on DatabaseBackupException {
       rethrow;
     } catch (_) {

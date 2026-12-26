@@ -74,6 +74,26 @@ void main() {
       expect(await eventRepository.getForTask(task.id), hasLength(1));
     });
 
+    test('reconciles unfinished tool calls as interrupted', () async {
+      final task = await taskRepository.create(userRequest: 'Crashed tool');
+      await taskRepository.markRunning(task.id);
+      await database.agentToolCallDao.insertToolCall(
+        AgentToolCallsCompanion.insert(
+          id: 'call-1',
+          taskId: task.id,
+          toolName: 'create_note',
+          argumentsJson: '{}',
+          startedAt: DateTime.utc(2026, 12, 26),
+        ),
+      );
+
+      await recoveryService.recoverInterruptedTasks();
+
+      final calls = await database.agentToolCallDao.getForTask(task.id);
+      expect(calls.single.completedAt, isNotNull);
+      expect(calls.single.errorDetails, contains('interrupted'));
+    });
+
     test('does not touch completed tasks', () async {
       final task = await taskRepository.create(
         userRequest: 'Done task',

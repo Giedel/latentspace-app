@@ -71,6 +71,22 @@ void main() {
       );
     });
 
+    test('rejects an unknown validation status', () async {
+      final task = await repository.create(
+        userRequest: 'Do work',
+        workspaceId: workspaceId,
+      );
+
+      await expectLater(
+        repository.setValidationStatus(task.id, 'unknown_status'),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        (await repository.findById(task.id))?.validationStatus,
+        AgentValidationStatus.notRequired,
+      );
+    });
+
     test('walks through the task lifecycle', () async {
       final task = await repository.create(
         userRequest: 'Do work',

@@ -12,6 +12,12 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
   AgentTaskDao(super.db);
 
   Future<void> insertTask(AgentTasksCompanion task) {
+    final status = task.status.present
+        ? task.status.value
+        : AgentTaskStatus.queued;
+    if (!AgentTaskStatus.all.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unknown task status');
+    }
     return into(agentTasks).insert(task);
   }
 
@@ -78,6 +84,9 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
     DateTime? completedAt,
     Set<String>? onlyIfStatusIn,
   }) {
+    if (!AgentTaskStatus.all.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unknown task status');
+    }
     final query = update(agentTasks)
       ..where((t) {
         final idMatches = t.id.equals(id);
@@ -122,6 +131,9 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
     String status, {
     DateTime? validatedAt,
   }) {
+    if (!AgentValidationStatus.all.contains(status)) {
+      throw ArgumentError.value(status, 'status', 'Unknown validation status');
+    }
     return (update(agentTasks)..where((t) => t.id.equals(id))).write(
       AgentTasksCompanion(
         validationStatus: Value(status),

@@ -26,8 +26,10 @@ Future<void> main() async {
 
   // A task left active by a previous process would block every new task.
   // Recovery is idempotent; a failure must not prevent the app from starting.
+  RecoveryResult? startupRecoveryResult;
   try {
-    await RecoveryService(database).recoverInterruptedTasks();
+    startupRecoveryResult = await RecoveryService(database)
+        .recoverInterruptedTasks();
   } catch (error, stackTrace) {
     debugPrint('Startup task recovery failed: $error\n$stackTrace');
   }
@@ -63,6 +65,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
+        startupRecoveryResultProvider.overrideWithValue(startupRecoveryResult),
         notificationGatewayProvider.overrideWithValue(notificationGateway),
         reminderNotificationServiceProvider.overrideWithValue(
           notificationService,
