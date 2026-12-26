@@ -86,9 +86,8 @@ _defaultFinanceCategories = [
 
 /// Central Drift database for LatentSpace.
 ///
-/// Phase A introduces the agent-centric schema only. Existing model import and
-/// inference code continues to use the filesystem and platform channels; this
-/// database is additive and does not change runtime behavior.
+/// Persistent model metadata is stored here; imported model files remain in app
+/// storage and are discovered through platform channels.
 @DriftDatabase(
   tables: [
     Workspaces,

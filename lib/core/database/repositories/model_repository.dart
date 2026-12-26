@@ -3,10 +3,7 @@ import 'package:drift/drift.dart';
 import '../app_database.dart';
 import '../daos/model_dao.dart';
 
-/// Persistent registry of local model files.
-///
-/// This is additive for Phase A. Existing model discovery continues to use the
-/// filesystem until model management is promoted in a later phase.
+/// Provides persistent access to the local model registry.
 class ModelRepository {
   ModelRepository(this._dao);
 
