@@ -21,6 +21,7 @@ import '../ai/runtime/model_manager/model_file_manager.dart';
 import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
+import '../data/domain_data_change.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
 import '../memory/memory_retriever.dart';
@@ -43,6 +44,15 @@ import '../scheduling/scheduling_service.dart';
 import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
+
+/// Shared post-commit stream for mounted feature providers.
+final domainDataChangeNotifierProvider = Provider<DomainDataChangeNotifier>((
+  ref,
+) {
+  final notifier = DomainDataChangeNotifier();
+  ref.onDispose(notifier.dispose);
+  return notifier;
+});
 
 /// Startup/recovery service for interrupted tasks.
 final recoveryServiceProvider = Provider<RecoveryService>(
