@@ -464,27 +464,29 @@ here instead of being silently assumed:
 
 ---
 
-## Unified Natural-Language Request Routing (Approved Update)
+## Unified Natural-Language Request Routing (Current Implementation)
 
-Ordinary messages sent through the single Chat input (`ChatController.sendMessage`)
-now route automatically without requiring users to press a separate Agent Task button:
+Ordinary messages sent through the single Chat input (`ChatController.sendMessage`) are
+classified by the local model. For conversational or non-executable messages, the same
+model response includes both the intent classification and the user-facing answer, so
+normal Chat does not run a second generation. The response is buffered until its
+structured result is parsed, then persisted as the assistant message.
 
-- **Routing:** `AssistantRequestRouter.shouldStartAgentTask` classifies messages
-  deterministically (zero extra local-model latency on normal chat):
-  - Conceptual questions and ambiguous requests (e.g. *"What is photosynthesis?"*,
-    *"Take care of my schedule."*) stay on the streaming `ChatPromptBuilder` path so
-    normal answers remain fast and ambiguous requests ask for clarification.
-  - Actionable domain requests (Notes, Scheduling/Reminders/Todos/Events, Research/URLs,
-    Finance, Memory) and referential follow-ups after a recent Agent Task delegate
-    directly to `ChatController.startAgentTask(text, enableFilesystem: false)`.
-- **Security & permissions:** No second agent loop or tool executor exists. Every
-  routed action flows through `AgentCoordinator` → `AgentRunner` → `ToolExecutor` →
-  `ToolPermissionPolicy`, keeping `enableFilesystem: false` by default. Understanding
-  approval confirms only the proposed task and never grants tool permission.
-- **Follow-up context:** `ChatController.startAgentTask` passes a bounded slice of
-  recent completed conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`,
-  whitespace-collapsed) into `AgentPromptBuilder` as reference context.
-- **Honest responses:** `ChatPromptBuilder` no longer claims tools are unavailable and
-  instructs the model never to claim unexecuted actions.
+- **Conversational requests:** The classifier prompt asks for the complete reply in its
+  `response` field. If a valid response is present, `ChatController` completes the
+  assistant message directly. Malformed, inconclusive, or older responses without that
+  field use the safe `ChatPromptBuilder` fallback path.
+- **Ambiguous requests:** The same response may include a concise clarification question;
+  no action is authorized while clarification is needed.
+- **Actionable requests:** The classifier returns intent data only and routes authorized
+  work through `AgentCoordinator` → `AgentRunner` → `ToolExecutor` →
+  `ToolPermissionPolicy`. This Agent flow can require additional model generations.
+- **Security & permissions:** Classification output never grants tool permission.
+  Application validation and the existing understanding-approval and permission systems
+  remain authoritative. Filesystem access stays disabled for automatic Agent routing.
+- **Follow-up context:** Agent routing passes a bounded slice of recent completed
+  conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`, whitespace-collapsed) into
+  `AgentPromptBuilder` as reference context.
 - **Explicit filesystem access:** The existing *Start Agent Task* button remains for
-  users who explicitly want to toggle workspace filesystem access (`enableFilesystem: true`).
+  users who explicitly want to toggle workspace filesystem access
+  (`enableFilesystem: true`).

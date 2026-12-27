@@ -4,7 +4,7 @@
 **Date:** 2026-12-01
 **Scope:** Drift schema, DAOs, repositories, Riverpod DI, and interrupted-task recovery skeleton.
 
-This document records what Phase A actually implements so it is not confused with the broader target architecture in `APPLICATION_ARCHITECTURE.md` and `DATABASE_DESIGN.md`. The existing model import and LiteRT inference flow is intentionally unchanged.
+This document records what Phase A actually implements so it is not confused with the broader target architecture in `APPLICATION_ARCHITECTURE.md` and `DATABASE_DESIGN.md`. At the time Phase A was delivered, model import and LiteRT inference were unchanged. The current Android model installation lifecycle is documented in `AI_RUNTIME_DESIGN.md`.
 
 > **Later evolution (2026-12-15):** this is a historical Phase A record. The current
 > database is schemaVersion 4 with 10 tables and 8 DAOs, and startup recovery is now

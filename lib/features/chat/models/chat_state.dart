@@ -14,7 +14,8 @@ enum PreApprovalProgress {
   planningSteps;
 
   String get label => switch (this) {
-    PreApprovalProgress.understandingRequest => 'Understanding your request...',
+    PreApprovalProgress.understandingRequest =>
+      'Understanding and answering your request...',
     PreApprovalProgress.checkingAvailableFeatures =>
       'Checking available features...',
     PreApprovalProgress.lookingThroughSavedInformation =>

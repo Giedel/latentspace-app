@@ -20,6 +20,7 @@ class AssistantIntent {
     required this.clarificationNeeded,
     required this.executionAuthorized,
     required this.negativeOrRejected,
+    this.response,
     this.isSafeFallback = false,
   });
 
@@ -35,5 +36,9 @@ class AssistantIntent {
   final bool clarificationNeeded;
   final bool executionAuthorized;
   final bool negativeOrRejected;
+
+  /// User-facing answer generated alongside intent classification when no
+  /// Agent action is authorized. Null keeps the safe legacy fallback path.
+  final String? response;
   final bool isSafeFallback;
 }

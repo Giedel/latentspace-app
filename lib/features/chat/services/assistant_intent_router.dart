@@ -186,7 +186,8 @@ abstract final class AssistantIntentRouter {
         kind: InferencePromptSectionKind.safetyGuidance,
         isProtected: true,
         content:
-            "You are LatentSpace's intent interpreter. Understand the full "
+            "You are LatentSpace's intent interpreter and assistant. Classify intent and answer "
+            'conversational requests in the same response. Understand the full '
             'meaning, context, and user corrections; do not route by '
             'keywords.\n'
             'A discussion, question, or mention of an action is not a '
@@ -233,8 +234,16 @@ abstract final class AssistantIntentRouter {
             '  "capabilities": ["string"],\n'
             '  "clarification_needed": true,\n'
             '  "execution_authorized": false,\n'
-            '  "negative_or_rejected": false\n'
-            '}',
+            '  "negative_or_rejected": false,\n'
+            '  "response": "user-facing answer or null"\n'
+            '}\n'
+            'For conversation or non-executable information, write the concise '
+            'complete user-facing answer in response. For ambiguous requests, '
+            'put one brief clarifying question there. Use null when an '
+            'authorized action, mixed request, or Agent Task must handle the '
+            'response. Never claim a tool action, web lookup, or record change '
+            'unless the application actually performed it. Use only supplied '
+            'conversation, memory, and application context for personal facts.',
       ),
       InferencePromptSection(
         kind: InferencePromptSectionKind.userRequest,
@@ -375,6 +384,7 @@ abstract final class AssistantIntentParser {
     'execution_authorized',
     'negative_or_rejected',
   };
+  static const _optionalFields = {'response'};
 
   static AssistantIntent parse(
     String raw, {
@@ -384,8 +394,12 @@ abstract final class AssistantIntentParser {
     if (decoded is! Map) {
       throw const FormatException('Intent output must be a JSON object');
     }
-    if (decoded.length != _fields.length ||
-        decoded.keys.any((key) => key is! String || !_fields.contains(key))) {
+    if (!_fields.every(decoded.containsKey) ||
+        decoded.keys.any(
+          (key) =>
+              key is! String ||
+              (!_fields.contains(key) && !_optionalFields.contains(key)),
+        )) {
       throw const FormatException(
         'Intent output has missing or unsupported fields',
       );
@@ -429,6 +443,7 @@ abstract final class AssistantIntentParser {
     final parsedAuthorized = _requiredBool(map, 'execution_authorized');
     final entities = _boundedMap(map['entities'], fieldName: 'entities');
     final parameters = _boundedMap(map['parameters'], fieldName: 'parameters');
+    final response = _optionalResponse(map['response']);
     final actionCategory =
         category == AssistantIntentCategory.action ||
         category == AssistantIntentCategory.information ||
@@ -455,7 +470,16 @@ abstract final class AssistantIntentParser {
           allCapabilitiesAvailable &&
           confidence >= 0.5,
       negativeOrRejected: negativeOrRejected,
+      response: response,
     );
+  }
+
+  static String? _optionalResponse(Object? value) {
+    if (value == null) return null;
+    if (value is! String || value.trim().isEmpty || value.length > 8192) {
+      throw const FormatException('Invalid user-facing response');
+    }
+    return value.trim();
   }
 
   static String _requiredString(Map<String, Object?> map, String key) {

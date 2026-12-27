@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
@@ -129,10 +130,12 @@ void main() {
     bool failCapabilityLoad = false,
     bool failAgentRouting = false,
   }) {
+    final coordinator = InferenceCoordinator(engine);
+    unawaited(coordinator.loadModel('test-model'));
     final container = ProviderContainer(
       overrides: [
+        inferenceCoordinatorProvider.overrideWithValue(coordinator),
         appDatabaseProvider.overrideWithValue(database),
-        inferenceEngineProvider.overrideWithValue(engine),
         memoryRetrieverProvider.overrideWithValue(retriever),
         if (conversationManager != null)
           conversationManagerProvider.overrideWithValue(conversationManager),

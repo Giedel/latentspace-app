@@ -25,7 +25,8 @@ void main() {
   "capabilities":["research","create_reminder"],
   "clarification_needed":false,
   "execution_authorized":true,
-  "negative_or_rejected":false
+  "negative_or_rejected":false,
+  "response":null
 }
 ''';
 
@@ -38,6 +39,15 @@ void main() {
       expect(intent.actions, ['Check weather', 'Create reminder']);
       expect(intent.capabilities, ['research', 'create_reminder']);
       expect(intent.executionAuthorized, isTrue);
+      expect(intent.response, isNull);
+    });
+
+    test('parses a conversational response alongside classification', () {
+      final intent = AssistantIntentParser.parse(
+        validIntentJson.replaceFirst('"response":null', '"response":"Hello."'),
+        availableCapabilities: availableCapabilities,
+      );
+      expect(intent.response, 'Hello.');
     });
 
     test('rejects malformed and unknown category output', () {
@@ -397,6 +407,7 @@ void main() {
     test('doesNotParseValidPartialOutputAfterCancellation', () async {
       final engine = _BlockingInferenceEngine(validIntentJson);
       final inference = InferenceCoordinator(engine);
+      unawaited(inference.loadModel('test-model'));
       final operation = InferenceOperation(
         id: 'intent:cancellation-test',
         kind: InferenceOperationKind.chat,
@@ -424,7 +435,7 @@ void main() {
       final engine = _ScriptedInferenceEngine([validIntentJson]);
 
       final intent = await AssistantIntentRouter.classify(
-        inference: InferenceCoordinator(engine),
+        inference: _readyTestCoordinator(engine),
         message: 'é' * 4097,
         conversationContext: const [],
         availableTools: _availableTools,
@@ -437,6 +448,12 @@ void main() {
 }
 
 const availableCapabilities = {'create_note', 'create_reminder', 'research'};
+
+InferenceCoordinator _readyTestCoordinator(InferenceEngine engine) {
+  final coordinator = InferenceCoordinator(engine);
+  unawaited(coordinator.loadModel('test-model'));
+  return coordinator;
+}
 
 Map<String, Object?> intentData({
   String category = 'action',
@@ -467,7 +484,8 @@ const validIntentJson =
     '"parameters":{"time":"tomorrow"},"missing":[],"confidence":0.85,'
     '"references":[],"capabilities":["create_reminder"],'
     '"clarification_needed":false,"execution_authorized":true,'
-    '"negative_or_rejected":false}';
+    '"negative_or_rejected":false,'
+    '"response":null}';
 
 AssistantIntent parseIntent({
   String category = 'action',
@@ -511,8 +529,10 @@ Future<AssistantIntent> _classifyWithEngine(
   _ScriptedInferenceEngine engine, {
   String message = 'Set a reminder.',
 }) {
+  final inference = InferenceCoordinator(engine);
+  unawaited(inference.loadModel('test-model'));
   return AssistantIntentRouter.classify(
-    inference: InferenceCoordinator(engine),
+    inference: inference,
     message: message,
     conversationContext: const [],
     availableTools: _availableTools,

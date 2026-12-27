@@ -1,8 +1,9 @@
 import 'package:drift/drift.dart';
 
-/// Persistent registry of local model files and their management metadata.
+/// Legacy local model metadata retained for existing database compatibility.
 ///
-/// The canonical file path is the primary key, matching `ModelDescriptor.id`.
+/// The application lifecycle now uses one fixed model artifact and does not
+/// expose model registry or selection UI.
 @DataClassName('LocalModel')
 class LocalModels extends Table {
   TextColumn get id => text()();

@@ -20,6 +20,7 @@ import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/ai/runtime/budget/inference_budget_policy.dart';
 import 'package:latentspace/core/ai/runtime/budget/inference_input_budget.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
@@ -673,6 +674,12 @@ void main() {
     }
   });
 
+  InferenceCoordinator readyCoordinator(InferenceEngine engine) {
+    final coordinator = InferenceCoordinator(engine);
+    unawaited(coordinator.loadModel('test-model'));
+    return coordinator;
+  }
+
   AgentRunner buildRunner(
     InferenceEngine engine, {
     ToolRegistry? registry,
@@ -681,7 +688,7 @@ void main() {
     AgentToolCallDao? toolCallDao,
   }) {
     return AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyCoordinator(engine),
       toolRegistry: registry ?? createFilesystemToolRegistry(),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
@@ -2423,7 +2430,7 @@ void main() {
       onSetApprovalState: (_) => runner.cancelActiveTask(),
     );
     runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyCoordinator(engine),
       toolRegistry: createFilesystemToolRegistry(),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
@@ -2554,7 +2561,7 @@ void main() {
         (_) => _emitText('{"type":"final_answer","answer":"Should not win"}'),
       ]);
       final runner = AgentRunner(
-        inferenceEngine: engine,
+        inferenceCoordinator: readyCoordinator(engine),
         toolRegistry: createFilesystemToolRegistry()
           ..register(_WorkspaceFreeTool()),
         taskRepository: delayedTaskRepo,
@@ -2671,7 +2678,7 @@ void main() {
             _emitText('{"type":"final_answer","answer":"Committed answer."}'),
       ]);
       final runner = AgentRunner(
-        inferenceEngine: engine,
+        inferenceCoordinator: readyCoordinator(engine),
         toolRegistry: createFilesystemToolRegistry()
           ..register(_WorkspaceFreeTool()),
         taskRepository: taskRepo,
@@ -2737,7 +2744,7 @@ void main() {
         (_) => _emitText('{"type":"final_answer","answer":"Committed first."}'),
       ]);
       final runner = AgentRunner(
-        inferenceEngine: engine,
+        inferenceCoordinator: readyCoordinator(engine),
         toolRegistry: createFilesystemToolRegistry()
           ..register(_WorkspaceFreeTool()),
         taskRepository: raceTaskRepo,
@@ -2798,7 +2805,7 @@ void main() {
       (_) => _emitText('{"type":"final_answer","answer":"Saved answer."}'),
     ]);
     final runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyCoordinator(engine),
       toolRegistry: createFilesystemToolRegistry()
         ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
@@ -2848,7 +2855,7 @@ void main() {
       (_) => _emitText('{"type":"final_answer","answer":"Should not win"}'),
     ]);
     final runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyCoordinator(engine),
       toolRegistry: createFilesystemToolRegistry()
         ..register(_WorkspaceFreeTool()),
       taskRepository: externalCancelRepo,
@@ -3812,7 +3819,7 @@ void main() {
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
     final runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyCoordinator(engine),
       toolRegistry: createFilesystemToolRegistry()
         ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
@@ -3850,7 +3857,7 @@ void main() {
       (_) => _emitText('{"type":"final_answer","answer":"Hi"}'),
     ]);
     final noMatchRunner = AgentRunner(
-      inferenceEngine: noMatchEngine,
+      inferenceCoordinator: readyCoordinator(noMatchEngine),
       toolRegistry: createFilesystemToolRegistry()
         ..register(_WorkspaceFreeTool()),
       taskRepository: taskRepo,
@@ -3903,7 +3910,7 @@ void main() {
       );
 
       final runner = AgentRunner(
-        inferenceEngine: cancellingEngine,
+        inferenceCoordinator: readyCoordinator(cancellingEngine),
         toolRegistry: createFilesystemToolRegistry(),
         taskRepository: taskRepo,
         eventRepository: eventRepo,
@@ -3968,7 +3975,7 @@ void main() {
     () async {
       final engine = _ScriptedInferenceEngine([]);
       final runner = AgentRunner(
-        inferenceEngine: engine,
+        inferenceCoordinator: readyCoordinator(engine),
         toolRegistry: createFilesystemToolRegistry(),
         taskRepository: taskRepo,
         eventRepository: eventRepo,

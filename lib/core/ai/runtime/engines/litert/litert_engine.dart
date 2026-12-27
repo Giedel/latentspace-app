@@ -10,27 +10,8 @@ import '../../interfaces/inference_engine.dart';
 ///   MethodChannel  "com.latentspace/inference"    → loadModel, generate, cancel, closeEngine
 ///   EventChannel   "com.latentspace/token_stream" → streaming token events from native
 ///
-/// ## Model file installation (Debug Build via run-as)
-///
-/// On non-rooted Android devices, `/data/user/0/` cannot be written directly
-/// by standard `adb push` due to Android application sandbox permissions.
-///
-/// For debug builds, use `run-as` to install the model into the app's internal
-/// files directory:
-///
-/// ```bash
-/// # Step 1: Ensure target directory exists inside app sandbox
-/// adb exec-out run-as com.latentspace.app mkdir -p files/models/litert
-///
-/// # Step 2: Stream model file directly into app internal storage
-/// adb exec-out run-as com.latentspace.app sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
-/// ```
-///
-/// Alternatively, push to `/data/local/tmp/` and copy via `run-as`:
-/// ```bash
-/// adb push gemma-4-E2B-it.litertlm /data/local/tmp/
-/// adb shell "run-as com.latentspace.app mkdir -p files/models/litert && run-as com.latentspace.app cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
-/// ```
+/// Model installation and integrity are owned by `ModelLifecycleManager`;
+/// this engine receives only a verified path from `InferenceCoordinator`.
 ///
 /// ## Stream contract
 ///

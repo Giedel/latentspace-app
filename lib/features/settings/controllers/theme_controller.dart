@@ -16,6 +16,11 @@ class ThemeController extends Notifier<ThemeMode> {
   @override
   ThemeMode build() => initial;
 
+  /// Applies the saved value after the startup screen has rendered.
+  void applyStartupPreference(ThemeMode mode) {
+    if (state != mode) state = mode;
+  }
+
   Future<void> setMode(ThemeMode mode) async {
     if (mode == state) return;
     state = mode;

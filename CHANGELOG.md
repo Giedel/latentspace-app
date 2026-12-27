@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.3.0-dev.46] - Model Installation & Lifecycle
+
+### 1. Date
+2026-12-27
+
+### 2. What Changed
+- Added automatic first-launch installation of the single required Gemma 4 E2B IT LiteRT-LM artifact using a revision-pinned Android WorkManager download to app-private internal storage.
+- Added exact-size and SHA-256 verification, temporary-file promotion, restart recovery, progress observation, storage checks, and retryable lifecycle states. Model loading remains owned by `InferenceCoordinator`, and Chat/Agent inference is gated on readiness.
+- Added an Android download notification with live downloaded size and progress while LatentSpace is backgrounded; it is removed while the app is visible. The native enqueue and worker paths now short-circuit if the final model already exists, including a startup race.
+- Added a full-screen first-install experience and removed the obsolete SAF model importer and its native channel while preserving the shared inference engine and native inference channel.
+- Combined ordinary Chat intent classification and answer generation into one local-model response, avoiding the former second inference for normal conversational turns while preserving Agent routing and safe fallback behavior.
+- Documented official artifact provenance, license, background scheduling limits, and lifecycle behavior.
+
+### 3. Why It Changed
+- Removes manual model management while ensuring an incomplete, corrupt, or unverified artifact cannot be treated as ready for local inference.
+
+### 4. Files Affected
+- Added: `lib/core/ai/runtime/model_lifecycle/`, `lib/features/model_installation/`, `android/app/src/main/kotlin/com/latentspace/app/ModelDownloadChannelHandler.kt`, `android/app/src/main/kotlin/com/latentspace/app/ModelDownloadNotification.kt`, `android/app/src/main/kotlin/com/latentspace/app/ModelDownloadWorker.kt`, focused lifecycle tests.
+- Modified: startup and service providers, `InferenceCoordinator` readiness guard, Android manifest and Gradle configuration, README and architecture/roadmap documentation.
+- Removed: `ModelFileManager`, `ModelDescriptor`, `ModelImportChannelHandler`, and importer-only engine test coverage.
+
+### 5. Testing
+- Focused lifecycle, integrity, inference-coordinator, LiteRT engine, and installation-screen tests → **37 / 37 passed**.
+- Follow-up lifecycle and installation UI tests, including the installed-model startup race → **23 / 23 passed**.
+- Focused Chat feature tests → **108 / 108 passed**; focused AgentRunner tests → **68 / 68 passed**.
+- `flutter analyze` → **No issues found!**
+- Android `:app:compileDebugKotlin --no-daemon` → **BUILD SUCCESSFUL**.
+- `git diff --check` → clean.
+
+### 6. Known Limitations / Follow-ups
+- Android may defer or stop background work due to connectivity, storage, battery, force-stop, foreground-service, or scheduler constraints. WorkManager recovery and HTTP Range resumption are best effort and cannot promise uninterrupted downloading.
+- Android notification permission is requested when model downloading begins. If declined, Android may limit the visible notification while the foreground worker continues; Android can still surface the active foreground service in its system task manager.
+- Live Android device behavior was not verified. The official artifact is large (2,481,831,936 bytes) and requires internet plus temporary internal-storage headroom for initial installation. The repository has no native WorkManager worker test harness; native download recovery was compile-checked and its Dart lifecycle integration was unit-tested, but not exercised against Android services or a live network.
+
+
 All notable changes to the LatentSpace project will be documented in this file.
 
 ## [1.3.0-dev.44] - Unified Natural-Language Request Routing

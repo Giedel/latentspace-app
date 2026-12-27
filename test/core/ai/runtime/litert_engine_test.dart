@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/engines/litert/litert_engine.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
-import 'package:latentspace/core/ai/runtime/model_manager/model_descriptor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -170,46 +169,5 @@ void main() {
         expect(log.map((call) => call.method), contains('generate'));
       },
     );
-  });
-
-  group('ModelDescriptor Data Tests', () {
-    test('instantiates with expected properties', () {
-      const descriptor = ModelDescriptor(
-        id: '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
-        displayName: 'Gemma 4 E2B IT',
-        modelPath: '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
-        includesMtpDrafter: true,
-      );
-
-      expect(
-        descriptor.id,
-        '/data/user/0/com.latentspace.app/files/models/litert/gemma.litertlm',
-      );
-      expect(descriptor.displayName, 'Gemma 4 E2B IT');
-      expect(descriptor.includesMtpDrafter, isTrue);
-      expect(descriptor.toString(), contains('gemma.litertlm'));
-    });
-
-    test('supports value equality based on modelPath', () {
-      const modelA = ModelDescriptor(
-        id: '/path/model.litertlm',
-        displayName: 'model.litertlm',
-        modelPath: '/path/model.litertlm',
-      );
-      const modelB = ModelDescriptor(
-        id: '/path/model.litertlm',
-        displayName: 'Different Display Name',
-        modelPath: '/path/model.litertlm',
-      );
-      const modelC = ModelDescriptor(
-        id: '/path/other.litertlm',
-        displayName: 'model.litertlm',
-        modelPath: '/path/other.litertlm',
-      );
-
-      expect(modelA, equals(modelB));
-      expect(modelA.hashCode, equals(modelB.hashCode));
-      expect(modelA, isNot(equals(modelC)));
-    });
   });
 }

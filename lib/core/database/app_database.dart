@@ -86,8 +86,8 @@ _defaultFinanceCategories = [
 
 /// Central Drift database for LatentSpace.
 ///
-/// Persistent model metadata is stored here; imported model files remain in app
-/// storage and are discovered through platform channels.
+/// Legacy model metadata remains for database compatibility. The required model
+/// artifact is managed by the model lifecycle under app-private storage.
 @DriftDatabase(
   tables: [
     Workspaces,

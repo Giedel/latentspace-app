@@ -64,9 +64,38 @@ void main() {
     });
   });
   group('InferenceCoordinator prompt budget guard', () {
+    test('rejects generation before a model has loaded', () async {
+      final engine = _RecordingEngine(['should not run']);
+      final coordinator = InferenceCoordinator(engine);
+
+      await expectLater(
+        coordinator
+            .generate(
+              operation: const InferenceOperation(
+                id: 'chat:not-ready',
+                kind: InferenceOperationKind.chat,
+              ),
+              prompt: 'Hello',
+            )
+            .toList(),
+        throwsA(
+          isA<InferenceFailureException>().having(
+            (error) => error.kind,
+            'kind',
+            InferenceFailureKind.modelUnavailable,
+          ),
+        ),
+      );
+
+      expect(engine.prompts, isEmpty);
+      expect(coordinator.isGenerating, isFalse);
+      await coordinator.dispose();
+    });
+
     test('rejects estimated-oversize prompts before engine dispatch', () async {
       final engine = _RecordingEngine(['ok']);
       final coordinator = InferenceCoordinator(engine);
+      await coordinator.loadModel('test-model');
       const secret = 'SECRET_PROMPT_BODY';
       final prompt = '$secret ${'x' * 20000}';
 
@@ -109,6 +138,7 @@ void main() {
           ),
         ),
       );
+      await coordinator.loadModel('test-model');
 
       await expectLater(
         coordinator
@@ -134,6 +164,7 @@ void main() {
     test('allows prompts within budget to reach the engine', () async {
       final engine = _RecordingEngine(['Hello', ' world']);
       final coordinator = InferenceCoordinator(engine);
+      await coordinator.loadModel('test-model');
 
       final tokens = await coordinator
           .generate(

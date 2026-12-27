@@ -9,6 +9,7 @@ import 'core/theme/multiplier_text_scaler.dart';
 import 'features/history/pages/task_detail_page.dart';
 import 'features/history/pages/task_history_page.dart';
 import 'features/memory/pages/memory_page.dart';
+import 'features/model_installation/pages/model_installation_gate.dart';
 import 'features/settings/controllers/text_scale_controller.dart';
 import 'features/settings/controllers/theme_controller.dart';
 import 'features/settings/pages/settings_page.dart';
@@ -16,6 +17,7 @@ import 'features/shell/controllers/shell_navigation_controller.dart';
 import 'features/shell/models/shell_destination.dart';
 import 'features/shell/pages/app_shell.dart';
 import 'features/shell/widgets/draggable_chat_sheet.dart';
+import 'core/services/service_providers.dart';
 
 /// Root widget for the LatentSpace application.
 class LatentSpaceApp extends ConsumerWidget {
@@ -25,6 +27,7 @@ class LatentSpaceApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeControllerProvider);
     final textScale = ref.watch(textScaleControllerProvider);
+    final startupReady = ref.watch(startupPrerequisitesProvider).hasValue;
     final navigation = ref.watch(appNavigationGatewayProvider);
 
     // Wire the shared navigation bridge to the real shell and page entry
@@ -93,21 +96,22 @@ class LatentSpaceApp extends ConsumerWidget {
                 // destinations, so pending approvals and task state remain
                 // visible during navigation. It gets its own Overlay because
                 // it is a sibling above the root Navigator's Overlay.
-                Positioned.fill(
-                  child: Overlay(
-                    initialEntries: [
-                      OverlayEntry(
-                        builder: (_) => const DraggableAssistantSheet(),
-                      ),
-                    ],
+                if (startupReady)
+                  Positioned.fill(
+                    child: Overlay(
+                      initialEntries: [
+                        OverlayEntry(
+                          builder: (_) => const DraggableAssistantSheet(),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
         );
       },
-      home: const AppShell(),
+      home: const ModelInstallationGate(),
     );
   }
 }

@@ -207,6 +207,27 @@ class ChatController extends Notifier<ChatState> {
           : null;
       state = state.copyWith(pendingIntent: () => pendingIntent);
 
+      final classifiedResponse = intent.response?.trim();
+      if (!intent.isSafeFallback &&
+          classifiedResponse != null &&
+          classifiedResponse.isNotEmpty) {
+        final assistantBuffer = StreamingMessageBuffer(
+          manager: _manager,
+          messageId: assistantMessage.id,
+        );
+        buffer = assistantBuffer;
+        _assistantBuffer = assistantBuffer;
+        state = state.copyWith(
+          streamingMessageId: () => assistantMessage.id,
+          streamingContent: () => classifiedResponse,
+          errorMessage: () => null,
+          preApprovalProgress: () => null,
+        );
+        assistantBuffer.append(classifiedResponse);
+        await _finalizeChatStream(assistantBuffer, sendSerial);
+        return;
+      }
+
       final assistantBuffer = StreamingMessageBuffer(
         manager: _manager,
         messageId: assistantMessage.id,

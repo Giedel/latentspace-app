@@ -87,6 +87,11 @@ class InferenceCoordinator {
     required String prompt,
   }) async* {
     _ensureNotDisposed();
+    if (!_isModelLoaded) {
+      throw const InferenceFailureException(
+        InferenceFailureKind.modelUnavailable,
+      );
+    }
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Prompt must not be empty');

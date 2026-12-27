@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -20,6 +21,9 @@ import '../ai/runtime/budget/inference_budget_policy.dart';
 import '../ai/runtime/budget/inference_input_budget.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
+import '../ai/runtime/model_lifecycle/model_download_service.dart';
+import '../ai/runtime/model_lifecycle/model_lifecycle_manager.dart';
+import '../ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
@@ -32,7 +36,9 @@ import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
 import '../notifications/flutter_local_notifications_gateway.dart';
 import '../notifications/notification_gateway.dart';
+import '../notifications/device_time_zone.dart';
 import '../notifications/reminder_notification_service.dart';
+import '../preferences/app_preferences.dart';
 import '../research/host_resolver.dart';
 import '../research/research_http_client.dart';
 import '../research/research_service.dart';
@@ -46,10 +52,103 @@ import '../scheduling/scheduling_service.dart';
 import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
+import '../startup/startup_timing.dart';
+import '../../features/settings/controllers/text_scale_controller.dart';
+import '../../features/settings/controllers/theme_controller.dart';
 
 /// Startup/recovery service for interrupted tasks.
 final recoveryServiceProvider = Provider<RecoveryService>(
   (ref) => RecoveryService(ref.watch(appDatabaseProvider)),
+);
+
+/// Shared monotonic startup clock. Production overrides this from `main` so
+/// pre-runApp and post-frame milestones use one process timeline.
+final startupTimingProvider = Provider<StartupTiming>((ref) => StartupTiming());
+
+/// Runs task recovery once before the interactive shell is allowed to open.
+/// An incomplete recovery keeps task views gated and offers a safe retry.
+final startupRecoveryProvider = FutureProvider<void>((ref) async {
+  final timing = ref.watch(startupTimingProvider);
+  timing.mark('task.recovery.begin');
+  try {
+    final result = await ref
+        .watch(recoveryServiceProvider)
+        .recoverInterruptedTasks(
+          onDatabaseReady: () => timing.mark('database.ready'),
+        );
+    if (result.failedCount > 0) {
+      timing.mark('task.recovery.complete', outcome: 'partial_failure');
+      throw StartupRecoveryException(result.failedCount);
+    }
+    timing.mark('task.recovery.complete');
+  } catch (_) {
+    timing.mark('task.recovery.complete', outcome: 'failed');
+    rethrow;
+  }
+});
+
+/// Applies the device zone after the first frame and before scheduling UI is
+/// revealed. The service itself falls back safely when detection fails.
+final startupTimeZoneProvider = FutureProvider<void>((ref) async {
+  final timing = ref.watch(startupTimingProvider);
+  try {
+    final applied = await ref
+        .watch(deviceTimeZoneProvider)
+        .apply()
+        .timeout(const Duration(seconds: 2));
+    timing.mark(
+      'timezone.ready',
+      outcome: applied == null ? 'fallback' : 'applied',
+    );
+  } catch (_) {
+    timing.mark('timezone.ready', outcome: 'unavailable');
+  }
+});
+
+/// Loads saved presentation settings after the startup page is visible.
+final startupPreferencesProvider = FutureProvider<void>((ref) async {
+  final preferences = await AppPreferences.load(
+    ref.watch(settingsRepositoryProvider),
+  );
+  ref
+      .read(themeModeControllerProvider.notifier)
+      .applyStartupPreference(preferences.themeMode);
+  ref
+      .read(textScaleControllerProvider.notifier)
+      .applyStartupPreference(preferences.textScale);
+  ref.watch(startupTimingProvider).mark('settings.available');
+});
+
+/// A feature may enter the shell only after data recovery and presentation
+/// prerequisites are settled. These futures are cached by Riverpod.
+final startupPrerequisitesProvider = FutureProvider<void>((ref) async {
+  await ref.watch(startupRecoveryProvider.future);
+  await ref.watch(startupTimeZoneProvider.future);
+  await ref.watch(startupPreferencesProvider.future);
+});
+
+/// Notification reconciliation is independent of shell readiness and begins
+/// after time-zone initialization. Riverpod caches this future for the app.
+final notificationStartupProvider = FutureProvider<void>((ref) async {
+  await ref.watch(startupTimeZoneProvider.future);
+  final service = ref.watch(reminderNotificationServiceProvider);
+  try {
+    await service.initialize();
+    await service.sweepDelivered();
+    await service.reconcile();
+  } catch (error) {
+    debugPrint('Notification startup failed: $error');
+  }
+});
+
+class StartupRecoveryException implements Exception {
+  const StartupRecoveryException(this.failedCount);
+
+  final int failedCount;
+}
+
+final deviceTimeZoneProvider = Provider<DeviceTimeZone>(
+  (ref) => DeviceTimeZone(),
 );
 
 /// Active local inference engine. Tests override this provider with a mock.
@@ -66,6 +165,33 @@ final inferenceCoordinatorProvider = Provider<InferenceCoordinator>((ref) {
   ref.onDispose(() => unawaited(coordinator.dispose()));
   return coordinator;
 });
+
+/// Android's durable model download service.
+final modelDownloadServiceProvider = Provider<ModelDownloadService>(
+  (ref) => PlatformModelDownloadService(),
+);
+
+/// Single application-wide owner of the fixed model's installation lifecycle.
+final modelLifecycleManagerProvider = Provider<ModelLifecycleManager>((ref) {
+  ref.read(startupTimingProvider).mark('model.lifecycle.begin');
+  final manager = ModelLifecycleManager(
+    downloadService: ref.watch(modelDownloadServiceProvider),
+    inferenceCoordinator: ref.watch(inferenceCoordinatorProvider),
+  );
+  unawaited(manager.initialize());
+  ref.onDispose(() => unawaited(manager.dispose()));
+  return manager;
+});
+
+/// Observable readiness and download state for startup and app UI.
+final modelLifecycleStateProvider = StreamProvider<ModelLifecycleState>(
+  (ref) => ref.watch(modelLifecycleManagerProvider).states.map((state) {
+    if (state.phase == ModelLifecyclePhase.ready) {
+      ref.read(startupTimingProvider).mark('model.ready');
+    }
+    return state;
+  }),
+);
 
 /// Configurable, model-independent input-budget policy shared by chat and
 /// agent prompts. Defaults come from the observed runtime input limit.

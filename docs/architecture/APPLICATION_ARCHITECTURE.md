@@ -1,7 +1,7 @@
 # LatentSpace Application Architecture & Technical Specification
 
 **Version:** 1.6.0
-**Status:** Architectural Specification (reconciled 2026-12-27 with M7-T7 implementation)
+**Status:** Architectural Specification (reconciled 2026-12-27 with M7-T7 and model lifecycle implementation)
 **Target Platform:** Android (ARM64-v8a) — Primary: Xiaomi Pad 8 (Snapdragon 8s Gen 4), Baseline: Realme RMX3085 (Helio G95)  
 **Framework:** Flutter (Dart 3.x) with Riverpod (3.x) State Management  
 **Inference Engine:** On-device LiteRT-LM (Gemma 4 E2B IT) via Android Platform Channels  
@@ -13,7 +13,7 @@
 
 **LatentSpace** is a general-purpose, local-first personal AI assistant designed to run entirely on-device without external cloud dependencies. It provides one central assistant through one unified Chat interface. It is not a coding-agent application, a collection of disconnected AI tools, or an extraction-only system; users do not need to understand internal tools or Agent Tasks.
 
-The application uses on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) as the language model behind the unified assistant. The current repository is an agent and tooling foundation; the extraction-oriented workflows described later in this document are legacy or proposed design, not the product identity. Attachments, voice, and OCR are planned and not implemented.
+The application uses on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) as the language model behind the unified assistant. On Android, first launch installs the pinned artifact through WorkManager, verifies its SHA-256 in app-private storage, and loads it through the shared `InferenceCoordinator`; Chat and Agent wait for application-wide model readiness. The current repository is an agent and tooling foundation; the extraction-oriented workflows described later in this document are legacy or proposed design, not the product identity. Attachments, voice, and OCR are planned and not implemented.
 
 ### Core Architectural Tenets
 

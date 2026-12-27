@@ -20,6 +20,13 @@ class TextScaleController extends Notifier<double> {
   @override
   double build() => _initial;
 
+  /// Applies the saved value before the interactive shell is revealed.
+  void applyStartupPreference(double value) {
+    final normalized = TextScaleLimits.normalize(value);
+    _persisted = normalized;
+    if (state != normalized) state = normalized;
+  }
+
   /// Updates the in-memory value so the preview updates immediately while the
   /// user moves the slider, without writing to the database.
   void previewScale(double value) {

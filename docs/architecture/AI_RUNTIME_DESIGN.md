@@ -10,11 +10,18 @@
 
 ## 1. Executive Summary & Objective
 
-The **LatentSpace AI Runtime** is an on-device, fully offline inference subsystem for the LatentSpace Flutter application. Its primary objective is to execute Google's **Gemma 4 E2B IT** foundation model and its companion **Gemma 4 E2B IT Assistant** Multi-Token Prediction (MTP) draft model on consumer Android devices.
+The **LatentSpace AI Runtime** is an on-device inference subsystem for the LatentSpace Flutter application. The current Android implementation runs Google's **Gemma 4 E2B IT** foundation model through LiteRT-LM using the single `.litertlm` artifact documented in §8.
+
+> **Current product decision (2026-12-27):** Android supports only the pinned
+> `gemma-4-E2B-it.litertlm` artifact through LiteRT-LM. There is no model selector,
+> second runtime, companion-model download, GGUF installation, or manual importer.
+> The llama.cpp/GGUF comparisons and benchmark notes below are historical technical
+> research and do not describe supported application behavior. Installation and startup
+> lifecycle are defined in §8.
 
 The architecture prioritizes:
 1. **Completely Offline Operation:** Zero network calls or external cloud dependencies during execution.
-2. **Dual-Runtime Evaluation:** Equal, rigorous evaluation of **LiteRT-LM** (Google AI Edge) and **llama.cpp** (ggml-org) before locking native implementations.
+2. **Historical Runtime Evaluation:** Earlier versions of this document compared **LiteRT-LM** (Google AI Edge) and **llama.cpp** (ggml-org); the current product decision is LiteRT-LM only.
 3. **Decoupled Architecture:** Strict separation between Flutter domain logic, AI Agent workflows, and the underlying inference runtime.
 4. **Resilient Speculative Execution:** Multi-Token Prediction is treated as an optional acceleration layer with seamless fallback to standard autoregressive decoding.
 5. **Measurement-Driven Memory Management:** Rejection of hardcoded limits in favor of runtime inspection of actual physical RAM and Android system memory pressure signals.
@@ -48,6 +55,10 @@ Modern Android OEM distributions (MIUI/HyperOS, Realme UI) offer "RAM Expansion"
 ## 3. Selected Models & Exact Gemma 4 Architecture Details
 
 ### 3.1 Model Identification
+
+These references record historical runtime evaluation. Only Gemma 4 E2B IT in the
+pinned LiteRT-LM artifact in §8 is installed or supported by the application. The
+companion assistant model below is not downloaded or loaded.
 
 - **Target Main Model:** [`google/gemma-4-E2B-it`](https://huggingface.co/google/gemma-4-E2B-it)
 - **Companion Assistant Model:** [`google/gemma-4-E2B-it-assistant`](https://huggingface.co/google/gemma-4-E2B-it-assistant)
@@ -269,55 +280,61 @@ The following eviction sequence applies when memory pressure is detected through
 
 ---
 
-## 8. Model Storage Strategy
+## 8. Required Model Installation & Lifecycle (Android)
 
-The two runtimes use distinct, non-interchangeable model artifacts:
+LatentSpace supports one required model: Gemma 4 E2B IT in LiteRT-LM format. A
+`ModelLifecycleManager` owns installation readiness and delegates actual model loading to
+the existing `InferenceCoordinator`. Chat and Agent inference is rejected until that
+coordinator has loaded the model successfully.
 
-```
-/data/user/0/com.latentspace.app/files/
-└── models/
-    ├── litert/
-    │   ├── gemma-4-E2B-it.litertlm               # Main + MTP bundle
-    │   └── manifests/
-    │       └── litert_manifest.json              # SHA-256, format version, source
-    └── gguf/
-        ├── gemma-4-E2B-it-Q4_K_M.gguf            # Main model
-        ├── gemma-4-E2B-it-assistant-Q4.gguf      # Assistant MTP drafter
-        └── manifests/
-            └── gguf_manifest.json                # SHA-256, tensor count, arch tag
-```
+### 8.1 Pinned Artifact and Integrity
 
-### 8.1 Debug Installation Protocol (via Android `run-as`)
-On standard Android devices, the application private files directory (`/data/user/0/<applicationId>/files/`) cannot be written directly by standard `adb push` due to Linux user sandbox permission enforcement.
+- File: `gemma-4-E2B-it.litertlm`
+- Official repository: `litert-community/gemma-4-E2B-it-litert-lm`
+- Immutable revision: `ee5aff3ceb300961612fa38b314dd4ff8dfabea0`
+- Size: `2,481,831,936` bytes
+- SHA-256: `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415`
+- License: Apache-2.0; retain the upstream license and Gemma attribution when
+  redistributing the artifact.
+- Official model documentation: <https://developers.google.com/edge/litert-lm/models/gemma-4>
+- Artifact revision: <https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/ee5aff3ceb300961612fa38b314dd4ff8dfabea0>
 
-For debug builds (`android:debuggable="true"`), use `run-as` to install model files directly into the private storage:
+The artifact is downloaded to a `.part` file under the app-private
+`files/models/litert/` directory. The app checks exact byte size and SHA-256 before
+renaming it to the final path. A failed integrity check never reaches the inference
+loader, and a valid existing final model is not overwritten during download or failed
+verification.
 
-**Method A (Direct Stream):**
-```bash
-# 1. Create target folder inside app internal storage
-adb exec-out run-as com.latentspace.app mkdir -p files/models/litert
+### 8.2 Durable Download Choice
 
-# 2. Stream model file directly from host machine into app private sandbox
-adb exec-out run-as com.latentspace.app sh -c 'cat > files/models/litert/gemma-4-E2B-it.litertlm' < gemma-4-E2B-it.litertlm
-```
+AndroidX WorkManager runs a unique, network-constrained long-running worker with an
+ongoing system notification while LatentSpace is backgrounded. The notification reports
+the actual downloaded size and progress, and is removed while the app is visible. The app
+requests Android notification permission when the initial download begins. It stores
+progress in WorkManager and streams directly to app-private internal storage. The worker
+resumes using HTTP Range when the pinned server returns a matching `Content-Range`; otherwise
+it safely truncates and restarts. The Dart service reconnects to persisted work after app
+process restart and observes actual state.
+The Android enqueue and worker boundaries both check for an already-installed artifact to
+avoid continuing or starting a redundant download during startup races.
 
-**Method B (Staging via `/data/local/tmp/`):**
-```bash
-# 1. Push model to accessible staging directory
-adb push gemma-4-E2B-it.litertlm /data/local/tmp/gemma-4-E2B-it.litertlm
+DownloadManager offers durable system-managed downloads, but its normal destination
+choices are public Downloads or a provider-managed destination. The required artifact
+must remain in private `filesDir` throughout download and promotion, so WorkManager gives
+this app the direct private-path and lifecycle integration it needs. Android can defer
+or stop background work because of network, storage, battery, foreground-service, and
+scheduler limits; WorkManager retries and app restart recovery do not guarantee an
+uninterrupted transfer.
 
-# 2. Copy staged model to app sandbox and remove staging file
-adb shell "run-as com.latentspace.app mkdir -p files/models/litert && run-as com.latentspace.app cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/litert/ && rm /data/local/tmp/gemma-4-E2B-it.litertlm"
-```
+### 8.3 Startup and Readiness
 
-### 8.2 Pre-Load Validation
-Before initiating model loading, the runtime must:
-1. Check that the file exists and has read permissions (`file.exists() && file.canRead()`).
-2. Verify that internal flash storage has sufficient headroom (`file.parentFile.usableSpace`).
-3. For `.litertlm`: verify FlatBuffer magic bytes and schema version.
-4. For `.gguf`: verify GGUF magic bytes (`0x46554747`) and architecture metadata (`general.architecture == "gemma4"`).
-
----
+On startup, the lifecycle manager checks the final artifact. If present, it verifies the
+file and silently asks `InferenceCoordinator` to load it. If absent or invalid, it starts
+or reconnects to the unique background download, verifies the temporary artifact, and
+loads only after atomic promotion. Readiness states exposed to Flutter are checking,
+not installed, downloading, verifying, loading, ready, download failed, verification
+failed, loading failed, and insufficient storage. Retry reuses or safely restarts work;
+there are no pause, cancel, alternate model, or file import controls.
 
 ## 9. Comprehensive Benchmark & Evaluation Plan
 
@@ -394,25 +411,13 @@ The current Android project configuration in `latentspace/android` was inspected
 
 ---
 
-## 12. Recommended Implementation Order
+## 12. Runtime Selection (Current)
 
-### Phase 1: Prototype and Benchmark LiteRT-LM First
-**Recommendation:** Implement and benchmark **LiteRT-LM** first.
-
-**Technical Justification:**
-1. **First-Party Support:** Google AI Edge officially packages Gemma 4 E2B IT with MTP in `.litertlm` bundles.
-2. **Zero NDK Toolchain Friction:** Integrates as a standard Gradle AAR dependency without custom CMake build maintenance.
-3. **Official Baseline:** Establishes Google's reference performance for TTFT, tokens/sec, and memory on both test devices.
-
-### Phase 2: Prototype and Benchmark llama.cpp Second
-1. Build `llama.cpp` using the Android NDK and CMake.
-2. Validate Gemma 4 E2B GGUF loading and test whether the assistant GGUF correctly activates `--spec-type draft-mtp`.
-3. Measure head-to-head performance against the LiteRT-LM baseline on identical prompts.
-### Phase 3: Final Production Engine Selection
-
-Based on the empirical benchmark data from Phases 1 and 2, select the final production engine (or retain both behind the `InferenceEngine` interface).
-
----
+LiteRT-LM is the implemented and supported Android runtime. LatentSpace downloads one
+pinned Gemma 4 E2B IT `.litertlm` artifact and loads it through the shared
+`InferenceCoordinator`. The historical llama.cpp/GGUF prototype recommendation in earlier
+versions of this document is superseded; it is not an additional runtime or model
+management path in the current product.
 
 ## 13. Shared Inference Coordinator (Implemented)
 

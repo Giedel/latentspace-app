@@ -54,6 +54,9 @@ flutter {
 }
 
 dependencies {
+    // Persistent, system-scheduled work for the large private model download.
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+
     // LiteRT-LM: On-device LLM inference engine by Google AI Edge.
     // Pinned to 0.19.1 (stable, released November 2026).
     // Compatible with AGP 9.3.1 and Kotlin 2.4.20.

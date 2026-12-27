@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
@@ -74,10 +75,12 @@ void main() {
     _QueueEngine engine, {
     ToolRegistry? registry,
   }) {
+    final coordinator = InferenceCoordinator(engine);
+    unawaited(coordinator.loadModel('test-model'));
     final container = ProviderContainer(
       overrides: [
+        inferenceCoordinatorProvider.overrideWithValue(coordinator),
         appDatabaseProvider.overrideWithValue(db),
-        inferenceEngineProvider.overrideWithValue(engine),
         if (registry != null) toolRegistryProvider.overrideWithValue(registry),
       ],
     );
@@ -89,8 +92,11 @@ void main() {
     'ordinary question stays on fast chat path with zero agent tasks',
     () async {
       final engine = _QueueEngine([
-        _intentJson(category: 'conversation', executable: false),
-        'Photosynthesis converts sunlight to energy.',
+        _intentJson(
+          category: 'conversation',
+          executable: false,
+          response: 'Photosynthesis converts sunlight to energy.',
+        ),
       ]);
       final container = buildContainer(engine);
       final chat = container.read(chatControllerProvider.notifier);
@@ -100,6 +106,11 @@ void main() {
 
       final tasks = await db.agentTaskDao.getByStatuses(AgentTaskStatus.all);
       expect(tasks, isEmpty);
+      expect(engine.prompts, hasLength(1));
+      expect(
+        engine.prompts.single,
+        contains('"response": "user-facing answer or null"'),
+      );
       expect(
         container.read(chatControllerProvider).messages.last.content,
         contains('Photosynthesis'),
@@ -547,6 +558,7 @@ String _intentJson({
   bool clarificationNeeded = false,
   bool executable = true,
   bool negativeOrRejected = false,
+  String? response,
 }) {
   return jsonEncode({
     'category': category,
@@ -561,6 +573,7 @@ String _intentJson({
     'clarification_needed': clarificationNeeded,
     'execution_authorized': executable,
     'negative_or_rejected': negativeOrRejected,
+    'response': response,
   });
 }
 

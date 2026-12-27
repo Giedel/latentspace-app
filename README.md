@@ -297,11 +297,10 @@ assistant.
 
 ### Implemented
 
-- **M7 integration and release-readiness verification:** M0-M6 and M7-T1 through M7-T4
-  are complete, unified natural-language routing is implemented, `flutter analyze`
-  reports zero issues, the full suite passes 2,215 tests, and the Android debug APK
-  builds successfully. Live Android runtime verification is not claimed in this
-  environment because no Android device or emulator was available.
+- **M7 integration and release-readiness verification:** M0-M6 and the previously merged
+  M7 tasks are complete. Android now has a pinned, verified model installation lifecycle
+  and application-wide inference readiness. Focused checks for this change are recorded
+  in the changelog. Live Android runtime behavior was not verified for this change.
 
 - **Responsive application shell:** compact layouts use a floating pill bottom bar with
   four primary destinations (Home, Planner, Library, Finances) and a center Assistant
@@ -321,8 +320,9 @@ assistant.
   Android platform channels.
 - Android native LiteRT-LM handler with streaming tokens, cancellation, and resource
   cleanup.
-- Android Storage Access Framework (SAF) **model importer** and Dart model-file
-  manager. (This is model import only; it is not the workspace filesystem backend.)
+- Automatic installation and lifecycle management for the required Gemma 4 E2B IT
+  LiteRT-LM model. Android WorkManager downloads the pinned artifact to app-private
+  storage, and the app verifies its size and SHA-256 before loading it.
 - **Phase A database foundation:** Drift/SQLite with an agent-centric schema, DAOs,
   repositories, Riverpod dependency injection, and a `RecoveryService` skeleton. The
   recovery service is implemented but not yet invoked from app startup.
@@ -458,10 +458,10 @@ latentspace/
 │   │   │   │   │                              #   response parser, models, status
 │   │   │   │   └── tools/                     # Tool contract, validation, registry,
 │   │   │   │       └── filesystem/            #   permissions, executor, filesystem tools
-│   │   │   └── runtime/                       # InferenceEngine + model management
+│   │   │   └── runtime/                       # InferenceEngine + model lifecycle
 │   │   │       ├── interfaces/inference_engine.dart
 │   │   │       ├── engines/litert/litert_engine.dart
-│   │   │       └── model_manager/
+│   │   │       └── model_lifecycle/
 │   │   ├── constants/                         # App constants, strings, preference keys,
 │   │   │                                      #   text-scale limits
 │   │   ├── conversations/                     # Conversation Manager and message
@@ -507,7 +507,9 @@ latentspace/
 ├── android/app/src/main/kotlin/com/latentspace/app/
 │   ├── MainActivity.kt                        # Registers platform channels
 │   ├── InferenceChannelHandler.kt             # LiteRT-LM load / generate / cancel / close
-│   └── ModelImportChannelHandler.kt           # SAF picker + streamed model copy
+│   ├── ModelDownloadChannelHandler.kt         # Durable WorkManager progress bridge
+│   ├── ModelDownloadNotification.kt            # Background-only progress notification
+│   └── ModelDownloadWorker.kt                 # Pinned internal-storage download
 │
 ├── test/                                      # Unit, widget, database, filesystem,
 │                                              #   agent, and UI tests
@@ -525,11 +527,18 @@ latentspace/
 | :--- | :--- | :--- |
 | `com.latentspace/inference` | MethodChannel | `getDefaultModelDir`, `loadModel`, `generate`, `cancel`, `closeEngine` |
 | `com.latentspace/token_stream` | EventChannel | Streamed token chunks; closes on the `endOfStream` sentinel |
-| `com.latentspace/model_import` | MethodChannel | `pickAndImportModel`, `listImportedModels`, `deleteModel` |
-| `com.latentspace/import_progress` | EventChannel | Import progress events (`status`, `progress`, `message`) |
+| `com.latentspace/model_download` | MethodChannel | Resolve private paths and enqueue/reconnect to the unique download |
+| `com.latentspace/model_download_progress` | EventChannel | Persisted WorkManager status and byte progress |
 
-Models are stored in the app-private directory `files/models/litert/` and are never
-committed to Git.
+The required model is stored in the app-private directory `files/models/litert/` and is
+never committed to Git. On first launch, LatentSpace downloads the pinned Gemma 4 E2B IT
+LiteRT-LM artifact, verifies its exact size and SHA-256, then atomically installs and
+loads it. Later launches verify and load the installed file without downloading again.
+When the download runs in the background, Android shows its byte progress in a notification;
+the notification is hidden while LatentSpace is visible. Notification permission is
+requested when installation starts. Android may defer or interrupt background work because
+of system scheduling, connectivity, battery, or storage conditions; the app reports the
+current state and resumes or restarts safely when it can.
 
 ### Application Identity and Existing Data
 

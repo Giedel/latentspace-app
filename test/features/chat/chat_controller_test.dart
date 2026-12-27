@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -80,10 +81,12 @@ void main() {
   });
 
   ProviderContainer buildContainer(_ControllableEngine engine) {
+    final coordinator = InferenceCoordinator(engine);
+    unawaited(coordinator.loadModel('test-model'));
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
-        inferenceEngineProvider.overrideWithValue(engine),
+        inferenceCoordinatorProvider.overrideWithValue(coordinator),
       ],
     );
     addTearDown(container.dispose);

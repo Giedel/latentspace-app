@@ -1,6 +1,5 @@
 package com.latentspace.app
 
-import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -11,12 +10,24 @@ import io.flutter.plugin.common.MethodChannel
  *
  * Registers:
  *  - LiteRT-LM inference platform channels (MethodChannel + EventChannel)
- *  - Storage Access Framework model import channels (MethodChannel + EventChannel)
+ *  - Persistent background model download channels (MethodChannel + EventChannel)
  */
 class MainActivity : FlutterActivity() {
 
     private var inferenceHandler: InferenceChannelHandler? = null
-    private var modelImportHandler: ModelImportChannelHandler? = null
+    private var modelDownloadHandler: ModelDownloadChannelHandler? = null
+
+    override fun onStart() {
+        super.onStart()
+        ModelDownloadNotification.setAppVisible(applicationContext, true)
+        modelDownloadHandler?.setAppVisible(true)
+    }
+
+    override fun onStop() {
+        modelDownloadHandler?.setAppVisible(false)
+            ?: ModelDownloadNotification.setAppVisible(applicationContext, false)
+        super.onStop()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,22 +40,18 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, InferenceChannelHandler.METHOD_CHANNEL).setMethodCallHandler(infHandler)
         EventChannel(messenger, InferenceChannelHandler.EVENT_CHANNEL).setStreamHandler(infHandler)
 
-        // 2. Storage Access Framework model import channels
-        val impHandler = ModelImportChannelHandler(this)
-        modelImportHandler = impHandler
-        MethodChannel(messenger, ModelImportChannelHandler.METHOD_CHANNEL).setMethodCallHandler(impHandler)
-        EventChannel(messenger, ModelImportChannelHandler.EVENT_CHANNEL).setStreamHandler(impHandler)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        modelImportHandler?.onActivityResult(requestCode, resultCode, data)
+        // 2. Durable app-private model download channels
+        val downloadHandler = ModelDownloadChannelHandler(applicationContext)
+        modelDownloadHandler = downloadHandler
+        MethodChannel(messenger, ModelDownloadChannelHandler.METHOD_CHANNEL).setMethodCallHandler(downloadHandler)
+        EventChannel(messenger, ModelDownloadChannelHandler.EVENT_CHANNEL).setStreamHandler(downloadHandler)
     }
 
     override fun onDestroy() {
         inferenceHandler?.dispose()
         inferenceHandler = null
-        modelImportHandler = null
+        modelDownloadHandler?.dispose()
+        modelDownloadHandler = null
         super.onDestroy()
     }
 }

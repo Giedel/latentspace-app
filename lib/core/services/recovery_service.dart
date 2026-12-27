@@ -24,11 +24,8 @@ class RecoveryResult {
   int get failedCount => failedTaskIds.length;
 }
 
-/// Detects tasks that were left active by a previous process and marks them as
-/// interrupted so they can be retried.
-///
-/// This is a foundation skeleton. It is intentionally not started from the UI
-/// yet; a later phase invokes it during app launch once the agent loop exists.
+/// Detects tasks left active by a previous process and marks them interrupted
+/// before task-facing UI becomes available, so they can be retried safely.
 class RecoveryService {
   RecoveryService(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
 
@@ -40,11 +37,15 @@ class RecoveryService {
   Future<RecoveryResult> recoverInterruptedTasks({
     DateTime? now,
     Future<void> Function(String taskId)? beforeRecoverTask,
+    void Function()? onDatabaseReady,
   }) async {
     final timestamp = now ?? DateTime.now();
     final orphaned = await _db.agentTaskDao.getByStatuses(
       AgentTaskStatus.active,
     );
+    // This first query opens the lazy Drift connection and completes any
+    // required schema migration. Keep the timing hook after it succeeds.
+    onDatabaseReady?.call();
     final recovered = <String>[];
     final failed = <String>[];
 
