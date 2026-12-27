@@ -1,7 +1,7 @@
 # LatentSpace AI Runtime Technical Architecture & Implementation Plan
 
-**Version:** 1.4.1 (Reconciled with the implemented Phase C4.1 shared inference coordinator)
-**Status:** Runtime and shared inference coordinator implemented; real-device benchmarking pending (see Current status)
+**Version:** 1.5.0
+**Status:** Runtime, shared inference coordinator, and inference budgeting implemented (M7-T7)
 **Target Platform:** Android (ARM64-v8a)  
 **Primary Hardware:** Xiaomi Pad 8 (Snapdragon 8s Gen 4)  
 **Minimum Baseline Hardware:** Realme RMX3085 (MediaTek Helio G95)  
@@ -457,6 +457,42 @@ from `inferenceCoordinatorProvider`.
 
 ---
 
-## Current status
+## 14. Inference Budgeting & Prompt Compaction (M7-T7)
+
+The agent operates with a 4096-token input limit (using a ~3840-token safe budget).
+To ensure reliability even with complex tasks and many tools, the following
+deterministic budget-management subsystem is implemented:
+
+### 14.1 InferenceInputBudget
+
+A centralized budget manager (`InferenceInputBudget`) ensures that generated prompts
+never exceed the physical token limit. It uses:
+
+- **Token Estimation:** Conservative character-to-token ratio estimation.
+- **Section Priority:** A clear priority order for trimming (e.g., conversation history
+  is trimmed before safety guidance).
+- **Deterministic Trimming:** Hard limits on context turns and line lengths.
+- **Protected Content:** Core system instructions and safety guidance are protected
+  from trimming.
+
+### 14.2 Tool Compaction (AgentToolPromptFormatter)
+
+When the full tool schemas are too large for the budget, the system automatically
+falls back to a **compact tool representation** (`AgentToolPromptFormatter`):
+
+- Uses shorthand type notation (e.g., `req(p:string)`).
+- Clips long descriptions to 72 characters.
+- Replaces full JSON schemas with a dense, readable format.
+- Reduces the tool spec size by ~60% while maintaining agent understanding.
+
+### 14.3 Observation Compaction
+
+For long-running tasks with many steps, the `AgentPromptBuilder` compacts earlier
+successful tool observations:
+
+- **Latest result:** Kept in full.
+- **Error results:** Kept in full.
+- **Historical successful results:** Compacted to `ToolName: Outcome`.
+- **Large results:** Automatically clipped to a safe maximum size.
 
 **Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.

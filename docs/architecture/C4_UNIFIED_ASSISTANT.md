@@ -1,8 +1,8 @@
 # LatentSpace Phase C4.1 — Unified Assistant Architecture
 
-**Version:** 1.1
-**Status:** First text Chat release implemented; systemwide retention policy remains approved-only
-**Scope:** Phase C4.1 product and architecture direction, reconciled 2026-12-17 against `main` (`447d4fc`)
+**Version:** 1.2
+**Status:** App awareness, navigation, and inference budgeting implemented (M7-T7)
+**Scope:** Phase C4.1 product and architecture direction, reconciled 2026-12-27 against `main` (`65e0ba6` + M7-T7)
 **Related documents:** `APPLICATION_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `AI_RUNTIME_DESIGN.md`, `README.md`
 
 ---
@@ -54,6 +54,24 @@ The following was verified against the repository on `main` (`447d4fc`):
   durations are undecided.
 
 These facts replace the earlier baseline recorded before C4.1 implementation.
+
+---
+
+## 2.1 M7-T7: Application Awareness & Resource Budgeting (2026-12-27)
+
+The following was implemented to improve agent utility and reliability:
+
+- **Application Knowledge:** The agent has a static catalog of application
+  capabilities, data models, and navigation destinations (`ApplicationKnowledge`).
+- **Context Awareness:** The agent is aware of the **current page** and **library
+  state** (e.g., number of notes, scheduled events) to avoid redundant questions.
+- **Inference Budgeting:** A deterministic prompt-trimming and tool-compaction
+  subsystem (`InferenceInputBudget`) ensures agent prompts stay within the 4096-token
+  input limit (using a ~3840-token safe budget) even with many tools or long context.
+- **Narrow Navigation:** The agent can navigate between app destinations using
+  `AppNavigationGateway` and the `open_app_destination` tool.
+- **Microcopy & Progress:** Shared terminology and live/persisted progress updates
+  ensure a consistent user experience during long-running tasks.
 
 ---
 

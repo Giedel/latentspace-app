@@ -14,7 +14,10 @@ import '../../filesystem/file_snapshot_service.dart';
 import '../../filesystem/filesystem_action_journal.dart';
 import '../../filesystem/sandbox_file_system.dart';
 import '../../memory/memory_models.dart';
+import '../../navigation/app_navigation_gateway.dart';
 import '../../memory/memory_retriever.dart';
+import '../application_knowledge/application_knowledge_models.dart';
+import '../runtime/budget/inference_input_budget.dart';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/inference_failure.dart';
 import '../runtime/interfaces/inference_engine.dart';
@@ -44,6 +47,8 @@ class AgentRunner {
     required this.settingsRepository,
     this.memoryRetriever,
     this.promptBuilder = const AgentPromptBuilder(),
+    this.inferenceBudget,
+    this.navigationGateway,
     this.maxSteps = 10,
     this.maxUnderstandingRevisions = 5,
     this.maxUnderstandingParseRetries = 3,
@@ -90,6 +95,12 @@ class AgentRunner {
   final SettingsRepository settingsRepository;
   final MemoryRetriever? memoryRetriever;
   final AgentPromptBuilder promptBuilder;
+
+  /// Shared prompt-budget policy; defaults to the application policy.
+  final InferenceInputBudget? inferenceBudget;
+
+  /// Supplies bounded current-page context only; never tool permissions.
+  final AppNavigationGateway? navigationGateway;
   final int maxSteps;
   final int maxUnderstandingRevisions;
   final int maxUnderstandingParseRetries;
@@ -338,7 +349,7 @@ class AgentRunner {
 
     while (revision < maxUnderstandingRevisions) {
       _throwIfCancelled();
-      final prompt = promptBuilder.buildUnderstandingPrompt(
+      final promptResult = promptBuilder.buildUnderstandingPromptWithBudget(
         userRequest: task.userRequest,
         tools: registry.all,
         environment: environment,
@@ -346,7 +357,16 @@ class AgentRunner {
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
+        budget: inferenceBudget,
+        currentView:
+            navigationGateway?.currentView ?? const ApplicationViewContext(),
       );
+      final prompt = promptResult.prompt;
+      if (prompt == null) {
+        throw const InferenceFailureException(
+          InferenceFailureKind.contextLimit,
+        );
+      }
       final raw = await _generateText(task.id, prompt);
       _throwIfCancelled();
 
@@ -411,7 +431,7 @@ class AgentRunner {
     for (var step = 1; step <= maxSteps; step++) {
       _throwIfCancelled();
       onStepStarted(step);
-      final prompt = promptBuilder.buildExecutionPrompt(
+      final promptResult = promptBuilder.buildExecutionPromptWithBudget(
         userRequest: task.userRequest,
         approvedUnderstanding: approvedUnderstanding,
         tools: registry.all,
@@ -420,7 +440,16 @@ class AgentRunner {
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
         parseErrorFeedback: parseErrorFeedback,
+        budget: inferenceBudget,
+        currentView:
+            navigationGateway?.currentView ?? const ApplicationViewContext(),
       );
+      final prompt = promptResult.prompt;
+      if (prompt == null) {
+        throw const InferenceFailureException(
+          InferenceFailureKind.contextLimit,
+        );
+      }
       final raw = await _generateText(task.id, prompt);
       _throwIfCancelled();
 

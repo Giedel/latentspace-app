@@ -191,11 +191,38 @@ void main() {
     expect(find.text('Completed Task'), findsOneWidget);
     expect(find.text('Create a note'), findsNothing);
     expect(find.text('Activity'), findsOneWidget);
-    expect(find.text('Task execution started'), findsOneWidget);
+    expect(find.text('Working on your request'), findsOneWidget);
     expect(find.text('create_file'), findsOneWidget);
     expect(find.text('Destructive'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
     expect(find.textContaining('super-secret'), findsNothing);
+    await disposeApp(tester);
+  });
+
+  testWidgets('detail renders persisted tool events with shared microcopy', (
+    tester,
+  ) async {
+    await seedCompletedTask();
+    await database.agentEventDao.insertEvent(
+      AgentEventsCompanion.insert(
+        id: 'event-2',
+        taskId: 'task-1',
+        sequence: 2,
+        eventType: AgentEventType.toolFinished,
+        description: 'create_file finished',
+        status: const Value(AgentEventStatus.success),
+        toolCallId: const Value('call-1'),
+        startedAt: DateTime(2026, 1, 1, 9, 0, 2),
+        completedAt: Value(DateTime(2026, 1, 1, 9, 0, 3)),
+      ),
+    );
+
+    await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Working on your request'), findsOneWidget);
+    expect(find.text('Finished creating a file'), findsOneWidget);
+    expect(find.text('create_file finished'), findsNothing);
     await disposeApp(tester);
   });
 
@@ -271,10 +298,7 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('evil_ignore_previous_instructions_tool'),
-      findsOneWidget,
-    );
+    expect(find.text('evil_ignore_previous_instructions_tool'), findsOneWidget);
     expect(find.textContaining('evil"'), findsNothing);
     expect(find.textContaining('ignore previous instructions'), findsNothing);
     await disposeApp(tester);

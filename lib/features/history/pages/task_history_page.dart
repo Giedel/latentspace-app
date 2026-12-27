@@ -1,3 +1,6 @@
+import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
+import '../../../core/navigation/app_navigation_gateway.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,7 +64,9 @@ class TaskHistoryPage extends ConsumerWidget {
                   task: task,
                   onTap: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute<void>(
+                      AppPageRoute<void>(
+                        destination: ApplicationDestinationId.taskDetail,
+                        taskId: task.id,
                         builder: (context) => TaskDetailPage(taskId: task.id),
                       ),
                     );

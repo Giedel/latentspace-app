@@ -17,6 +17,7 @@ import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
+import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
@@ -102,7 +103,7 @@ class ChatController extends Notifier<ChatState> {
 
     _cancelChatRequested = false;
     final sendSerial = ++_sendSerial;
-    state = state.copyWith(isGenerating: true);
+    state = state.copyWith(isGenerating: true, preApprovalProgress: () => null);
     final preflightStopwatch = Stopwatch()..start();
     InferenceOperation? intentOperation;
     var handedOff = false;
@@ -140,13 +141,33 @@ class ChatController extends Notifier<ChatState> {
         context,
         excludeUserMessageId: resolvedInteraction.userMessageId,
       );
+      state = state.copyWith(
+        preApprovalProgress: () =>
+            PreApprovalProgress.lookingThroughSavedInformation,
+      );
       final relevantMemories = await _retrieveMemoriesSafely(trimmed);
       if (!_isCurrentSend(sendSerial)) return;
+      state = state.copyWith(
+        preApprovalProgress: () =>
+            PreApprovalProgress.checkingAvailableFeatures,
+      );
       final registry = ref
           .read(toolRegistryProvider)
           .availableIn(const ToolEnvironment());
+      final currentView = ref.read(appNavigationGatewayProvider).currentView;
+      final budget = ref.read(inferenceInputBudgetProvider);
+      final knowledge = ref
+          .read(applicationKnowledgeRetrieverProvider)
+          .retrieve(
+            query: trimmed,
+            availableTools: registry.all.map((tool) => tool.name).toSet(),
+            currentDestination: currentView.destination,
+          );
       if (!_isCurrentSend(sendSerial)) return;
 
+      state = state.copyWith(
+        preApprovalProgress: () => PreApprovalProgress.understandingRequest,
+      );
       final intent = await AssistantIntentRouter.classify(
         inference: ref.read(inferenceCoordinatorProvider),
         message: trimmed,
@@ -155,8 +176,12 @@ class ChatController extends Notifier<ChatState> {
         availableTools: registry.all,
         relevantMemories: relevantMemories,
         operation: intentOperation,
+        budget: budget,
+        currentView: currentView,
+        applicationKnowledge: knowledge,
       );
       if (!_isCurrentSend(sendSerial)) return;
+      state = state.copyWith(preApprovalProgress: () => null);
       _intentOperation = null;
 
       final actionable =
@@ -193,12 +218,21 @@ class ChatController extends Notifier<ChatState> {
         streamingContent: () => '',
         errorMessage: () => null,
       );
-      final prompt = const ChatPromptBuilder().build(
+      final promptResult = const ChatPromptBuilder().buildWithBudget(
         context: context,
         userMessage: trimmed,
         relevantMemories: relevantMemories,
         pendingIntent: pendingIntent ?? (intent.isSafeFallback ? intent : null),
+        budget: budget,
+        applicationKnowledge: knowledge,
+        currentView: currentView,
       );
+      final prompt = promptResult.prompt;
+      if (prompt == null) {
+        throw const InferenceFailureException(
+          InferenceFailureKind.contextLimit,
+        );
+      }
       final operation = InferenceOperation(
         id: 'chat:$conversationId:${DateTime.now().microsecondsSinceEpoch}',
         kind: InferenceOperationKind.chat,
@@ -266,6 +300,7 @@ class ChatController extends Notifier<ChatState> {
         isGenerating: false,
         streamingMessageId: () => null,
         streamingContent: () => null,
+        preApprovalProgress: () => null,
         errorMessage: () => message,
       );
       _assistantBuffer = null;
@@ -307,6 +342,7 @@ class ChatController extends Notifier<ChatState> {
           isGenerating: false,
           streamingMessageId: () => null,
           streamingContent: () => null,
+          preApprovalProgress: () => null,
         );
       }
     }
@@ -365,6 +401,7 @@ class ChatController extends Notifier<ChatState> {
       isGenerating: false,
       streamingMessageId: () => null,
       streamingContent: () => null,
+      preApprovalProgress: () => null,
       errorMessage: errorMessage == null ? null : () => errorMessage,
     );
     _assistantBuffer = null;
@@ -480,6 +517,7 @@ class ChatController extends Notifier<ChatState> {
       isGenerating: false,
       streamingMessageId: () => null,
       streamingContent: () => null,
+      preApprovalProgress: () => null,
       errorMessage: cancellationFailure == null
           ? null
           : () => 'Could not stop the response cleanly. Please try again.',
@@ -511,6 +549,7 @@ class ChatController extends Notifier<ChatState> {
       isStartingAgent: true,
       errorMessage: () => null,
       pendingIntent: () => null,
+      preApprovalProgress: () => null,
       agent: AgentTaskSessionState(
         phase: AgentSessionPhase.submitting,
         userRequest: trimmed,

@@ -1,3 +1,6 @@
+import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
+import '../../../core/navigation/app_navigation_gateway.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,8 +50,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   void _openHistory() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
+    Navigator.of(context).push(
+      AppPageRoute<void>(
+        destination: ApplicationDestinationId.taskHistory,
+        builder: (_) => const TaskHistoryPage(),
+      ),
+    );
   }
 
   void _openAbout() {

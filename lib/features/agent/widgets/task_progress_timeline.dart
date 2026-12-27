@@ -10,9 +10,16 @@ import '../../../shared/agent_status_display.dart';
 /// generated. The timeline uses a quiet vertical rule so the eye can follow
 /// a long sequence without heavy list chrome.
 class TaskProgressTimeline extends StatelessWidget {
-  const TaskProgressTimeline({super.key, required this.events});
+  const TaskProgressTimeline({
+    super.key,
+    required this.events,
+    this.toolCalls = const [],
+  });
 
   final List<AgentEvent> events;
+
+  /// Tool calls used to resolve user-facing tool labels for persisted events.
+  final List<AgentToolCall> toolCalls;
 
   @override
   Widget build(BuildContext context) {
@@ -26,20 +33,33 @@ class TaskProgressTimeline extends StatelessWidget {
       );
     }
 
+    final callsById = {for (final call in toolCalls) call.id: call};
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < events.length; i++)
-          _TimelineRow(event: events[i], isLast: i == events.length - 1),
+          _TimelineRow(
+            event: events[i],
+            toolName: events[i].toolCallId == null
+                ? null
+                : callsById[events[i].toolCallId]?.toolName,
+            isLast: i == events.length - 1,
+          ),
       ],
     );
   }
 }
 
 class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({required this.event, required this.isLast});
+  const _TimelineRow({
+    required this.event,
+    required this.toolName,
+    required this.isLast,
+  });
 
   final AgentEvent event;
+  final String? toolName;
   final bool isLast;
 
   @override
@@ -90,7 +110,15 @@ class _TimelineRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(event.description, style: theme.textTheme.bodyMedium),
+                  Text(
+                    agentEventLabel(
+                      event.eventType,
+                      status: event.status,
+                      toolName: toolName,
+                      description: event.description,
+                    ),
+                    style: theme.textTheme.bodyMedium,
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     formatDateTime(event.completedAt ?? event.startedAt),

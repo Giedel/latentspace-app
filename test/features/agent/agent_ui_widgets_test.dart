@@ -58,7 +58,9 @@ void main() {
     expect(approved, isTrue);
   });
 
-  testWidgets('timeline renders persisted events only', (tester) async {
+  testWidgets('timeline renders persisted events with shared microcopy', (
+    tester,
+  ) async {
     final started = DateTime(2026, 1, 1, 10, 0, 0);
     final events = [
       AgentEvent(
@@ -79,19 +81,36 @@ void main() {
         eventType: AgentEventType.toolFinished,
         description: 'create_file succeeded',
         status: AgentEventStatus.success,
+        toolCallId: 'call-1',
         startedAt: started,
         completedAt: started.add(const Duration(seconds: 2)),
+      ),
+    ];
+    final toolCalls = [
+      AgentToolCall(
+        id: 'call-1',
+        taskId: 'task-1',
+        attemptNumber: 1,
+        toolName: 'create_file',
+        argumentsJson: '{}',
+        riskLevel: ToolRisk.safe,
+        approvalState: ApprovalState.notRequired,
+        startedAt: started,
       ),
     ];
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: TaskProgressTimeline(events: events)),
+        home: Scaffold(
+          body: TaskProgressTimeline(events: events, toolCalls: toolCalls),
+        ),
       ),
     );
 
-    expect(find.text('Task execution started'), findsOneWidget);
-    expect(find.text('create_file succeeded'), findsOneWidget);
+    expect(find.text('Working on your request'), findsOneWidget);
+    expect(find.text('Finished creating a file'), findsOneWidget);
+    expect(find.text('Task execution started'), findsNothing);
+    expect(find.text('create_file succeeded'), findsNothing);
   });
 
   testWidgets('timeline shows a waiting message when empty', (tester) async {

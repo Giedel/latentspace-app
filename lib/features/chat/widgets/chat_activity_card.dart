@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/ai/agent/agent_status.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
@@ -11,6 +9,8 @@ import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
+
+export '../../../shared/agent_status_display.dart' show toolActivityLabel;
 
 /// A compact, human-readable view of a live Agent Task inside Chat.
 ///
@@ -98,7 +98,14 @@ class ChatActivityCard extends StatelessWidget {
                 children: [
                   for (var i = 0; i < state.events.length; i++)
                     _ActivityRow(
-                      label: _eventLabel(state.events[i], callsById),
+                      label: agentEventLabel(
+                        state.events[i].eventType,
+                        status: state.events[i].status,
+                        toolName: state.events[i].toolCallId == null
+                            ? null
+                            : callsById[state.events[i].toolCallId]?.toolName,
+                        description: state.events[i].description,
+                      ),
                       color: eventStatusColor(state.events[i].status),
                       isLast: i == state.events.length - 1,
                     ),
@@ -237,67 +244,6 @@ class _ActivityRow extends StatelessWidget {
       ),
     );
   }
-}
-
-String _eventLabel(AgentEvent event, Map<String, AgentToolCall> callsById) {
-  final toolName = event.toolCallId == null
-      ? null
-      : callsById[event.toolCallId]?.toolName;
-  final toolLabel = toolName == null ? 'the tool' : toolActivityLabel(toolName);
-
-  return switch (event.eventType) {
-    AgentEventType.taskStarted => 'Working on your request',
-    AgentEventType.toolStarted => '${_gerund(toolLabel)}…',
-    AgentEventType.toolFinished =>
-      event.status == AgentEventStatus.failed
-          ? 'Could not finish ${_gerund(toolLabel).toLowerCase()}'
-          : 'Finished ${_gerund(toolLabel).toLowerCase()}',
-    AgentEventType.permissionRequested => 'Waiting for your permission',
-    AgentEventType.permissionResolved => 'Permission decision recorded',
-    AgentEventType.taskCompleted => 'Task finished',
-    AgentEventType.taskFailed => 'Task failed',
-    AgentEventType.taskCancelled => 'Task cancelled',
-    AgentEventType.taskInterrupted => 'Task interrupted',
-    AgentEventType.taskRetryInitiated => 'Retrying the task',
-    _ => event.description,
-  };
-}
-
-/// Human-readable activity label for a tool name.
-///
-/// Known filesystem tools keep their established labels. Every other tool is
-/// humanized from its snake_case name, so future domain tools remain readable
-/// without a hardcoded entry.
-String toolActivityLabel(String toolName) {
-  return switch (toolName) {
-    'read_file' => 'reading a file',
-    'create_file' => 'creating a file',
-    'edit_file' => 'updating a file',
-    'organize_files' => 'organizing files',
-    'search_files' => 'searching files',
-    'list_notes' => 'listing notes',
-    'search_notes' => 'searching notes',
-    'read_note' => 'reading a note',
-    'create_note' => 'creating a note',
-    'update_note' => 'updating a note',
-    'delete_note' => 'deleting a note',
-    _ => _humanizeToolName(toolName),
-  };
-}
-
-String _humanizeToolName(String toolName) {
-  final words = toolName
-      .split(RegExp('[^A-Za-z0-9]+'))
-      .where((word) => word.isNotEmpty)
-      .map((word) => word.toLowerCase())
-      .toList(growable: false);
-  if (words.isEmpty) return 'using a tool';
-  return 'using ${words.join(' ')}';
-}
-
-String _gerund(String label) {
-  if (label.isEmpty) return 'Working';
-  return '${label[0].toUpperCase()}${label.substring(1)}';
 }
 
 String _phaseLabel(AgentSessionPhase phase) {

@@ -56,6 +56,8 @@ Every milestone must follow these principles.
 - Avoid unrelated changes.
 - Keep each milestone reviewable and independently testable.
 - Do not mark work complete based only on code being written.
+- **Maintain inference budget:** Keep input prompts within the 4096-token limit.
+- **Application awareness:** Ensure the assistant remains aware of the app's state and capabilities.
 
 ---
 
@@ -80,10 +82,13 @@ Statuses must reflect verified repository work, not assumptions.
 | M5 | Personal Finance | Complete |
 | M6 | Shared Memory | Complete |
 | M7 | Integration, Reliability and Release Readiness | Complete |
+| M7-T7 | Application Awareness & Inference Budgeting | Complete |
 
-### Verified status notes (2026-12-23)
+### Verified status notes (2026-12-27)
 
 These notes record what the repository actually shows. They are not assumptions carried over from earlier reports.
+
+- **M7-T7 is Complete.** Application awareness (catalog, page context, library summary), centralized inference budgeting (trimming, tool compaction, observation compaction), narrow navigation (`open_app_destination` tool), and shared microcopy for live/persisted progress are implemented and verified. All 2,215+ tests pass, including new suites for budgeting and compaction. Architecture docs and CHANGELOG are updated.
 
 - **M0 is Complete.** The application identity rename to `com.latentspace.app` is merged (`0157ff3`, PR #14, merge commit `141a232`), and the architecture documentation reconciliation is merged (PR #16, merge commit `8b0d648`).
 - **M1 is Complete.** M1-T1 (general tool availability) is merged in PR #18 (merge commit `a3cd25a`), M1-T2 (general prompts and activity labels) is merged in PR #20 (merge commit `128cac5`), M1-T3 (structured tool execution outcomes) is merged in PR #22 (merge commit `d226aef`), M1-T4 (domain service injection seam) is merged in PR #24 (merge commit `bc4e248`), M1-T5 (permission and audit regression matrix) is merged in PR #26 (merge commit `5b9951e`), M1-T6a (understanding approval separated from tool permissions) is merged in PR #28 (merge commit `fba3227`), and M1-T6 (architecture documentation) is merged in PR #30 (merge commit `76c8d3b`). The general tool environment, generalized prompts/activity labels, a structured tool execution result contract, an explicit agent-tool composition point, permission/audit regression coverage for domain tools, and reconciled architecture documentation now exist, and production domain tools were added later under M2. See M1 for the preserved systems and the task sequence.

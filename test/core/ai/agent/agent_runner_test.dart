@@ -17,6 +17,8 @@ import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_budget_policy.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_input_budget.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -33,6 +35,7 @@ import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_retriever.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
+import 'package:latentspace/core/navigation/app_navigation_gateway.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
 import '../../../helpers/domain_tool_test_doubles.dart';
@@ -1927,6 +1930,14 @@ void main() {
 
     final runner = container.read(agentRunnerProvider);
     expect(runner.isRunning, isFalse);
+    expect(
+      runner.inferenceBudget,
+      same(container.read(inferenceInputBudgetProvider)),
+    );
+    expect(
+      runner.navigationGateway,
+      same(container.read(appNavigationGatewayProvider)),
+    );
 
     final names = runner.toolRegistry.all
         .map((tool) => tool.name)
@@ -1957,6 +1968,7 @@ void main() {
       'list_notes',
       'list_transactions',
       'list_upcoming',
+      'open_app_destination',
       'organize_files',
       'read_event',
       'read_file',
@@ -3949,6 +3961,41 @@ void main() {
         inferenceFailureMessage(InferenceFailureKind.contextLimit),
       );
       expect(result.errorDetails, isNot(contains('99999')));
+    },
+  );
+  test(
+    'oversized protected prompt fails safely without calling the engine',
+    () async {
+      final engine = _ScriptedInferenceEngine([]);
+      final runner = AgentRunner(
+        inferenceEngine: engine,
+        toolRegistry: createFilesystemToolRegistry(),
+        taskRepository: taskRepo,
+        eventRepository: eventRepo,
+        toolCallDao: database.agentToolCallDao,
+        settingsRepository: settingsRepo,
+        inferenceBudget: InferenceInputBudget(
+          policy: InferenceBudgetPolicy(
+            inputLimitTokens: 100,
+            safetyMarginTokens: 0,
+          ),
+        ),
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Read my note',
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        inferenceFailureMessage(InferenceFailureKind.contextLimit),
+      );
+      expect(engine.prompts, isEmpty);
+      final task = await taskRepo.findById(result.taskId);
+      expect(task?.status, AgentTaskStatus.failed);
     },
   );
 }

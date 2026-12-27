@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show PlatformException;
+
 import 'inference_coordinator.dart';
 import 'interfaces/inference_engine.dart';
 
@@ -36,6 +38,12 @@ InferenceFailureKind classifyInferenceFailure(Object error) {
   }
   if (error is TimeoutException) return InferenceFailureKind.timeout;
 
+  if (error is PlatformException) {
+    if (_looksLikeTokenOverflow('${error.code} ${error.message ?? ''}')) {
+      return InferenceFailureKind.contextLimit;
+    }
+  }
+
   if (error is InferenceEngineException) {
     final code = error.code.toUpperCase();
     final message = error.message.toLowerCase();
@@ -54,8 +62,7 @@ InferenceFailureKind classifyInferenceFailure(Object error) {
     if (code.contains('CONTEXT') ||
         code.contains('TOO_LONG') ||
         code.contains('TOKEN_LIMIT') ||
-        message.contains('context length') ||
-        message.contains('context limit')) {
+        _looksLikeTokenOverflow('${error.code} ${error.message}')) {
       return InferenceFailureKind.contextLimit;
     }
     if (code.contains('INTERRUPT') ||
@@ -69,6 +76,25 @@ InferenceFailureKind classifyInferenceFailure(Object error) {
   return InferenceFailureKind.unknown;
 }
 
+/// Recognizes observed native token-overflow wording without exposing raw
+/// engine details to the user.
+bool _looksLikeTokenOverflow(String raw) {
+  final text = raw.toLowerCase();
+  return text.contains('input token ids are too long') ||
+      text.contains('exceeding the maximum number of tokens') ||
+      text.contains('maximum number of tokens') ||
+      text.contains('too many tokens') ||
+      text.contains('token limit') ||
+      text.contains('context length') ||
+      text.contains('context limit') ||
+      text.contains('prompt is too long') ||
+      text.contains('input is too long') ||
+      (text.contains('generate_failed') &&
+          (text.contains('token') ||
+              text.contains('too long') ||
+              text.contains('exceed')));
+}
+
 /// Safe, actionable user-facing message for each [InferenceFailureKind].
 String inferenceFailureMessage(InferenceFailureKind kind) {
   return switch (kind) {
@@ -78,8 +104,7 @@ String inferenceFailureMessage(InferenceFailureKind kind) {
       'The model is currently busy. Please try again shortly.',
     InferenceFailureKind.timeout =>
       'Generation timed out before finishing. Please try again.',
-    InferenceFailureKind.contextLimit =>
-      'This task contains too much information. Please shorten it and try again.',
+    InferenceFailureKind.contextLimit => 'This task contains too much information. Please shorten it and try again.',
     InferenceFailureKind.invalidOutput =>
       'The model returned an unreadable response. Please try again.',
     InferenceFailureKind.interruptedStream =>

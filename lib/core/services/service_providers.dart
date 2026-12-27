@@ -8,12 +8,16 @@ import '../ai/agent/agent_coordinator.dart';
 import '../ai/agent/agent_runner.dart';
 import '../ai/agent/tools/finance/finance_tools.dart';
 import '../ai/agent/tools/memory/memory_tools.dart';
+import '../ai/agent/tools/navigation/open_app_destination_tool.dart';
 import '../ai/agent/tools/notes/notes_tools.dart';
 import '../ai/agent/tools/research/research_tools.dart';
 import '../ai/agent/tools/scheduling/scheduling_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
 import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
+import '../ai/application_knowledge/application_knowledge_retriever.dart';
+import '../ai/runtime/budget/inference_budget_policy.dart';
+import '../ai/runtime/budget/inference_input_budget.dart';
 import '../ai/runtime/inference_coordinator.dart';
 import '../ai/runtime/interfaces/inference_engine.dart';
 import '../cancellation/cancellation_report_reader.dart';
@@ -23,6 +27,7 @@ import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
 import '../memory/memory_retriever.dart';
 import '../memory/memory_service.dart';
+import '../navigation/app_navigation_gateway.dart';
 import '../notes/notes_reversal_handler.dart';
 import '../notes/notes_service.dart';
 import '../notifications/flutter_local_notifications_gateway.dart';
@@ -54,10 +59,31 @@ final inferenceEngineProvider = Provider<InferenceEngine>((ref) {
 
 /// Shared, serialized access to the local inference engine.
 final inferenceCoordinatorProvider = Provider<InferenceCoordinator>((ref) {
-  final coordinator = InferenceCoordinator(ref.watch(inferenceEngineProvider));
+  final coordinator = InferenceCoordinator(
+    ref.watch(inferenceEngineProvider),
+    inputBudget: ref.watch(inferenceInputBudgetProvider),
+  );
   ref.onDispose(() => unawaited(coordinator.dispose()));
   return coordinator;
 });
+
+/// Configurable, model-independent input-budget policy shared by chat and
+/// agent prompts. Defaults come from the observed runtime input limit.
+final inferenceBudgetPolicyProvider = Provider<InferenceBudgetPolicy>(
+  (ref) => InferenceBudgetPolicy(),
+);
+
+/// Central prompt-budget planner used by chat, agent, and coordinator paths.
+final inferenceInputBudgetProvider = Provider<InferenceInputBudget>(
+  (ref) =>
+      InferenceInputBudget(policy: ref.watch(inferenceBudgetPolicyProvider)),
+);
+
+/// Bounded, relevance-scoped application knowledge for assistant prompts.
+final applicationKnowledgeRetrieverProvider =
+    Provider<ApplicationKnowledgeRetriever>(
+      (ref) => const ApplicationKnowledgeRetriever(),
+    );
 
 /// Notes business rules over the shared Notes DAO.
 ///
@@ -206,6 +232,8 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final notifications = ref.watch(reminderNotificationServiceProvider);
   final researchService = ref.watch(researchServiceProvider);
   final memoryService = ref.watch(memoryServiceProvider);
+  final navigationGateway = ref.watch(appNavigationGatewayProvider);
+  final taskRepository = ref.watch(agentTaskRepositoryProvider);
   return createAgentToolRegistry(
     domainTools: [
       ...createNotesTools(notesService),
@@ -213,6 +241,7 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
       ...createSchedulingTools(schedulingService, notifications),
       ...createResearchTools(researchService),
       ...createMemoryTools(memoryService),
+      OpenAppDestinationTool(navigationGateway, taskRepository),
     ],
   );
 });
@@ -227,6 +256,8 @@ final agentRunnerProvider = Provider<AgentRunner>(
     toolCallDao: ref.watch(agentToolCallDaoProvider),
     settingsRepository: ref.watch(settingsRepositoryProvider),
     memoryRetriever: ref.watch(memoryRetrieverProvider),
+    inferenceBudget: ref.watch(inferenceInputBudgetProvider),
+    navigationGateway: ref.watch(appNavigationGatewayProvider),
   ),
 );
 

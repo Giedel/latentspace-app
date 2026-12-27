@@ -119,7 +119,10 @@ class _TaskDetails extends ConsumerWidget {
               ),
             ),
             error: (error, _) => Text('Could not load activity: $error'),
-            data: (items) => TaskProgressTimeline(events: items),
+            data: (items) => TaskProgressTimeline(
+              events: items,
+              toolCalls: toolCalls.asData?.value ?? const [],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.xl),

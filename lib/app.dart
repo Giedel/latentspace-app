@@ -1,12 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/ai/application_knowledge/application_knowledge_models.dart';
 import 'core/constants/app_constants.dart';
+import 'core/navigation/app_navigation_gateway.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/multiplier_text_scaler.dart';
+import 'features/history/pages/task_detail_page.dart';
+import 'features/history/pages/task_history_page.dart';
+import 'features/memory/pages/memory_page.dart';
 import 'features/settings/controllers/text_scale_controller.dart';
 import 'features/settings/controllers/theme_controller.dart';
+import 'features/settings/pages/settings_page.dart';
+import 'features/shell/controllers/shell_navigation_controller.dart';
+import 'features/shell/models/shell_destination.dart';
 import 'features/shell/pages/app_shell.dart';
+import 'features/shell/widgets/draggable_chat_sheet.dart';
 
 /// Root widget for the LatentSpace application.
 class LatentSpaceApp extends ConsumerWidget {
@@ -16,6 +25,49 @@ class LatentSpaceApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeControllerProvider);
     final textScale = ref.watch(textScaleControllerProvider);
+    final navigation = ref.watch(appNavigationGatewayProvider);
+
+    // Wire the shared navigation bridge to the real shell and page entry
+    // points. The bridge itself stays feature-agnostic.
+    navigation.configure(
+      onPrimarySelected: (destination) {
+        final tab = switch (destination) {
+          ApplicationDestinationId.home => ShellDestination.home,
+          ApplicationDestinationId.planner => ShellDestination.planner,
+          ApplicationDestinationId.library => ShellDestination.library,
+          ApplicationDestinationId.finances => ShellDestination.finances,
+          _ => null,
+        };
+        if (tab != null) {
+          ref.read(shellNavigationControllerProvider.notifier).selectTab(tab);
+        }
+      },
+      routeBuilder: (destination, taskId) {
+        return switch (destination) {
+          ApplicationDestinationId.settings => AppPageRoute<void>(
+            destination: destination,
+            builder: (_) => const SettingsPage(),
+          ),
+          ApplicationDestinationId.memory => AppPageRoute<void>(
+            destination: destination,
+            builder: (_) => const MemoryPage(),
+          ),
+          ApplicationDestinationId.taskHistory => AppPageRoute<void>(
+            destination: destination,
+            builder: (_) => const TaskHistoryPage(),
+          ),
+          ApplicationDestinationId.taskDetail => AppPageRoute<void>(
+            destination: destination,
+            taskId: taskId,
+            builder: (_) => TaskDetailPage(taskId: taskId ?? ''),
+          ),
+          _ => AppPageRoute<void>(
+            destination: ApplicationDestinationId.home,
+            builder: (_) => const AppShell(),
+          ),
+        };
+      },
+    );
 
     return MaterialApp(
       title: AppConstants.appTitle,
@@ -23,13 +75,36 @@ class LatentSpaceApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
+      navigatorKey: navigation.navigatorKey,
+      navigatorObservers: [navigation.observer],
       builder: (context, child) {
         final media = MediaQuery.of(context);
+        final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
         return MediaQuery(
           data: media.copyWith(
             textScaler: applyUserTextScale(media.textScaler, textScale),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: Directionality(
+            textDirection: direction,
+            child: Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                // The assistant stays above every page, including pushed
+                // destinations, so pending approvals and task state remain
+                // visible during navigation. It gets its own Overlay because
+                // it is a sibling above the root Navigator's Overlay.
+                Positioned.fill(
+                  child: Overlay(
+                    initialEntries: [
+                      OverlayEntry(
+                        builder: (_) => const DraggableAssistantSheet(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
       home: const AppShell(),
