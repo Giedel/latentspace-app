@@ -8,11 +8,12 @@ import '../../home/pages/home_page.dart';
 import '../../library/pages/library_page.dart';
 import '../../planner/pages/planner_page.dart';
 import '../../settings/pages/settings_page.dart';
+import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
+import '../../../core/navigation/app_navigation_gateway.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import '../controllers/shell_navigation_controller.dart';
 import '../models/shell_destination.dart';
 import '../widgets/app_navigation_rail.dart';
-import '../widgets/draggable_chat_sheet.dart';
 import '../widgets/floating_navigation_bar.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -54,8 +55,12 @@ class AppShell extends ConsumerWidget {
     }
 
     void openSettings() {
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+      Navigator.of(context).push(
+        AppPageRoute<void>(
+          destination: ApplicationDestinationId.settings,
+          builder: (_) => const SettingsPage(),
+        ),
+      );
     }
 
     final content = IndexedStack(
@@ -68,58 +73,53 @@ class AppShell extends ConsumerWidget {
       ],
     );
 
-    return Stack(
-      children: [
-        Scaffold(
-          appBar: _ShellAppBar(
-            title: current.appBarTitle,
-            isHome: current == ShellDestination.home,
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.md),
-                child: _AccountAction(onPressed: openSettings),
-              ),
-            ],
+    return Scaffold(
+      appBar: _ShellAppBar(
+        title: current.appBarTitle,
+        isHome: current == ShellDestination.home,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: _AccountAction(onPressed: openSettings),
           ),
-          body: DecoratedBox(
-            decoration: _backgroundDecoration(context),
-            child: isWide
-                ? Row(
-                    children: [
-                      AppNavigationRail(
-                        current: current,
-                        onSelected: onSelected,
-                        onAssistant: toggleAssistant,
-                      ),
-                      const VerticalDivider(
-                        width: AppSizes.hairline,
-                        indent: AppSpacing.xl,
-                        endIndent: AppSpacing.xl,
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: AppSizes.maxContentWidth,
-                            ),
-                            child: content,
-                          ),
+        ],
+      ),
+      body: DecoratedBox(
+        decoration: _backgroundDecoration(context),
+        child: isWide
+            ? Row(
+                children: [
+                  AppNavigationRail(
+                    current: current,
+                    onSelected: onSelected,
+                    onAssistant: toggleAssistant,
+                  ),
+                  const VerticalDivider(
+                    width: AppSizes.hairline,
+                    indent: AppSpacing.xl,
+                    endIndent: AppSpacing.xl,
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppSizes.maxContentWidth,
                         ),
+                        child: content,
                       ),
-                    ],
-                  )
-                : content,
-          ),
-          bottomNavigationBar: isWide
-              ? null
-              : FloatingNavigationBar(
-                  current: current,
-                  onSelected: onSelected,
-                  onAssistant: toggleAssistant,
-                ),
-        ),
-        const Positioned.fill(child: DraggableAssistantSheet()),
-      ],
+                    ),
+                  ),
+                ],
+              )
+            : content,
+      ),
+      bottomNavigationBar: isWide
+          ? null
+          : FloatingNavigationBar(
+              current: current,
+              onSelected: onSelected,
+              onAssistant: toggleAssistant,
+            ),
     );
   }
 

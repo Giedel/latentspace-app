@@ -1,7 +1,7 @@
 # LatentSpace Application Architecture & Technical Specification
 
-**Version:** 1.5.0
-**Status:** Architectural Specification (reconciled 2026-12-15 with the implemented C4.1 text Chat release and `DATABASE_DESIGN.md`)
+**Version:** 1.6.0
+**Status:** Architectural Specification (reconciled 2026-12-27 with M7-T7 implementation)
 **Target Platform:** Android (ARM64-v8a) — Primary: Xiaomi Pad 8 (Snapdragon 8s Gen 4), Baseline: Realme RMX3085 (Helio G95)  
 **Framework:** Flutter (Dart 3.x) with Riverpod (3.x) State Management  
 **Inference Engine:** On-device LiteRT-LM (Gemma 4 E2B IT) via Android Platform Channels  
@@ -796,7 +796,41 @@ Permission Prompt Mode:
    - Validation, tool availability, explicit denial, configured hard blocks,
      cancellation, audit records, and error handling still apply.
 
-When a permission prompt appears, the decisions remain **Allow once**,
+---
+
+## 14. Application Awareness & Navigation (M7-T7)
+
+The agent is designed to be **application-aware**, moving beyond simple chat to
+become a proactive assistant within the LatentSpace environment.
+
+### 14.1 Application Knowledge Catalog
+
+The agent has access to a static `ApplicationKnowledge` catalog that describes:
+- **Navigation Destinations:** All user-facing pages and their purposes.
+- **Data Models:** The structure of user data (Notes, Events, etc.).
+- **Capabilities:** What the assistant can and cannot do.
+
+### 14.2 Context Awareness
+
+The `AgentPromptBuilder` provides the agent with dynamic awareness of the app's
+live state:
+- **Current Page:** The page the user is currently viewing.
+- **Library State:** A summary of items in the user's libraries (e.g., "3 notes",
+  "1 upcoming event").
+
+### 14.3 Narrow Navigation (AppNavigationGateway)
+
+The `AppNavigationGateway` provides a safe, narrow interface for the agent to
+navigate the application. The `open_app_destination` tool allows the agent to:
+- Move between top-level destinations (Home, Notes, Calendar, etc.).
+- Navigate based on user intent (e.g., "Go to my notes").
+- Validate destinations against the `AppDestination` enum.
+
+### 14.4 Consistent Microcopy
+
+Terminological consistency is enforced through shared microcopy, ensuring that
+the agent and the UI use the same names for concepts (e.g., "Notes" vs "Files",
+"Assistant" vs "Bot").
 **Allow for task**, and **Deny**. `Allow for task` is offered only for destructive tools in
 Ask-for-risky mode; it is hidden in Ask-every-time, and `sensitive` or `external` tools
 never offer it. A task-level permission must not become a permanent or workspace-wide

@@ -563,6 +563,123 @@ void main() {
     expect(container.read(chatControllerProvider).conversationId, other.id);
   });
 
+  test(
+    'live pre-approval progress tracks real async steps and clears on cancel',
+    () async {
+      final retrieveStarted = Completer<void>();
+      final retrieveCompleter = Completer<MemoryRetrievalResult>();
+      final intentStarted = Completer<void>();
+      final engine = _ControlledEngine()
+        ..holdIntentStream = true
+        ..intentStarted = intentStarted;
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(
+          createTestMemoryService(database),
+          onRetrieve: (_) {
+            if (!retrieveStarted.isCompleted) retrieveStarted.complete();
+            return retrieveCompleter.future;
+          },
+        ),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      final sendFuture = controller.sendMessage('Hello with slow retrieval');
+      await retrieveStarted.future;
+      expect(
+        container.read(chatControllerProvider).preApprovalProgress,
+        PreApprovalProgress.lookingThroughSavedInformation,
+      );
+
+      retrieveCompleter.complete(MemoryRetrievalResult.empty);
+      await intentStarted.future;
+      expect(
+        container.read(chatControllerProvider).preApprovalProgress,
+        PreApprovalProgress.understandingRequest,
+      );
+
+      await controller.cancelChat();
+      await sendFuture;
+      final state = container.read(chatControllerProvider);
+      expect(state.preApprovalProgress, isNull);
+      expect(state.isGenerating, isFalse);
+      expect(state.isBusy, isFalse);
+      expect(
+        await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
+        isEmpty,
+      );
+      expect(await database.select(database.agentEvents).get(), isEmpty);
+    },
+  );
+
+  test(
+    'live pre-approval progress clears on completion without persisting work',
+    () async {
+      final intentStarted = Completer<void>();
+      final engine = _ControlledEngine()
+        ..holdIntentStream = true
+        ..intentStarted = intentStarted;
+      final container = buildContainer(
+        engine,
+        _ControlledRetriever(createTestMemoryService(database)),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      final sendFuture = controller.sendMessage('Hello');
+      await intentStarted.future;
+      expect(
+        container.read(chatControllerProvider).preApprovalProgress,
+        PreApprovalProgress.understandingRequest,
+      );
+      engine.emit(_defaultConversationIntent);
+      await engine.finish();
+      await _waitFor(container, (_) => engine.prompts.length == 2);
+      expect(
+        container.read(chatControllerProvider).preApprovalProgress,
+        isNull,
+      );
+
+      engine.emit('Hi there.');
+      await engine.finish();
+      await sendFuture;
+      await _waitFor(container, (state) => !state.isGenerating);
+
+      final state = container.read(chatControllerProvider);
+      expect(state.preApprovalProgress, isNull);
+      expect(
+        await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
+        isEmpty,
+      );
+      expect(await database.select(database.agentEvents).get(), isEmpty);
+    },
+  );
+
+  test('live pre-approval progress clears on preflight failure', () async {
+    final intentStarted = Completer<void>();
+    final engine = _ControlledEngine()
+      ..holdIntentStream = true
+      ..intentStarted = intentStarted;
+    final container = buildContainer(
+      engine,
+      _ControlledRetriever(createTestMemoryService(database)),
+    );
+    final controller = container.read(chatControllerProvider.notifier);
+
+    final sendFuture = controller.sendMessage('Hello');
+    await intentStarted.future;
+    engine.cancelErrorToThrow = StateError('cancellation failed');
+    await controller.cancelChat();
+    await sendFuture;
+
+    final state = container.read(chatControllerProvider);
+    expect(state.preApprovalProgress, isNull);
+    expect(state.isGenerating, isFalse);
+    expect(
+      await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
+      isEmpty,
+    );
+  });
+
   test('agentRoutingFailureLeavesNoSuccessState', () async {
     final engine = _ControlledEngine()
       ..intentResponse = _actionIntent(

@@ -95,7 +95,10 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
     final showActivity = state.agent.phase != AgentSessionPhase.idle;
     final proposal = state.agent.proposal;
 
-    if (visibleMessages.isEmpty && !showActivity && proposal == null) {
+    if (visibleMessages.isEmpty &&
+        !showActivity &&
+        proposal == null &&
+        state.preApprovalProgress == null) {
       return _EmptyAssistant(onSuggestion: (text) => chat.sendMessage(text));
     }
 
@@ -126,6 +129,8 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
             onApprove: chat.approveUnderstanding,
             onCorrect: chat.correctUnderstanding,
           ),
+        if (state.preApprovalProgress != null)
+          _PreApprovalProgressRow(progress: state.preApprovalProgress!),
         if (showActivity)
           ChatActivityCard(state: state.agent, onCancel: chat.cancelAgentTask),
         const SizedBox(height: AppSpacing.sm),
@@ -151,6 +156,45 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         curve: AppMotion.standard,
       );
     });
+  }
+}
+
+/// Live-only progress for preparation work that has not created a task yet.
+class _PreApprovalProgressRow extends StatelessWidget {
+  const _PreApprovalProgressRow({required this.progress});
+
+  final PreApprovalProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: AppSizes.iconSm,
+            height: AppSizes.iconSm,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              progress.label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

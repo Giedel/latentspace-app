@@ -1,5 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_budget_policy.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_input_budget.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
+import 'package:latentspace/core/ai/runtime/inference_failure.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+
+class _RecordingEngine implements InferenceEngine {
+  _RecordingEngine(this.tokens);
+
+  final List<String> tokens;
+  final List<String> prompts = [];
+
+  @override
+  Future<void> loadModel(String modelPath) async {}
+
+  @override
+  Stream<String> generate(String prompt) {
+    prompts.add(prompt);
+    return Stream<String>.fromIterable(tokens);
+  }
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
 
 void main() {
   group('InferenceCoordinator basic properties', () {
@@ -35,6 +61,93 @@ void main() {
       } on InferenceCoordinatorBusyException catch (e) {
         expect(e.message, 'busy');
       }
+    });
+  });
+  group('InferenceCoordinator prompt budget guard', () {
+    test('rejects estimated-oversize prompts before engine dispatch', () async {
+      final engine = _RecordingEngine(['ok']);
+      final coordinator = InferenceCoordinator(engine);
+      const secret = 'SECRET_PROMPT_BODY';
+      final prompt = '$secret ${'x' * 20000}';
+
+      InferenceFailureException? thrown;
+      try {
+        await coordinator
+            .generate(
+              operation: const InferenceOperation(
+                id: 'chat:oversize',
+                kind: InferenceOperationKind.chat,
+              ),
+              prompt: prompt,
+            )
+            .toList();
+      } on InferenceFailureException catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown, isNotNull);
+      expect(thrown!.kind, InferenceFailureKind.contextLimit);
+      expect(
+        thrown.userMessage,
+        'This task contains too much information. Please shorten it and try again.',
+      );
+      expect(thrown.userMessage, isNot(contains(secret)));
+      expect(thrown.toString(), isNot(contains(secret)));
+      expect(engine.prompts, isEmpty);
+      expect(coordinator.isGenerating, isFalse);
+      expect(coordinator.queuedOwnerIds, isEmpty);
+    });
+
+    test('uses injected budget policy before dispatch', () async {
+      final engine = _RecordingEngine(['ok']);
+      final coordinator = InferenceCoordinator(
+        engine,
+        inputBudget: InferenceInputBudget(
+          policy: InferenceBudgetPolicy(
+            inputLimitTokens: 100,
+            safetyMarginTokens: 0,
+          ),
+        ),
+      );
+
+      await expectLater(
+        coordinator
+            .generate(
+              operation: const InferenceOperation(
+                id: 'agent:oversize',
+                kind: InferenceOperationKind.agentTask,
+              ),
+              prompt: 'a' * 500,
+            )
+            .toList(),
+        throwsA(
+          isA<InferenceFailureException>().having(
+            (error) => error.kind,
+            'kind',
+            InferenceFailureKind.contextLimit,
+          ),
+        ),
+      );
+      expect(engine.prompts, isEmpty);
+    });
+
+    test('allows prompts within budget to reach the engine', () async {
+      final engine = _RecordingEngine(['Hello', ' world']);
+      final coordinator = InferenceCoordinator(engine);
+
+      final tokens = await coordinator
+          .generate(
+            operation: const InferenceOperation(
+              id: 'chat:small',
+              kind: InferenceOperationKind.chat,
+            ),
+            prompt: 'Hello',
+          )
+          .toList();
+
+      expect(tokens, ['Hello', ' world']);
+      expect(engine.prompts, ['Hello']);
+      expect(coordinator.isGenerating, isFalse);
     });
   });
 }

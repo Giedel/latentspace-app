@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
@@ -32,10 +33,7 @@ void main() {
       );
       expect(
         classifyInferenceFailure(
-          const InferenceEngineException(
-            code: 'ENGINE_BUSY',
-            message: 'busy',
-          ),
+          const InferenceEngineException(code: 'ENGINE_BUSY', message: 'busy'),
         ),
         InferenceFailureKind.modelBusyOrSwitching,
       );
@@ -81,28 +79,70 @@ void main() {
       );
     });
 
-    test('classifies invalid output, interrupted stream, and unknown errors', () {
+    test('classifies native token-overflow wording as context limit', () {
+      const message =
+          'Status Code: 3. Message Input token ids are too long. '
+          'Exceeding the maximum number of tokens allowed: 4334>= 4096';
       expect(
-        classifyInferenceFailure(const FormatException('bad json')),
-        InferenceFailureKind.invalidOutput,
+        classifyInferenceFailure(
+          PlatformException(code: 'GENERATE_FAILED', message: message),
+        ),
+        InferenceFailureKind.contextLimit,
       );
       expect(
         classifyInferenceFailure(
           const InferenceEngineException(
-            code: 'STREAM_ABORT',
-            message: 'aborted',
+            code: 'GENERATE_FAILED',
+            message: message,
           ),
         ),
-        InferenceFailureKind.interruptedStream,
+        InferenceFailureKind.contextLimit,
       );
       expect(
-        classifyInferenceFailure(StateError('unexpected')),
+        classifyInferenceFailure(
+          PlatformException(
+            code: 'GENERATE_FAILED',
+            message: message.toLowerCase(),
+          ),
+        ),
+        InferenceFailureKind.contextLimit,
+      );
+      expect(
+        classifyInferenceFailure(
+          PlatformException(
+            code: 'GENERATE_FAILED',
+            message: 'native crash in decoder',
+          ),
+        ),
         InferenceFailureKind.unknown,
       );
-      expect(
-        inferenceFailureMessage(InferenceFailureKind.unknown),
-        isNot(contains('unexpected')),
-      );
     });
+
+    test(
+      'classifies invalid output, interrupted stream, and unknown errors',
+      () {
+        expect(
+          classifyInferenceFailure(const FormatException('bad json')),
+          InferenceFailureKind.invalidOutput,
+        );
+        expect(
+          classifyInferenceFailure(
+            const InferenceEngineException(
+              code: 'STREAM_ABORT',
+              message: 'aborted',
+            ),
+          ),
+          InferenceFailureKind.interruptedStream,
+        );
+        expect(
+          classifyInferenceFailure(StateError('unexpected')),
+          InferenceFailureKind.unknown,
+        );
+        expect(
+          inferenceFailureMessage(InferenceFailureKind.unknown),
+          isNot(contains('unexpected')),
+        );
+      },
+    );
   });
 }

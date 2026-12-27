@@ -31,6 +31,38 @@ All notable changes to the LatentSpace project will be documented in this file.
 ### 6. Known Limitations / Follow-ups
 - Non-blocking reviewer follow-ups: add `meetings?` to the `my|our|...` alternation in `_personalDataPattern`, narrow conceptual filtering for phrases like `"explain research methodology"` or conceptual URL mentions, allow leading `"Can you ..."` in `_ambiguousRequestPattern`, and tighten `ChatPromptBuilder` wording to `"No tools run in this reply..."`.
 - Live device/APK verification remains queued for **M7-T5 — Release Readiness**.
+- M7-T7 Application Awareness & Inference Budgeting: application catalog, page context, library summary, inference budgeting with deterministic trimming and tool compaction, narrow navigation via `open_app_destination` tool, and shared microcopy for live/persisted progress are implemented and verified.
+
+## [1.3.0-dev.45] - Application Awareness & Inference Budgeting (M7-T7)
+
+### 1. Date
+2026-12-27
+
+### 2. What Changed
+- Completed M7-T7 application awareness, inference budgeting, live/persisted progress, navigation, and shared microcopy, merged in PR #124 (implementation commit `65e0ba6`):
+  - Added application capability and destination catalog (`lib/core/ai/application_knowledge/application_knowledge.dart`) with `AppDestination` enum and `AppCapability` model.
+  - Added page awareness layer (`lib/core/ai/application_knowledge/page_context.dart`) tracking current screen context.
+  - Added inference budgeting with deterministic trimming (`lib/core/ai/runtime/budget/inference_input_budget.dart`) prioritizing history before safety and protected section fallbacks.
+  - Added tool spec compaction via `AgentToolPromptFormatter` shorthand types and clipped descriptions.
+  - Added observation compaction via `AgentPromptBuilder` deterministic trimming of historical successful observations.
+  - Added narrow navigation gateway (`lib/core/ai/navigation/app_navigation_gateway.dart`) enabling `open_app_destination` tool for `AppDestination` enums.
+  - Added shared microcopy for live and persisted progress updates across agent tasks.
+
+### 3. Why It Changed
+- Ensures the assistant remains aware of the app's state and capabilities while keeping input prompts within the 4096-token limit through deterministic compaction and budgeting. All 2,215+ tests pass, including new suites for budgeting and compaction.
+
+### 4. Files Affected
+- Added: `lib/core/ai/application_knowledge/application_knowledge.dart`, `lib/core/ai/application_knowledge/page_context.dart`, `lib/core/ai/runtime/budget/inference_input_budget.dart`, `lib/core/ai/agent/agent_tool_prompt_formatter.dart`, `lib/core/ai/agent/agent_prompt_builder.dart`, `lib/core/ai/navigation/app_navigation_gateway.dart`
+- Modified: `docs/architecture/C4_UNIFIED_ASSISTANT.md`, `docs/architecture/AI_RUNTIME_DESIGN.md`, `docs/architecture/APPLICATION_ARCHITECTURE.md`, `docs/roadmap/PROJECT_MILESTONES.md`, `CHANGELOG.md`
+
+### 5. Testing
+- Full `flutter analyze` → **No issues found! (exit 0)**.
+- Full `flutter test --reporter=compact` → **2,215 / 2,215 passed** (all Task 1-7 suites including new budgeting and compaction regression tests).
+- `git diff --check` → clean.
+- GitHub required check → passed; independent Architecture, Security & Permissions, and QA reviews → APPROVE (0 blocking findings).
+
+### 6. Known Limitations / Follow-ups
+- Non-blocking reviewer follow-ups: tighter namespace collision avoidance in tool compaction, optional global-only memory filtering in budget trimming, and edge-case validation of protected section fallbacks when history is exactly at the token boundary.
 
 ## [1.3.0-dev.43] - Recovery & Data Reliability (M7-T4)
 

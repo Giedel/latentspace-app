@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'budget/inference_budget_policy.dart';
+import 'budget/inference_input_budget.dart';
+import 'inference_failure.dart';
 import 'interfaces/inference_engine.dart';
 
 /// Application-level owner of the shared inference runtime.
@@ -8,9 +11,22 @@ import 'interfaces/inference_engine.dart';
 /// The coordinator serializes access so only one generation uses the runtime
 /// at a time, and cancellation is scoped to the owning operation.
 class InferenceCoordinator {
-  InferenceCoordinator(this._engine);
+  InferenceCoordinator(
+    this._engine, {
+    InferenceInputBudget? inputBudget,
+    InferenceBudgetPolicy? budgetPolicy,
+  }) : inputBudget =
+           inputBudget ??
+           InferenceInputBudget(
+             policy: budgetPolicy ?? InferenceBudgetPolicy(),
+           );
 
   final InferenceEngine _engine;
+
+  /// Shared pre-dispatch prompt budget guard. The guard is model-independent
+  /// and conservative; it never sends an estimated-oversize prompt to the
+  /// native engine.
+  final InferenceInputBudget inputBudget;
   final List<_GenerationRequest> _queue = [];
   _GenerationRequest? _active;
   bool _isModelLoaded = false;
@@ -74,6 +90,14 @@ class InferenceCoordinator {
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Prompt must not be empty');
+    }
+
+    final budgetFailure = inputBudget.validatePrompt(prompt);
+    if (budgetFailure != null) {
+      throw InferenceFailureException(
+        InferenceFailureKind.contextLimit,
+        cause: budgetFailure,
+      );
     }
 
     final request = _GenerationRequest(operation, prompt);
