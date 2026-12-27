@@ -6,7 +6,6 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../history/pages/task_history_page.dart';
-import '../../testing/pages/ai_runtime_test_page.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
@@ -50,12 +49,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   void _openHistory() {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const TaskHistoryPage()));
-  }
-
-  void _openAiRuntimeTest() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const AiRuntimeTestPage()));
   }
 
   void _openAbout() {
@@ -149,15 +142,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           icon: Symbols.history_rounded,
           title: AppStrings.taskHistory,
           onTap: _openHistory,
-        ),
-      ),
-      _SettingEntry(
-        area: _SettingsArea.tools,
-        keywords: 'ai runtime test local models inference tools',
-        child: SettingsRow(
-          icon: Symbols.science_rounded,
-          title: AppStrings.aiRuntimeTest,
-          onTap: _openAiRuntimeTest,
         ),
       ),
       _SettingEntry(

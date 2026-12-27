@@ -14,7 +14,6 @@ void main() {
     test('values exist', () {
       expect(InferenceOperationKind.chat.index, greaterThanOrEqualTo(0));
       expect(InferenceOperationKind.agentTask.index, greaterThanOrEqualTo(0));
-      expect(InferenceOperationKind.runtimeTest.index, greaterThanOrEqualTo(0));
     });
   });
 

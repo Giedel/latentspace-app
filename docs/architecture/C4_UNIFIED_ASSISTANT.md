@@ -42,8 +42,7 @@ The following was verified against the repository on `main` (`447d4fc`):
   the filesystem tools are excluded from that task's registry. The base registry is not
   changed.
 - Chat and Agent Tasks generate through the shared application
-  `InferenceCoordinator`. The runtime test currently owns a separate coordinator and
-  engine instance (see §14).
+  `InferenceCoordinator`.
 - Risk-based tool permissions are implemented through the persisted Permission Prompt
   Mode (`ask_every_time`, `ask_destructive` default, `never_ask`). Understanding approval
   confirms the plan only and grants no tools. Ask-every-time prompts for every call,
@@ -302,12 +301,9 @@ sits above it and does not replace it.
 Detailed behavior is recorded in [`AI_RUNTIME_DESIGN.md`](AI_RUNTIME_DESIGN.md)
 §13. **Current state (implemented):** `lib/core/ai/runtime/inference_coordinator.dart`
 serializes access with a FIFO queue and one active generation, tracks owner operations
-(chat, agent task, runtime test), scopes cancellation to the owner, guards model
+(chat and agent task), scopes cancellation to the owner, guards model
 load/unload while generation is active or queued, and cancels active work on disposal.
-Chat and `AgentRunner` use it through `inferenceCoordinatorProvider`. The runtime test
-screen currently constructs its own `InferenceCoordinator` (and its own `LiteRtEngine`
-when none is injected), so it does not share this instance; whether that isolation is
-intentional is an open question (§14).
+Chat and `AgentRunner` use it through `inferenceCoordinatorProvider`.
 
 ---
 
@@ -443,11 +439,7 @@ here instead of being silently assumed:
 10. **Continue-generation behavior:** the first-release scope included continue behavior,
     but only stop is implemented. Decide whether "continue" resumes a cancelled or failed
     assistant message or starts a new generation from the current context.
-11. **Runtime Test coordinator ownership:** the runtime test currently creates its own
-    `InferenceCoordinator` and `LiteRtEngine` instead of using
-    `inferenceCoordinatorProvider`. Decide whether this isolation is intentional for
-    runtime benchmarking or whether it should share the application coordinator.
-12. **User-facing retry for interrupted tasks:** failed and interrupted tasks are
+11. **User-facing retry for interrupted tasks:** failed and interrupted tasks are
     classified as retryable and surfaced in History and Today's Focus, but there is no
     retry action. Decide whether to add one and what safety checks (fresh approval,
     attempt counting, permission scope) it requires.
