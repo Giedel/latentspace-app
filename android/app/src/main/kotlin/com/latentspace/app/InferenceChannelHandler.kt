@@ -3,6 +3,7 @@ package com.latentspace.app
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Conversation
@@ -117,6 +118,7 @@ class InferenceChannelHandler(
 
     private fun handleLoadModel(modelPath: String, result: MethodChannel.Result) {
         workerScope.launch {
+            var initializationStartedAt: Long? = null
             try {
                 val modelFile = resolveModelFile(modelPath)
                 if (!modelFile.exists()) {
@@ -140,6 +142,8 @@ class InferenceChannelHandler(
 
                 Log.i(TAG, "Loading model: ${fileBytes / (1024 * 1024)} MB (avail: ${usableBytes / (1024 * 1024)} MB)")
 
+                initializationStartedAt = SystemClock.elapsedRealtimeNanos()
+                Log.i(TAG, "event=native.engine.initialization.begin")
                 closeEngineInternal()
 
                 val config = EngineConfig(modelPath = modelFile.absolutePath)
@@ -150,9 +154,27 @@ class InferenceChannelHandler(
                 conversation = newConversation
                 isEngineClosed.set(false)
 
+                val startedAt = initializationStartedAt
+                if (startedAt != null) {
+                    val durationMs =
+                        (SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000
+                    Log.i(
+                        TAG,
+                        "event=native.engine.initialization.complete durationMs=$durationMs outcome=ready"
+                    )
+                }
                 Log.i(TAG, "LiteRT-LM Model loaded successfully.")
                 mainHandler.post { result.success(null) }
             } catch (e: Throwable) {
+                val startedAt = initializationStartedAt
+                if (startedAt != null) {
+                    val durationMs =
+                        (SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000
+                    Log.i(
+                        TAG,
+                        "event=native.engine.initialization.complete durationMs=$durationMs outcome=failed"
+                    )
+                }
                 Log.e(TAG, "Failed to load model: ${e.message}", e)
                 val code = when {
                     e is FileNotFoundException -> ERR_FILE_NOT_FOUND

@@ -13,10 +13,11 @@ class StartupTiming {
   final Stopwatch _stopwatch = Stopwatch();
   final Set<String> _marked = {};
 
-  void mark(String event, {String? outcome}) {
+  void mark(String event, {String? outcome, int? durationMs}) {
     if (!_marked.add(event)) return;
     developer.log(
       'event=$event elapsedMs=${_stopwatch.elapsedMilliseconds}'
+      '${durationMs == null ? '' : ' durationMs=$durationMs'}'
       '${outcome == null ? '' : ' outcome=$outcome'}',
       name: 'latentspace.startup',
     );

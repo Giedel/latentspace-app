@@ -148,6 +148,7 @@ class AgentRunner {
     String? userMessageId,
     String? assistantMessageId,
     List<String> conversationContext = const [],
+    List<MemoryHit>? memorySnapshot,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     FilesystemActionJournal? filesystemActions,
@@ -204,12 +205,16 @@ class AgentRunner {
         capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
       );
       final registry = _toolRegistryFor(environment);
-      final relevantMemories = memoryRetriever == null
+      final relevantMemories = memorySnapshot != null
+          ? List<MemoryHit>.unmodifiable(memorySnapshot)
+          : memoryRetriever == null
           ? const <MemoryHit>[]
-          : (await memoryRetriever!.retrieve(
-              query: task.userRequest,
-              workspaceId: workspaceId,
-            )).memories;
+          : List<MemoryHit>.unmodifiable(
+              (await memoryRetriever!.retrieve(
+                query: task.userRequest,
+                workspaceId: workspaceId,
+              )).memories,
+            );
       approvedUnderstanding = await _confirmUnderstanding(
         task: task,
         registry: registry,

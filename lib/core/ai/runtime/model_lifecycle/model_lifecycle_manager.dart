@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../inference_coordinator.dart';
+import '../../../startup/startup_timing.dart';
 import 'model_artifact_config.dart';
 import 'model_download_service.dart';
 import 'model_integrity_verifier.dart';
@@ -14,6 +15,7 @@ class ModelLifecycleManager {
     required this._downloadService,
     required this._inferenceCoordinator,
     ModelIntegrityVerifier? integrityVerifier,
+    this._startupTiming,
   }) : _verifier =
            integrityVerifier ??
            const ModelIntegrityVerifier(
@@ -24,6 +26,7 @@ class ModelLifecycleManager {
   final ModelDownloadService _downloadService;
   final InferenceCoordinator _inferenceCoordinator;
   final ModelIntegrityVerifier _verifier;
+  final StartupTiming? _startupTiming;
   final StreamController<ModelLifecycleState> _stateChanges =
       StreamController<ModelLifecycleState>.broadcast();
   ModelLifecycleState _state = const ModelLifecycleState.checking();
@@ -33,6 +36,9 @@ class ModelLifecycleManager {
   bool _initializationStarted = false;
   bool _verificationStarted = false;
   bool _integrityRetryAttempted = false;
+  bool _disposed = false;
+  int _verificationAttempt = 0;
+  int _loadAttempt = 0;
 
   ModelLifecycleState get state => _state;
   Stream<ModelLifecycleState> get states => Stream.multi((controller) {
@@ -47,24 +53,39 @@ class ModelLifecycleManager {
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     await _downloadSubscription?.cancel();
     await _stateChanges.close();
   }
 
   Future<void> initialize() async {
-    if (_initializationStarted) return;
+    if (_initializationStarted || _disposed) return;
     _initializationStarted = true;
     state = const ModelLifecycleState.checking();
 
     try {
       _location = await _downloadService.getLocation();
+      if (_disposed) return;
       final installedFile = File(_location!.modelPath);
       if (await installedFile.exists()) {
         state = const ModelLifecycleState(
           phase: ModelLifecyclePhase.verifying,
           keepAppVisible: true,
         );
-        if (await _verifier.verify(installedFile.path)) {
+        bool verified;
+        try {
+          verified = await _verifyArtifact(installedFile.path);
+        } catch (_) {
+          if (_disposed) return;
+          state = const ModelLifecycleState(
+            phase: ModelLifecyclePhase.verificationFailed,
+            message: 'The installed model could not be checked safely.',
+          );
+          return;
+        }
+        if (_disposed) return;
+        if (verified) {
           await _loadModel(installedFile.path, keepAppVisible: true);
         } else {
           state = const ModelLifecycleState(
@@ -84,13 +105,16 @@ class ModelLifecycleManager {
       );
       await _startDownload();
     } on ModelDownloadException catch (error) {
+      if (_disposed) return;
       _setDownloadFailure(error.code);
     } catch (_) {
+      if (_disposed) return;
       _setDownloadFailure('download');
     }
   }
 
   Future<void> retry() async {
+    if (_disposed) return;
     switch (state.phase) {
       case ModelLifecyclePhase.loadingFailed:
         final location = _location;
@@ -131,6 +155,7 @@ class ModelLifecycleManager {
   }
 
   Future<void> _startDownload({bool clearTemporaryFile = false}) async {
+    if (_disposed) return;
     final location = _location;
     if (location == null) {
       _initializationStarted = false;
@@ -141,6 +166,7 @@ class ModelLifecycleManager {
       final temporary = File(location.temporaryPath);
       if (await temporary.exists()) await temporary.delete();
     }
+    if (_disposed) return;
 
     state = const ModelLifecycleState(
       phase: ModelLifecyclePhase.downloading,
@@ -148,6 +174,7 @@ class ModelLifecycleManager {
     );
     try {
       final snapshot = await _downloadService.start();
+      if (_disposed) return;
       if (snapshot.isInsufficientStorage) {
         state = const ModelLifecycleState(
           phase: ModelLifecyclePhase.insufficientStorage,
@@ -163,13 +190,16 @@ class ModelLifecycleManager {
         _onDownloadSnapshot(snapshot);
       }
     } on ModelDownloadException catch (error) {
+      if (_disposed) return;
       _setDownloadFailure(error.code);
     } catch (_) {
+      if (_disposed) return;
       _setDownloadFailure('download');
     }
   }
 
   void _onDownloadSnapshot(ModelDownloadSnapshot snapshot) {
+    if (_disposed) return;
     if (snapshot.isActive) {
       state = ModelLifecycleState(
         phase: ModelLifecyclePhase.downloading,
@@ -199,7 +229,8 @@ class ModelLifecycleManager {
     _verificationStarted = true;
     state = const ModelLifecycleState(phase: ModelLifecyclePhase.verifying);
     try {
-      if (!await _verifier.verify(location.temporaryPath)) {
+      if (!await _verifyArtifact(location.temporaryPath)) {
+        if (_disposed) return;
         state = const ModelLifecycleState(
           phase: ModelLifecyclePhase.verificationFailed,
           message: 'The downloaded model did not pass its integrity check.',
@@ -210,10 +241,12 @@ class ModelLifecycleManager {
         }
         return;
       }
+      if (_disposed) return;
       await File(location.temporaryPath).rename(location.modelPath);
       _integrityRetryAttempted = false;
       await _loadModel(location.modelPath);
     } catch (_) {
+      if (_disposed) return;
       state = const ModelLifecycleState(
         phase: ModelLifecyclePhase.verificationFailed,
         message: 'The downloaded model could not be installed safely.',
@@ -232,10 +265,12 @@ class ModelLifecycleManager {
       keepAppVisible: true,
     );
     try {
-      if (await _verifier.verify(installedFile.path)) {
+      if (await _verifyArtifact(installedFile.path)) {
+        if (_disposed) return;
         await _loadModel(installedFile.path, keepAppVisible: true);
         return;
       }
+      if (_disposed) return;
       state = const ModelLifecycleState(
         phase: ModelLifecyclePhase.verificationFailed,
         message: 'The installed model could not be verified.',
@@ -243,6 +278,7 @@ class ModelLifecycleManager {
       if (await installedFile.exists()) await installedFile.delete();
       await _startDownload();
     } catch (_) {
+      if (_disposed) return;
       state = const ModelLifecycleState(
         phase: ModelLifecyclePhase.verificationFailed,
         message: 'The installed model could not be checked safely.',
@@ -256,19 +292,57 @@ class ModelLifecycleManager {
     String modelPath, {
     bool keepAppVisible = false,
   }) async {
+    if (_disposed) return;
+    final attempt = ++_loadAttempt;
+    final timer = Stopwatch()..start();
+    _startupTiming?.mark('assistant.readiness.begin.attempt_$attempt');
     state = ModelLifecycleState(
       phase: ModelLifecyclePhase.loading,
       keepAppVisible: keepAppVisible,
     );
     try {
       await _inferenceCoordinator.loadModel(modelPath);
+      if (_disposed) return;
+      _startupTiming?.mark(
+        'assistant.readiness.complete.attempt_$attempt',
+        outcome: 'ready',
+        durationMs: timer.elapsedMilliseconds,
+      );
       state = const ModelLifecycleState(phase: ModelLifecyclePhase.ready);
     } catch (_) {
+      if (_disposed) return;
+      _startupTiming?.mark(
+        'assistant.readiness.complete.attempt_$attempt',
+        outcome: 'failed',
+        durationMs: timer.elapsedMilliseconds,
+      );
       state = ModelLifecycleState(
         phase: ModelLifecyclePhase.loadingFailed,
         keepAppVisible: keepAppVisible,
         message: 'The model could not be started. Try again.',
       );
+    }
+  }
+
+  Future<bool> _verifyArtifact(String path) async {
+    final attempt = ++_verificationAttempt;
+    final timer = Stopwatch()..start();
+    _startupTiming?.mark('model.integrity.verify.begin.attempt_$attempt');
+    try {
+      final verified = await _verifier.verify(path);
+      _startupTiming?.mark(
+        'model.integrity.verify.complete.attempt_$attempt',
+        outcome: verified ? 'success' : 'failed',
+        durationMs: timer.elapsedMilliseconds,
+      );
+      return verified;
+    } catch (_) {
+      _startupTiming?.mark(
+        'model.integrity.verify.complete.attempt_$attempt',
+        outcome: 'error',
+        durationMs: timer.elapsedMilliseconds,
+      );
+      rethrow;
     }
   }
 

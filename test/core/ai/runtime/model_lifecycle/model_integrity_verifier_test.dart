@@ -55,4 +55,19 @@ void main() {
 
     expect(await verifier.verify(file.path), isFalse);
   });
+
+  test(
+    'verifies a multi-chunk file through the background hash path',
+    () async {
+      final bytes = List<int>.generate(1024 * 1024, (index) => index % 251);
+      final file = File('${directory.path}/multi-chunk.litertlm');
+      await file.writeAsBytes(bytes);
+      final verifier = ModelIntegrityVerifier(
+        expectedSizeBytes: bytes.length,
+        expectedSha256: sha256.convert(bytes).toString(),
+      );
+
+      expect(await verifier.verify(file.path), isTrue);
+    },
+  );
 }
