@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_providers.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/notifications/reminder_notification_service.dart';
 import '../../../core/scheduling/scheduling_service.dart';
@@ -89,6 +90,13 @@ class PlannerAgendaData {
 final plannerAgendaProvider = FutureProvider.autoDispose<PlannerAgendaData>((
   ref,
 ) async {
+  ref.reloadWhenChanged(
+    (database) => [
+      database.scheduleEvents,
+      database.todoItems,
+      database.reminders,
+    ],
+  );
   final service = ref.watch(schedulingServiceProvider);
   final now = ref.watch(plannerClockProvider)();
 

@@ -16,7 +16,7 @@ class ListTransactionsTool implements AgentTool {
 
   @override
   String get description =>
-      'List active transactions newest first. Optionally filter by a date '
+      'List transactions newest first. Optionally filter by a date '
       'range: give both from and to as ISO-8601 dates (the to date is '
       'exclusive). '
       'Returns bounded summaries with truncated notes only.';

@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.3.0-dev.53] - Assistant Changes Appear on Open Screens
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Library, Finances, Planner, and Memory now update by themselves when the assistant adds, edits, or deletes something.
+- The assistant can leave out an expense or income date, and the app then uses today.
+- The model is told which currency code everyday words like "pesos" mean, and that a short reply answers its own question.
+
+### 3. Why It Changed
+- Tabs stay open in the background and only reloaded after an edit made on that same screen, so items the assistant saved stayed invisible.
+- The date was required, so the model guessed one. An expense added on an RMX3085 in December 2026 was dated May 2024 and did not show in the current month.
+
+### 4. Files Affected
+- Added: `assistant_changes_refresh_test.dart`.
+- Modified: `database_providers.dart`, the library, finance, planner, and memory providers, `create_transaction_tool.dart`, `action_values.dart`, `direct_chat_session.dart`, finance tool descriptions, and related tests.
+
+### 5. Testing
+- New screen update tests → **4 / 4 passed**; they failed or could not run before the fix.
+- Library, Finances, Planner, and Memory page tests → **126 / 126 passed**. `flutter analyze` → **No issues found!**
+- `test/core/ai/agent` → **556 passed, 29 failed**; the same 29 failed before 1.3.0-dev.51. Chat, Finances, application knowledge, and screen update tests → **166 / 166 passed**.
+- RMX3085: "Add an expense of 5 pesos" was saved with today's date and appeared on the open Finances screen. Tool descriptions were shortened slightly after that check.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- Entries already saved with a wrong date are not corrected.
+- Answering the assistant's question with one short word was changed after it failed on the device, and has not been checked there again.
+
 ## [1.3.0-dev.52] - Assistant Uses App Tools Directly
 
 ### 1. Date

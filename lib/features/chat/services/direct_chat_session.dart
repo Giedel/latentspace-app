@@ -220,6 +220,8 @@ class DirectChatSession {
         'lookup. Example: "Add a note" is inspectDomain with domain library '
         'and action add.',
     'Talking about an action is not a request to do it.',
+    'If your last message asked for a detail, a short reply is the answer: '
+        'carry out that earlier request with it.',
     'If the target of a request is unclear, ask one short question. If no '
         'domain supports it, say so.',
     'Never say something was done or looked up, and never invent user data.',

@@ -22,9 +22,11 @@ abstract final class ActionValues {
         if (properties is Map)
           for (final entry in properties.entries)
             if (entry.key == _toolAmount)
-              _modelAmount: {
-                'type': 'number',
-                'description': 'Decimal amount, e.g. 12.50',
+              _modelAmount: {'type': 'number', 'description': 'e.g. 12.50'}
+            else if (entry.key == 'currency')
+              'currency': {
+                'type': 'string',
+                'description': 'PHP for pesos, USD for dollars',
               }
             else
               '${entry.key}': _propertyForModel(entry.value as Map),
@@ -84,7 +86,8 @@ abstract final class ActionValues {
       arguments: arguments,
       problem: switch ((parsed as MoneyParseFailed).error) {
         MoneyParseError.invalidCurrency =>
-          'amount needs currency as a three-letter code, e.g. USD',
+          'amount needs currency as a three-letter code: PHP for pesos, USD '
+              'for dollars, EUR for euros. Work it out yourself and call again',
         MoneyParseError.tooManyDecimals =>
           'amount has too many decimals for this currency',
         _ => 'amount must be a positive decimal number, e.g. 12.50',

@@ -16,7 +16,7 @@ class ListFinanceCategoriesTool implements AgentTool {
 
   @override
   String get description =>
-      'List active finance categories in name order. Returns bounded '
+      'List finance categories. Returns bounded '
       'summaries (id, name, kind) only.';
 
   @override

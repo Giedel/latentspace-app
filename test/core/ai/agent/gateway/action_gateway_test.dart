@@ -176,6 +176,24 @@ void main() {
       expect((missing['parameters']! as Map)['properties'], contains('amount'));
     });
 
+    test('tells the model which code everyday currency words mean', () {
+      open('finances');
+      final tool = gateway.declarations.firstWhere(
+        (tool) => tool.name == 'create_transaction',
+      );
+      final properties = tool.parameters['properties']! as Map;
+      expect('${properties['currency']}', contains('PHP for pesos'));
+      expect(tool.parameters['required'], isNot(contains('occurred_at')));
+      final corrected = reply(
+        call('create_transaction', {
+          'kind': 'expense',
+          'amount': 5,
+          'currency': 'pesos',
+        }),
+      );
+      expect(corrected['error'], contains('PHP for pesos'));
+    });
+
     test('converts decimal amounts by currency', () {
       open('finances');
       Object? minor(Object amount, String currency) =>

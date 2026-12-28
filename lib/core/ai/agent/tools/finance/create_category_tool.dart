@@ -16,7 +16,7 @@ class CreateCategoryTool implements AgentTool {
 
   @override
   String get description =>
-      'Create a finance category with a name and a kind (expense or income). '
+      'Create a finance category. '
       'Returns a compact summary.';
 
   @override
