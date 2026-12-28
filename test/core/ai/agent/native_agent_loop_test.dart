@@ -208,9 +208,67 @@ void main() {
     final result = await run('delete', grant: ToolPermissionGrant.deny);
     expect(prompts.single.target, 'Groceries');
     expect(await notes(), hasLength(1));
-    expect(result.status, AgentTaskStatus.failed);
-    expect(result.errorDetails, "Okay, I won't do that.");
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, "Okay, I won't do that.");
+    expect(session.continuation, isNull);
     expect(engine.requests, hasLength(1), reason: 'no further model turn');
+  });
+
+  test('asking for an id makes the app look the item up', () async {
+    final gone = await note('Groceries');
+    engine.script.addAll([
+      const [InferenceTextDelta('What is the id of the note?')],
+      [
+        _call('delete_note', {'id': gone.id}),
+      ],
+      const [InferenceTextDelta('Deleted "Groceries".')],
+    ]);
+    expect((await run('delete')).finalAnswer, 'Deleted "Groceries".');
+    // The model reads the list as the result of its own call.
+    final messages = engine.requests[1].messages;
+    final call = messages[messages.length - 2] as InferenceModelMessage;
+    expect(call.toolCalls.single.name, 'list_notes');
+    expect(
+      '${(messages.last as InferenceToolResultsMessage).results.single.response}',
+      allOf(contains('Groceries'), contains('change or delete it now')),
+    );
+
+    // With the list in hand, its question reaches the user.
+    await note('Books');
+    engine.script.addAll(const [
+      [InferenceTextDelta('Id?')],
+      [InferenceTextDelta('Which note?')],
+    ]);
+    expect((await run('delete')).finalAnswer, 'Which note?');
+  });
+
+  test('a change that never ran is not reported as done', () async {
+    final kept = await note('Groceries');
+    const lookup = InferenceToolCall(name: 'list_notes', arguments: {});
+    const claim = [InferenceTextDelta('I have deleted the note.')];
+
+    // Told so once, the model does it after all.
+    engine.script.addAll([
+      claim,
+      [
+        _call('inspectDomain', {'domain': 'library', 'action': 'delete'}),
+      ],
+      [
+        _call('delete_note', {'id': kept.id}),
+      ],
+      claim,
+    ]);
+    final done = await run('delete', opening: lookup);
+    expect(done.finalAnswer, 'I have deleted the note.');
+    expect(await notes(), isEmpty);
+    expect(prompts, hasLength(1));
+
+    // Or it insists, and the app says what is true.
+    await note('Books');
+    engine.script.addAll([claim, claim]);
+    final insisted = await run('delete', opening: lookup);
+    expect(insisted.finalAnswer, contains('Nothing was changed'));
+    expect(await notes(), hasLength(1));
   });
 
   test('an allowed delete runs', () async {

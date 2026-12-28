@@ -130,7 +130,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
                 ? liveActivityLabel(agent.phase)
                 : finishedActivityLabel(
                     agent.taskStatus ?? agent.phase.name,
-                    agent.toolCalls.length,
+                    agent.toolCalls,
                   ),
             isWorking: agent.phase.isActive,
             events: agent.events,
@@ -309,8 +309,7 @@ class _EmptyAssistant extends StatelessWidget {
                 Text('How can I help?', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Ask a question, or start an agent task to let me work '
-                  'with your workspace.',
+                  'Ask a question, or tell me what to do.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,

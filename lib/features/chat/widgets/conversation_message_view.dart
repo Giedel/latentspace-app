@@ -44,10 +44,7 @@ class ConversationMessageView extends ConsumerWidget {
           ? ActivityDisclosure(
               label: isLive
                   ? liveActivityLabel(agent.phase)
-                  : finishedActivityLabel(
-                      saved!.status,
-                      saved.toolCalls.length,
-                    ),
+                  : finishedActivityLabel(saved!.status, saved.toolCalls),
               isWorking:
                   isLive || AgentTaskStatus.active.contains(saved?.status),
               events: saved?.events ?? const [],

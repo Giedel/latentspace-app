@@ -483,6 +483,6 @@ structured result is parsed, then persisted as the assistant message.
 - **Follow-up context:** Agent routing passes a bounded slice of recent completed
   conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`, whitespace-collapsed) into
   `AgentPromptBuilder` as reference context.
-- **Explicit filesystem access:** The existing *Start Agent Task* button remains for
-  users who explicitly want to toggle workspace filesystem access
-  (`enableFilesystem: true`).
+- **Explicit filesystem access:** The composer's *Use workspace files* button gives the
+  next message workspace filesystem access (`enableFilesystem: true`) and turns itself
+  off once that message is sent.

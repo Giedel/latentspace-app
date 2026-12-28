@@ -91,6 +91,27 @@ void main() {
       expect(declared(), isNot(contains('create_reminder')));
     });
 
+    test('tells the model to find the item itself before changing it', () {
+      expect(open('library', 'delete')['next'], contains('Never ask the user'));
+      expect(open('library', 'add')['next'], isNot(contains('id')));
+    });
+
+    test('a date range for expenses is offered only for reading them', () {
+      Iterable<Object?> filters() =>
+          (gateway.declarations
+                      .firstWhere((tool) => tool.name == 'list_transactions')
+                      .parameters['properties']!
+                  as Map)
+              .keys;
+      expect(filters(), ['assistant_reply', 'limit']);
+      open('finances', 'read');
+      expect(filters(), containsAll(['from', 'to']));
+      for (final action in ['change', 'delete']) {
+        open('finances', action);
+        expect(filters(), ['limit']);
+      }
+    });
+
     test('explains the domain, with dates worked out where needed', () {
       final planner = open('planner');
       expect(planner['status'], 'opened');
@@ -130,9 +151,14 @@ void main() {
 
     test('every domain fits the budget with room for the conversation', () {
       const estimator = InferenceTokenEstimator();
-      for (final domain in directory.domains) {
+      final withFiles = ActionDirectory(
+        registry.availableIn(
+          const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
+        ),
+      );
+      for (final domain in withFiles.domains) {
         for (final action in domain.actions) {
-          gateway = ActionGateway(directory);
+          gateway = ActionGateway(withFiles);
           open(domain.name, action.name);
           final size = [
             for (final tool in gateway.declarations)

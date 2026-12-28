@@ -53,6 +53,17 @@ abstract final class FinanceToolSupport {
     return _parseDate(raw.trim(), key);
   }
 
+  /// The end of a range as the first day after it, so the named day (or month)
+  /// is included. "Yesterday" then works with the same date on both sides.
+  static DateTime? optionalEndDate(Map<String, Object?> arguments, String key) {
+    final date = optionalDate(arguments, key);
+    if (date == null) return null;
+    final isMonth = '${arguments[key]}'.trim().length == 'yyyy-MM'.length;
+    return isMonth
+        ? DateTime.utc(date.year, date.month + 1)
+        : DateTime.utc(date.year, date.month, date.day + 1);
+  }
+
   static final RegExp _datePattern = RegExp(
     r'^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ].*)?$',
   );

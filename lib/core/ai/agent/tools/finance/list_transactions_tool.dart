@@ -16,9 +16,9 @@ class ListTransactionsTool implements AgentTool {
 
   @override
   String get description =>
-      'List transactions newest first. Optionally filter by a date '
-      'range: give both from and to as ISO-8601 dates (the to date is '
-      'exclusive). '
+      'List transactions newest first, all dates by default. '
+      'Optionally filter by a date '
+      'range with from and to as ISO-8601 dates; both days are included. '
       'Returns bounded summaries with truncated notes only.';
 
   @override
@@ -61,8 +61,13 @@ class ListTransactionsTool implements AgentTool {
     final limit =
         ToolArguments.optionalInt(arguments, 'limit') ??
         FinanceToolSupport.defaultListLimit;
-    final from = FinanceToolSupport.optionalDate(arguments, 'from');
-    final to = FinanceToolSupport.optionalDate(arguments, 'to');
+    var from = FinanceToolSupport.optionalDate(arguments, 'from');
+    var to = FinanceToolSupport.optionalEndDate(arguments, 'to');
+    // One bound alone leaves the other side open.
+    if (from != null || to != null) {
+      from ??= DateTime.utc(1900);
+      to ??= DateTime.utc(9999);
+    }
 
     return FinanceToolSupport.guard(() async {
       final transactions = await _finance.listTransactions(

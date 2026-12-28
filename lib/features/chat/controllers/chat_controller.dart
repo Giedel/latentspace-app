@@ -116,7 +116,9 @@ class ChatController extends Notifier<ChatState> {
     return startNewConversation();
   }
 
-  Future<void> sendMessage(String text) async {
+  /// With [enableFilesystem], the user allowed this one message to use
+  /// workspace files. Only direct chat supports that here.
+  Future<void> sendMessage(String text, {bool enableFilesystem = false}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
@@ -166,8 +168,14 @@ class ChatController extends Notifier<ChatState> {
       );
       final relevantMemories = await _retrieveMemoriesSafely(trimmed);
       if (!_isCurrentSend(sendSerial)) return;
-      final directChat = _directChat;
+      var directChat = _directChat;
       if (directChat != null) {
+        if (enableFilesystem) {
+          directChat.reset();
+          await directChat.cancelPreparation();
+          if (!_isCurrentSend(sendSerial)) return;
+          directChat = ref.read(fileChatSessionProvider)..reset();
+        }
         final directBuffer = buffer = StreamingMessageBuffer(
           manager: _manager,
           messageId: assistantMessage.id,
@@ -183,6 +191,7 @@ class ChatController extends Notifier<ChatState> {
             message: trimmed,
             interaction: resolvedInteraction,
             memories: relevantMemories,
+            enableFilesystem: enableFilesystem,
           ),
         );
         return;
@@ -419,6 +428,7 @@ class ChatController extends Notifier<ChatState> {
     required String message,
     required ({String conversationId, String userMessageId}) interaction,
     required List<MemoryHit> memories,
+    required bool enableFilesystem,
   }) async {
     final operation = InferenceOperation(
       id:
@@ -457,6 +467,7 @@ class ChatController extends Notifier<ChatState> {
       if (!_isCurrentSend(sendSerial)) return;
       if (actions == null) {
         await _finalizeChatStream(buffer, sendSerial);
+        if (enableFilesystem) unawaited(_prepareDirectChat());
         return;
       }
       await buffer.release();
@@ -469,6 +480,7 @@ class ChatController extends Notifier<ChatState> {
         existingInteraction: interaction,
         existingAssistantMessageId: buffer.messageId,
         actions: actions,
+        enableFilesystem: enableFilesystem,
         introduction: written.isNotEmpty
             ? written
             : actions.assistantReply ?? introduceActions(actions),
@@ -706,6 +718,9 @@ class ChatController extends Notifier<ChatState> {
     ActionSession? actions,
     String introduction = '',
   }) async {
+    if (_directChat != null && actions == null) {
+      return sendMessage(text, enableFilesystem: enableFilesystem);
+    }
     final trimmed = text.trim();
     if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
       return;
@@ -824,6 +839,7 @@ class ChatController extends Notifier<ChatState> {
     final continuation = actions?.continuation;
     if (!_disposed &&
         run == _runSerial &&
+        !enableFilesystem &&
         continuation != null &&
         state.agent.phase == AgentSessionPhase.completed) {
       _directChat?.start(continuation);

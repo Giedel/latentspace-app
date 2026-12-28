@@ -41,6 +41,12 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final canExpand = widget.events.isNotEmpty;
     final callsById = {for (final call in widget.toolCalls) call.id: call};
+    // An action the user did not allow was stopped, it did not go wrong.
+    String statusOf(AgentEvent event) =>
+        event.eventType == AgentEventType.toolFinished &&
+            _wasDenied(callsById[event.toolCallId])
+        ? AgentEventStatus.cancelled
+        : event.status;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,11 +92,11 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
             _ActivityRow(
               label: agentEventLabel(
                 event.eventType,
-                status: event.status,
+                status: statusOf(event),
                 toolName: callsById[event.toolCallId]?.toolName,
                 description: event.description,
               ),
-              color: eventStatusColor(event.status),
+              color: eventStatusColor(statusOf(event)),
               isLast: index == widget.events.length - 1,
             ),
       ],
@@ -107,7 +113,10 @@ String liveActivityLabel(AgentSessionPhase phase) => switch (phase) {
 };
 
 /// The line for a task that ended, with how many actions it took.
-String finishedActivityLabel(String status, int actions) {
+String finishedActivityLabel(String status, List<AgentToolCall> calls) {
+  if (status == AgentTaskStatus.completed && calls.any(_wasDenied)) {
+    return 'Skipped';
+  }
   final outcome = switch (status) {
     AgentTaskStatus.completed => 'Done',
     AgentTaskStatus.cancelled => 'Stopped',
@@ -115,12 +124,15 @@ String finishedActivityLabel(String status, int actions) {
     AgentTaskStatus.failed => 'Not finished',
     _ => 'Working…',
   };
-  return switch (actions) {
+  return switch (calls.length) {
     0 => outcome,
     1 => '$outcome · 1 step',
-    _ => '$outcome · $actions steps',
+    _ => '$outcome · ${calls.length} steps',
   };
 }
+
+bool _wasDenied(AgentToolCall? call) =>
+    call?.approvalState == ApprovalState.denied;
 
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow({

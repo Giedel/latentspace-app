@@ -69,6 +69,21 @@ class ActionSession {
   final Set<String> _completedCalls = {};
   final Set<String> _lookups = {};
 
+  /// Whether anything was really added, changed, or deleted.
+  bool _changedData = false;
+  bool _lastStepFailed = false;
+  bool _wasCorrected = false;
+
+  /// "I have deleted ..." and similar. English only, so this is a safety net
+  /// next to the instruction, not a replacement for it.
+  static final _claimsChange = RegExp(
+    r"\b(?:I(?:'ve|’ve| have| just| have just)?(?: also| successfully)?|"
+    r'(?:has|have) been(?: successfully)?) '
+    r'(?:deleted|removed|added|created|saved|recorded|updated|changed|edited|'
+    r'renamed|moved|marked|completed|scheduled|rescheduled)\b',
+    caseSensitive: false,
+  );
+
   /// What the user was told before the first action. Saved with the task.
   String introduction = '';
 
@@ -82,7 +97,9 @@ class ActionSession {
     final text = value.replaceAll(RegExp(r'\s+'), ' ').trim();
     // A small model sometimes repeats the question instead.
     final repeats = _words(_request).contains(_words(text));
-    return text.length > _maxMessageChars || repeats ? null : text;
+    // Or copies the example from the declaration as it is.
+    final copies = _words(text) == 'sure i will';
+    return text.length > _maxMessageChars || repeats || copies ? null : text;
   }
 
   static String _words(String text) => text
@@ -121,14 +138,52 @@ class ActionSession {
     for (var turn = 0; turn < _maxTurnsPerStep; turn++) {
       final requested = _nextRequested();
       if (requested != null) return requested;
-      _messages.add(InferenceToolResultsMessage(_results));
-      _results = [];
+      if (_results.isNotEmpty) {
+        _messages.add(InferenceToolResultsMessage(_results));
+        _results = [];
+      }
 
       final reply = await _runTurn(runTurn);
       if (reply.toolCalls.isEmpty) {
         final answer = reply.text.trim();
         if (answer.isEmpty) break;
-        return FinalAnswerResponse(answer: answer);
+        // It asked the user for an id, or gave up, without looking. Telling it
+        // to look did not help on a device, so the lookups run on its behalf.
+        final lookups = _gateway.itemLookups;
+        if (lookups.isNotEmpty &&
+            _lookups.isEmpty &&
+            !_changedData &&
+            !_lastStepFailed) {
+          onText?.call('');
+          _pending = [
+            for (final name in lookups)
+              InferenceToolCall(name: name, arguments: const {}),
+          ];
+          _messages.last = InferenceModelMessage(toolCalls: [..._pending]);
+          continue;
+        }
+        // The runner reports a failed last step itself.
+        if (_changedData ||
+            _lastStepFailed ||
+            !_claimsChange.hasMatch(answer)) {
+          return FinalAnswerResponse(answer: answer);
+        }
+        // The model says it changed something, but no such action ran.
+        onText?.call('');
+        if (_wasCorrected) {
+          return const FinalAnswerResponse(
+            answer: "I couldn't do that. Nothing was changed.",
+          );
+        }
+        _wasCorrected = true;
+        _messages.add(
+          const InferenceUserMessage(
+            'That is not true: nothing was added, changed, or deleted yet. '
+            'Call inspectDomain and the right function now, or say that it was '
+            'not done.',
+          ),
+        );
+        continue;
       }
       _pending = [...reply.toolCalls];
     }
@@ -164,9 +219,13 @@ class ActionSession {
         ?.tools
         .firstWhere((tool) => tool.name == outcome.toolName)
         .risk;
+    _lastStepFailed = outcome.isError;
     if (!outcome.isError) {
       // A change makes earlier lookups outdated, so those may run again.
       if (risk != ToolRisk.safe) _completedCalls.removeAll(_lookups);
+      if (risk != ToolRisk.safe && risk != ToolRisk.external) {
+        _changedData = true;
+      }
       final key = _key(outcome.toolName, outcome.arguments);
       _completedCalls.add(key);
       if (risk == ToolRisk.safe) _lookups.add(key);
@@ -176,12 +235,20 @@ class ActionSession {
       ...ActionValues.resultForModel(outcome.output),
       // Without this a small model answers "I have shown you your notes".
       if (!outcome.isError && risk == ToolRisk.safe)
-        'note':
-            'The user sees only your answer, not this list. "Here they are" is '
-            'not an answer. Write each item that fits the request on its own '
-            'line, with its title or amount.',
+        'note': _gateway.itemLookups.isEmpty ? _answerNote : _targetNote,
     });
   }
+
+  static const _answerNote =
+      'The user sees only your answer, not this list. "Here they are" is not '
+      'an answer. Write each item that fits the request on its own line, with '
+      'its title or amount. This only looked things up: to add, change, or '
+      'delete, call inspectDomain next.';
+
+  static const _targetNote =
+      'Pick the item that matches the request and call the function to change '
+      'or delete it now, with its id from here. Never mention ids to the '
+      'user. Ask only if several items match equally well.';
 
   void _reply(Map<String, Object?> response) {
     final call = _pending.removeAt(0);

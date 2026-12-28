@@ -32,6 +32,21 @@ final directChatSessionProvider = Provider<DirectChatSession>(
   ),
 );
 
+/// For one request the user explicitly gave file access. Kept apart, so the
+/// ordinary conversation never declares the file tools.
+final fileChatSessionProvider = Provider<DirectChatSession>(
+  (ref) => DirectChatSession(
+    inference: ref.watch(inferenceCoordinatorProvider),
+    directory: ActionDirectory(
+      ref
+          .watch(toolRegistryProvider)
+          .availableIn(
+            const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
+          ),
+    ),
+  ),
+);
+
 /// One model conversation that either answers or asks to open an app domain.
 ///
 /// That choice is the intent recognition. Asking for a domain grants nothing:
@@ -55,6 +70,13 @@ class DirectChatSession {
   void start(List<InferenceMessage> history) => _history = history;
 
   void reset() => _history = null;
+
+  /// Stops reading ahead, so another conversation does not have to wait.
+  Future<void> cancelPreparation() async {
+    final operation = _preparation;
+    _preparation = null;
+    if (operation != null) await _inference.cancel(operation);
+  }
 
   /// Reads the instruction and history ahead of the next message.
   Future<void> prepare() async {
@@ -214,12 +236,12 @@ class DirectChatSession {
     'Answer general knowledge questions yourself, directly and concisely, '
         'without functions and without offering to search. Search the web only '
         'when the user asks for it or needs current information.',
-    "To see the user's schedule, notes, or finances, call the matching function "
-        'right away. Then answer in one or two short sentences without ids.',
-    'To create, add, save, change, or delete app data, open an app page, search '
-        'the web, or read anything else, call inspectDomain first, never a '
-        'lookup. Example: "Add a note" is inspectDomain with domain library '
-        'and action add.',
+    "To see the user's schedule, notes, or finances, call the matching function. "
+        'Then answer in one or two short sentences without ids.',
+    'To add, change, or delete app data, open a page, search the web, or read '
+        'anything else, call inspectDomain first, never a lookup. '
+        'Examples: "Add a note" opens library, add. "I spent 50 on '
+        'lunch" opens finances, add.',
     'Talking about an action is not a request to do it.',
     'assistant_reply is your own short sentence to the user, in their '
         'language. Never say it is done.',

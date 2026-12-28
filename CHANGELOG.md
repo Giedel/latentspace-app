@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.3.0-dev.55] - Files Button on the Native Path
+
+### 1. Date
+2026-12-29
+
+### 2. What Changed
+- The robot button is now a files button. Tapping it lets the next message use workspace files, and it turns off once that message is sent. In `DIRECT_CHAT` builds these messages use native tool calls, without the plan review card.
+- Choosing "Don't allow" shows "Skipped" and "Okay, I won't do that." instead of a failure, and no longer adds an entry to "Needs attention".
+- In `DIRECT_CHAT` builds, an answer that claims a change ("I have deleted ...") is not shown when no change was made. The model gets one chance to do it; otherwise the app says nothing was changed.
+- "I spent 50 on lunch" is now understood as adding an expense.
+- `list_transactions` includes the end date and accepts a start or end date alone. The model is offered a date range only when it opens finances to read, because it limited searches to "this week" unasked.
+- When the model asks for an id instead of looking for the item to change or delete, the app runs the lookups for it.
+
+### 3. Why It Changed
+- The robot button did nothing: its dialog could not open, because the assistant sits above the app's Navigator.
+- On a device the model reported a deletion it had not made.
+
+### 4. Files Affected
+- Removed: `agent_task_start_dialog.dart`.
+- Modified: `assistant_composer.dart`, `assistant_overlay.dart`, `chat_controller.dart`, `direct_chat_session.dart`, `activity_disclosure.dart`, `conversation_message_view.dart`, `agent_runner.dart`, `action_session.dart`, `list_transactions_tool.dart`, `finance_tool_support.dart`, `AI_RUNTIME_DESIGN.md`, `C4_UNIFIED_ASSISTANT.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Chat, composer, permission prompt, screen refresh, agent widgets, history, and application knowledge tests: 214 passed.
+- `test/core/ai/agent`: 562 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: an expense "yesterday" was saved with the right date; the files button switched on; "Don't allow" showed "Skipped"; an allowed deletion ran; a note was added and its deletion asked for by name.
+- Not checked on the device: a request that really uses workspace files.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The check for claimed changes knows English wording only, and does not cover a reply given without any tool call.
+- Deleting an expense by its name is unreliable: on the device the model picked another expense, or asked for an id although it had the list. Notes worked. The permission question names the item; in "Auto" mode there is no question.
+- A message with file access takes longer to start, because the model reads its instruction again.
+- 26 tests in `test/features/shell` time out on `main` as well and were not changed.
+
 ## [1.3.0-dev.54] - Inline Progress That Stays in the Chat
 
 ### 1. Date

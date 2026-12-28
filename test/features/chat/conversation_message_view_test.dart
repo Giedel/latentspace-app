@@ -34,7 +34,10 @@ void main() {
         createdAt: now,
       );
 
-  Future<void> saveTask({String status = AgentTaskStatus.completed}) async {
+  Future<void> saveTask({
+    String status = AgentTaskStatus.completed,
+    String approval = ApprovalState.notRequired,
+  }) async {
     await db.agentTaskDao.insertTask(
       AgentTasksCompanion.insert(
         id: 'task',
@@ -51,6 +54,7 @@ void main() {
         toolName: 'list_upcoming',
         argumentsJson: '{}',
         riskLevel: const Value(ToolRisk.safe),
+        approvalState: Value(approval),
         startedAt: now,
       ),
     );
@@ -117,6 +121,18 @@ void main() {
     await tester.tap(line);
     await tester.pump();
     expect(find.text('Finished checking upcoming items'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('an action the user did not allow is skipped, not failed', (
+    tester,
+  ) async {
+    await tester.runAsync(() => saveTask(approval: ApprovalState.denied));
+    await show(tester, message("Let me look.\n\nOkay, I won't do that."));
+    await tester.tap(find.text('Skipped'));
+    await tester.pump();
+    expect(find.text('Stopped checking upcoming items'), findsOneWidget);
+    expect(find.textContaining('ailed'), findsNothing);
     await close(tester);
   });
 

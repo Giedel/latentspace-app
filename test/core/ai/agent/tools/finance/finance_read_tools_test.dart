@@ -99,7 +99,7 @@ void main() {
       expect(transactions.last, containsPair('category_id', food.id));
     });
 
-    test('filters by the half-open date range', () async {
+    test('filters by date range, both days included', () async {
       final firstDay = await service.createTransaction(
         kind: 'expense',
         amountMinor: 100,
@@ -121,11 +121,10 @@ void main() {
 
       final result = await ListTransactionsTool(service).execute(
         const ToolContext(),
-        const {'from': '2026-01-01', 'to': '2026-02-01'},
+        const {'from': '2026-01-01', 'to': '2026-01-31'},
       );
       final transactions = result.toJson()['transactions'] as List;
 
-      // from is inclusive and to is exclusive: the February row is excluded.
       expect(transactions.map((transaction) => (transaction as Map)['id']), [
         lastDay.id,
         firstDay.id,
@@ -133,7 +132,7 @@ void main() {
 
       final narrowed = await ListTransactionsTool(service).execute(
         const ToolContext(),
-        const {'from': '2026-01-02', 'to': '2026-02-01'},
+        const {'from': '2026-01-31', 'to': '2026-01-31'},
       );
       expect(
         (narrowed.toJson()['transactions'] as List).map(
@@ -153,12 +152,30 @@ void main() {
       );
     });
 
-    test('maps a one-sided range to a validation error', () async {
-      await expectLater(
-        ListTransactionsTool(service)
-            .execute(const ToolContext(), const {'from': '2026-01-01'}),
-        throwsA(isA<ToolValidationException>()),
-      );
+    test('one bound alone leaves the other side open', () async {
+      for (final day in [1, 15, 31]) {
+        await service.createTransaction(
+          kind: 'expense',
+          amountMinor: day,
+          currency: 'USD',
+          occurredAt: DateTime.utc(2026, 1, day),
+        );
+      }
+      Future<List<Object?>> amounts(Map<String, Object?> range) async => [
+        for (final row
+            in (await ListTransactionsTool(
+                  service,
+                ).execute(const ToolContext(), range)).toJson()['transactions']
+                as List)
+          (row as Map)['amount_minor'],
+      ];
+      expect(await amounts(const {'from': '2026-01-15'}), [31, 15]);
+      expect(await amounts(const {'to': '2026-01-15'}), [15, 1]);
+      expect(await amounts(const {'from': '2026-01', 'to': '2026-01'}), [
+        31,
+        15,
+        1,
+      ]);
     });
 
     test('maps an empty range to a validation error', () async {

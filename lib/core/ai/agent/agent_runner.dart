@@ -523,69 +523,10 @@ class AgentRunner {
             continue;
           }
           _throwIfCancelled();
-          final now = DateTime.now();
-          final didComplete = await _raceWithCancel(
-            taskRepository.markCompleted(
-              task.id,
-              resultPayload: answer,
-              completedAt: now,
-              onlyIfActive: true,
-            ),
-          );
-          if (!didComplete) {
-            final persisted = await taskRepository.findById(task.id);
-            if (persisted?.status == AgentTaskStatus.cancelled) {
-              await _appendTerminalEventIfAbsent(
-                taskId: task.id,
-                attemptNumber: attempt,
-                eventType: AgentEventType.taskCancelled,
-                description: 'Task was cancelled.',
-                status: AgentEventStatus.cancelled,
-                completedAt: persisted?.completedAt ?? now,
-              );
-              return AgentRunResult(
-                taskId: task.id,
-                status: AgentTaskStatus.cancelled,
-                stepsUsed: step,
-              );
-            }
-            if (persisted?.status == AgentTaskStatus.completed) {
-              _completionCommitted = true;
-              await _appendTerminalEventIfAbsent(
-                taskId: task.id,
-                attemptNumber: attempt,
-                eventType: AgentEventType.taskCompleted,
-                description: 'Task completed.',
-                status: AgentEventStatus.success,
-                completedAt: persisted?.completedAt ?? now,
-              );
-              return AgentRunResult(
-                taskId: task.id,
-                status: AgentTaskStatus.completed,
-                finalAnswer: persisted?.resultPayload ?? answer,
-                stepsUsed: step,
-                understanding: approvedUnderstanding,
-              );
-            }
-            _throwIfCancelled();
-            throw StateError(
-              'Failed to mark task ${task.id} as completed '
-              '(status: ${persisted?.status})',
-            );
-          }
-          _completionCommitted = true;
-          await _appendTerminalEventIfAbsent(
-            taskId: task.id,
-            attemptNumber: attempt,
-            eventType: AgentEventType.taskCompleted,
-            description: 'Task completed.',
-            status: AgentEventStatus.success,
-            completedAt: now,
-          );
-          return AgentRunResult(
-            taskId: task.id,
-            status: AgentTaskStatus.completed,
-            finalAnswer: answer,
+          return await _completeTask(
+            task.id,
+            attempt,
+            answer,
             stepsUsed: step,
             understanding: approvedUnderstanding,
           );
@@ -609,7 +550,9 @@ class AgentRunner {
           if (actions != null &&
               observation.output['error_code'] ==
                   ToolErrorCode.permissionDenied) {
-            return await _failTask(
+            // The user's choice was carried out, so this is not a failure. It
+            // is not a cancellation either: that would undo earlier steps.
+            return await _completeTask(
               task.id,
               attempt,
               "Okay, I won't do that.",
@@ -1283,6 +1226,81 @@ class AgentRunner {
       taskId: taskId,
       status: AgentTaskStatus.cancelled,
       stepsUsed: stepsUsed,
+    );
+  }
+
+  Future<AgentRunResult> _completeTask(
+    String taskId,
+    int attempt,
+    String answer, {
+    required int stepsUsed,
+    UnderstandingProposal? understanding,
+  }) async {
+    final now = DateTime.now();
+    final didComplete = await _raceWithCancel(
+      taskRepository.markCompleted(
+        taskId,
+        resultPayload: answer,
+        completedAt: now,
+        onlyIfActive: true,
+      ),
+    );
+    if (!didComplete) {
+      final persisted = await taskRepository.findById(taskId);
+      if (persisted?.status == AgentTaskStatus.cancelled) {
+        await _appendTerminalEventIfAbsent(
+          taskId: taskId,
+          attemptNumber: attempt,
+          eventType: AgentEventType.taskCancelled,
+          description: 'Task was cancelled.',
+          status: AgentEventStatus.cancelled,
+          completedAt: persisted?.completedAt ?? now,
+        );
+        return AgentRunResult(
+          taskId: taskId,
+          status: AgentTaskStatus.cancelled,
+          stepsUsed: stepsUsed,
+        );
+      }
+      if (persisted?.status == AgentTaskStatus.completed) {
+        _completionCommitted = true;
+        await _appendTerminalEventIfAbsent(
+          taskId: taskId,
+          attemptNumber: attempt,
+          eventType: AgentEventType.taskCompleted,
+          description: 'Task completed.',
+          status: AgentEventStatus.success,
+          completedAt: persisted?.completedAt ?? now,
+        );
+        return AgentRunResult(
+          taskId: taskId,
+          status: AgentTaskStatus.completed,
+          finalAnswer: persisted?.resultPayload ?? answer,
+          stepsUsed: stepsUsed,
+          understanding: understanding,
+        );
+      }
+      _throwIfCancelled();
+      throw StateError(
+        'Failed to mark task $taskId as completed '
+        '(status: ${persisted?.status})',
+      );
+    }
+    _completionCommitted = true;
+    await _appendTerminalEventIfAbsent(
+      taskId: taskId,
+      attemptNumber: attempt,
+      eventType: AgentEventType.taskCompleted,
+      description: 'Task completed.',
+      status: AgentEventStatus.success,
+      completedAt: now,
+    );
+    return AgentRunResult(
+      taskId: taskId,
+      status: AgentTaskStatus.completed,
+      finalAnswer: answer,
+      stepsUsed: stepsUsed,
+      understanding: understanding,
     );
   }
 

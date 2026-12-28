@@ -1,4 +1,5 @@
 import '../../runtime/interfaces/inference_turn.dart';
+import '../agent_status.dart';
 import '../tools/agent_tool.dart';
 import '../tools/tool_arguments.dart';
 import 'action_directory.dart';
@@ -56,6 +57,21 @@ class ActionGateway {
   /// Null until the model opens a domain.
   ActionDomain? get openDomain => _open?.domain;
 
+  /// Lookups that find the item for an opened change or deletion. Empty when
+  /// the opened action needs no existing item.
+  List<String> get itemLookups {
+    final open = _open;
+    if (open == null || !_needsItem(open.action)) return const [];
+    return [
+      for (final tool in _tools)
+        if (tool.risk == ToolRisk.safe && tool.name.startsWith('list_'))
+          tool.name,
+    ];
+  }
+
+  static bool _needsItem(DomainAction action) =>
+      action == DomainAction.change || action == DomainAction.delete;
+
   List<AgentTool> get _tools {
     final open = _open;
     return open == null
@@ -78,10 +94,27 @@ class ActionGateway {
         name: tool.name,
         description: _firstSentence(tool.description),
         parameters: _open == null
-            ? _withReply(ActionValues.schemaForModel(tool.parameterSchema))
-            : ActionValues.schemaForModel(tool.parameterSchema),
+            ? _withReply(_schemaFor(tool))
+            : _schemaFor(tool),
       ),
   ];
+
+  /// Offers a date range for expenses only after opening finances to read.
+  /// Elsewhere the model filled in "this week" unasked and missed the item, or
+  /// picked another one. The newest expenses carry their dates anyway.
+  Map<String, Object?> _schemaFor(AgentTool tool) {
+    final schema = ActionValues.schemaForModel(tool.parameterSchema);
+    if (tool.name != 'list_transactions' ||
+        _open?.action == DomainAction.read) {
+      return schema;
+    }
+    return {
+      ...schema,
+      'properties': {...schema['properties']! as Map}
+        ..remove('from')
+        ..remove('to'),
+    };
+  }
 
   static Map<String, Object?> _withReply(Map<String, Object?> schema) => {
     ...schema,
@@ -135,9 +168,12 @@ class ActionGateway {
     );
     return GatewayReply({
       'status': 'opened',
-      'next':
-          'The ${domain.name} functions are available now. Call the one '
-          'you need.',
+      'next': _needsItem(action)
+          ? 'The ${domain.name} functions are available now. Call a list or '
+                'search function first to find the item and its id yourself. '
+                'Never ask the user for an id.'
+          : 'The ${domain.name} functions are available now. Call the one '
+                'you need.',
       if (needsDates) 'dates': ActionValues.describeDates(_clock()),
       if (domain.limitations.isNotEmpty) 'limits': domain.limitations,
     });

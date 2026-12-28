@@ -530,15 +530,25 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - There is no understanding card, and the task is created only when the model asks to run
   a tool. A reply without any action returns an empty task id and leaves no activity.
 - A failed last step fails the task, and the model's own text is not shown, because it may
-  claim success. Denying a permission ends the request without another model turn. An
-  identical successful change is not run twice.
+  claim success. An identical successful change is not run twice.
+- An answer such as "I have deleted it" is not shown when no change succeeded in the
+  request. The model is corrected once; if it insists, the app says nothing was changed.
+  The check knows English wording only.
+- If the model answers a change or deletion without having looked anything up, the
+  session runs the domain's `list_` tools as if the model had called them. They take the
+  same permission and audit path.
+- Denying a permission ends the request without another model turn. The task is stored as
+  completed, with the app's own text and the denied call, and chat shows "Skipped". It is
+  not stored as cancelled, because that would undo earlier steps and remove the messages.
 - A common lookup keeps the instruction, tools, and history as they were, so the engine
   continues without reading anything again, also for the next message. Opening a domain
   changes them, so that turn is read from the start, with only the last two exchanges.
 - A successful lookup tells the model that the user sees only its answer. Without that it
   replied "Here are your notes" and named none.
-- The composer's explicit agent mode, which adds workspace files, still uses JSON steps
-  and the understanding card.
+- The composer's files button gives one message access to workspace files. That message
+  uses a separate `DirectChatSession` that declares the file tools, so the ordinary
+  conversation never does. It is read from the start, which takes longer.
+- JSON steps and the understanding card are used only without `DIRECT_CHAT`.
 
 ---
 

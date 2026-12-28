@@ -62,6 +62,7 @@ class _Engine implements StructuredInferenceEngine {
 class _Agent implements AgentCoordinator {
   final requests = <String>[];
   final messageIds = <String?>[];
+  final fileAccess = <Object?>[];
   Completer<void>? gate;
   AgentRunResult result = const AgentRunResult(
     taskId: 'task',
@@ -76,6 +77,7 @@ class _Agent implements AgentCoordinator {
     }
     requests.add(invocation.namedArguments[#userRequest] as String);
     messageIds.add(invocation.namedArguments[#assistantMessageId] as String?);
+    fileAccess.add(invocation.namedArguments[#enableFilesystem]);
     expect(invocation.namedArguments[#actions], isA<ActionSession>());
     final running = gate;
     if (running != null) return running.future.then((_) => result);
@@ -241,21 +243,23 @@ void main() {
     );
   });
 
-  test('repeating the question is not used as the first sentence', () async {
-    await send("What's on my schedule?");
-    await reply(const [
-      InferenceToolCallsRequested([
-        InferenceToolCall(
-          name: 'list_upcoming',
-          arguments: {'assistant_reply': "what's on my schedule"},
-        ),
-      ]),
-    ]);
-    expect(
-      (await saved()).last.content,
-      "Got it! I'll check your schedule.\n\nYou have one event.",
-    );
-  });
+  for (final useless in ["what's on my schedule", 'Sure, I will ...']) {
+    test('"$useless" is not used as the first sentence', () async {
+      await send("What's on my schedule?");
+      await reply([
+        InferenceToolCallsRequested([
+          InferenceToolCall(
+            name: 'list_upcoming',
+            arguments: {'assistant_reply': useless},
+          ),
+        ]),
+      ]);
+      expect(
+        (await saved()).last.content,
+        "Got it! I'll check your schedule.\n\nYou have one event.",
+      );
+    });
+  }
 
   test('a reply without any action leaves no activity behind', () async {
     agent.result = const AgentRunResult(
@@ -270,6 +274,70 @@ void main() {
       "Got it! I'll work on your schedule.\n\nWhat time?",
     );
     expect(state().agent.phase, AgentSessionPhase.idle);
+  });
+
+  group('the agent button', () {
+    List<Object?> domains() =>
+        ((engine.requests.last.tools.first.parameters['properties']!
+                    as Map)['domain']
+                as Map)['enum']
+            as List<Object?>;
+
+    Future<void> press(String text, {required bool files}) async {
+      final count = engine.requests.length;
+      await chat().startAgentTask(text, enableFilesystem: files);
+      await until(() => engine.requests.length > count);
+    }
+
+    test('sends an ordinary message without the plan card', () async {
+      await press("What's on my schedule?", files: false);
+      expect(domains(), isNot(contains('filesystem')));
+      await reply(const [openPlanner]);
+      expect(agent.fileAccess, [false]);
+      expect(engine.prompts, isEmpty);
+      expect(await saved(), hasLength(2));
+    });
+
+    test('gives file access to that one request only', () async {
+      await send('Hello');
+      await reply(const [InferenceTextDelta('Hi')]);
+
+      await press('Create a file', files: true);
+      expect(domains(), contains('filesystem'));
+      expect(engine.requests.last.messages, hasLength(3));
+      await reply(const [
+        InferenceToolCallsRequested([
+          InferenceToolCall(
+            name: 'inspectDomain',
+            arguments: {'domain': 'filesystem', 'action': 'add'},
+          ),
+        ]),
+      ]);
+      expect(agent.fileAccess, [true]);
+
+      await send('And now?');
+      expect(domains(), isNot(contains('filesystem')));
+      expect(engine.requests.last.messages, hasLength(5));
+      await reply(const [openPlanner]);
+      expect(agent.fileAccess, [true, false]);
+    });
+  });
+
+  test('every message carries the current date and time', () async {
+    for (final text in ['Hello', 'Again']) {
+      final before = DateTime.now();
+      await send(text);
+      final after = DateTime.now();
+      final message = engine.requests.last.messages.last;
+      expect(
+        (message as InferenceUserMessage).text,
+        anyOf([
+          for (final time in [before, after])
+            contains(time.toIso8601String().substring(0, 16)),
+        ]),
+      );
+      await reply(const [InferenceTextDelta('Hi')]);
+    }
   });
 
   test('cancelling stops the answer and forgets the request', () async {
@@ -311,6 +379,12 @@ void main() {
       ]);
     await session.prepare();
     expect(engine.prefaces.last.history, hasLength(8));
+
+    // File tools take more room, but recent messages still fit.
+    final withFiles = container.read(fileChatSessionProvider)
+      ..start(engine.prefaces.last.history.sublist(4));
+    await withFiles.prepare();
+    expect(engine.prefaces.last.history, hasLength(4));
   });
 
   test('reopening a chat prepares its saved history', () async {
