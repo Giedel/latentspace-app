@@ -75,10 +75,11 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
   void _stop() {
     final state = ref.read(chatControllerProvider);
     final chat = ref.read(chatControllerProvider.notifier);
-    if (state.isGenerating) {
-      unawaited(chat.cancelChat());
-    } else if (state.hasActiveAgent) {
+    // Checked first: a task started from a message also counts as generating.
+    if (state.hasActiveAgent) {
       unawaited(chat.cancelAgentTask());
+    } else if (state.isGenerating) {
+      unawaited(chat.cancelChat());
     }
   }
 

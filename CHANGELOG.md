@@ -10,25 +10,27 @@
 - The model now sees every available tool name, grouped by domain. The intent router's capped list hides nine of them.
 - Added `prepareTurn`, which reads the fixed instruction and chat history ahead of the next message, and reuse of an open native conversation when its content matches exactly.
 - Without the flag, Chat still uses the intent router.
+- Fixed the assistant's Stop button: with or without the flag, the first tap during an Agent Task started from a message did not cancel the task.
 
 ### 3. Why It Changed
 - On an RMX3085, one general question took about 68 seconds, of which about 59 were spent in the intent router.
 
 ### 4. Files Affected
-- Added: `direct_chat_session.dart`, `direct_chat_test.dart`.
-- Modified: `chat_controller.dart`, `chat_state.dart`, `app_shell.dart`, `conversation_manager.dart`, `inference_turn.dart`, `inference_turn_budget.dart`, `inference_coordinator.dart`, `litert_engine.dart`, `litert_turn_codec.dart`, `InferenceChannelHandler.kt`, `StructuredTurnMapper.kt`, `AI_RUNTIME_DESIGN.md`, and runtime tests.
+- Added: `direct_chat_session.dart`, `direct_chat_test.dart`, `assistant_composer_test.dart`.
+- Modified: `assistant_composer.dart`, `chat_controller.dart`, `chat_state.dart`, `app_shell.dart`, `conversation_manager.dart`, `inference_turn.dart`, `inference_turn_budget.dart`, `inference_coordinator.dart`, `litert_engine.dart`, `litert_turn_codec.dart`, `InferenceChannelHandler.kt`, `StructuredTurnMapper.kt`, `AI_RUNTIME_DESIGN.md`, and runtime tests.
 
 ### 5. Testing
-- Focused Chat tests → **121 / 121 passed**. Focused runtime tests → **77 / 77 passed**.
+- On an RMX3085 with the flag on: the same general question finished in about 8 seconds, a follow-up in about 7 seconds with first words within 4 seconds, and a schedule request reached the Agent Task flow in 4 seconds. Preparation took 12 seconds after the model loaded.
+- Focused Chat tests → **121 / 121 passed**. Focused assistant composer tests → **2 / 2 passed**. Focused runtime tests → **77 / 77 passed**.
 - `flutter analyze` → **No issues found!**
 - `flutter build apk --debug --target-platform android-arm64 --dart-define=DIRECT_CHAT=true` → **succeeded**.
 - Not passing, with the same failures before this change: 26 shell widget tests (notification plugin not initialized in the test environment) and 5 tests in `agent_coordinator_cleanup_test.dart`.
 - The full test suite was not run, by project-owner decision for this work.
 
 ### 6. Known Limitations / Follow-ups
-- Not yet run on a device. In a separate test harness on an RMX3085, a prepared conversation began answering in 2-3 seconds and preparation took 11-14 seconds.
+- The Stop button fix and preparation after an Agent Task have not been checked on a device.
 - A message sent during preparation waits for it to finish.
-- Requests that use app data still run the existing Agent Task flow at its current speed.
+- Requests that use app data still run the existing Agent Task flow at its current speed. The schedule request took a further 48 seconds to show its Understanding card.
 
 ## [1.3.0-dev.47] - Structured Inference Turns & LiteRT-LM 0.21.0
 
