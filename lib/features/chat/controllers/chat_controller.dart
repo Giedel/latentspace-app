@@ -196,6 +196,7 @@ class ChatController extends Notifier<ChatState> {
           trimmed,
           existingInteraction: resolvedInteraction,
           existingAssistantMessageId: assistantMessage.id,
+          memorySnapshot: _freezeMemorySnapshot(relevantMemories),
         );
         return;
       }
@@ -550,6 +551,7 @@ class ChatController extends Notifier<ChatState> {
     bool enableFilesystem = false,
     ({String conversationId, String userMessageId})? existingInteraction,
     String? existingAssistantMessageId,
+    List<MemoryHit>? memorySnapshot,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
@@ -596,6 +598,7 @@ class ChatController extends Notifier<ChatState> {
             userMessageId: resolvedInteraction.userMessageId,
             assistantMessageId: messageId,
             conversationContext: conversationContext,
+            memorySnapshot: memorySnapshot,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onUnderstandingConfirmation: _handleUnderstanding,
@@ -645,6 +648,17 @@ class ChatController extends Notifier<ChatState> {
       }
     }
   }
+
+  List<MemoryHit> _freezeMemorySnapshot(List<MemoryHit> memories) =>
+      List<MemoryHit>.unmodifiable(
+        memories.map(
+          (memory) => MemoryHit(
+            item: memory.item,
+            tags: List<String>.unmodifiable(memory.tags),
+            links: List<MemoryLink>.unmodifiable(memory.links),
+          ),
+        ),
+      );
 
   Future<void> cancelAgentTask() async {
     if (!state.hasActiveAgent) return;

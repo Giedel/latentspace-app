@@ -14,6 +14,7 @@ import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
+import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/reversal/reversal_service.dart';
 import 'package:latentspace/core/services/agent_workspace.dart';
 import 'package:latentspace/core/services/service_providers.dart';
@@ -123,6 +124,7 @@ class _StubCoordinator extends AgentCoordinator {
     String? userMessageId,
     String? assistantMessageId,
     List<String> conversationContext = const [],
+    List<MemoryHit>? memorySnapshot,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,

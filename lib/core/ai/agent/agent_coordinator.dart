@@ -4,6 +4,7 @@ import '../../cancellation/cancellation_cleanup_result.dart';
 import '../../cancellation/cancelled_interaction_cleanup.dart';
 import '../../services/agent_workspace.dart';
 import '../../services/task_closeout.dart';
+import '../../memory/memory_models.dart';
 import 'agent_runner.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
@@ -45,6 +46,7 @@ class AgentCoordinator {
     String? userMessageId,
     String? assistantMessageId,
     List<String> conversationContext = const [],
+    List<MemoryHit>? memorySnapshot,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
@@ -69,6 +71,7 @@ class AgentCoordinator {
       userMessageId: userMessageId,
       assistantMessageId: assistantMessageId,
       conversationContext: conversationContext,
+      memorySnapshot: memorySnapshot,
       workspaceId: workspace?.workspaceId,
       workspaceLabel: workspace?.label,
       fileSystem: workspace?.fileSystem,
@@ -83,7 +86,10 @@ class AgentCoordinator {
     // Only a confirmed successful completion is closed out. A closeout
     // problem never changes the task result.
     if (result.status == AgentTaskStatus.completed && workspace != null) {
-      await runCloseout(workspace.taskCloseout.closeCompletedTask, result.taskId);
+      await runCloseout(
+        workspace.taskCloseout.closeCompletedTask,
+        result.taskId,
+      );
     }
 
     // Only a persisted cancelled task is cleaned up, and only once per run.

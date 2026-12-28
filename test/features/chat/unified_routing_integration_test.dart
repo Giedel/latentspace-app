@@ -12,6 +12,10 @@ import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/database/repositories/settings_repository.dart';
+import 'package:latentspace/core/memory/memory_models.dart';
+import 'package:latentspace/core/memory/memory_retriever.dart';
+import 'package:latentspace/core/memory/memory_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
@@ -40,6 +44,45 @@ class _QueueEngine implements InferenceEngine {
 
   @override
   Future<void> dispose() async {}
+}
+
+class _CountingMemoryRetriever extends MemoryRetriever {
+  _CountingMemoryRetriever(super.memory);
+
+  int callCount = 0;
+
+  @override
+  Future<MemoryRetrievalResult> retrieve({
+    required String query,
+    String? workspaceId,
+    int maxItems = MemoryRetriever.defaultMaxItems,
+    int maxChars = MemoryRetriever.defaultMaxChars,
+  }) async {
+    callCount++;
+    return super.retrieve(
+      query: query,
+      workspaceId: workspaceId,
+      maxItems: maxItems,
+      maxChars: maxChars,
+    );
+  }
+}
+
+class _FailingMemoryRetriever extends MemoryRetriever {
+  _FailingMemoryRetriever(super.memory);
+
+  int callCount = 0;
+
+  @override
+  Future<MemoryRetrievalResult> retrieve({
+    required String query,
+    String? workspaceId,
+    int maxItems = MemoryRetriever.defaultMaxItems,
+    int maxChars = MemoryRetriever.defaultMaxChars,
+  }) {
+    callCount++;
+    return Future.error(StateError('Temporary memory retrieval failure'));
+  }
 }
 
 Future<void> _waitFor(
@@ -74,6 +117,7 @@ void main() {
   ProviderContainer buildContainer(
     _QueueEngine engine, {
     ToolRegistry? registry,
+    MemoryRetriever? memoryRetriever,
   }) {
     final coordinator = InferenceCoordinator(engine);
     unawaited(coordinator.loadModel('test-model'));
@@ -81,12 +125,99 @@ void main() {
       overrides: [
         inferenceCoordinatorProvider.overrideWithValue(coordinator),
         appDatabaseProvider.overrideWithValue(db),
+        if (memoryRetriever != null)
+          memoryRetrieverProvider.overrideWithValue(memoryRetriever),
         if (registry != null) toolRegistryProvider.overrideWithValue(registry),
       ],
     );
     addTearDown(container.dispose);
     return container;
   }
+
+  test('actionable Chat handoff reuses its bounded memory snapshot', () async {
+    final memoryService = MemoryService(
+      items: db.memoryItemDao,
+      tags: db.memoryTagDao,
+      links: db.memoryLinkDao,
+      events: db.memoryEventDao,
+      settings: SettingsRepository(db.settingsDao),
+    );
+    await memoryService.contribute(
+      const MemoryContribution(
+        value: 'Meeting notes should use concise bullet points',
+        kind: MemoryKind.preference,
+        tags: ['meeting', 'notes'],
+        source: MemorySource(type: MemorySourceType.user, label: 'User'),
+      ),
+    );
+    final retriever = _CountingMemoryRetriever(memoryService);
+    final engine = _QueueEngine([
+      _intentJson(
+        category: 'action',
+        outcome: 'Create meeting notes',
+        actions: const ['Create a note'],
+        capabilities: const ['create_note'],
+      ),
+      jsonEncode({
+        'understanding': 'Create meeting notes',
+        'proposed_actions': ['Create a note'],
+      }),
+    ]);
+    final container = buildContainer(engine, memoryRetriever: retriever);
+    final chat = container.read(chatControllerProvider.notifier);
+
+    final send = chat.sendMessage('Create a meeting notes document.');
+    await _waitFor(
+      container,
+      (state) => state.agent.phase == AgentSessionPhase.awaitingUnderstanding,
+    );
+
+    expect(retriever.callCount, 1);
+    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts.first, contains('concise bullet points'));
+    expect(engine.prompts.last, contains('concise bullet points'));
+
+    await chat.cancelAgentTask();
+    await send;
+  });
+
+  test('failed Chat memory retrieval is not repeated during handoff', () async {
+    final memoryService = MemoryService(
+      items: db.memoryItemDao,
+      tags: db.memoryTagDao,
+      links: db.memoryLinkDao,
+      events: db.memoryEventDao,
+      settings: SettingsRepository(db.settingsDao),
+    );
+    final retriever = _FailingMemoryRetriever(memoryService);
+    final engine = _QueueEngine([
+      _intentJson(
+        category: 'action',
+        outcome: 'Create meeting notes',
+        actions: const ['Create a note'],
+        capabilities: const ['create_note'],
+      ),
+      jsonEncode({
+        'understanding': 'Create meeting notes',
+        'proposed_actions': ['Create a note'],
+      }),
+    ]);
+    final container = buildContainer(engine, memoryRetriever: retriever);
+    final chat = container.read(chatControllerProvider.notifier);
+
+    final send = chat.sendMessage('Create meeting notes.');
+    await _waitFor(
+      container,
+      (state) => state.agent.phase == AgentSessionPhase.awaitingUnderstanding,
+    );
+
+    expect(retriever.callCount, 1);
+    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts.last, isNot(contains(MemoryRetriever.promptHeader)));
+
+    await chat.cancelAgentTask();
+    await send;
+  });
 
   test(
     'ordinary question stays on fast chat path with zero agent tasks',

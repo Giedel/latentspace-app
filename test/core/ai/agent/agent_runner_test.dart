@@ -23,6 +23,7 @@ import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_event_repository.dart';
@@ -3876,6 +3877,115 @@ void main() {
     for (final prompt in noMatchEngine.prompts) {
       expect(prompt, isNot(contains(MemoryRetriever.promptHeader)));
     }
+  });
+
+  test('provided memory snapshots stay isolated between Agent Tasks', () async {
+    final firstMemory = MemoryHit(
+      item: MemoryItem(
+        id: 'first-memory',
+        value: 'First conversation uses blue folders',
+        kind: MemoryKind.preference.wire,
+        sourceType: MemorySourceType.user.wire,
+        sourceLabel: 'User',
+        origin: MemoryOrigin.user.wire,
+        sensitivity: MemorySensitivity.normal.wire,
+        confidence: 1,
+        revision: 1,
+        contentHash: 'first-memory-hash',
+        state: MemoryState.active.wire,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+      tags: const [],
+      links: const [],
+    );
+    final secondMemory = MemoryHit(
+      item: MemoryItem(
+        id: 'second-memory',
+        value: 'Second conversation uses green folders',
+        kind: MemoryKind.preference.wire,
+        sourceType: MemorySourceType.user.wire,
+        sourceLabel: 'User',
+        origin: MemoryOrigin.user.wire,
+        sensitivity: MemorySensitivity.normal.wire,
+        confidence: 1,
+        revision: 1,
+        contentHash: 'second-memory-hash',
+        state: MemoryState.active.wire,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+      tags: const [],
+      links: const [],
+    );
+    final spyRetriever = _CountingMemoryRetriever(
+      MemoryService(
+        items: database.memoryItemDao,
+        tags: database.memoryTagDao,
+        links: database.memoryLinkDao,
+        events: database.memoryEventDao,
+        settings: settingsRepo,
+      ),
+    );
+    final engine = _ScriptedInferenceEngine([
+      (_) => _emitText(
+        '{"understanding":"Use blue folders",'
+        '"proposed_actions":["Use blue folders"]}',
+      ),
+      (_) => _emitText(
+        '{"understanding":"Use green folders",'
+        '"proposed_actions":["Use green folders"]}',
+      ),
+    ]);
+    final conversations = ConversationManager(database.conversationDao);
+    final firstConversation = await conversations.createConversation(
+      title: 'First memory scope',
+    );
+    final secondConversation = await conversations.createConversation(
+      title: 'Second memory scope',
+    );
+    final runner = AgentRunner(
+      inferenceCoordinator: readyCoordinator(engine),
+      toolRegistry: createFilesystemToolRegistry(),
+      taskRepository: taskRepo,
+      eventRepository: eventRepo,
+      toolCallDao: database.agentToolCallDao,
+      settingsRepository: settingsRepo,
+      memoryRetriever: spyRetriever,
+    );
+
+    final first = await runner.runTask(
+      userRequest: 'Use blue folders',
+      conversationId: firstConversation.id,
+      memorySnapshot: [firstMemory],
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.cancel(),
+    );
+    final second = await runner.runTask(
+      userRequest: 'Use green folders',
+      conversationId: secondConversation.id,
+      memorySnapshot: [secondMemory],
+      onUnderstandingConfirmation: (_) async =>
+          const UnderstandingDecision.cancel(),
+    );
+
+    expect(first.status, AgentTaskStatus.cancelled);
+    expect(second.status, AgentTaskStatus.cancelled);
+    expect(spyRetriever.callCount, 0);
+    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts[0], contains('First conversation uses blue folders'));
+    expect(
+      engine.prompts[0],
+      isNot(contains('Second conversation uses green folders')),
+    );
+    expect(
+      engine.prompts[1],
+      contains('Second conversation uses green folders'),
+    );
+    expect(
+      engine.prompts[1],
+      isNot(contains('First conversation uses blue folders')),
+    );
   });
 
   test(
