@@ -74,6 +74,20 @@ class _FakeInferenceEngine implements InferenceEngine {
   Future<void> dispose() async {}
 }
 
+class _ControlledIntegrityVerifier extends ModelIntegrityVerifier {
+  _ControlledIntegrityVerifier({this._verify})
+    : super(expectedSizeBytes: 1, expectedSha256: 'unused-in-test');
+
+  final Future<bool> Function()? _verify;
+  int verifyCount = 0;
+
+  @override
+  Future<bool> verify(String path) {
+    verifyCount++;
+    return _verify?.call() ?? Future<bool>.value(true);
+  }
+}
+
 void main() {
   late Directory directory;
   late File modelFile;
@@ -272,6 +286,81 @@ void main() {
     expect(manager.state.phase, ModelLifecyclePhase.ready);
     expect(coordinator.isModelLoaded, isTrue);
   });
+
+  test('maps an installed-file read error to verification failure', () async {
+    await modelFile.writeAsBytes(artifactBytes);
+    final readFailureVerifier = _ControlledIntegrityVerifier(
+      verify: () =>
+          Future<bool>.error(const FileSystemException('model read failed')),
+    );
+    manager = ModelLifecycleManager(
+      downloadService: downloads,
+      inferenceCoordinator: coordinator,
+      integrityVerifier: readFailureVerifier,
+    );
+
+    await manager.initialize();
+
+    expect(manager.state.phase, ModelLifecyclePhase.verificationFailed);
+    expect(await modelFile.exists(), isTrue);
+    expect(downloads.startCount, 0);
+  });
+
+  test(
+    'does not verify twice when download events race the start result',
+    () async {
+      final verificationResult = Completer<bool>();
+      final countingVerifier = _ControlledIntegrityVerifier(
+        verify: () => verificationResult.future,
+      );
+      downloads = _FakeDownloadService(
+        downloads.location,
+        startResult: const ModelDownloadSnapshot(status: 'succeeded'),
+      );
+      downloads.beforeStart = () async {
+        await temporaryFile.writeAsBytes(artifactBytes);
+        downloads.events.add(const ModelDownloadSnapshot(status: 'succeeded'));
+      };
+      manager = ModelLifecycleManager(
+        downloadService: downloads,
+        inferenceCoordinator: coordinator,
+        integrityVerifier: countingVerifier,
+      );
+
+      await manager.initialize();
+      expect(countingVerifier.verifyCount, 1);
+      verificationResult.complete(true);
+      await _waitFor(() => manager.state.phase == ModelLifecyclePhase.ready);
+
+      expect(countingVerifier.verifyCount, 1);
+      expect(await modelFile.exists(), isTrue);
+    },
+  );
+
+  test(
+    'disposal prevents an in-flight verification from loading the model',
+    () async {
+      await modelFile.writeAsBytes(artifactBytes);
+      final verificationResult = Completer<bool>();
+      final controlledVerifier = _ControlledIntegrityVerifier(
+        verify: () => verificationResult.future,
+      );
+      manager = ModelLifecycleManager(
+        downloadService: downloads,
+        inferenceCoordinator: coordinator,
+        integrityVerifier: controlledVerifier,
+      );
+
+      final initialization = manager.initialize();
+      await _waitFor(() => controlledVerifier.verifyCount == 1);
+      await manager.dispose();
+      verificationResult.complete(true);
+      await initialization;
+
+      expect(engine.loadedPaths, isEmpty);
+      expect(coordinator.isModelLoaded, isFalse);
+    },
+  );
 
   test(
     'keeps a later-launch app visible while the installed model loads',

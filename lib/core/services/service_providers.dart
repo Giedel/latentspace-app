@@ -177,6 +177,7 @@ final modelLifecycleManagerProvider = Provider<ModelLifecycleManager>((ref) {
   final manager = ModelLifecycleManager(
     downloadService: ref.watch(modelDownloadServiceProvider),
     inferenceCoordinator: ref.watch(inferenceCoordinatorProvider),
+    startupTiming: ref.read(startupTimingProvider),
   );
   unawaited(manager.initialize());
   ref.onDispose(() => unawaited(manager.dispose()));
