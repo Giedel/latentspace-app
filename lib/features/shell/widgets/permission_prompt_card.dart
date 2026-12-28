@@ -3,37 +3,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/agent_status_display.dart';
-import '../../../shared/widgets/status_chip.dart';
+import '../../../shared/permission_prompt_text.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Asks the user to resolve one pending tool permission request.
 ///
-/// [permissionMode] is the persisted [PermissionPromptMode], or null while it
-/// loads, when task-level approval is not offered. `sensitive` and `external`
-/// tools never offer task-level approval.
+/// Only internet access can be allowed for the whole request. Deleting and
+/// changing files are asked each time, because each call affects another item.
 class PermissionPromptCard extends StatelessWidget {
   const PermissionPromptCard({
     super.key,
     required this.request,
     required this.onResolve,
-    this.permissionMode,
   });
 
   final ToolPermissionRequest request;
   final ValueChanged<ToolPermissionGrant> onResolve;
-  final String? permissionMode;
-
-  bool get _canApproveForTask =>
-      permissionMode != null &&
-      request.risk != ToolRisk.sensitive &&
-      request.risk != ToolRisk.external;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final prompt = describePermissionRequest(request);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -53,6 +45,7 @@ class PermissionPromptCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Symbols.gpp_maybe_rounded,
@@ -62,29 +55,27 @@ class PermissionPromptCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Permission required',
-                    maxLines: 1,
+                    prompt.question,
+                    maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: colors.onTertiaryContainer,
                     ),
                   ),
                 ),
-                StatusChip(
-                  label: toolRiskLabel(request.risk),
-                  color: toolRiskColor(request.risk),
-                ),
               ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${request.toolName} · ${request.reason}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onTertiaryContainer.withValues(alpha: 0.85),
+            if (prompt.detail case final detail?) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                detail,
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onTertiaryContainer.withValues(alpha: 0.85),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Wrap(
               alignment: WrapAlignment.end,
@@ -93,17 +84,17 @@ class PermissionPromptCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: () => onResolve(ToolPermissionGrant.deny),
-                  child: const Text('Deny'),
+                  child: const Text("Don't allow"),
                 ),
                 OutlinedButton(
                   onPressed: () => onResolve(ToolPermissionGrant.allowOnce),
                   child: const Text('Allow once'),
                 ),
-                if (_canApproveForTask)
+                if (request.risk == ToolRisk.external)
                   FilledButton(
                     onPressed: () =>
                         onResolve(ToolPermissionGrant.allowForTask),
-                    child: const Text('Allow for task'),
+                    child: const Text('Allow for this request'),
                   ),
               ],
             ),

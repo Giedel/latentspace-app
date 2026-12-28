@@ -141,7 +141,7 @@ void main() {
                 '${operation.id} read/navigation must match tool reversibility',
           );
 
-          if (tool.risk == ToolRisk.safe) {
+          if (tool.risk == ToolRisk.safe || tool.risk == ToolRisk.change) {
             expect(
               operation.capabilityKinds,
               isNot(
@@ -168,7 +168,7 @@ void main() {
             );
             expect(
               operation.permissionRequirement,
-              ApplicationPermissionRequirement.explicitPerCallApproval,
+              ApplicationPermissionRequirement.internetApprovalRequired,
             );
           }
         }
@@ -231,8 +231,9 @@ void main() {
               )
               .every(
                 (operation) =>
-                    operation.permissionRequirement !=
-                    ApplicationPermissionRequirement.standardPolicy,
+                    operation.toolName!.startsWith('delete_') ==
+                    (operation.permissionRequirement ==
+                        ApplicationPermissionRequirement.userApprovalRequired),
               ),
           isTrue,
         );
@@ -242,7 +243,7 @@ void main() {
           research.operations.every(
             (operation) =>
                 operation.permissionRequirement ==
-                ApplicationPermissionRequirement.explicitPerCallApproval,
+                ApplicationPermissionRequirement.internetApprovalRequired,
           ),
           isTrue,
         );

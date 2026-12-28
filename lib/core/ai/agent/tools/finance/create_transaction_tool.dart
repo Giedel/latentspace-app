@@ -22,7 +22,7 @@ class CreateTransactionTool implements AgentTool {
       'date is stored as a calendar date. Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

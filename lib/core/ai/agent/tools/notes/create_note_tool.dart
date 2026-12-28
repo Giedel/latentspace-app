@@ -21,7 +21,7 @@ class CreateNoteTool implements AgentTool {
       'summary, never the full content.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.reversible;

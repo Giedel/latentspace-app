@@ -20,7 +20,7 @@ class CreateTodoTool implements AgentTool {
       'Returns a bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility =>

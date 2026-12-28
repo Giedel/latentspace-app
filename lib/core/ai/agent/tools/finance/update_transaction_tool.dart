@@ -22,7 +22,7 @@ class UpdateTransactionTool implements AgentTool {
       'give a category id, but never both. Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

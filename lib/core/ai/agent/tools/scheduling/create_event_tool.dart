@@ -21,7 +21,7 @@ class CreateEventTool implements AgentTool {
       'FREQ=WEEKLY;BYDAY=MO) repeats it. Returns a bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility =>

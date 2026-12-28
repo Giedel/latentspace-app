@@ -26,7 +26,7 @@ class SaveMemoryTool implements AgentTool {
       'Never store passwords, tokens, API keys, or secrets.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

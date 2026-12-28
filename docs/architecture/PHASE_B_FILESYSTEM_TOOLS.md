@@ -98,10 +98,9 @@ to no requirements.
 `ToolExecutor` always validates arguments before authorization and execution.
 `ToolPermissionPolicy` is risk-based and configured per permission mode:
 
-- in Ask-for-risky (default), safe tools are auto-approved, destructive tools require
-  approval and may use `Allow for task`, and sensitive/external tools require per-call
-  approval;
-- in Auto (`never_ask`), all four risk levels are auto-approved and no prompts are shown;
+- in Ask-for-risky (default), `safe` and `change` tools are auto-approved; destructive
+  tools, which include every file change, and sensitive tools require per-call approval;
+- in Auto (`never_ask`), every risk level are auto-approved and no prompts are shown;
 - an explicit `denied` decision is final in every mode, configured hard blocks still
   apply, and unknown risk values are rejected.
 

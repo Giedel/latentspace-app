@@ -66,7 +66,7 @@ void main() {
     return result.item;
   }
 
-  test('exposes two safe reads and three irreversible destructive writes', () {
+  test('exposes two safe reads and three irreversible writes', () {
     expect(tools.keys.toSet(), {
       'list_memories',
       'read_memory',
@@ -83,7 +83,11 @@ void main() {
       );
     }
     for (final name in ['save_memory', 'correct_memory', 'delete_memory']) {
-      expect(tools[name]!.risk, ToolRisk.destructive, reason: name);
+      expect(
+        tools[name]!.risk,
+        name.startsWith('delete_') ? ToolRisk.destructive : ToolRisk.change,
+        reason: name,
+      );
       expect(
         tools[name]!.reversibility,
         ToolReversibility.irreversible,
@@ -120,74 +124,92 @@ void main() {
     );
   });
 
-  test('read_memory hides sensitive, restricted, and deleted items identically', () async {
-    final sensitive = await seed(
-      value: 'Private health note',
-      sensitivity: MemorySensitivity.sensitive,
-    );
-    final restricted = await seed(
-      value: 'Private account note',
-      sensitivity: MemorySensitivity.restricted,
-    );
-    final deleted = await seed(value: 'Old fact');
-    await memory.softDelete(deleted.id);
+  test(
+    'read_memory hides sensitive, restricted, and deleted items identically',
+    () async {
+      final sensitive = await seed(
+        value: 'Private health note',
+        sensitivity: MemorySensitivity.sensitive,
+      );
+      final restricted = await seed(
+        value: 'Private account note',
+        sensitivity: MemorySensitivity.restricted,
+      );
+      final deleted = await seed(value: 'Old fact');
+      await memory.softDelete(deleted.id);
 
-    for (final id in ['missing-id', sensitive.id, restricted.id, deleted.id]) {
+      for (final id in [
+        'missing-id',
+        sensitive.id,
+        restricted.id,
+        deleted.id,
+      ]) {
+        await expectLater(
+          () => tools['read_memory']!.execute(context(), {'id': id}),
+          throwsA(
+            isA<ToolExecutionException>().having(
+              (e) => e.message,
+              'message',
+              MemoryToolSupport.notAccessibleMessage,
+            ),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
+    'save_memory stores agent-origin memory and enforces credential policy',
+    () async {
+      final now = DateTime.utc(2026, 12, 24, 12, 0);
+      await db.workspaceDao.insertWorkspace(
+        WorkspacesCompanion.insert(
+          id: 'ws-alpha',
+          name: 'Alpha',
+          rootUri: 'content://tree/ws-alpha',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      final saved = await tools['save_memory']!.execute(
+        context(workspaceId: 'ws-alpha'),
+        {
+          'value': 'Morning focus block starts at 09:00',
+          'kind': 'routine',
+          'memory_key': 'focus.morning',
+          'tags': ['schedule', 'focus'],
+        },
+      );
+      expect(saved.data['outcome'], 'created');
+      final stored = await memory.getById(saved.data['id'] as String);
+      expect(stored, isNotNull);
+      expect(stored!.item.origin, MemoryOrigin.agent.wire);
+      expect(stored.item.workspaceId, 'ws-alpha');
+      expect(stored.tags, ['focus', 'schedule']);
+
+      final fakeSecret = [
+        'api',
+        '_key',
+        '=',
+        'sk',
+        '-',
+        '1234567890abcdef',
+      ].join();
       await expectLater(
-        () => tools['read_memory']!.execute(context(), {'id': id}),
+        () => tools['save_memory']!.execute(context(), {
+          'value': fakeSecret,
+          'kind': 'fact',
+        }),
         throwsA(
-          isA<ToolExecutionException>().having(
+          isA<ToolValidationException>().having(
             (e) => e.message,
             'message',
-            MemoryToolSupport.notAccessibleMessage,
+            isNot(contains('1234567890abcdef')),
           ),
         ),
       );
-    }
-  });
-
-  test('save_memory stores agent-origin memory and enforces credential policy', () async {
-    final now = DateTime.utc(2026, 12, 24, 12, 0);
-    await db.workspaceDao.insertWorkspace(
-      WorkspacesCompanion.insert(
-        id: 'ws-alpha',
-        name: 'Alpha',
-        rootUri: 'content://tree/ws-alpha',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    final saved = await tools['save_memory']!.execute(
-      context(workspaceId: 'ws-alpha'),
-      {
-        'value': 'Morning focus block starts at 09:00',
-        'kind': 'routine',
-        'memory_key': 'focus.morning',
-        'tags': ['schedule', 'focus'],
-      },
-    );
-    expect(saved.data['outcome'], 'created');
-    final stored = await memory.getById(saved.data['id'] as String);
-    expect(stored, isNotNull);
-    expect(stored!.item.origin, MemoryOrigin.agent.wire);
-    expect(stored.item.workspaceId, 'ws-alpha');
-    expect(stored.tags, ['focus', 'schedule']);
-
-    final fakeSecret = ['api', '_key', '=', 'sk', '-', '1234567890abcdef'].join();
-    await expectLater(
-      () => tools['save_memory']!.execute(context(), {
-        'value': fakeSecret,
-        'kind': 'fact',
-      }),
-      throwsA(
-        isA<ToolValidationException>().having(
-          (e) => e.message,
-          'message',
-          isNot(contains('1234567890abcdef')),
-        ),
-      ),
-    );
-  });
+    },
+  );
 
   test('save_memory does not leak sensitive duplicate metadata', () async {
     await seed(
@@ -210,68 +232,74 @@ void main() {
     );
   });
 
-  test('save_memory rejects sensitive new memory without persisting it', () async {
-    await expectLater(
-      () => tools['save_memory']!.execute(context(), {
-        'value': 'Always keep checking balance above 1000',
-        'kind': 'finance_rule',
-      }),
-      throwsA(
-        isA<ToolExecutionException>().having(
-          (e) => e.message,
-          'message',
-          MemoryToolSupport.notAccessibleMessage,
+  test(
+    'save_memory rejects sensitive new memory without persisting it',
+    () async {
+      await expectLater(
+        () => tools['save_memory']!.execute(context(), {
+          'value': 'Always keep checking balance above 1000',
+          'kind': 'finance_rule',
+        }),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (e) => e.message,
+            'message',
+            MemoryToolSupport.notAccessibleMessage,
+          ),
         ),
-      ),
-    );
-    final stored = await memory.query(
-      const MemoryQuery(includeDeleted: true, limit: 10),
-    );
-    expect(stored, isEmpty);
-  });
+      );
+      final stored = await memory.query(
+        const MemoryQuery(includeDeleted: true, limit: 10),
+      );
+      expect(stored, isEmpty);
+    },
+  );
 
-  test('save_memory hides key conflict when held by sensitive memory', () async {
-    await seed(
-      value: 'Sensitive value',
-      memoryKey: 'private.key',
-      sensitivity: MemorySensitivity.sensitive,
-    );
-    await seed(
-      value: 'Normal value',
-      memoryKey: 'public.key',
-      sensitivity: MemorySensitivity.normal,
-    );
+  test(
+    'save_memory hides key conflict when held by sensitive memory',
+    () async {
+      await seed(
+        value: 'Sensitive value',
+        memoryKey: 'private.key',
+        sensitivity: MemorySensitivity.sensitive,
+      );
+      await seed(
+        value: 'Normal value',
+        memoryKey: 'public.key',
+        sensitivity: MemorySensitivity.normal,
+      );
 
-    await expectLater(
-      () => tools['save_memory']!.execute(context(), {
-        'value': 'Different sensitive guess',
-        'kind': 'fact',
-        'memory_key': 'private.key',
-      }),
-      throwsA(
-        isA<ToolExecutionException>().having(
-          (e) => e.message,
-          'message',
-          MemoryToolSupport.notAccessibleMessage,
+      await expectLater(
+        () => tools['save_memory']!.execute(context(), {
+          'value': 'Different sensitive guess',
+          'kind': 'fact',
+          'memory_key': 'private.key',
+        }),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (e) => e.message,
+            'message',
+            MemoryToolSupport.notAccessibleMessage,
+          ),
         ),
-      ),
-    );
+      );
 
-    await expectLater(
-      () => tools['save_memory']!.execute(context(), {
-        'value': 'Updated normal value',
-        'kind': 'fact',
-        'memory_key': 'public.key',
-      }),
-      throwsA(
-        isA<ToolExecutionException>().having(
-          (e) => e.message,
-          'message',
-          contains('already exists'),
+      await expectLater(
+        () => tools['save_memory']!.execute(context(), {
+          'value': 'Updated normal value',
+          'kind': 'fact',
+          'memory_key': 'public.key',
+        }),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (e) => e.message,
+            'message',
+            contains('already exists'),
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   test('read, correct, and delete enforce workspace scoping', () async {
     final now = DateTime.utc(2026, 12, 24, 12, 0);
@@ -347,41 +375,44 @@ void main() {
     );
   });
 
-  test('delete_memory soft-deletes normal items and protects sensitive items', () async {
-    final normal = await seed(value: 'Temporary preference');
-    final sensitive = await seed(
-      value: 'Sensitive item',
-      sensitivity: MemorySensitivity.sensitive,
-    );
+  test(
+    'delete_memory soft-deletes normal items and protects sensitive items',
+    () async {
+      final normal = await seed(value: 'Temporary preference');
+      final sensitive = await seed(
+        value: 'Sensitive item',
+        sensitivity: MemorySensitivity.sensitive,
+      );
 
-    final result = await tools['delete_memory']!.execute(context(), {
-      'id': normal.id,
-    });
-    expect(result.data['deleted'], isTrue);
-    expect(await memory.getById(normal.id), isNull);
-    expect(await memory.getById(normal.id, includeDeleted: true), isNotNull);
+      final result = await tools['delete_memory']!.execute(context(), {
+        'id': normal.id,
+      });
+      expect(result.data['deleted'], isTrue);
+      expect(await memory.getById(normal.id), isNull);
+      expect(await memory.getById(normal.id, includeDeleted: true), isNotNull);
 
-    await expectLater(
-      () => tools['delete_memory']!.execute(context(), {'id': sensitive.id}),
-      throwsA(
-        isA<ToolExecutionException>().having(
-          (e) => e.message,
-          'message',
-          MemoryToolSupport.notAccessibleMessage,
+      await expectLater(
+        () => tools['delete_memory']!.execute(context(), {'id': sensitive.id}),
+        throwsA(
+          isA<ToolExecutionException>().having(
+            (e) => e.message,
+            'message',
+            MemoryToolSupport.notAccessibleMessage,
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   test('write tools honor cooperative cancellation', () async {
     final item = await seed(value: 'Keep me');
     final cancellation = ToolCancellation()..cancel();
 
     await expectLater(
-      () => tools['save_memory']!.execute(
-        context(cancellation: cancellation),
-        {'value': 'Should not save', 'kind': 'fact'},
-      ),
+      () => tools['save_memory']!.execute(context(cancellation: cancellation), {
+        'value': 'Should not save',
+        'kind': 'fact',
+      }),
       throwsA(isA<ToolCancelledException>()),
     );
     await expectLater(

@@ -23,7 +23,7 @@ class UpdateReminderTool implements AgentTool {
       'fields stay unchanged. Returns a bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

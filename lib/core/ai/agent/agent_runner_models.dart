@@ -37,9 +37,8 @@ enum ToolPermissionGrant {
   /// Approve only this tool invocation.
   allowOnce,
 
-  /// Approve this tool for the remainder of the current task (applies to
-  /// destructive tools; sensitive and external tools still require per-call
-  /// confirmation).
+  /// Approve internet access for the remainder of the current task. Every
+  /// other tool still requires per-call confirmation.
   allowForTask,
 
   /// Deny this tool invocation.
@@ -55,6 +54,7 @@ class ToolPermissionRequest {
     required this.risk,
     required this.arguments,
     required this.reason,
+    this.target,
   });
 
   final String taskId;
@@ -63,6 +63,9 @@ class ToolPermissionRequest {
   final String risk;
   final Map<String, Object?> arguments;
   final String reason;
+
+  /// Name of the item the call affects, when the tool can tell.
+  final String? target;
 }
 
 /// Result returned by `AgentRunner.runTask`.

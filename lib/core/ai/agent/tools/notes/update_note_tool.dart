@@ -21,7 +21,7 @@ class UpdateNoteTool implements AgentTool {
       'Returns a bounded summary, never the full content.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.reversible;

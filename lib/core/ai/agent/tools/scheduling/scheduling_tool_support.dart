@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../database/app_database.dart'
@@ -216,6 +218,10 @@ abstract final class SchedulingToolSupport {
       'untrusted_content_notice': untrustedContentNotice,
     };
   }
+
+  /// `Tue 29 Dec, 15:00`, for text shown to the user.
+  static String describeLocalTime(DateTime value) =>
+      DateFormat('EEE d MMM, HH:mm').format(value.toLocal());
 
   static String _iso(DateTime value) => value.toUtc().toIso8601String();
 

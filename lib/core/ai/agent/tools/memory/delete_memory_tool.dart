@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'memory_tool_support.dart';
 
 /// Soft-deletes an active, normal-sensitivity memory.
-class DeleteMemoryTool implements AgentTool {
+class DeleteMemoryTool implements AgentTool, NamesTarget {
   DeleteMemoryTool(this._memory);
 
   final MemoryService _memory;
@@ -42,6 +42,15 @@ class DeleteMemoryTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    final memory = await _memory.getById('${arguments['id']}');
+    final item = memory?.item;
+    return item != null && MemoryToolSupport.isAgentAccessible(item)
+        ? item.value
+        : null;
+  }
 
   @override
   Future<ToolResult> execute(

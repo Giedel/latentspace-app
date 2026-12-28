@@ -160,3 +160,8 @@ abstract interface class AgentTool {
     Map<String, Object?> arguments,
   );
 }
+
+/// A tool that can name the item it affects, so a prompt can show it.
+abstract interface class NamesTarget {
+  Future<String?> targetName(Map<String, Object?> arguments);
+}

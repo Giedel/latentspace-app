@@ -110,7 +110,11 @@ void main() {
       'complete_todo',
       'delete_todo',
     ]) {
-      expect(byName[name]!.risk, ToolRisk.destructive, reason: name);
+      expect(
+        byName[name]!.risk,
+        name.startsWith('delete_') ? ToolRisk.destructive : ToolRisk.change,
+        reason: name,
+      );
     }
   });
 

@@ -31,14 +31,10 @@ void main() {
       journal: database.domainActionJournalDao,
       clock: () => now,
     );
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Notes tool test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Notes tool test', workspaceId: workspace.id);
     taskId = task.id;
   });
 
@@ -115,10 +111,8 @@ void main() {
 
     test('rejects empty content without a title', () async {
       await expectLater(
-        CreateNoteTool(service).execute(
-          ToolContext(taskId: taskId),
-          const {'content': ''},
-        ),
+        CreateNoteTool(service)
+            .execute(ToolContext(taskId: taskId), const {'content': ''}),
         throwsA(isA<ToolValidationException>()),
       );
       expect(await database.notesDao.getActiveNotes(), isEmpty);
@@ -137,10 +131,10 @@ void main() {
 
     test('rejects a blank title', () async {
       await expectLater(
-        CreateNoteTool(service).execute(
-          ToolContext(taskId: taskId),
-          const {'title': '   ', 'content': 'Body'},
-        ),
+        CreateNoteTool(service).execute(ToolContext(taskId: taskId), const {
+          'title': '   ',
+          'content': 'Body',
+        }),
         throwsA(isA<ToolValidationException>()),
       );
     });
@@ -218,35 +212,36 @@ void main() {
     });
 
     test('accepts empty content to clear the note', () async {
-      await UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
-        'id': note.id,
-        'content': '',
-      });
+      await UpdateNoteTool(service)
+          .execute(ToolContext(taskId: taskId), {'id': note.id, 'content': ''});
 
       final stored = await database.notesDao.findById(note.id);
       expect(stored!.content, isEmpty);
     });
 
-    test('rejects an update with no fields before calling the service', () async {
-      final counting = _CountingNotesService(
-        database.notesDao,
-        journal: database.domainActionJournalDao,
-      );
-      expect(
-        () => UpdateNoteTool(
-          counting,
-        ).execute(ToolContext(taskId: taskId), {'id': note.id}),
-        throwsA(isA<ToolValidationException>()),
-      );
-      expect(counting.updateCalls, 0);
-    });
+    test(
+      'rejects an update with no fields before calling the service',
+      () async {
+        final counting = _CountingNotesService(
+          database.notesDao,
+          journal: database.domainActionJournalDao,
+        );
+        expect(
+          () =>
+              UpdateNoteTool(counting)
+                  .execute(ToolContext(taskId: taskId), {'id': note.id}),
+          throwsA(isA<ToolValidationException>()),
+        );
+        expect(counting.updateCalls, 0);
+      },
+    );
 
     test('rejects missing and deleted notes safely', () async {
       await expectLater(
-        UpdateNoteTool(service).execute(
-          ToolContext(taskId: taskId),
-          {'id': 'missing', 'title': 'Title'},
-        ),
+        UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
+          'id': 'missing',
+          'title': 'Title',
+        }),
         throwsA(
           isA<ToolExecutionException>().having(
             (error) => error.message,
@@ -258,20 +253,19 @@ void main() {
 
       await service.softDeleteNote(note.id);
       await expectLater(
-        UpdateNoteTool(service).execute(
-          ToolContext(taskId: taskId),
-          {'id': note.id, 'title': 'Title'},
-        ),
+        UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
+          'id': note.id,
+          'title': 'Title',
+        }),
         throwsA(isA<ToolExecutionException>()),
       );
     });
 
     test('rejects a blank title and leaves the note unchanged', () async {
       await expectLater(
-        UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
-          'id': note.id,
-          'title': '   ',
-        }),
+        UpdateNoteTool(
+          service,
+        ).execute(ToolContext(taskId: taskId), {'id': note.id, 'title': '   '}),
         throwsA(isA<ToolValidationException>()),
       );
 
@@ -289,9 +283,8 @@ void main() {
 
     test('rejects an empty id', () {
       expect(
-        () => UpdateNoteTool(
-          service,
-        ).execute(ToolContext(taskId: taskId), {'id': '   ', 'title': 'x'}),
+        () => UpdateNoteTool(service)
+            .execute(ToolContext(taskId: taskId), {'id': '   ', 'title': 'x'}),
         throwsA(isA<ToolValidationException>()),
       );
     });
@@ -335,7 +328,11 @@ void main() {
         'delete_note',
       ]);
       for (final name in ['create_note', 'update_note', 'delete_note']) {
-        expect(byName[name]!.risk, ToolRisk.destructive, reason: name);
+        expect(
+          byName[name]!.risk,
+          name.startsWith('delete_') ? ToolRisk.destructive : ToolRisk.change,
+          reason: name,
+        );
         expect(byName[name]!.availability.requiredCapabilities, isEmpty);
         expect(byName[name]!.parameterSchema['additionalProperties'], isFalse);
       }
@@ -356,10 +353,8 @@ void main() {
     test('soft-deletes an active note and keeps the row', () async {
       final note = await service.createNote(title: 'Temp', content: 'Body');
 
-      final result = await DeleteNoteTool(service).execute(
-        ToolContext(taskId: taskId),
-        {'id': note.id},
-      );
+      final result = await DeleteNoteTool(service)
+          .execute(ToolContext(taskId: taskId), {'id': note.id});
 
       expect(result.toJson(), {
         'id': note.id,
@@ -375,7 +370,8 @@ void main() {
 
     test('rejects a missing note with a clear message', () async {
       await expectLater(
-        DeleteNoteTool(service).execute(ToolContext(taskId: taskId), {'id': 'missing'}),
+        DeleteNoteTool(service)
+            .execute(ToolContext(taskId: taskId), {'id': 'missing'}),
         throwsA(
           isA<ToolExecutionException>().having(
             (error) => error.message,
@@ -388,16 +384,12 @@ void main() {
 
     test('rejects an already-deleted note and repeated deletion', () async {
       final note = await service.createNote(title: 'Temp', content: 'Body');
-      await DeleteNoteTool(service).execute(
-        ToolContext(taskId: taskId),
-        {'id': note.id},
-      );
+      await DeleteNoteTool(service)
+          .execute(ToolContext(taskId: taskId), {'id': note.id});
 
       await expectLater(
-        DeleteNoteTool(service).execute(
-          ToolContext(taskId: taskId),
-          {'id': note.id},
-        ),
+        DeleteNoteTool(service)
+            .execute(ToolContext(taskId: taskId), {'id': note.id}),
         throwsA(isA<ToolExecutionException>()),
       );
       expect(await database.notesDao.findById(note.id), isNotNull);
@@ -405,10 +397,8 @@ void main() {
 
     test('never permanently deletes', () async {
       final note = await service.createNote(title: 'Keep', content: 'Body');
-      await DeleteNoteTool(service).execute(
-        ToolContext(taskId: taskId),
-        {'id': note.id},
-      );
+      await DeleteNoteTool(service)
+          .execute(ToolContext(taskId: taskId), {'id': note.id});
 
       expect(await database.notesDao.findById(note.id), isNotNull);
     });
@@ -441,10 +431,10 @@ void main() {
       final token = ToolCancellation()..cancel();
 
       await expectLater(
-        UpdateNoteTool(service).execute(ToolContext(taskId: taskId, cancellation: token), {
-          'id': note.id,
-          'content': 'Changed',
-        }),
+        UpdateNoteTool(service).execute(
+          ToolContext(taskId: taskId, cancellation: token),
+          {'id': note.id, 'content': 'Changed'},
+        ),
         throwsA(isA<ToolCancelledException>()),
       );
       expect((await database.notesDao.findById(note.id))?.content, 'Original');

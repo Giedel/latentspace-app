@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.3.0-dev.51] - Permissions Only for Deletes, Files & Internet
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- "Ask before sensitive operations" no longer asks before adding or editing events, to-dos, reminders, notes, transactions, budgets, categories, or memories. It still asks before deleting anything, changing workspace files, and going online.
+- Added the `change` tool risk level for that work. `destructive` now means deleting, or changing files outside LatentSpace.
+- "Allow for this request" now covers internet access only, for both searching and opening pages. Deletes and file changes are asked each time.
+- Permission prompts are in plain words. Delete prompts name the item; internet prompts show the search or address. Tool names and risk labels are no longer shown.
+
+### 3. Why It Changed
+- Asking before every small change inside the app was slow and showed internal tool names. Deletes still ask because the assistant has no undo yet.
+
+### 4. Files Affected
+- Added: `permission_prompt_text.dart`.
+- Modified: `agent_status.dart`, `tool_permissions.dart`, `agent_runner.dart`, `agent_tool.dart`, the notes, planner, finance and memory write tools, `permission_prompt_card.dart`, `application_knowledge_catalog.dart`, architecture docs, and their tests.
+
+### 5. Testing
+- See the test results recorded for 1.3.0-dev.52, which was verified together with this change.
+
+### 6. Known Limitations / Follow-ups
+- Most edits overwrite the old value and cannot be undone from the assistant.
+- Older task history keeps the risk label recorded at the time.
+
 ## [1.3.0-dev.50] - Two Permission Options & Immediate Stop
 
 ### 1. Date

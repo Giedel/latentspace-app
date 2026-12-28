@@ -10,7 +10,6 @@ import '../../chat/controllers/chat_controller.dart';
 import '../../chat/models/chat_state.dart';
 import '../../chat/widgets/chat_activity_card.dart';
 import '../../chat/widgets/chat_message_bubble.dart';
-import '../../settings/controllers/permission_mode_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'assistant_composer.dart';
 import 'permission_prompt_card.dart';
@@ -45,9 +44,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider);
     final chat = ref.read(chatControllerProvider.notifier);
-    final permissionMode = ref
-        .watch(permissionModeControllerProvider)
-        .maybeWhen(data: (mode) => mode, orElse: () => null);
     ref.listen(
       chatControllerProvider.select((state) => state.agent.permissionRequest),
       (previous, next) {
@@ -69,7 +65,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         if (state.agent.permissionRequest != null)
           PermissionPromptCard(
             request: state.agent.permissionRequest!,
-            permissionMode: permissionMode,
             onResolve: chat.resolvePermission,
           ),
         const AssistantComposer(),

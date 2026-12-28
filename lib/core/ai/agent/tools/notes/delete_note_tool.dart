@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Soft-deletes an active note.
-class DeleteNoteTool implements AgentTool {
+class DeleteNoteTool implements AgentTool, NamesTarget {
   DeleteNoteTool(this._notes);
 
   final NotesService _notes;
@@ -44,6 +44,11 @@ class DeleteNoteTool implements AgentTool {
   ToolAvailability get availability => const ToolAvailability();
 
   @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    return (await _notes.getActiveNote('${arguments['id']}'))?.title;
+  }
+
+  @override
   Future<ToolResult> execute(
     ToolContext context,
     Map<String, Object?> arguments,
@@ -65,11 +70,7 @@ class DeleteNoteTool implements AgentTool {
         id,
         journal: JournalContext(taskId: context.requireTaskId()),
       );
-      return ToolResult({
-        'id': note.id,
-        'title': note.title,
-        'deleted': true,
-      });
+      return ToolResult({'id': note.id, 'title': note.title, 'deleted': true});
     });
   }
 }

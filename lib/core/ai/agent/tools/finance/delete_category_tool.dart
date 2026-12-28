@@ -5,7 +5,7 @@ import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Soft-deletes an active finance category.
-class DeleteCategoryTool implements AgentTool {
+class DeleteCategoryTool implements AgentTool, NamesTarget {
   DeleteCategoryTool(this._finance);
 
   final FinanceService _finance;
@@ -42,6 +42,14 @@ class DeleteCategoryTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    for (final category in await _finance.listActiveCategories()) {
+      if (category.id == arguments['id']) return category.name;
+    }
+    return null;
+  }
 
   @override
   Future<ToolResult> execute(

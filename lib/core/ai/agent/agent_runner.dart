@@ -856,6 +856,7 @@ class AgentRunner {
         risk: tool.risk,
         arguments: arguments,
         reason: reason,
+        target: await _targetName(tool, arguments),
       );
       if (onPermissionDecision != null) {
         grant = await _raceWithCancel(onPermissionDecision(request));
@@ -895,10 +896,11 @@ class AgentRunner {
     final resolved = granted ? ApprovalState.approved : ApprovalState.denied;
     var resolvedDescription = '${tool.name} permission $resolved';
     if (grant == ToolPermissionGrant.allowForTask) {
-      final canCacheForTask =
-          tool.risk != ToolRisk.sensitive && tool.risk != ToolRisk.external;
-      if (canCacheForTask) {
-        taskApprovedTools.add(tool.name);
+      if (tool.risk == ToolRisk.external) {
+        taskApprovedTools.addAll([
+          for (final other in toolRegistry.all)
+            if (other.risk == ToolRisk.external) other.name,
+        ]);
         resolvedDescription = '${tool.name} permission approved (task scope)';
       } else {
         resolvedDescription =
@@ -920,12 +922,25 @@ class AgentRunner {
     return resolved;
   }
 
+  /// Only makes the prompt clearer, so a failed lookup never blocks it.
+  Future<String?> _targetName(
+    AgentTool tool,
+    Map<String, Object?> arguments,
+  ) async {
+    if (tool is! NamesTarget) return null;
+    try {
+      return await (tool as NamesTarget).targetName(arguments);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Derives the runtime permission policy from the persisted permission mode
   /// and any per-task approvals granted during execution.
   ///
-  /// `neverAsk` (Auto) auto-approves every risk level, including `sensitive`
-  /// and `external`; the default mode keeps `sensitive` and `external` behind
-  /// explicit per-call approval.
+  /// `neverAsk` (Auto) auto-approves every risk level. The default mode runs
+  /// work inside LatentSpace and asks before deleting, changing files, or going
+  /// online.
   ToolPermissionPolicy _policyForMode(
     String mode, {
     Set<String> taskApprovedTools = const {},
@@ -939,7 +954,7 @@ class AgentRunner {
       case PermissionPromptMode.askDestructive:
       default:
         return ToolPermissionPolicy(
-          autoApproveRiskLevels: const {ToolRisk.safe},
+          autoApproveRiskLevels: const {ToolRisk.safe, ToolRisk.change},
           taskApprovedTools: taskApprovedTools,
         );
     }

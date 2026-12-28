@@ -132,9 +132,10 @@ void main() {
     for (final name in ['list_notes', 'search_notes', 'read_note']) {
       expect(byName[name]!.risk, ToolRisk.safe, reason: name);
     }
-    for (final name in ['create_note', 'update_note', 'delete_note']) {
-      expect(byName[name]!.risk, ToolRisk.destructive, reason: name);
+    for (final name in ['create_note', 'update_note']) {
+      expect(byName[name]!.risk, ToolRisk.change, reason: name);
     }
+    expect(byName['delete_note']!.risk, ToolRisk.destructive);
   });
 
   test('Notes tools remain available without a filesystem', () {
@@ -232,11 +233,7 @@ void main() {
       await ToolExecutor(registry: container.read(toolRegistryProvider))
           .execute(
             toolName: 'edit_file',
-            arguments: {
-              'path': 'a.txt',
-              'old_text': 'old',
-              'new_text': 'new',
-            },
+            arguments: {'path': 'a.txt', 'old_text': 'old', 'new_text': 'new'},
             context: ToolContext(
               fileSystem: workspace.fileSystem,
               snapshots: workspace.snapshots,

@@ -46,8 +46,8 @@ The following was verified against the repository on `main` (`447d4fc`):
 - Risk-based tool permissions are implemented through the persisted Permission Prompt
   Mode (`ask_destructive` default, `never_ask`). Understanding approval
   confirms the plan only and grants no tools.
-  Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive,
-  and external tools, and Auto runs all four risk levels without prompts. Application
+  Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive,
+  and external tools, and Auto runs every risk level without prompts. Application
   safeguards (validation, availability, denial, cancellation, audit) apply in every mode.
 - Conversations and messages have nullable `deleted_at` columns; conversations can be
   soft-deleted and restored. Agent tables still use hard-delete cascades, and retention
@@ -159,20 +159,17 @@ rules.
 
 ### 6.1 Permission Prompt Modes
 
-1. **Ask Every Time**
-   - Ask the user before every tool action, including safe actions.
-   - Each action requires its own approval; no task-level approval is cached.
+1. **Ask Before Sensitive Operations** (default)
+   - Work inside LatentSpace runs automatically: `safe` tools read, `change` tools add
+     or edit.
+   - Ask before `destructive` tools: deleting anything, or changing files in a
+     workspace. Each call is asked, and a delete prompt names the item.
+   - Ask before `external` tools go online. `Allow for this request` covers internet
+     access until the task ends.
+   - `sensitive` tools require approval on every call.
 
-2. **Ask Only for Destructive Actions** (default)
-   - Safe tools run automatically.
-   - Ask before destructive tools, such as deleting or overwriting user data.
-     `Allow for task` is available for destructive tools.
-   - `sensitive` and `external` tools require approval on every call.
-
-3. **Never Ask / Auto**
-   - Do not show action permission prompts.
-   - All four risk levels (`safe`, `destructive`, `sensitive`, `external`) run
-     automatically.
+2. **Auto** (`never_ask`)
+   - Do not show action permission prompts; every risk level runs automatically.
    - Do not block a tool only because of its risk level.
    - Validation, tool availability, explicit denial, configured hard blocks,
      cancellation, audit records, and error handling still apply.
@@ -182,11 +179,11 @@ rules.
 When a permission prompt appears, keep the existing decisions:
 
 - **Allow once.**
-- **Allow for task.**
-- **Deny.**
+- **Allow for this request.**
+- **Don't allow.**
 
-`Allow for task` is offered only for destructive tools in Ask-for-risky mode;
-`sensitive` or `external` tools never offer it.
+`Allow for this request` is offered
+only for internet access.
 
 A task-level permission must not become a permanent or workspace-wide permission.
 Workspace-level permission memory remains a possible future capability. It is **not** part
@@ -194,7 +191,7 @@ of C4.1 implementation scope without further approval.
 
 ### 6.3 Non-Bypassable Security Rules
 
-All three settings must respect these rules:
+Both settings must respect these rules:
 
 - The agent cannot change its own permission settings.
 - The agent cannot grant itself permission.
@@ -219,9 +216,9 @@ All three settings must respect these rules:
   policy from it.
 - Understanding approval confirms the plan only; it carries no tool grant and no task
   scope.
-- `ask_destructive` auto-approves safe tools, prompts for destructive, sensitive, and
-  external tools, and caches `Allow for task` for destructive tools only.
-- `never_ask` (Auto) auto-approves all four risk levels and shows no prompts. Explicit
+- `ask_destructive` auto-approves `safe` and `change` tools, prompts for destructive,
+  sensitive, and external tools, and caches an approval for internet access only.
+- `never_ask` (Auto) auto-approves every risk level and shows no prompts. Explicit
   denials and configured hard blocks are still honored.
 - Explicit denial always blocks the action.
 - Argument validation, tool availability filtering, cancellation, audit records,
@@ -412,7 +409,7 @@ feature.
 | Capability | Status | Notes |
 | :--- | :--- | :--- |
 | Agent execution loop and audit records | Implemented | `AgentRunner`, task/event/tool-call persistence. |
-| Risk-based tool permissions | Implemented | Three prompt modes; Auto approves all four risks; `sensitive`/`external` per-call outside Auto. |
+| Risk-based tool permissions | Implemented | Two prompt modes; Auto approves every risk; outside Auto, deletes and file changes are asked each time. |
 | Configurable Permission Prompt Mode | Implemented | Settings "Permission preset"; default `ask_destructive`. |
 | Approval and permission UI in Assistant overlay | Implemented | `UnderstandingReviewCard` and `PermissionPromptCard` (`permission_prompt_card.dart`). |
 | Task history and detail views | Implemented | Audit view; opens from Home and Settings. |

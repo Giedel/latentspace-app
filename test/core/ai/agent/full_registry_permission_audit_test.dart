@@ -114,7 +114,7 @@ void main() {
     final tools = container.read(toolRegistryProvider).all;
 
     const askDestructivePolicy = ToolPermissionPolicy(
-      autoApproveRiskLevels: {ToolRisk.safe},
+      autoApproveRiskLevels: {ToolRisk.safe, ToolRisk.change},
     );
     const neverAskPolicy = ToolPermissionPolicy(
       autoApproveRiskLevels: ToolRisk.all,
@@ -122,12 +122,12 @@ void main() {
     );
 
     for (final tool in tools) {
-      // askDestructive: safe runs, everything else prompts.
+      // askDestructive: work inside LatentSpace runs, everything else prompts.
       final destructiveDecision = askDestructivePolicy.evaluate(
         risk: tool.risk,
         toolName: tool.name,
       );
-      if (tool.risk == ToolRisk.safe) {
+      if (tool.risk == ToolRisk.safe || tool.risk == ToolRisk.change) {
         expect(destructiveDecision.allowed, isTrue);
       } else {
         expect(
@@ -162,6 +162,9 @@ void main() {
     'missing approval handler fails safely with zero side effects',
     () async {
       final settings = SettingsRepository(db.settingsDao);
+      final note = await container
+          .read(notesServiceProvider)
+          .createNote(title: 'Kept', content: 'Body');
       await settings.setPermissionPromptMode(
         PermissionPromptMode.askDestructive,
       );
@@ -170,17 +173,17 @@ void main() {
         inferenceCoordinator: _readyCoordinator(
           _ScriptedEngine([
             jsonEncode({
-              'understanding': 'Create a note',
-              'proposed_actions': ['Create a note'],
+              'understanding': 'Delete a note',
+              'proposed_actions': ['Delete a note'],
             }),
             jsonEncode({
               'type': 'tool_call',
-              'tool': 'create_note',
-              'arguments': {'title': 'Blocked', 'content': 'Must not exist'},
+              'tool': 'delete_note',
+              'arguments': {'id': note.id},
             }),
             jsonEncode({
               'type': 'final_answer',
-              'answer': 'Could not create note',
+              'answer': 'Could not delete note',
             }),
           ]),
         ),
@@ -192,7 +195,7 @@ void main() {
       );
 
       final result = await runner.runTask(
-        userRequest: 'Create a note',
+        userRequest: 'Delete a note',
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         // Intentionally omit both onPermissionRequest and onPermissionDecision.
@@ -201,7 +204,7 @@ void main() {
       final notes = await container
           .read(notesServiceProvider)
           .listActiveNotes();
-      expect(notes, isEmpty);
+      expect(notes, hasLength(1));
       final call = (await db.agentToolCallDao.getForTask(result.taskId)).single;
       expect(call.approvalState, ApprovalState.denied);
     },
@@ -209,6 +212,9 @@ void main() {
 
   test('approved destructive action executes once and is audited', () async {
     final settings = SettingsRepository(db.settingsDao);
+    final note = await container
+        .read(notesServiceProvider)
+        .createNote(title: 'Kept', content: 'Body');
     await settings.setPermissionPromptMode(PermissionPromptMode.askDestructive);
     var promptCount = 0;
 
@@ -216,15 +222,15 @@ void main() {
       inferenceCoordinator: _readyCoordinator(
         _ScriptedEngine([
           jsonEncode({
-            'understanding': 'Create a note',
-            'proposed_actions': ['Create a note'],
+            'understanding': 'Delete a note',
+            'proposed_actions': ['Delete a note'],
           }),
           jsonEncode({
             'type': 'tool_call',
-            'tool': 'create_note',
-            'arguments': {'title': 'Once', 'content': 'Single write'},
+            'tool': 'delete_note',
+            'arguments': {'id': note.id},
           }),
-          jsonEncode({'type': 'final_answer', 'answer': 'Created'}),
+          jsonEncode({'type': 'final_answer', 'answer': 'Deleted'}),
         ]),
       ),
       toolRegistry: container.read(toolRegistryProvider),
@@ -235,7 +241,7 @@ void main() {
     );
 
     final result = await runner.runTask(
-      userRequest: 'Create a note once',
+      userRequest: 'Delete a note',
       onUnderstandingConfirmation: (_) async =>
           const UnderstandingDecision.approve(),
       onPermissionRequest: (_) async {
@@ -247,8 +253,7 @@ void main() {
     expect(result.status, AgentTaskStatus.completed);
     expect(promptCount, 1);
     final notes = await container.read(notesServiceProvider).listActiveNotes();
-    expect(notes, hasLength(1));
-    expect(notes.single.title, 'Once');
+    expect(notes, isEmpty);
     final call = (await db.agentToolCallDao.getForTask(result.taskId)).single;
     expect(call.approvalState, ApprovalState.approved);
   });

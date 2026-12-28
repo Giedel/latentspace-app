@@ -16,6 +16,7 @@ import 'package:latentspace/core/database/repositories/settings_repository.dart'
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_retriever.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
+import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
@@ -249,7 +250,7 @@ void main() {
     },
   );
 
-  test('natural action request routes through AgentRunner and enforces permissions', () async {
+  test('natural action request routes through AgentRunner and changes app data without asking', () async {
     final engine = _QueueEngine([
       _intentJson(
         category: 'action',
@@ -299,22 +300,17 @@ void main() {
 
     chat.approveUnderstanding();
 
-    // Understanding approval does NOT grant tool permission.
-    await _waitFor(
-      container,
-      (s) => s.agent.phase == AgentSessionPhase.awaitingPermission,
-    );
-    expect(
-      await container.read(notesServiceProvider).listActiveNotes(),
-      isEmpty,
-    );
-
-    chat.resolvePermission(ToolPermissionGrant.allowOnce);
     await sendFuture;
 
     final notes = await container.read(notesServiceProvider).listActiveNotes();
     expect(notes, hasLength(1));
     expect(notes.single.title, 'Meeting');
+    expect(
+      stateTransitions.any(
+        (state) => state.agent.phase == AgentSessionPhase.awaitingPermission,
+      ),
+      isFalse,
+    );
     final state = container.read(chatControllerProvider);
     expect(state.agent.phase, AgentSessionPhase.completed);
     expect(state.messages.last.content, 'Created Meeting note.');
@@ -347,30 +343,32 @@ void main() {
   });
 
   test(
-    'denying permission on auto-routed write leaves zero side effects',
+    'denying permission on auto-routed delete leaves zero side effects',
     () async {
+      final note = await NotesService(db.notesDao)
+          .createNote(title: 'Ideas', content: 'Kept');
       final engine = _QueueEngine([
         _intentJson(
           category: 'action',
-          outcome: 'Create a note',
-          actions: const ['Create a note'],
-          capabilities: const ['create_note'],
+          outcome: 'Delete a note',
+          actions: const ['Delete a note'],
+          capabilities: const ['delete_note'],
         ),
         jsonEncode({
-          'understanding': 'Create a note',
-          'proposed_actions': ['Create a note'],
+          'understanding': 'Delete a note',
+          'proposed_actions': ['Delete a note'],
         }),
         jsonEncode({
           'type': 'tool_call',
-          'tool': 'create_note',
-          'arguments': {'title': 'Denied', 'content': 'Must not exist'},
+          'tool': 'delete_note',
+          'arguments': {'id': note.id},
         }),
         jsonEncode({'type': 'final_answer', 'answer': 'Skipped.'}),
       ]);
       final container = buildContainer(engine);
       final chat = container.read(chatControllerProvider.notifier);
 
-      final sendFuture = chat.sendMessage('Create a note about my ideas.');
+      final sendFuture = chat.sendMessage('Delete my ideas note.');
       await _waitFor(
         container,
         (s) => s.agent.phase == AgentSessionPhase.awaitingUnderstanding,
@@ -386,7 +384,7 @@ void main() {
 
       expect(
         await container.read(notesServiceProvider).listActiveNotes(),
-        isEmpty,
+        hasLength(1),
       );
       final call = (await db.agentToolCallDao.getForTask(
         container.read(chatControllerProvider).agent.taskId!,
@@ -569,15 +567,6 @@ void main() {
       isNotEmpty,
     );
     chat.approveUnderstanding();
-    await _waitFor(
-      container,
-      (state) => state.agent.phase == AgentSessionPhase.awaitingPermission,
-    );
-    expect(
-      await container.read(notesServiceProvider).listActiveNotes(),
-      isEmpty,
-    );
-    chat.resolvePermission(ToolPermissionGrant.allowOnce);
     await send;
     expect(
       (await container.read(notesServiceProvider).listActiveNotes())

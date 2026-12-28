@@ -895,24 +895,21 @@ void main() {
   });
 
   group('approval caching', () {
-    test(
-      'ask_destructive reuses allowForTask for destructive domain tools',
-      () async {
-        final scenario = await _runDomainTool(
-          mode: PermissionPromptMode.askDestructive,
-          risk: ToolRisk.destructive,
-          approve: true,
-          calls: _twoCalls,
-          onPermissionDecision: (_) async => ToolPermissionGrant.allowForTask,
-        );
+    test('ask_destructive does not cache allowForTask for destructive domain tools', () async {
+      final scenario = await _runDomainTool(
+        mode: PermissionPromptMode.askDestructive,
+        risk: ToolRisk.destructive,
+        approve: true,
+        calls: _twoCalls,
+        onPermissionDecision: (_) async => ToolPermissionGrant.allowForTask,
+      );
 
-        await _expectRepeatedExecutions(
-          scenario,
-          calls: _twoCalls,
-          promptsPerCall: const [1, 0],
-        );
-      },
-    );
+      await _expectRepeatedExecutions(
+        scenario,
+        calls: _twoCalls,
+        promptsPerCall: const [1, 1],
+      );
+    });
 
     test(
       'ask_destructive does not cache allowForTask for sensitive domain tools',
@@ -934,7 +931,7 @@ void main() {
     );
 
     test(
-      'ask_destructive does not cache allowForTask for external domain tools',
+      'ask_destructive reuses allowForTask for external domain tools',
       () async {
         final scenario = await _runDomainTool(
           mode: PermissionPromptMode.askDestructive,
@@ -947,7 +944,7 @@ void main() {
         await _expectRepeatedExecutions(
           scenario,
           calls: _twoCalls,
-          promptsPerCall: const [1, 1],
+          promptsPerCall: const [1, 0],
         );
       },
     );
@@ -1541,89 +1538,79 @@ void main() {
       return harness;
     }
 
-    test(
-      'ask-for-risky approval executes and audits exact arguments',
-      () async {
-        final harness = await createNotesHarness();
-        const arguments = <String, Object?>{
-          'title': 'Audit',
-          'content': 'Body',
-        };
-        harness.engine
-          ..enqueueUnderstanding()
-          ..enqueueToolCall('create_note', arguments: arguments)
-          ..enqueueFinalAnswer();
-
-        final result = await harness.run(
-          onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
-        );
-
-        expect(result.status, AgentTaskStatus.completed);
-        final request = harness.permissionRequests.single;
-        expect(request.toolName, 'create_note');
-        expect(request.risk, ToolRisk.destructive);
-        expect(request.arguments, arguments);
-
-        final call = (await harness.toolCalls(result.taskId)).single;
-        expect(call.toolName, 'create_note');
-        expect(call.riskLevel, ToolRisk.destructive);
-        expect(jsonDecode(call.argumentsJson), arguments);
-        expect(call.approvalState, ApprovalState.approved);
-        expect(call.errorDetails, isNull);
-        final auditResult =
-            jsonDecode(call.resultJson!) as Map<String, Object?>;
-        expect(auditResult['created'], isTrue);
-        expect(auditResult['title'], 'Audit');
-        expect(auditResult.containsKey('content'), isFalse);
-        expect(
-          (await harness.database.notesDao.getActiveNotes()).single.title,
-          'Audit',
-        );
-
-        final events = await harness.events(result.taskId);
-        expectEventTypes(events, [
-          AgentEventType.taskStarted,
-          AgentEventType.toolStarted,
-          AgentEventType.permissionRequested,
-          AgentEventType.permissionResolved,
-          AgentEventType.toolFinished,
-          AgentEventType.taskCompleted,
-        ]);
-        expect(
-          events
-              .firstWhere(
-                (event) => event.eventType == AgentEventType.toolFinished,
-              )
-              .status,
-          AgentEventStatus.success,
-        );
-        expectObservation(
-          lastObservationFromPrompt(harness.engine.prompts.last),
-          isError: false,
-        );
-      },
-    );
-
-    test('ask-for-risky denial creates nothing and is audited', () async {
+    test('a change runs without asking and audits exact arguments', () async {
       final harness = await createNotesHarness();
+      const arguments = <String, Object?>{'title': 'Audit', 'content': 'Body'};
       harness.engine
         ..enqueueUnderstanding()
-        ..enqueueToolCall('create_note', arguments: const {'content': 'Body'})
+        ..enqueueToolCall('create_note', arguments: arguments)
+        ..enqueueFinalAnswer();
+
+      final result = await harness.run(
+        onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
+      );
+
+      expect(result.status, AgentTaskStatus.completed);
+      expect(harness.permissionRequests, isEmpty);
+
+      final call = (await harness.toolCalls(result.taskId)).single;
+      expect(call.toolName, 'create_note');
+      expect(call.riskLevel, ToolRisk.change);
+      expect(jsonDecode(call.argumentsJson), arguments);
+      expect(call.approvalState, ApprovalState.notRequired);
+      expect(call.errorDetails, isNull);
+      final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
+      expect(auditResult['created'], isTrue);
+      expect(auditResult['title'], 'Audit');
+      expect(auditResult.containsKey('content'), isFalse);
+      expect(
+        (await harness.database.notesDao.getActiveNotes()).single.title,
+        'Audit',
+      );
+
+      final events = await harness.events(result.taskId);
+      expectEventTypes(events, [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskCompleted,
+      ]);
+      expect(
+        events
+            .firstWhere(
+              (event) => event.eventType == AgentEventType.toolFinished,
+            )
+            .status,
+        AgentEventStatus.success,
+      );
+      expectObservation(
+        lastObservationFromPrompt(harness.engine.prompts.last),
+        isError: false,
+      );
+    });
+
+    test('ask-for-risky denial deletes nothing and is audited', () async {
+      final harness = await createNotesHarness();
+      final note = await NotesService(harness.database.notesDao)
+          .createNote(title: 'Kept', content: 'Body');
+      harness.engine
+        ..enqueueUnderstanding()
+        ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
 
       final result = await harness.run(
         onPermissionDecision: (_) async => ToolPermissionGrant.deny,
       );
 
-      expect(result.status, AgentTaskStatus.completed);
-      expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(await harness.database.notesDao.getActiveNotes(), hasLength(1));
       final call = (await harness.toolCalls(result.taskId)).single;
-      expect(call.toolName, 'create_note');
+      expect(call.toolName, 'delete_note');
       expect(call.riskLevel, ToolRisk.destructive);
       expect(call.approvalState, ApprovalState.denied);
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.permissionDenied);
-      expect(call.errorDetails, 'Permission was denied for "create_note".');
+      expect(call.errorDetails, 'Permission was denied for "delete_note".');
       expectObservation(
         lastObservationFromPrompt(harness.engine.prompts.last),
         isError: true,
@@ -1718,9 +1705,11 @@ void main() {
 
     test('cancellation while awaiting permission prevents execution', () async {
       final harness = await createNotesHarness();
+      final note = await NotesService(harness.database.notesDao)
+          .createNote(title: 'Kept', content: 'Body');
       harness.engine
         ..enqueueUnderstanding()
-        ..enqueueToolCall('create_note', arguments: const {'content': 'Body'})
+        ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
       final promptStarted = Completer<void>();
       final permissionGate = Completer<ToolPermissionGrant>();
@@ -1738,9 +1727,10 @@ void main() {
       permissionGate.complete(ToolPermissionGrant.allowOnce);
 
       expect(result.status, AgentTaskStatus.cancelled);
-      expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
+      expect(await harness.database.notesDao.getActiveNotes(), hasLength(1));
+      expect(harness.permissionRequests.single.target, 'Kept');
       final call = (await harness.toolCalls(result.taskId)).single;
-      expect(call.toolName, 'create_note');
+      expect(call.toolName, 'delete_note');
       expect(call.riskLevel, ToolRisk.destructive);
       expect(call.approvalState, ApprovalState.denied);
       expect(call.resultJson, isNull);

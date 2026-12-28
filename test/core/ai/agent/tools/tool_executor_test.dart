@@ -255,53 +255,59 @@ void main() {
       expect(result.toJson(), {'echo': 'x'});
     });
 
-    test('Auto policy still enforces explicit denials and hard blocks', () async {
-      const autoPolicy = ToolPermissionPolicy(
-        autoApproveRiskLevels: ToolRisk.all,
-        explicitApprovalRiskLevels: {},
-      );
-      final autoExecutor = ToolExecutor(registry: registry, policy: autoPolicy);
-      registry.register(
-        _EchoTool(name: 'sensitive_echo', risk: ToolRisk.sensitive),
-      );
+    test(
+      'Auto policy still enforces explicit denials and hard blocks',
+      () async {
+        const autoPolicy = ToolPermissionPolicy(
+          autoApproveRiskLevels: ToolRisk.all,
+          explicitApprovalRiskLevels: {},
+        );
+        final autoExecutor = ToolExecutor(
+          registry: registry,
+          policy: autoPolicy,
+        );
+        registry.register(
+          _EchoTool(name: 'sensitive_echo', risk: ToolRisk.sensitive),
+        );
 
-      final result = await autoExecutor.execute(
-        toolName: 'sensitive_echo',
-        arguments: const {'value': 'x'},
-        context: context,
-      );
-      expect(result.toJson(), {'echo': 'x'});
-
-      expect(
-        () => autoExecutor.execute(
+        final result = await autoExecutor.execute(
           toolName: 'sensitive_echo',
           arguments: const {'value': 'x'},
           context: context,
-          approvalState: ApprovalState.denied,
-        ),
-        throwsA(isA<ToolPermissionException>()),
-      );
+        );
+        expect(result.toJson(), {'echo': 'x'});
 
-      registry.register(
-        _EchoTool(name: 'external_echo', risk: ToolRisk.external),
-      );
-      final blockedExecutor = ToolExecutor(
-        registry: registry,
-        policy: const ToolPermissionPolicy(
-          autoApproveRiskLevels: ToolRisk.all,
-          explicitApprovalRiskLevels: {},
-          blockedRiskLevels: {ToolRisk.external},
-        ),
-      );
-      expect(
-        () => blockedExecutor.execute(
-          toolName: 'external_echo',
-          arguments: const {'value': 'x'},
-          context: context,
-        ),
-        throwsA(isA<ToolPermissionException>()),
-      );
-    });
+        expect(
+          () => autoExecutor.execute(
+            toolName: 'sensitive_echo',
+            arguments: const {'value': 'x'},
+            context: context,
+            approvalState: ApprovalState.denied,
+          ),
+          throwsA(isA<ToolPermissionException>()),
+        );
+
+        registry.register(
+          _EchoTool(name: 'external_echo', risk: ToolRisk.external),
+        );
+        final blockedExecutor = ToolExecutor(
+          registry: registry,
+          policy: const ToolPermissionPolicy(
+            autoApproveRiskLevels: ToolRisk.all,
+            explicitApprovalRiskLevels: {},
+            blockedRiskLevels: {ToolRisk.external},
+          ),
+        );
+        expect(
+          () => blockedExecutor.execute(
+            toolName: 'external_echo',
+            arguments: const {'value': 'x'},
+            context: context,
+          ),
+          throwsA(isA<ToolPermissionException>()),
+        );
+      },
+    );
 
     test(
       'evaluates scoped autonomous and task-approved tool grants safely',
@@ -379,54 +385,65 @@ void main() {
       expect(blocked.allowed, isFalse);
     });
 
-    test('never auto-approves sensitive or external tools regardless of policy sets', () {
-      const permissivePolicy = ToolPermissionPolicy(
-        autoApproveRiskLevels: {
-          ToolRisk.safe,
-          ToolRisk.destructive,
-          ToolRisk.sensitive,
-          ToolRisk.external,
-        },
-        scopedAutoApproveTools: {'sensitive_probe', 'external_probe'},
-        scopedAutoApproveRiskLevels: {
-          ToolRisk.safe,
-          ToolRisk.destructive,
-          ToolRisk.sensitive,
-          ToolRisk.external,
-        },
-        taskApprovedTools: {'sensitive_probe', 'external_probe'},
-      );
+    test(
+      'asks for sensitive and external tools whatever the auto-approve sets',
+      () {
+        const permissivePolicy = ToolPermissionPolicy(
+          autoApproveRiskLevels: {
+            ToolRisk.safe,
+            ToolRisk.destructive,
+            ToolRisk.sensitive,
+            ToolRisk.external,
+          },
+          scopedAutoApproveTools: {'sensitive_probe', 'external_probe'},
+          scopedAutoApproveRiskLevels: {
+            ToolRisk.safe,
+            ToolRisk.destructive,
+            ToolRisk.sensitive,
+            ToolRisk.external,
+          },
+          taskApprovedTools: {'sensitive_probe'},
+        );
 
-      final sensitivePending = permissivePolicy.evaluate(
-        risk: ToolRisk.sensitive,
-        toolName: 'sensitive_probe',
-      );
-      expect(sensitivePending.state, ApprovalState.pending);
-      expect(sensitivePending.allowed, isFalse);
+        final sensitivePending = permissivePolicy.evaluate(
+          risk: ToolRisk.sensitive,
+          toolName: 'sensitive_probe',
+        );
+        expect(sensitivePending.state, ApprovalState.pending);
+        expect(sensitivePending.allowed, isFalse);
 
-      final externalPending = permissivePolicy.evaluate(
-        risk: ToolRisk.external,
-        toolName: 'external_probe',
-      );
-      expect(externalPending.state, ApprovalState.pending);
-      expect(externalPending.allowed, isFalse);
+        final externalPending = permissivePolicy.evaluate(
+          risk: ToolRisk.external,
+          toolName: 'external_probe',
+        );
+        expect(externalPending.state, ApprovalState.pending);
+        expect(externalPending.allowed, isFalse);
 
-      final sensitiveApproved = permissivePolicy.evaluate(
-        risk: ToolRisk.sensitive,
-        toolName: 'sensitive_probe',
-        requestedState: ApprovalState.approved,
-      );
-      expect(sensitiveApproved.state, ApprovalState.approved);
-      expect(sensitiveApproved.allowed, isTrue);
+        // The user can allow the internet for a whole request.
+        expect(
+          const ToolPermissionPolicy(taskApprovedTools: {'external_probe'})
+              .evaluate(risk: ToolRisk.external, toolName: 'external_probe')
+              .allowed,
+          isTrue,
+        );
 
-      final externalApproved = permissivePolicy.evaluate(
-        risk: ToolRisk.external,
-        toolName: 'external_probe',
-        requestedState: ApprovalState.approved,
-      );
-      expect(externalApproved.state, ApprovalState.approved);
-      expect(externalApproved.allowed, isTrue);
-    });
+        final sensitiveApproved = permissivePolicy.evaluate(
+          risk: ToolRisk.sensitive,
+          toolName: 'sensitive_probe',
+          requestedState: ApprovalState.approved,
+        );
+        expect(sensitiveApproved.state, ApprovalState.approved);
+        expect(sensitiveApproved.allowed, isTrue);
+
+        final externalApproved = permissivePolicy.evaluate(
+          risk: ToolRisk.external,
+          toolName: 'external_probe',
+          requestedState: ApprovalState.approved,
+        );
+        expect(externalApproved.state, ApprovalState.approved);
+        expect(externalApproved.allowed, isTrue);
+      },
+    );
 
     test('wraps unexpected errors and preserves tool exceptions', () async {
       registry.register(_EchoTool(name: 'crashes', error: StateError('boom')));

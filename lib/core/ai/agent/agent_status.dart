@@ -103,11 +103,16 @@ abstract final class JournalEntryStatus {
 /// Risk classification used by the permission policy.
 abstract final class ToolRisk {
   static const safe = 'safe';
+
+  /// Adds or edits something inside LatentSpace.
+  static const change = 'change';
+
+  /// Deletes something, or changes files outside LatentSpace.
   static const destructive = 'destructive';
   static const sensitive = 'sensitive';
   static const external = 'external';
 
-  static const all = <String>{safe, destructive, sensitive, external};
+  static const all = <String>{safe, change, destructive, sensitive, external};
 }
 
 /// Permission decision recorded for a tool call.

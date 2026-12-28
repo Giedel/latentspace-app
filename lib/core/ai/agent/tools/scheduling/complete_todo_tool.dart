@@ -22,7 +22,7 @@ class CompleteTodoTool implements AgentTool {
       'too. Returns a bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility =>
