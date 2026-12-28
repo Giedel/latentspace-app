@@ -25,7 +25,8 @@
 - The full test suite was not run, by project-owner decision for this work.
 
 ### 6. Known Limitations / Follow-ups
-- The application itself has not been run on a device with this change. LiteRT-LM `0.21.0` was exercised on two devices only through a separate test harness.
+- On an RMX3085, the updated application loaded the model and answered one Chat message. Agent tasks were not tried on a device.
+- Structured turns have run on a device only in a separate test harness, not through the application's own native path.
 
 ## [1.3.0-dev.46] - Model Installation & Lifecycle
 
