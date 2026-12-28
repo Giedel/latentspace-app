@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.3.0-dev.47] - Structured Inference Turns & LiteRT-LM 0.21.0
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Upgraded LiteRT-LM Android from `0.19.1` to `0.21.0`. This also affects current Chat and Agent generation.
+- Added structured inference turns with native tool calling through `InferenceCoordinator.generateTurn`: system instruction, message history, and tool declarations in; text deltas and tool calls out. No application feature uses it yet.
+- Added an input budget for whole structured turns, with deterministic trimming of old history and older tool results.
+- `LiteRtEngine` now listens for native events before starting generation, so early tokens cannot be lost. Native stream errors now surface as `InferenceEngineException`.
+
+### 3. Why It Changed
+- Prepares the runtime for model-driven tool calling. On a device, LiteRT-LM `0.19.1` emptied free-form object arguments under constrained decoding, and the installed model asks for `0.20.0` or newer.
+
+### 4. Files Affected
+- Added: `inference_turn.dart`, `inference_turn_budget.dart`, `litert_turn_codec.dart`, `StructuredTurnMapper.kt`, and focused runtime tests.
+- Modified: `inference_coordinator.dart`, `litert_engine.dart`, `InferenceChannelHandler.kt`, `android/app/build.gradle.kts`, `docs/architecture/AI_RUNTIME_DESIGN.md`.
+
+### 5. Testing
+- Focused runtime, AgentRunner, service-provider, and ChatController tests → **184 / 184 passed** (169 before the change).
+- `flutter analyze` → **No issues found!**
+- `flutter build apk --debug --target-platform android-arm64` → **succeeded**.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The application itself has not been run on a device with this change. LiteRT-LM `0.21.0` was exercised on two devices only through a separate test harness.
+
 ## [1.3.0-dev.46] - Model Installation & Lifecycle
 
 ### 1. Date

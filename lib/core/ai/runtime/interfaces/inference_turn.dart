@@ -1,0 +1,118 @@
+import 'inference_engine.dart';
+
+/// Engine that can run a structured, stateless turn with native tool calling.
+///
+/// Separate from [InferenceEngine] so prompt-only engines stay valid.
+abstract interface class StructuredInferenceEngine implements InferenceEngine {
+  /// Runs one model step for [request] and closes when the step finishes.
+  ///
+  /// The engine only reports tool calls. It never executes them: validation,
+  /// permission, and audit stay with the application.
+  Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request);
+}
+
+/// Everything the model sees in one step. Nothing is kept between steps.
+class InferenceTurnRequest {
+  InferenceTurnRequest({
+    required this.systemInstruction,
+    required List<InferenceMessage> messages,
+    List<InferenceToolDeclaration> tools = const [],
+  }) : messages = List.unmodifiable(messages),
+       tools = List.unmodifiable(tools) {
+    if (messages.isEmpty || messages.last is InferenceModelMessage) {
+      throw ArgumentError.value(
+        messages.length,
+        'messages',
+        'Must end with a user message or tool results',
+      );
+    }
+  }
+
+  final String systemInstruction;
+
+  /// Oldest first. The last message is the one the model answers.
+  final List<InferenceMessage> messages;
+  final List<InferenceToolDeclaration> tools;
+
+  InferenceTurnRequest copyWithMessages(List<InferenceMessage> next) {
+    return InferenceTurnRequest(
+      systemInstruction: systemInstruction,
+      messages: next,
+      tools: tools,
+    );
+  }
+}
+
+sealed class InferenceMessage {
+  const InferenceMessage();
+}
+
+class InferenceUserMessage extends InferenceMessage {
+  const InferenceUserMessage(this.text);
+
+  final String text;
+}
+
+class InferenceModelMessage extends InferenceMessage {
+  const InferenceModelMessage({this.text = '', this.toolCalls = const []});
+
+  final String text;
+  final List<InferenceToolCall> toolCalls;
+}
+
+/// Results for the tool calls of the preceding model message, in call order.
+class InferenceToolResultsMessage extends InferenceMessage {
+  const InferenceToolResultsMessage(this.results);
+
+  final List<InferenceToolResult> results;
+}
+
+/// A function the model may call, with JSON-schema [parameters].
+class InferenceToolDeclaration {
+  const InferenceToolDeclaration({
+    required this.name,
+    required this.description,
+    required this.parameters,
+  });
+
+  final String name;
+  final String description;
+  final Map<String, Object?> parameters;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'description': description,
+    'parameters': parameters,
+  };
+}
+
+/// An unvalidated request from the model. It carries no authorization.
+class InferenceToolCall {
+  const InferenceToolCall({required this.name, required this.arguments});
+
+  final String name;
+  final Map<String, Object?> arguments;
+}
+
+class InferenceToolResult {
+  const InferenceToolResult({required this.name, required this.response});
+
+  final String name;
+  final Map<String, Object?> response;
+}
+
+sealed class InferenceTurnEvent {
+  const InferenceTurnEvent();
+}
+
+class InferenceTextDelta extends InferenceTurnEvent {
+  const InferenceTextDelta(this.text);
+
+  final String text;
+}
+
+class InferenceToolCallsRequested extends InferenceTurnEvent {
+  const InferenceToolCallsRequested(this.calls);
+
+  final List<InferenceToolCall> calls;
+}

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'budget/inference_budget_policy.dart';
 import 'budget/inference_input_budget.dart';
+import 'budget/inference_turn_budget.dart';
 import 'inference_failure.dart';
 import 'interfaces/inference_engine.dart';
+import 'interfaces/inference_turn.dart';
 
 /// Application-level owner of the shared inference runtime.
 ///
@@ -86,26 +88,41 @@ class InferenceCoordinator {
     required InferenceOperation operation,
     required String prompt,
   }) async* {
-    _ensureNotDisposed();
-    if (!_isModelLoaded) {
-      throw const InferenceFailureException(
-        InferenceFailureKind.modelUnavailable,
-      );
-    }
+    _ensureReady();
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Prompt must not be empty');
     }
 
-    final budgetFailure = inputBudget.validatePrompt(prompt);
-    if (budgetFailure != null) {
-      throw InferenceFailureException(
-        InferenceFailureKind.contextLimit,
-        cause: budgetFailure,
+    _throwIfOverBudget(inputBudget.validatePrompt(prompt));
+    yield* _runExclusive(operation, () => _engine.generate(prompt));
+  }
+
+  /// Streams one structured model step owned by [operation].
+  ///
+  /// Shares the queue, budget guard, and cancellation of [generate]. Tool calls
+  /// are only reported; the caller validates, authorizes, and runs them.
+  Stream<InferenceTurnEvent> generateTurn({
+    required InferenceOperation operation,
+    required InferenceTurnRequest request,
+  }) async* {
+    _ensureReady();
+    final engine = _engine;
+    if (engine is! StructuredInferenceEngine) {
+      throw const InferenceEngineException(
+        code: 'UNSUPPORTED',
+        message: 'The active engine does not support structured turns',
       );
     }
+    _throwIfOverBudget(inputBudget.validateTurn(request));
+    yield* _runExclusive(operation, () => engine.generateTurn(request));
+  }
 
-    final request = _GenerationRequest(operation, prompt);
+  Stream<T> _runExclusive<T>(
+    InferenceOperation operation,
+    Stream<T> Function() start,
+  ) async* {
+    final request = _GenerationRequest(operation);
     _queue.add(request);
     _pump();
 
@@ -116,9 +133,9 @@ class InferenceCoordinator {
     }
 
     try {
-      await for (final token in _engine.generate(request.prompt)) {
+      await for (final event in start()) {
         if (request.cancelled) throw const InferenceCancelledException();
-        yield token;
+        yield event;
       }
       if (request.cancelled) throw const InferenceCancelledException();
     } catch (error) {
@@ -192,6 +209,23 @@ class InferenceCoordinator {
     _pump();
   }
 
+  void _ensureReady() {
+    _ensureNotDisposed();
+    if (!_isModelLoaded) {
+      throw const InferenceFailureException(
+        InferenceFailureKind.modelUnavailable,
+      );
+    }
+  }
+
+  void _throwIfOverBudget(InferenceBudgetFailure? failure) {
+    if (failure == null) return;
+    throw InferenceFailureException(
+      InferenceFailureKind.contextLimit,
+      cause: failure,
+    );
+  }
+
   void _ensureNotDisposed() {
     if (_disposed) {
       throw const InferenceCoordinatorBusyException(
@@ -230,10 +264,9 @@ class InferenceCancelledException implements Exception {
 }
 
 class _GenerationRequest {
-  _GenerationRequest(this.operation, this.prompt);
+  _GenerationRequest(this.operation);
 
   final InferenceOperation operation;
-  final String prompt;
   final Completer<void> ready = Completer<void>();
   bool cancelled = false;
 }

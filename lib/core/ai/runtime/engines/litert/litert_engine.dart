@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../../interfaces/inference_engine.dart';
+import '../../interfaces/inference_turn.dart';
+import 'litert_turn_codec.dart';
 
 /// LiteRT-LM implementation of [InferenceEngine].
 ///
 /// Communicates with the native Kotlin [InferenceChannelHandler] via
 /// Android Platform Channels:
 ///
-///   MethodChannel  "com.latentspace/inference"    → loadModel, generate, cancel, closeEngine
+///   MethodChannel  "com.latentspace/inference"    → loadModel, generate, generateTurn, cancel, closeEngine
 ///   EventChannel   "com.latentspace/token_stream" → streaming token events from native
 ///
 /// Model installation and integrity are owned by `ModelLifecycleManager`;
@@ -24,13 +28,15 @@ import '../../interfaces/inference_engine.dart';
 /// All blocking work (model loading, inference) runs on a dedicated single-threaded
 /// background executor (`litert-runtime-worker`). Flutter method and event channel
 /// calls are dispatched on the platform (main) thread automatically by the Flutter engine.
-class LiteRtEngine implements InferenceEngine {
+class LiteRtEngine implements StructuredInferenceEngine {
   static const _methodChannel = MethodChannel('com.latentspace/inference');
   static const _eventChannel = EventChannel('com.latentspace/token_stream');
 
   /// End-of-stream sentinel emitted by the native handler when generation
   /// completes. The [generate] stream closes on receiving this value.
   static const _endOfStreamSentinel = 'endOfStream';
+
+  static int _nextTurnId = 1;
 
   /// Returns the absolute path to the default model directory inside the
   /// app's internal storage (`<context.filesDir>/models/litert`).
@@ -77,29 +83,92 @@ class LiteRtEngine implements InferenceEngine {
   /// Throws [InferenceEngineException] if the native method call fails
   /// (e.g. no model loaded, generation already in progress).
   @override
-  Stream<String> generate(String prompt) async* {
-    // Initiate generation. The native side acknowledges immediately and
-    // begins streaming tokens via the EventChannel.
-    try {
-      await _methodChannel.invokeMethod<void>('generate', {'prompt': prompt});
-    } on PlatformException catch (e) {
-      throw InferenceEngineException(
-        code: e.code,
-        message: e.message ?? 'generate invocation failed',
-        details: e.details?.toString(),
+  Stream<String> generate(String prompt) {
+    return _receive<String>(
+      method: 'generate',
+      arguments: {'prompt': prompt},
+      onEvent: (event, output) {
+        if (event is! String) return;
+        if (event == _endOfStreamSentinel) {
+          output.close();
+        } else {
+          output.add(event);
+        }
+      },
+    );
+  }
+
+  /// Runs one structured turn with native tool calling.
+  ///
+  /// Events carry the turn id, so late events from a cancelled turn cannot
+  /// leak into the next one.
+  @override
+  Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    final turnId = _nextTurnId++;
+    return _receive<InferenceTurnEvent>(
+      method: 'generateTurn',
+      arguments: LiteRtTurnCodec.encodeRequest(request, turnId: turnId),
+      onEvent: (event, output) {
+        if (event is! Map || event['turnId'] != turnId) return;
+        if (event['done'] == true) {
+          output.close();
+        } else {
+          output.add(LiteRtTurnCodec.decodeEvent(event));
+        }
+      },
+    );
+  }
+
+  /// Listens to native events before invoking [method], so events sent right
+  /// after the native side starts are not lost.
+  Stream<T> _receive<T>({
+    required String method,
+    required Map<String, Object?> arguments,
+    required void Function(Object? event, StreamController<T> output) onEvent,
+  }) {
+    late final StreamController<T> output;
+    StreamSubscription<Object?>? events;
+
+    void fail(Object error, [StackTrace? stackTrace]) {
+      if (output.isClosed) return;
+      output.addError(
+        error is PlatformException
+            ? InferenceEngineException(
+                code: error.code,
+                message: error.message ?? '$method failed',
+                details: error.details?.toString(),
+              )
+            : error,
+        stackTrace,
       );
+      output.close();
     }
 
-    // Receive the token stream from the EventChannel.
-    await for (final dynamic event in _eventChannel.receiveBroadcastStream()) {
-      if (event is String) {
-        if (event == _endOfStreamSentinel) {
-          // Native side signals end of generation — close the stream.
-          return;
+    output = StreamController<T>(
+      onListen: () async {
+        events = _eventChannel.receiveBroadcastStream().listen(
+          (event) {
+            if (output.isClosed) return;
+            try {
+              onEvent(event, output);
+            } on InferenceEngineException catch (error, stackTrace) {
+              fail(error, stackTrace);
+            }
+          },
+          onError: fail,
+          onDone: output.close,
+        );
+        try {
+          await _methodChannel.invokeMethod<void>(method, arguments);
+        } on PlatformException catch (error, stackTrace) {
+          fail(error, stackTrace);
         }
-        yield event;
-      }
-    }
+      },
+      onPause: () => events?.pause(),
+      onResume: () => events?.resume(),
+      onCancel: () => events?.cancel(),
+    );
+    return output.stream;
   }
 
   /// Sends a cancellation request to the native layer.

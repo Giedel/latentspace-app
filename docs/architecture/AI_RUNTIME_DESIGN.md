@@ -157,9 +157,9 @@ Official references:
 - **Model Format:** `.litertlm` (FlatBuffer container bundling weights, tokenizer, metadata, and optional drafter).
 - **Android Dependency:** Standard Maven artifact pinned to a stable release:
   ```kotlin
-  implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+  implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
   ```
-  *(Pinned to `0.19.1` — the current stable release as of November 2026. Version 0.19.1 adds multimodal Gemma 4 GPU backend support and stabilizes the C API; the Kotlin Android API is backward-compatible with 0.18.0. Never use unpinned `latest.release` in production).*
+  *(Pinned to `0.21.0`. The installed Gemma 4 model asks for `0.20.0` or newer, and `0.19.1` empties free-form object arguments under constrained decoding. Never use unpinned `latest.release` in production.)*
 - **GPU Backend:** Supports **OpenCL and OpenGL ES compute shaders**, NOT Vulkan.
   - **Android Manifest Requirement:** To allow OpenCL driver loading across diverse vendor chipsets without installation failure on unsupported devices, `AndroidManifest.xml` must declare:
     ```xml
@@ -383,9 +383,9 @@ The current Android project configuration in `latentspace/android` was inspected
 - **Java Compatibility:** Java 17 toolchain.
 - **Dependency Specification:** Target Maven artifact pinned to the current stable release:
   ```kotlin
-  implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+  implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
   ```
-  *(Pinned to `0.19.1`, released November 5, 2026. Introduces multimodal Gemma 4 GPU backend support, stabilizes the C API, and is fully compatible with AGP 9.3.1 and Kotlin 2.4.20. No breaking changes to the Kotlin Android API relative to 0.18.0).*
+  *(Pinned to `0.21.0`; see section 5.1 for why.)*
 
 ---
 
@@ -402,7 +402,7 @@ The current Android project configuration in `latentspace/android` was inspected
 | `onLowMemory()` and `onTrimMemory(COMPLETE/UI_HIDDEN)` are still delivered on Android 14+ | **Confirmed Fact** | Android developer documentation |
 | Virtual RAM extension degrades inference latency | **Confirmed Fact** | Storage-backed paging introduces multi-second I/O stalls |
 | `Dart_PostCObject` copies data into the Dart VM heap | **Confirmed Fact** | Dart SDK FFI specification |
-| LiteRT-LM 0.19.1 is compatible with AGP 9.3.1 and Kotlin 2.4.20 | **Confirmed Fact** | POM inspection: depends on `kotlin-reflect:2.4.0` and `kotlinx-coroutines-android:1.11.0` |
+| LiteRT-LM 0.21.0 is compatible with AGP 9.3.1 and Kotlin 2.4.20 | **Confirmed Fact** | Debug APK build and POM inspection: depends on `kotlin-reflect:2.4.0` and `kotlinx-coroutines-android:1.11.0` |
 | Main model weights memory on 4-bit quantization | **Estimate** | ~1.8 – 2.2 GB based on 4-bit tensor math |
 | Assistant MTP model weights memory on 4-bit quantization | **Estimate** | ~200 – 350 MB based on 4-layer parameter count |
 | MTP acceptance rate on high-entropy chat vs. code generation | **Needs Testing** | Must be empirically benchmarked per device, backend, and task type — no percentages claimed |
@@ -460,6 +460,20 @@ cancels only the owner's request, rejects model load/unload while work is active
 queued, and cancels active work on disposal. Chat and `AgentRunner` share the instance
 from `inferenceCoordinatorProvider`.
 
+### 13.4 Structured turns
+
+`StructuredInferenceEngine` adds `generateTurn` for native tool calling. One request
+holds the system instruction, message history, and tool declarations; the result is a
+stream of text deltas and tool calls. Chat and the agent do not use it yet.
+
+- `InferenceCoordinator.generateTurn` shares the queue, budget guard, and cancellation
+  of `generate`.
+- Every turn runs in a fresh native conversation, so nothing is held between steps.
+- Automatic tool calling is off. The native side only relays calls; validation,
+  permission, and audit stay in Dart.
+- Constrained decoding is on only for turns that declare tools.
+- Events carry a turn id, so late events from a cancelled turn are ignored.
+
 ---
 
 ## 14. Inference Budgeting & Prompt Compaction (M7-T7)
@@ -501,3 +515,10 @@ successful tool observations:
 - **Large results:** Automatically clipped to a safe maximum size.
 
 **Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
+
+### 14.4 Structured Turn Budget
+
+`InferenceTurnBudget` estimates a whole structured turn, including declarations, calls,
+and results. `fitTurn` drops the oldest complete exchanges first, then the bodies of
+older tool results while keeping their status and error. It never changes the
+instruction, the declarations, the current request, or the latest message.

@@ -58,9 +58,10 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     // LiteRT-LM: On-device LLM inference engine by Google AI Edge.
-    // Pinned to 0.19.1 (stable, released November 2026).
+    // Pinned to 0.21.0. The installed Gemma 4 model asks for 0.20.0 or newer, and
+    // 0.19.1 empties free-form object arguments under constrained decoding.
     // Compatible with AGP 9.3.1 and Kotlin 2.4.20.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 
     // Backport of newer Java APIs used by flutter_local_notifications.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
