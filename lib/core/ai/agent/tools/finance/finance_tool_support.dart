@@ -1,7 +1,10 @@
 import '../../../../database/app_database.dart'
     show FinanceBudget, FinanceCategory, FinanceTransaction;
 import '../../../../finance/finance_errors.dart';
+import '../../../../finance/finance_service.dart';
 import '../../../../finance/finance_summary.dart';
+import '../../../../finance/money.dart';
+import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
@@ -154,6 +157,27 @@ abstract final class FinanceToolSupport {
         'updated': true,
         'untrusted_content_notice': untrustedContentNotice,
       };
+
+  /// A transaction as a person would recognise it: "₱3.00, snack, 2026-12-27".
+  static String transactionLabel(FinanceTransaction t) => [
+    Money(minorUnits: t.amountMinor, currency: t.currency).format(locale: 'en'),
+    if (t.note.isNotEmpty) t.note,
+    dateOnly(t.occurredAt),
+  ].join(', ');
+
+  static Future<TargetMatches> findTransactions(
+    FinanceService finance,
+    String words,
+  ) async {
+    final found = await finance.findTransactions(words);
+    return (
+      items: [
+        for (final item in found.items)
+          (id: item.id, label: transactionLabel(item)),
+      ],
+      isCertain: found.isCertain,
+    );
+  }
 
   static Map<String, Object?> transactionSummary(FinanceTransaction t) => {
     'id': t.id,

@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.3.0-dev.56] - Finding Expenses by Name
+
+### 1. Date
+2026-12-29
+
+### 2. What Changed
+- In `DIRECT_CHAT` builds, changing or deleting an expense or income no longer needs an id from the model. It passes the user's words, such as "zebra snack" or "3 pesos yesterday", and the app finds the entry by note, category, amount, or date.
+- If several entries fit, or only part of the words fit, the app asks which one with up to five choices. If none fits, it says so. Nothing is changed in either case.
+- A finished task shows how long it took, such as "Worked for 1m 3s", instead of "Done · 2 steps". Time spent waiting for a permission answer is not counted.
+- A reply that only promises something ("Sure, I will list your transactions.") no longer ends the request: the model is asked once to do it.
+- Replies no longer read out the id of a deleted entry or say "soft-deleted".
+- The steps line sits close to the assistant's first sentence, with a clear gap before the outcome.
+
+### 3. Why It Changed
+- On a device the model picked another expense, or asked the user for an id.
+
+### 4. Files Affected
+- Added: `transaction_matcher.dart`, `transaction_matcher_test.dart`.
+- Modified: `direct_chat_session.dart`, `finance_service.dart`, `finance_service_transactions.dart`, `agent_tool.dart`, `finance_tool_support.dart`, `update_transaction_tool.dart`, `delete_transaction_tool.dart`, `action_gateway.dart`, `action_session.dart`, `activity_disclosure.dart`, `chat_message_bubble.dart`, `conversation_message_view.dart`, `task_activity.dart`, `message_activity_provider.dart`, `AI_RUNTIME_DESIGN.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Finance, chat, permission prompt, and composer tests: 269 passed.
+- `test/core/ai/agent`: 566 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: "Delete my zebra snack expense" asked about the right expense and deleted it; the same request afterwards said it could not be found; the time and spacing showed as described.
+- Not checked on the device: the list of choices, changing an expense, the follow-up to a promise, the reply without an id, and leaving out the permission wait. Tests cover all but changing an expense by name.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The words come from the model, so it can still pass the wrong ones. The permission question names the entry; "Auto" mode does not ask.
+- The check for promises knows English wording only.
+- Written-out dates such as "December 27" are not matched; the app then asks instead of guessing.
+- Budgets, categories, notes, and planner items are still found by the model.
+
 ## [1.3.0-dev.55] - Files Button on the Native Path
 
 ### 1. Date

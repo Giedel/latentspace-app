@@ -1,12 +1,11 @@
 import '../../../../finance/finance_service.dart';
-import '../../../../finance/money.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Soft-deletes an active finance transaction.
-class DeleteTransactionTool implements AgentTool, NamesTarget {
+class DeleteTransactionTool implements AgentTool, NamesTarget, FindsTarget {
   DeleteTransactionTool(this._finance);
 
   final FinanceService _finance;
@@ -47,14 +46,12 @@ class DeleteTransactionTool implements AgentTool, NamesTarget {
   @override
   Future<String?> targetName(Map<String, Object?> arguments) async {
     final item = await _finance.getTransaction('${arguments['id']}');
-    if (item == null) return null;
-    final money = Money(minorUnits: item.amountMinor, currency: item.currency);
-    return [
-      money.format(locale: 'en'),
-      if (item.note.isNotEmpty) item.note,
-      FinanceToolSupport.dateOnly(item.occurredAt),
-    ].join(', ');
+    return item == null ? null : FinanceToolSupport.transactionLabel(item);
   }
+
+  @override
+  Future<TargetMatches> findTargets(String words) =>
+      FinanceToolSupport.findTransactions(_finance, words);
 
   @override
   Future<ToolResult> execute(

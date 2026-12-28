@@ -7,6 +7,7 @@ import '../../runtime/interfaces/inference_turn.dart';
 import '../agent_prompt_builder.dart';
 import '../agent_response.dart';
 import '../agent_status.dart';
+import '../tools/agent_tool.dart';
 import 'action_directory.dart';
 import 'action_gateway.dart';
 import 'action_values.dart';
@@ -84,6 +85,36 @@ class ActionSession {
     caseSensitive: false,
   );
 
+  static const _claimCorrection = InferenceUserMessage(
+    'That is not true: nothing was added, changed, or deleted yet. '
+    'Call inspectDomain and the right function now, or say that it was '
+    'not done.',
+  );
+
+  /// Sent when the model only announced an action, so the request does not end
+  /// with a promise.
+  static const promiseCorrection = InferenceUserMessage(
+    'You have not done that yet. Call the right function now, or answer the '
+    'request.',
+  );
+
+  /// Whether [answer] is just "Sure, I will list your transactions." English
+  /// only, like [_claimsChange].
+  static bool onlyPromises(String answer) =>
+      _promise.hasMatch(answer.trim()) && !_waitsForUser.hasMatch(answer);
+
+  static final _promise = RegExp(
+    r"^(?:(?:sure|ok|okay|alright|got it|of course)\b[,.!]* )?"
+    r"(?:I(?:'ll|’ll| will| am going to)|let me) (?:now )?"
+    r'(?:list|show|check|look|find|search|open|get|add|create|save|set|log|'
+    r'record|schedule|update|change|edit|move|delete|remove)\b[^?\n]{0,150}$',
+    caseSensitive: false,
+  );
+  static final _waitsForUser = RegExp(
+    r'\b(?:if|once|when|after|as soon as) you\b',
+    caseSensitive: false,
+  );
+
   /// What the user was told before the first action. Saved with the task.
   String introduction = '';
 
@@ -136,7 +167,7 @@ class ActionSession {
   }) async {
     if (previous != null) _recordOutcome(previous);
     for (var turn = 0; turn < _maxTurnsPerStep; turn++) {
-      final requested = _nextRequested();
+      final requested = await _nextRequested();
       if (requested != null) return requested;
       if (_results.isNotEmpty) {
         _messages.add(InferenceToolResultsMessage(_results));
@@ -163,12 +194,13 @@ class ActionSession {
           continue;
         }
         // The runner reports a failed last step itself.
+        final claims = _claimsChange.hasMatch(answer);
         if (_changedData ||
             _lastStepFailed ||
-            !_claimsChange.hasMatch(answer)) {
+            !(claims || onlyPromises(answer))) {
           return FinalAnswerResponse(answer: answer);
         }
-        // The model says it changed something, but no such action ran.
+        // The model says it did or will do something, but nothing ran.
         onText?.call('');
         if (_wasCorrected) {
           return const FinalAnswerResponse(
@@ -176,13 +208,7 @@ class ActionSession {
           );
         }
         _wasCorrected = true;
-        _messages.add(
-          const InferenceUserMessage(
-            'That is not true: nothing was added, changed, or deleted yet. '
-            'Call inspectDomain and the right function now, or say that it was '
-            'not done.',
-          ),
-        );
+        _messages.add(claims ? _claimCorrection : promiseCorrection);
         continue;
       }
       _pending = [...reply.toolCalls];
@@ -191,11 +217,22 @@ class ActionSession {
   }
 
   /// Answers waiting calls until one needs to run. Calls run in order.
-  ToolCallResponse? _nextRequested() {
+  Future<AgentModelResponse?> _nextRequested() async {
     while (_pending.isNotEmpty) {
       final call = _pending.first;
       switch (_gateway.handle(call)) {
-        case ActionRequested(:final toolName, :final arguments):
+        case ActionRequested(
+          :final toolName,
+          arguments: var arguments,
+          :final targetWords,
+        ):
+          if (targetWords != null) {
+            final found = await _findTarget(toolName, targetWords);
+            if (found.question case final question?) {
+              return FinalAnswerResponse(answer: question);
+            }
+            arguments = {...arguments, 'id': found.id};
+          }
           if (!_completedCalls.contains(_key(toolName, arguments))) {
             return ToolCallResponse(toolName: toolName, arguments: arguments);
           }
@@ -213,12 +250,52 @@ class ActionSession {
     return null;
   }
 
+  /// The id of the item the user meant, or what to ask them instead. The app
+  /// asks by itself, so a small model cannot settle for the wrong item.
+  Future<({String? id, String? question})> _findTarget(
+    String toolName,
+    String words,
+  ) async {
+    final tool = _directory
+        .ownerOf(toolName)!
+        .tools
+        .firstWhere((tool) => tool.name == toolName);
+    final found = await (tool as FindsTarget).findTargets(words);
+    if (found.items.isEmpty) {
+      return (
+        id: null,
+        question: 'I couldn\'t find "$words", so nothing was changed.',
+      );
+    }
+    if (found.isCertain && found.items.length == 1) {
+      return (id: found.items.single.id, question: null);
+    }
+    final more = found.items.length - _maxChoices;
+    return (
+      id: null,
+      question: [
+        found.isCertain
+            ? 'I found more than one. Which one do you mean?'
+            : 'I\'m not sure which one you mean. Is it one of these?',
+        for (final item in found.items.take(_maxChoices)) '• ${item.label}',
+        if (more > 0) '…and $more more',
+      ].join('\n'),
+    );
+  }
+
+  static const _maxChoices = 5;
+
   void _recordOutcome(AgentStepObservation outcome) {
-    final risk = _directory
+    final tool = _directory
         .ownerOf(outcome.toolName)
         ?.tools
-        .firstWhere((tool) => tool.name == outcome.toolName)
-        .risk;
+        .firstWhere((tool) => tool.name == outcome.toolName);
+    final risk = tool?.risk;
+    final result = ActionValues.resultForModel(outcome.output);
+    // Of no more use, and the model read it out to the user.
+    if (tool is FindsTarget || risk == ToolRisk.destructive) {
+      result.remove('id');
+    }
     _lastStepFailed = outcome.isError;
     if (!outcome.isError) {
       // A change makes earlier lookups outdated, so those may run again.
@@ -232,7 +309,7 @@ class ActionSession {
     }
     _reply({
       'status': outcome.isError ? 'failed' : 'done',
-      ...ActionValues.resultForModel(outcome.output),
+      ...result,
       // Without this a small model answers "I have shown you your notes".
       if (!outcome.isError && risk == ToolRisk.safe)
         'note': _gateway.itemLookups.isEmpty ? _answerNote : _targetNote,
@@ -247,7 +324,7 @@ class ActionSession {
 
   static const _targetNote =
       'Pick the item that matches the request and call the function to change '
-      'or delete it now, with its id from here. Never mention ids to the '
+      'or delete it now. Never mention ids to the '
       'user. Ask only if several items match equally well.';
 
   void _reply(Map<String, Object?> response) {

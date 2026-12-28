@@ -534,9 +534,15 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - An answer such as "I have deleted it" is not shown when no change succeeded in the
   request. The model is corrected once; if it insists, the app says nothing was changed.
   The check knows English wording only.
+- A reply that only announces an action is sent back once with the request to do it, in
+  direct chat and during a task. This check is English only as well.
 - If the model answers a change or deletion without having looked anything up, the
   session runs the domain's `list_` tools as if the model had called them. They take the
   same permission and audit path.
+- A tool that implements `FindsTarget` (changing or deleting a transaction) asks the model
+  for `item`, the user's own words, instead of an id. The session finds the id through
+  the domain service before permission is asked. If nothing fits, several fit, or only
+  part of the words fit, the app itself asks the user with a short list and runs nothing.
 - Denying a permission ends the request without another model turn. The task is stored as
   completed, with the app's own text and the denied call, and chat shows "Skipped". It is
   not stored as cancelled, because that would undo earlier steps and remove the messages.

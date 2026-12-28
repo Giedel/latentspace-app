@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Updates an active finance transaction and returns a compact summary.
-class UpdateTransactionTool implements AgentTool {
+class UpdateTransactionTool implements AgentTool, FindsTarget {
   UpdateTransactionTool(this._finance);
 
   final FinanceService _finance;
@@ -65,6 +65,10 @@ class UpdateTransactionTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) =>
+      FinanceToolSupport.findTransactions(_finance, words);
 
   @override
   Future<ToolResult> execute(

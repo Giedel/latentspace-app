@@ -214,6 +214,9 @@ class _AssistantMessage extends StatelessWidget {
                 ?activity,
                 if (progressLabel case final label?)
                   GlintText(label, style: theme.textTheme.bodyMedium),
+                // The steps belong to the sentence above, not to the outcome.
+                if (activity != null && content.isNotEmpty)
+                  const SizedBox(height: AppSpacing.lg),
                 if (content.isNotEmpty) _text(content),
                 if (statusLabel != null) ...[
                   const SizedBox(height: AppSpacing.xs),

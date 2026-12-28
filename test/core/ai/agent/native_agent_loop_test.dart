@@ -186,6 +186,74 @@ void main() {
     expect(session.startsWithLookup, isFalse);
   });
 
+  group('deleting an expense by name', () {
+    Future<void> expense(int amount, String note) => container
+        .read(financeServiceProvider)
+        .createTransaction(
+          kind: 'expense',
+          amountMinor: amount,
+          currency: 'PHP',
+          note: note,
+          occurredAt: DateTime(2026, 12, 27),
+        );
+    Future<List<String?>> left() async => [
+      for (final item
+          in await container.read(financeServiceProvider).listTransactions())
+        item.note,
+    ];
+    Future<AgentRunResult> delete(String item) {
+      engine.script.addAll([
+        [
+          _call('delete_transaction', {'item': item}),
+        ],
+        const [InferenceTextDelta('Deleted it.')],
+      ]);
+      return run(
+        '',
+        opening: const InferenceToolCall(
+          name: ActionDirectory.inspectDomain,
+          arguments: {'domain': 'finances', 'action': 'delete'},
+        ),
+      );
+    }
+
+    test('the app finds the one that fits and names it', () async {
+      await expense(300, 'zebra snack');
+      await expense(5000, 'lunch');
+      final result = await delete('zebra snack');
+      expect(result.status, AgentTaskStatus.completed);
+      expect(prompts, hasLength(1));
+      expect(await left(), ['lunch']);
+      expect(lastResult(), isNot(contains('id')));
+    });
+
+    test('the app asks when several fit, and deletes nothing', () async {
+      await expense(300, 'zebra snack');
+      await expense(700, 'monkey snack');
+      final result = await delete('snack');
+      expect(result.finalAnswer, contains('Which one do you mean?'));
+      expect(result.finalAnswer, contains('zebra snack, 2026-12-27'));
+      expect(result.finalAnswer, contains('monkey snack, 2026-12-27'));
+      expect(prompts, isEmpty);
+      expect(await left(), hasLength(2));
+      expect(engine.requests, hasLength(1));
+    });
+
+    test('a partly fitting expense is never deleted unasked', () async {
+      await expense(300, 'zebra snack');
+      final result = await delete('lion snack');
+      expect(result.finalAnswer, contains('not sure'));
+      expect(await left(), hasLength(1));
+    });
+
+    test('the app says so when nothing fits', () async {
+      await expense(300, 'zebra snack');
+      final result = await delete('rent');
+      expect(result.finalAnswer, contains("couldn't find \"rent\""));
+      expect(await left(), hasLength(1));
+    });
+  });
+
   test('a change runs without asking and is never made twice', () async {
     final create = _call('create_note', {'title': 'Trip', 'content': 'Pack'});
     engine.script.addAll([

@@ -261,6 +261,32 @@ void main() {
     });
   }
 
+  test('a mere promise is followed up once, and then carried out', () async {
+    await send("What's on my schedule?");
+    const promise = 'Sure, I will list your events.';
+    engine.turn.add(const InferenceTextDelta(promise));
+    await engine.turn.close();
+    await until(() => engine.requests.length == 2);
+    final correction = engine.requests.last.messages.last;
+    expect((correction as InferenceUserMessage).text, contains('not done'));
+    await reply(const [openPlanner]);
+    expect((await saved()).last.content, '$promise\n\nYou have one event.');
+  });
+
+  test('only a bare announcement counts as a promise', () {
+    for (final text in ["I'll check your notes.", 'Let me look at that.']) {
+      expect(ActionSession.onlyPromises(text), isTrue, reason: text);
+    }
+    for (final text in [
+      'I will add it once you tell me the time.',
+      'I will always be a language model.',
+      'Shall I add it? I will need a date.',
+      'I will list them:\n- Milk',
+    ]) {
+      expect(ActionSession.onlyPromises(text), isFalse, reason: text);
+    }
+  });
+
   test('a reply without any action leaves no activity behind', () async {
     agent.result = const AgentRunResult(
       taskId: '',

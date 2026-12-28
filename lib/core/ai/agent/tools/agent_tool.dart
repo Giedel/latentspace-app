@@ -165,3 +165,18 @@ abstract interface class AgentTool {
 abstract interface class NamesTarget {
   Future<String?> targetName(Map<String, Object?> arguments);
 }
+
+/// Items that fit the words a user used. When not [isCertain], or when there
+/// is more than one, the user has to choose.
+typedef TargetMatches = ({
+  List<({String id, String label})> items,
+  bool isCertain,
+});
+
+/// A tool whose `id` the application can find from the user's own words.
+///
+/// The model is then asked for those words instead of an id: on a device it
+/// asked the user for ids, or passed the id of another item.
+abstract interface class FindsTarget {
+  Future<TargetMatches> findTargets(String words);
+}

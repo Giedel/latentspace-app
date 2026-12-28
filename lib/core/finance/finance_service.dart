@@ -9,6 +9,7 @@ import '../database/daos/finance_transaction_dao.dart';
 import 'finance_errors.dart';
 import 'finance_summary.dart';
 import 'money.dart';
+import 'transaction_matcher.dart';
 
 part 'finance_service_budgets.dart';
 part 'finance_service_categories.dart';

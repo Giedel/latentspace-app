@@ -22,7 +22,11 @@ class GatewayReply extends GatewayDecision {
 /// A well-formed call to [toolName]. It is not authorized: permission,
 /// approval, and audit still apply before it runs.
 class ActionRequested extends GatewayDecision {
-  const ActionRequested(this.toolName, this.arguments);
+  const ActionRequested(this.toolName, this.arguments, {this.targetWords});
+
+  /// What the user called the item. When set, the application must find its id
+  /// and put it in [arguments] before anything runs.
+  final String? targetWords;
 
   final String toolName;
   final Map<String, Object?> arguments;
@@ -45,6 +49,9 @@ class ActionGateway {
   /// Asked for as text, the model often skipped it; it does fill in a required
   /// argument. It never reaches a tool.
   static const assistantReply = 'assistant_reply';
+
+  /// Replaces `id` for tools that can find the item from the user's words.
+  static const _item = 'item';
 
   static const _maxDescriptionChars = 90;
 
@@ -92,7 +99,7 @@ class ActionGateway {
     for (final tool in _tools)
       InferenceToolDeclaration(
         name: tool.name,
-        description: _firstSentence(tool.description),
+        description: _descriptionFor(tool),
         parameters: _open == null
             ? _withReply(_schemaFor(tool))
             : _schemaFor(tool),
@@ -104,6 +111,7 @@ class ActionGateway {
   /// picked another one. The newest expenses carry their dates anyway.
   Map<String, Object?> _schemaFor(AgentTool tool) {
     final schema = ActionValues.schemaForModel(tool.parameterSchema);
+    if (tool is FindsTarget) return _withItem(schema);
     if (tool.name != 'list_transactions' ||
         _open?.action == DomainAction.read) {
       return schema;
@@ -115,6 +123,29 @@ class ActionGateway {
         ..remove('to'),
     };
   }
+
+  /// Worded for the model, which repeats these words to the user.
+  static String _descriptionFor(AgentTool tool) {
+    final text = _firstSentence(tool.description)
+        .replaceFirst('Soft-delete', 'Delete');
+    return tool is FindsTarget ? text.replaceFirst(' by id', '') : text;
+  }
+
+  static Map<String, Object?> _withItem(Map<String, Object?> schema) => {
+    ...schema,
+    'properties': {
+      _item: {
+        'type': 'string',
+        'description': 'What the user called it, e.g. coffee yesterday',
+      },
+      ...{...schema['properties']! as Map}..remove('id'),
+    },
+    'required': [
+      _item,
+      for (final key in schema['required']! as List)
+        if (key != 'id') key,
+    ],
+  };
 
   static Map<String, Object?> _withReply(Map<String, Object?> schema) => {
     ...schema,
@@ -168,15 +199,28 @@ class ActionGateway {
     );
     return GatewayReply({
       'status': 'opened',
-      'next': _needsItem(action)
-          ? 'The ${domain.name} functions are available now. Call a list or '
-                'search function first to find the item and its id yourself. '
-                'Never ask the user for an id.'
-          : 'The ${domain.name} functions are available now. Call the one '
-                'you need.',
+      'next': _nextHint(domain, action),
       if (needsDates) 'dates': ActionValues.describeDates(_clock()),
       if (domain.limitations.isNotEmpty) 'limits': domain.limitations,
     });
+  }
+
+  String _nextHint(ActionDomain domain, DomainAction action) {
+    final opened = 'The ${domain.name} functions are available now.';
+    if (!_needsItem(action)) return '$opened Call the one you need.';
+    final byWords = [
+      for (final tool in _tools)
+        if (tool is FindsTarget) tool.name,
+    ];
+    return [
+      opened,
+      if (byWords.isNotEmpty)
+        'Call ${byWords.join(' or ')} right away with the words the user used; '
+            'the app finds the item.',
+      '${byWords.isEmpty ? 'Call' : 'For anything else call'} a list or search '
+          'function first to find the item and its id yourself. Never ask the '
+          'user for an id.',
+    ].join(' ');
   }
 
   GatewayDecision _request(InferenceToolCall call) {
@@ -192,7 +236,16 @@ class ActionGateway {
       );
     }
     final schema = tool.parameterSchema;
-    final translated = ActionValues.argumentsForTool(call.arguments, schema);
+    var given = call.arguments;
+    String? targetWords;
+    if (tool is FindsTarget) {
+      targetWords = '${given[_item] ?? given['id'] ?? ''}'.trim();
+      if (targetWords.isEmpty) {
+        return _reject('item is required: what the user called it', tool: tool);
+      }
+      given = {...given, 'id': 'to be found'}..remove(_item);
+    }
+    final translated = ActionValues.argumentsForTool(given, schema);
     final problems = [
       if (translated.problem case final problem?)
         problem
@@ -204,18 +257,21 @@ class ActionGateway {
           ActionValues.problemForModel(error),
     ];
     if (problems.isNotEmpty) {
-      return _reject(problems.join('; '), schema: schema);
+      return _reject(problems.join('; '), tool: tool);
     }
-    return ActionRequested(call.name, translated.arguments);
+    return ActionRequested(
+      call.name,
+      translated.arguments,
+      targetWords: targetWords,
+    );
   }
 
   /// Says plainly that nothing ran, so the model cannot report success.
-  GatewayReply _reject(String error, {Map<String, Object?>? schema}) =>
-      GatewayReply({
-        'status': 'not_executed',
-        'error': error,
-        if (schema != null) 'parameters': ActionValues.schemaForModel(schema),
-      });
+  GatewayReply _reject(String error, {AgentTool? tool}) => GatewayReply({
+    'status': 'not_executed',
+    'error': error,
+    if (tool != null) 'parameters': _schemaFor(tool),
+  });
 
   static String _firstSentence(String description) {
     final end = description.indexOf('. ');

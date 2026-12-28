@@ -164,6 +164,20 @@ mixin _TransactionOperations on _FinanceCore {
     }
   }
 
+  /// Finds active transactions by the words someone used for them, such as
+  /// "zebra snack" or "3 pesos yesterday". An id finds exactly that one.
+  Future<TransactionMatches> findTransactions(String words) async {
+    final byId = await getTransaction(words.trim());
+    if (byId != null) return (items: [byId], isCertain: true);
+    final categories = await _categories.getActiveCategories();
+    return TransactionMatcher.find(
+      await _transactions.getActiveTransactions(),
+      words,
+      categoryNames: {for (final c in categories) c.id: c.name},
+      today: _clock(),
+    );
+  }
+
   /// Lists active transactions newest first.
   ///
   /// Both range bounds or neither: with both, only rows in the half-open range

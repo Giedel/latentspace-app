@@ -45,6 +45,7 @@ void main() {
         status: Value(status),
         assistantMessageId: const Value('reply'),
         createdAt: now,
+        completedAt: Value(now.add(const Duration(seconds: 93))),
       ),
     );
     await db.agentToolCallDao.insertToolCall(
@@ -58,9 +59,18 @@ void main() {
         startedAt: now,
       ),
     );
-    for (final (index, type, toolCall, metadata) in [
-      (1, AgentEventType.taskStarted, null, '{"introduction":"Let me look."}'),
-      (2, AgentEventType.toolFinished, 'call', null),
+    for (final (index, type, toolCall, metadata, seconds) in [
+      (
+        1,
+        AgentEventType.taskStarted,
+        null,
+        '{"introduction":"Let me look."}',
+        0,
+      ),
+      // Half a minute of waiting for the user does not count as work.
+      (2, AgentEventType.permissionRequested, 'call', null, 10),
+      (3, AgentEventType.permissionResolved, 'call', null, 40),
+      (4, AgentEventType.toolFinished, 'call', null, 41),
     ]) {
       await db.agentEventDao.insertEvent(
         AgentEventsCompanion.insert(
@@ -72,7 +82,7 @@ void main() {
           status: const Value(AgentEventStatus.success),
           toolCallId: Value(toolCall),
           metadataJson: Value(metadata),
-          startedAt: now,
+          startedAt: now.add(Duration(seconds: seconds)),
         ),
       );
     }
@@ -111,11 +121,15 @@ void main() {
     await tester.runAsync(saveTask);
     await show(tester, message('Let me look.\n\nYou have no events.'));
 
-    final line = find.text('Done · 1 step');
+    final line = find.text('Worked for 1m 3s');
     expect(line, findsOneWidget);
     double top(Finder finder) => tester.getTopLeft(finder).dy;
     expect(top(find.text('Let me look.')), lessThan(top(line)));
-    expect(top(line), lessThan(top(find.text('You have no events.'))));
+    final outcome = find.text('You have no events.');
+    expect(top(line), lessThan(top(outcome)));
+    double bottom(Finder finder) => tester.getBottomLeft(finder).dy;
+    final gapBefore = top(line) - bottom(find.text('Let me look.'));
+    expect(gapBefore, lessThan(top(outcome) - bottom(line)));
 
     expect(find.text('Finished checking upcoming items'), findsNothing);
     await tester.tap(line);

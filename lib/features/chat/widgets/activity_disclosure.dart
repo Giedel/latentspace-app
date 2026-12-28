@@ -60,7 +60,7 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
                 ? () => setState(() => _expanded = !_expanded)
                 : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -112,23 +112,30 @@ String liveActivityLabel(AgentSessionPhase phase) => switch (phase) {
   _ => 'Working…',
 };
 
-/// The line for a task that ended, with how many actions it took.
-String finishedActivityLabel(String status, List<AgentToolCall> calls) {
-  if (status == AgentTaskStatus.completed && calls.any(_wasDenied)) {
-    return 'Skipped';
+/// The line for a task that ended. [elapsed] is how long it worked.
+String finishedActivityLabel(
+  String status,
+  List<AgentToolCall> calls, {
+  Duration? elapsed,
+}) => switch (status) {
+  AgentTaskStatus.completed when calls.any(_wasDenied) => 'Skipped',
+  AgentTaskStatus.completed =>
+    elapsed == null ? 'Done' : 'Worked for ${_formatElapsed(elapsed)}',
+  AgentTaskStatus.cancelled => 'Stopped',
+  AgentTaskStatus.interrupted => 'Interrupted',
+  AgentTaskStatus.failed => 'Not finished',
+  _ => 'Working…',
+};
+
+/// "8s", "1m 3s", or "1h 2m".
+String _formatElapsed(Duration elapsed) {
+  if (elapsed.inHours > 0) {
+    return '${elapsed.inHours}h ${elapsed.inMinutes % 60}m';
   }
-  final outcome = switch (status) {
-    AgentTaskStatus.completed => 'Done',
-    AgentTaskStatus.cancelled => 'Stopped',
-    AgentTaskStatus.interrupted => 'Interrupted',
-    AgentTaskStatus.failed => 'Not finished',
-    _ => 'Working…',
-  };
-  return switch (calls.length) {
-    0 => outcome,
-    1 => '$outcome · 1 step',
-    _ => '$outcome · ${calls.length} steps',
-  };
+  if (elapsed.inMinutes > 0) {
+    return '${elapsed.inMinutes}m ${elapsed.inSeconds % 60}s';
+  }
+  return '${elapsed.inSeconds < 1 ? 1 : elapsed.inSeconds}s';
 }
 
 bool _wasDenied(AgentToolCall? call) =>

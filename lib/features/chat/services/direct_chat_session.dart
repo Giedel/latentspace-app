@@ -110,7 +110,7 @@ class DirectChatSession {
   }) async {
     var history = _history ?? const <InferenceMessage>[];
     _history = null;
-    final userMessage = InferenceUserMessage('$context\n\nUser: $message');
+    var userMessage = InferenceUserMessage('$context\n\nUser: $message');
     InferenceTurnRequest request() => InferenceTurnRequest(
       systemInstruction: _systemInstruction,
       messages: [...history, userMessage],
@@ -120,12 +120,42 @@ class DirectChatSession {
       history = _recent(history);
     }
 
+    var (text, calls) = await _read(operation, request(), onText);
+    if (calls.isEmpty && ActionSession.onlyPromises(text)) {
+      // It stopped after saying what it will do. Ask once to do it.
+      onText('\n\n');
+      history = [...history, userMessage, InferenceModelMessage(text: text)];
+      userMessage = ActionSession.promiseCorrection;
+      (text, calls) = await _read(operation, request(), onText);
+    }
+    if (calls.isNotEmpty) {
+      return ActionSession(
+        directory: _directory,
+        budget: _inference.inputBudget,
+        instruction: _systemInstruction,
+        history: history,
+        request: userMessage,
+        opening: InferenceModelMessage(text: text, toolCalls: calls),
+      );
+    }
+    if (text.trim().isEmpty) {
+      throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
+    }
+    _history = [...history, userMessage, InferenceModelMessage(text: text)];
+    return null;
+  }
+
+  Future<(String, List<InferenceToolCall>)> _read(
+    InferenceOperation operation,
+    InferenceTurnRequest request,
+    void Function(String text) onText,
+  ) async {
     final text = StringBuffer();
     final calls = <InferenceToolCall>[];
     // Read to the end even after a tool call, so the runtime is free again.
     await for (final event in _inference.generateTurn(
       operation: operation,
-      request: request(),
+      request: request,
     )) {
       switch (event) {
         case InferenceTextDelta(text: final delta):
@@ -135,21 +165,7 @@ class DirectChatSession {
           calls.addAll(requested);
       }
     }
-    if (calls.isNotEmpty) {
-      return ActionSession(
-        directory: _directory,
-        budget: _inference.inputBudget,
-        instruction: _systemInstruction,
-        history: history,
-        request: userMessage,
-        opening: InferenceModelMessage(text: '$text', toolCalls: calls),
-      );
-    }
-    if (text.toString().trim().isEmpty) {
-      throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
-    }
-    _history = [...history, userMessage, InferenceModelMessage(text: '$text')];
-    return null;
+    return ('$text', calls);
   }
 
   /// Rebuilds history from saved messages, keeping only answered requests so
