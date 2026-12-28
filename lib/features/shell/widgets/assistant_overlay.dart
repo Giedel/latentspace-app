@@ -81,6 +81,8 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         .where((message) {
           final isAgentPlaceholder =
               state.hasActiveAgent &&
+              (message.id != state.streamingMessageId ||
+                  (state.streamingContent ?? '').isEmpty) &&
               message.status == ConversationMessageStatus.generating &&
               message.content.trim().isEmpty;
           return !isAgentPlaceholder;

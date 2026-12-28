@@ -8,6 +8,7 @@ import '../../memory/memory_models.dart';
 import 'agent_runner.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
+import 'gateway/action_session.dart';
 
 /// Builds the workspace-scoped cleanup service for one cancelled run.
 typedef CancellationCleanupLoader =
@@ -47,6 +48,7 @@ class AgentCoordinator {
     String? assistantMessageId,
     List<String> conversationContext = const [],
     List<MemoryHit>? memorySnapshot,
+    ActionSession? actions,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
@@ -72,6 +74,7 @@ class AgentCoordinator {
       assistantMessageId: assistantMessageId,
       conversationContext: conversationContext,
       memorySnapshot: memorySnapshot,
+      actions: actions,
       workspaceId: workspace?.workspaceId,
       workspaceLabel: workspace?.label,
       fileSystem: workspace?.fileSystem,

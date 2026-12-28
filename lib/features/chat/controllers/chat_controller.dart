@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
@@ -28,6 +29,7 @@ import '../services/assistant_intent_router.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
+import '../services/action_introduction.dart';
 import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
 
@@ -427,13 +429,15 @@ class ChatController extends Notifier<ChatState> {
     _chatOperation = operation;
     _assistantBuffer = buffer;
     state = state.copyWith(
+      // The last request's activity does not belong to this answer.
+      agent: const AgentTaskSessionState(),
       streamingMessageId: () => buffer.messageId,
       streamingContent: () => '',
       errorMessage: () => null,
       preApprovalProgress: () => PreApprovalProgress.thinking,
     );
     try {
-      final answered = await session.answer(
+      final actions = await session.answer(
         operation: operation,
         message: message,
         context: DirectChatSession.describeContext(
@@ -451,7 +455,7 @@ class ChatController extends Notifier<ChatState> {
         },
       );
       if (!_isCurrentSend(sendSerial)) return;
-      if (answered) {
+      if (actions == null) {
         await _finalizeChatStream(buffer, sendSerial);
         return;
       }
@@ -459,15 +463,13 @@ class ChatController extends Notifier<ChatState> {
       if (!_isCurrentSend(sendSerial)) return;
       _assistantBuffer = null;
       _chatOperation = null;
-      state = state.copyWith(
-        streamingMessageId: () => null,
-        streamingContent: () => null,
-      );
+      final written = buffer.content.trim();
       await startAgentTask(
         message,
         existingInteraction: interaction,
         existingAssistantMessageId: buffer.messageId,
-        memorySnapshot: _freezeMemorySnapshot(memories),
+        actions: actions,
+        introduction: written.isEmpty ? introduceActions(actions) : written,
       );
     } catch (error, stackTrace) {
       await _finalizeChatStream(
@@ -699,6 +701,8 @@ class ChatController extends Notifier<ChatState> {
     ({String conversationId, String userMessageId})? existingInteraction,
     String? existingAssistantMessageId,
     List<MemoryHit>? memorySnapshot,
+    ActionSession? actions,
+    String introduction = '',
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
@@ -726,6 +730,14 @@ class ChatController extends Notifier<ChatState> {
         userRequest: trimmed,
       ),
     );
+    actions?.onText = (text) {
+      if (_disposed || run != _runSerial) return;
+      state = state.copyWith(
+        streamingMessageId: () => existingAssistantMessageId,
+        streamingContent: () => _joinReply(introduction, text),
+      );
+    };
+    actions?.onText?.call('');
 
     String? assistantMessageId;
     try {
@@ -747,13 +759,19 @@ class ChatController extends Notifier<ChatState> {
             assistantMessageId: messageId,
             conversationContext: conversationContext,
             memorySnapshot: memorySnapshot,
+            actions: actions,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onUnderstandingConfirmation: _handleUnderstanding,
             onPermissionDecision: _handlePermissionDecision,
           );
       if (_disposed || run != _runSerial) return;
-      await _finishAgentRun(result, run: run, assistantMessageId: messageId);
+      await _finishAgentRun(
+        result,
+        run: run,
+        assistantMessageId: messageId,
+        introduction: introduction,
+      );
     } on AgentTaskStartCancelledException {
       if (assistantMessageId != null) {
         await _finishAgentRun(
@@ -795,6 +813,15 @@ class ChatController extends Notifier<ChatState> {
         );
       }
     }
+    // A lookup leaves the conversation as it was, so the next message can
+    // continue it at once.
+    final continuation = actions?.continuation;
+    if (!_disposed &&
+        run == _runSerial &&
+        continuation != null &&
+        state.agent.phase == AgentSessionPhase.completed) {
+      _directChat?.start(continuation);
+    }
     unawaited(_prepareDirectChat());
   }
 
@@ -808,6 +835,12 @@ class ChatController extends Notifier<ChatState> {
           ),
         ),
       );
+
+  /// What the assistant said it would do, followed by the outcome.
+  static String _joinReply(String introduction, String text) => [
+    if (introduction.isNotEmpty) introduction,
+    if (text.trim().isNotEmpty) text.trim(),
+  ].join('\n\n');
 
   Future<void> cancelAgentTask() async {
     if (!state.hasActiveAgent) return;
@@ -1069,6 +1102,7 @@ class ChatController extends Notifier<ChatState> {
     AgentRunResult result, {
     required int run,
     required String assistantMessageId,
+    String introduction = '',
   }) async {
     if (_disposed || run != _runSerial) return;
 
@@ -1085,22 +1119,29 @@ class ChatController extends Notifier<ChatState> {
       AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
       _ => AgentSessionPhase.failed,
     };
+    // Nothing ran, so there is no activity to show.
+    final answeredWithoutTask =
+        phase == AgentSessionPhase.completed && result.taskId.isEmpty;
     state = state.copyWith(
       isGenerating: false,
       isStartingAgent: false,
-      agent: state.agent.copyWith(
-        phase: phase,
-        taskId: () => result.taskId.isEmpty ? null : result.taskId,
-        taskStatus: () => result.status,
-        finalAnswer: () => result.finalAnswer,
-        errorMessage: () => phase == AgentSessionPhase.failed
-            ? (result.errorDetails ??
-                  'Task ended with status "${result.status}".')
-            : null,
-        proposal: () => null,
-        permissionRequest: () => null,
-        cancellationReport: () => report,
-      ),
+      streamingMessageId: () => null,
+      streamingContent: () => null,
+      agent: answeredWithoutTask
+          ? const AgentTaskSessionState()
+          : state.agent.copyWith(
+              phase: phase,
+              taskId: () => result.taskId.isEmpty ? null : result.taskId,
+              taskStatus: () => result.status,
+              finalAnswer: () => result.finalAnswer,
+              errorMessage: () => phase == AgentSessionPhase.failed
+                  ? (result.errorDetails ??
+                        'Task ended with status "${result.status}".')
+                  : null,
+              proposal: () => null,
+              permissionRequest: () => null,
+              cancellationReport: () => report,
+            ),
     );
     _resolvePendingPromptsAsCancelled();
     _resetAgentSubscriptions();
@@ -1117,9 +1158,12 @@ class ChatController extends Notifier<ChatState> {
     if (phase == AgentSessionPhase.completed) {
       await _manager.completeAssistantMessage(
         assistantMessageId,
-        content: (content == null || content.isEmpty)
-            ? 'Agent task completed.'
-            : content,
+        content: _joinReply(
+          introduction,
+          (content == null || content.isEmpty)
+              ? 'Agent task completed.'
+              : content,
+        ),
       );
     } else if (phase == AgentSessionPhase.cancelled) {
       final reportText = report?.messageText;
@@ -1134,9 +1178,12 @@ class ChatController extends Notifier<ChatState> {
     } else {
       await _manager.failAssistantMessage(
         assistantMessageId,
-        content: (content == null || content.isEmpty)
-            ? state.agent.errorMessage ?? 'Agent task failed.'
-            : content,
+        content: _joinReply(
+          introduction,
+          (content == null || content.isEmpty)
+              ? state.agent.errorMessage ?? 'Agent task failed.'
+              : content,
+        ),
       );
     }
   }

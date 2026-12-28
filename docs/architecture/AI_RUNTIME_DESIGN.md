@@ -485,32 +485,54 @@ stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does
 ### 13.5 Direct chat (off by default)
 
 With `--dart-define=DIRECT_CHAT=true`, Chat skips the intent router. `DirectChatSession`
-sends the message to the model with one declared tool, `inspectDomain`:
+sends the message to the model with `inspectDomain` and six common read-only lookups
+(schedule, notes, transactions, budgets, spending):
 
 - Text is the answer and streams immediately.
-- A tool call hands the unchanged message to the existing Agent Task flow, including the
-  Understanding card, permissions, and audit. The call itself authorizes nothing.
+- A tool call hands the request to `AgentRunner` with native steps (13.7), including
+  permissions and audit. The call itself authorizes nothing.
 - The instruction and domain list come from `ApplicationKnowledgeCatalog` and never
   change. Time, page, and memories travel with each message, so the prepared part stays
   valid.
 - Preparation runs when the model is ready, a chat is opened, an Agent Task ends, or an
   answer is cancelled or fails.
-- When a chat outgrows the input budget, its history is cut to half the budget at once.
+- History is cut at once when it uses more than half of what the instruction and tools
+  leave free in the input budget.
 
-### 13.6 Action directory and gateway (not used by the agent yet)
+### 13.6 Action directory and gateway
 
 - `ActionDirectory` groups the available registry tools by `ApplicationKnowledgeCatalog`
   area. Direct chat takes its domain list and `inspectDomain` declaration from it.
-- `ActionGateway` tracks the one open domain for a request and declares only that
-  domain's real tools. Opening another domain closes the first; at most four can be
-  opened per request.
+- `ActionGateway` starts with the common lookups. `inspectDomain(domain, action)` replaces
+  them with the domain's lookups plus the tools for one action: `read`, `add`, `change`,
+  or `delete`. Opening another closes the first; the number per request is limited.
 - It checks each call against the tool's schema and returns either a reply for the model
   or an `ActionRequested`. It never runs a tool, and a request is not an authorization:
   `ToolExecutor`, permissions, and audit still apply.
 - `ActionValues` shows the model decimal amounts and local times instead of minor units
   and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
   includes common dates already worked out.
-- Estimated declaration size per domain: 320 (navigation) to 1,787 (finances) tokens.
+- Estimated declarations: 784 tokens for the starting set, and under 1,000 for any opened
+  action (a test enforces the second limit).
+
+### 13.7 Native agent steps (`DIRECT_CHAT` builds)
+
+- When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
+  the conversation and that call. The app shows a first sentence at once, such as "Got it!
+  I'll check your schedule.", and the outcome follows in the same message.
+- `AgentRunner.runTask(actions: ...)` asks the session for each next step instead of
+  prompting for JSON. Permission, `ToolExecutor`, audit, and cancellation are the same
+  code for both kinds of step.
+- There is no understanding card, and the task is created only when the model asks to run
+  a tool. A reply without any action returns an empty task id and leaves no activity.
+- A failed last step fails the task, and the model's own text is not shown, because it may
+  claim success. Denying a permission ends the request without another model turn. An
+  identical successful change is not run twice.
+- A common lookup keeps the instruction, tools, and history as they were, so the engine
+  continues without reading anything again, also for the next message. Opening a domain
+  changes them, so that turn is read from the start, with only the last two exchanges.
+- The composer's explicit agent mode, which adds workspace files, still uses JSON steps
+  and the understanding card.
 
 ---
 

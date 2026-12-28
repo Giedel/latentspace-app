@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ai/agent/gateway/action_directory.dart';
+import '../../../core/ai/agent/gateway/action_gateway.dart';
+import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_catalog.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
@@ -74,11 +76,11 @@ class DirectChatSession {
     }
   }
 
-  /// Returns true when the model answered, or false when it needs app data.
+  /// Returns null when the model answered, or the actions it wants to take.
   ///
-  /// Text passed to [onText] before a false result is not an answer. After
+  /// With actions, the text passed to [onText] only says what it will do. After
   /// anything but an answer the session must be started again.
-  Future<bool> answer({
+  Future<ActionSession?> answer({
     required InferenceOperation operation,
     required String message,
     required String context,
@@ -97,7 +99,7 @@ class DirectChatSession {
     }
 
     final text = StringBuffer();
-    var needsAppData = false;
+    final calls = <InferenceToolCall>[];
     // Read to the end even after a tool call, so the runtime is free again.
     await for (final event in _inference.generateTurn(
       operation: operation,
@@ -106,17 +108,26 @@ class DirectChatSession {
       switch (event) {
         case InferenceTextDelta(text: final delta):
           text.write(delta);
-          if (!needsAppData) onText(delta);
-        case InferenceToolCallsRequested():
-          needsAppData = true;
+          if (calls.isEmpty) onText(delta);
+        case InferenceToolCallsRequested(calls: final requested):
+          calls.addAll(requested);
       }
     }
-    if (needsAppData) return false;
+    if (calls.isNotEmpty) {
+      return ActionSession(
+        directory: _directory,
+        budget: _inference.inputBudget,
+        instruction: _systemInstruction,
+        history: history,
+        request: userMessage,
+        opening: InferenceModelMessage(text: '$text', toolCalls: calls),
+      );
+    }
     if (text.toString().trim().isEmpty) {
       throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
     }
     _history = [...history, userMessage, InferenceModelMessage(text: '$text')];
-    return true;
+    return null;
   }
 
   /// Rebuilds history from saved messages, keeping only answered requests so
@@ -156,21 +167,36 @@ class DirectChatSession {
         : ApplicationKnowledgeCatalog.destinationById(page)?.label;
     return [
       'Now: ${weekdays[now.weekday - 1]} '
-          '${now.toIso8601String().substring(0, 16)}.'
+          '${now.toIso8601String().substring(0, 16)}. '
+          'This week ends ${_day(now, 7 - now.weekday)}. '
+          'Last month was ${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
           '${label == null ? '' : ' Current page: $label.'}',
       if (memories.isNotEmpty) MemoryRetriever.formatForPrompt(memories),
     ].join('\n');
   }
 
-  /// Drops the oldest exchanges until history leaves half the budget free, so
-  /// a long chat is shortened once in a while instead of on every message.
+  static String _day(DateTime now, int offset) => DateTime.utc(
+    now.year,
+    now.month,
+    now.day + offset,
+  ).toIso8601String().substring(0, 10);
+
+  /// Drops the oldest exchanges until history uses at most half of what the
+  /// instruction and tools leave free, so a long chat is shortened once in a
+  /// while instead of on every message.
   List<InferenceMessage> _recent(List<InferenceMessage> history) {
     final budget = _inference.inputBudget;
+    final fixed = budget.estimatePreface(_preface(const []));
+    final limit = fixed + (budget.budgetTokens - fixed) ~/ 2;
     var start = 0;
     while (start < history.length &&
-        budget.estimatePreface(_preface(history.sublist(start))) >
-            budget.budgetTokens ~/ 2) {
-      start += 2;
+        budget.estimatePreface(_preface(history.sublist(start))) > limit) {
+      // Whole exchanges only, so results never lose their calls.
+      final next = history.indexWhere(
+        (message) => message is InferenceUserMessage,
+        start + 1,
+      );
+      start = next < 0 ? history.length : next;
     }
     return history.sublist(start);
   }
@@ -184,9 +210,15 @@ class DirectChatSession {
 
   late final String _systemInstruction = [
     'You are LatentSpace, a personal assistant inside a mobile app.',
-    'Answer general questions directly and concisely, without functions.',
-    'To read or change app data, open an app page, or search the web, call '
-        'inspectDomain with the matching domain and write no text.',
+    'Answer general knowledge questions yourself, directly and concisely, '
+        'without functions and without offering to search. Search the web only '
+        'when the user asks for it or needs current information.',
+    "To see the user's schedule, notes, or finances, call the matching function "
+        'right away. Then answer in one or two short sentences without ids.',
+    'To create, add, save, change, or delete app data, open an app page, search '
+        'the web, or read anything else, call inspectDomain first, never a '
+        'lookup. Example: "Add a note" is inspectDomain with domain library '
+        'and action add.',
     'Talking about an action is not a request to do it.',
     'If the target of a request is unclear, ask one short question. If no '
         'domain supports it, say so.',
@@ -202,5 +234,5 @@ class DirectChatSession {
         '- ${area.label}: ${area.purpose}',
   ].join('\n');
 
-  late final _tools = [_directory.inspectDeclaration];
+  late final _tools = ActionGateway(_directory).declarations;
 }

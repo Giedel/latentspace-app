@@ -1,8 +1,28 @@
 import '../../application_knowledge/application_knowledge_catalog.dart';
 import '../../application_knowledge/application_knowledge_models.dart';
 import '../../runtime/interfaces/inference_turn.dart';
+import '../agent_status.dart';
 import '../tools/agent_tool.dart';
 import '../tools/tool_registry.dart';
+
+/// What the user wants to do in a domain. Declaring only the matching tools
+/// keeps the model from re-reading a whole domain, which takes seconds each.
+enum DomainAction {
+  read,
+  add,
+  change,
+  delete;
+
+  static DomainAction of(AgentTool tool) => switch (tool.risk) {
+    ToolRisk.change || ToolRisk.destructive =>
+      tool.name.startsWith('delete_')
+          ? delete
+          : tool.name.startsWith('create_') || tool.name.startsWith('save_')
+          ? add
+          : change,
+    _ => read,
+  };
+}
 
 /// One app area with the tools the model may use in it.
 class ActionDomain {
@@ -18,6 +38,20 @@ class ActionDomain {
   final String purpose;
   final List<String> limitations;
   final List<AgentTool> tools;
+
+  /// Tools to declare for [action]. Lookups are always included, because a
+  /// change needs the id of an existing item.
+  List<AgentTool> toolsFor(DomainAction action) => [
+    for (final tool in tools)
+      if (DomainAction.of(tool) == action || _isLookup(tool)) tool,
+  ];
+
+  bool _isLookup(AgentTool tool) =>
+      tool.name.startsWith('list_') || tool.name.startsWith('search_');
+
+  Set<DomainAction> get actions => {
+    for (final tool in tools) DomainAction.of(tool),
+  };
 
   /// One line for the system instruction.
   String get summary =>
@@ -43,6 +77,23 @@ class ActionDirectory {
 
   static const inspectDomain = 'inspectDomain';
 
+  /// Common lookups that are declared without opening a domain, so most
+  /// questions about the user's data need no extra step.
+  static const _directLookups = {
+    'list_upcoming',
+    'list_notes',
+    'search_notes',
+    'list_transactions',
+    'list_budgets',
+    'summarize_spending',
+  };
+
+  late final List<AgentTool> directLookups = [
+    for (final domain in domains)
+      for (final tool in domain.tools)
+        if (_directLookups.contains(tool.name)) tool,
+  ];
+
   final List<ActionDomain> domains;
 
   ActionDomain? find(Object? name) {
@@ -62,7 +113,9 @@ class ActionDirectory {
   late final InferenceToolDeclaration inspectDeclaration =
       InferenceToolDeclaration(
         name: inspectDomain,
-        description: 'Open one app domain to read or change its data.',
+        description:
+            'Required first step to add, change, or delete anything. Gives the '
+            'functions for one action in an app domain.',
         parameters: {
           'type': 'object',
           'properties': {
@@ -70,8 +123,12 @@ class ActionDirectory {
               'type': 'string',
               'enum': [for (final domain in domains) domain.name],
             },
+            'action': {
+              'type': 'string',
+              'enum': [for (final action in DomainAction.values) action.name],
+            },
           },
-          'required': ['domain'],
+          'required': ['domain', 'action'],
         },
       );
 

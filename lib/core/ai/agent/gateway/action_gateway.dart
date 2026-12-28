@@ -1,4 +1,5 @@
 import '../../runtime/interfaces/inference_turn.dart';
+import '../tools/agent_tool.dart';
 import '../tools/tool_arguments.dart';
 import 'action_directory.dart';
 import 'action_values.dart';
@@ -26,10 +27,11 @@ class ActionRequested extends GatewayDecision {
   final Map<String, Object?> arguments;
 }
 
-/// Tracks which domain the model has open during one request.
+/// Tracks which functions the model has during one request.
 ///
-/// Only the open domain's tools are declared, so the request stays small. The
-/// gateway never runs a tool.
+/// It starts with the common lookups. Opening a domain for one action replaces
+/// them with that action's tools, so the request stays small. The gateway never
+/// runs a tool.
 class ActionGateway {
   ActionGateway(this.directory, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -42,15 +44,23 @@ class ActionGateway {
   final ActionDirectory directory;
   final DateTime Function() _clock;
 
-  ActionDomain? _open;
+  ({ActionDomain domain, DomainAction action})? _open;
   int _inspections = 0;
 
-  ActionDomain? get openDomain => _open;
+  /// Null until the model opens a domain.
+  ActionDomain? get openDomain => _open?.domain;
+
+  List<AgentTool> get _tools {
+    final open = _open;
+    return open == null
+        ? directory.directLookups
+        : open.domain.toolsFor(open.action);
+  }
 
   /// Functions to declare in the next model step.
   List<InferenceToolDeclaration> get declarations => [
     directory.inspectDeclaration,
-    for (final tool in _open?.tools ?? const [])
+    for (final tool in _tools)
       InferenceToolDeclaration(
         name: tool.name,
         description: _firstSentence(tool.description),
@@ -60,10 +70,10 @@ class ActionGateway {
 
   GatewayDecision handle(InferenceToolCall call) =>
       call.name == ActionDirectory.inspectDomain
-      ? _inspect(call.arguments['domain'])
+      ? _inspect(call.arguments['domain'], call.arguments['action'])
       : _request(call);
 
-  GatewayDecision _inspect(Object? name) {
+  GatewayDecision _inspect(Object? name, Object? actionName) {
     final domain = directory.find(name);
     if (domain == null) {
       return _reject(
@@ -71,7 +81,15 @@ class ActionGateway {
         '${directory.domains.map((domain) => domain.name).join(', ')}.',
       );
     }
-    if (!identical(domain, _open)) {
+    final action = DomainAction.values.asNameMap()[actionName];
+    if (action == null || !domain.actions.contains(action)) {
+      return _reject(
+        'Unknown action for ${domain.name}. Use one of: '
+        '${domain.actions.map((action) => action.name).join(', ')}.',
+      );
+    }
+    final requested = (domain: domain, action: action);
+    if (requested != _open) {
       if (_inspections >= maxInspections) {
         return _reject(
           'No more domains can be opened for this request. Answer with what '
@@ -79,9 +97,9 @@ class ActionGateway {
         );
       }
       _inspections++;
-      _open = domain;
+      _open = requested;
     }
-    final needsDates = domain.tools.any(
+    final needsDates = _tools.any(
       (tool) => ActionValues.usesDates(tool.parameterSchema),
     );
     return GatewayReply({
@@ -99,15 +117,14 @@ class ActionGateway {
     if (owner == null) {
       return _reject('Unknown function. Call inspectDomain first.');
     }
-    if (!identical(owner, _open)) {
+    final tool = owner.tools.firstWhere((tool) => tool.name == call.name);
+    if (!_tools.contains(tool)) {
       return _reject(
-        '${call.name} belongs to ${owner.name}. Call inspectDomain with '
-        '${owner.name} first.',
+        '${call.name} is not open. Call inspectDomain with domain '
+        '${owner.name} and action ${DomainAction.of(tool).name} first.',
       );
     }
-    final schema = owner.tools
-        .firstWhere((tool) => tool.name == call.name)
-        .parameterSchema;
+    final schema = tool.parameterSchema;
     final translated = ActionValues.argumentsForTool(call.arguments, schema);
     final problems = [
       if (translated.problem case final problem?)

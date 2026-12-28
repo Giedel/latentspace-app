@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
@@ -46,8 +47,8 @@ void main() {
   ]) => gateway.handle(InferenceToolCall(name: name, arguments: arguments));
   Map<String, Object?> reply(GatewayDecision decision) =>
       (decision as GatewayReply).response;
-  Map<String, Object?> open(String domain) =>
-      reply(call('inspectDomain', {'domain': domain}));
+  Map<String, Object?> open(String domain, [String action = 'add']) =>
+      reply(call('inspectDomain', {'domain': domain, 'action': action}));
   List<String> declared() => [
     for (final tool in gateway.declarations) tool.name,
   ];
@@ -74,9 +75,16 @@ void main() {
   });
 
   group('open domain', () {
-    test('starts closed and declares only the domain opened last', () {
-      expect(declared(), ['inspectDomain']);
+    test('starts with lookups, then declares only what was opened last', () {
+      expect(declared().first, 'inspectDomain');
+      expect(declared(), hasLength(7));
+      for (final tool in directory.directLookups) {
+        expect(tool.risk, ToolRisk.safe, reason: tool.name);
+      }
+      expect(call('list_upcoming'), isA<ActionRequested>());
+      expect(reply(call('delete_note', {'id': 'a'}))['status'], 'not_executed');
       open('planner');
+      expect(declared(), isNot(contains('delete_event')));
       expect(declared(), containsAll(['create_reminder', 'list_upcoming']));
       open('library');
       expect(declared(), contains('create_note'));
@@ -97,6 +105,18 @@ void main() {
       expect(open('library'), isNot(contains('dates')));
     });
 
+    test('every tool is reachable through exactly its own action', () {
+      for (final domain in directory.domains) {
+        for (final tool in domain.tools) {
+          open(domain.name, DomainAction.of(tool).name);
+          gateway = ActionGateway(directory);
+          open(domain.name, DomainAction.of(tool).name);
+          expect(declared(), contains(tool.name));
+        }
+      }
+      expect(open('research', 'delete')['error'], contains('read'));
+    });
+
     test('rejects unknown domains and stops endless inspection', () {
       expect(open('projects')['status'], 'not_executed');
       expect(reply(call('inspectDomain'))['status'], 'not_executed');
@@ -111,19 +131,15 @@ void main() {
     test('every domain fits the budget with room for the conversation', () {
       const estimator = InferenceTokenEstimator();
       for (final domain in directory.domains) {
-        final opened = ActionGateway(directory);
-        opened.handle(
-          InferenceToolCall(
-            name: 'inspectDomain',
-            arguments: {'domain': domain.name},
-          ),
-        );
-        final size = [
-          for (final tool in opened.declarations)
-            estimator.estimate(jsonEncode(tool.toJson())),
-        ].reduce((a, b) => a + b);
-        printOnFailure('${domain.name}: $size');
-        expect(size, lessThan(1900), reason: domain.name);
+        for (final action in domain.actions) {
+          gateway = ActionGateway(directory);
+          open(domain.name, action.name);
+          final size = [
+            for (final tool in gateway.declarations)
+              estimator.estimate(jsonEncode(tool.toJson())),
+          ].reduce((a, b) => a + b);
+          expect(size, lessThan(1000), reason: '${domain.name} ${action.name}');
+        }
       }
     });
   });
@@ -193,7 +209,10 @@ void main() {
       }
       expect(rejected({'amount_minor': 5})['error'], contains('use amount'));
       expect(
-        reply(call('update_transaction', {'id': 'a', 'amount': 5}))['error'],
+        (() {
+          open('finances', 'change');
+          return reply(call('update_transaction', {'id': 'a', 'amount': 5}));
+        })()['error'],
         contains('currency'),
       );
     });

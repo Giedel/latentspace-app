@@ -231,7 +231,7 @@ void main() {
               )
               .every(
                 (operation) =>
-                    operation.toolName!.startsWith('delete_') ==
+                    operation.toolName.startsWith('delete_') ==
                     (operation.permissionRequirement ==
                         ApplicationPermissionRequirement.userApprovalRequired),
               ),

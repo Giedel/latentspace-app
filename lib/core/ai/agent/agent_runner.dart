@@ -26,6 +26,7 @@ import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'cancellation_manager.dart';
+import 'gateway/action_session.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_arguments.dart';
 import 'tools/tool_exceptions.dart';
@@ -113,7 +114,7 @@ class AgentRunner {
   bool _isBusy = false;
   String? _activeTaskId;
   final CancellationManager _cancellationManager = CancellationManager();
-  bool _isGenerating = false;
+  InferenceOperation? _operation;
   bool _completionCommitted = false;
 
   bool get isRunning => _isBusy || _activeTaskId != null;
@@ -128,15 +129,15 @@ class AgentRunner {
     if (expectedTaskId != null && expectedTaskId != _activeTaskId) return;
     if ((!_isBusy && _activeTaskId == null) || _completionCommitted) return;
     _cancellationManager.cancel();
-    final taskId = _activeTaskId;
-    if (_isGenerating && taskId != null) {
-      await inferenceCoordinator.cancel(
-        InferenceOperation(id: taskId, kind: InferenceOperationKind.agentTask),
-      );
-    }
+    final operation = _operation;
+    if (operation != null) await inferenceCoordinator.cancel(operation);
   }
 
   /// Runs one task from understanding approval through bounded tool execution.
+  ///
+  /// With [actions], steps come from native tool calls instead: there is no
+  /// understanding step, and the task is only created once the model asks to
+  /// run a tool. Until then the result has an empty task id.
   ///
   /// Throws [AgentRunnerBusyException] if another task is already active.
   Future<AgentRunResult> runTask({
@@ -149,6 +150,7 @@ class AgentRunner {
     String? assistantMessageId,
     List<String> conversationContext = const [],
     List<MemoryHit>? memorySnapshot,
+    ActionSession? actions,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     FilesystemActionJournal? filesystemActions,
@@ -184,6 +186,13 @@ class AgentRunner {
         );
       }
 
+      AgentModelResponse? firstStep;
+      if (actions != null) {
+        final started = await _firstAction(actions);
+        if (started.result case final result?) return result;
+        firstStep = started.step;
+      }
+
       final task = await taskRepository.create(
         userRequest: userRequest,
         workspaceId: workspaceId,
@@ -205,7 +214,9 @@ class AgentRunner {
         capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
       );
       final registry = _toolRegistryFor(environment);
-      final relevantMemories = memorySnapshot != null
+      final relevantMemories = actions != null
+          ? const <MemoryHit>[]
+          : memorySnapshot != null
           ? List<MemoryHit>.unmodifiable(memorySnapshot)
           : memoryRetriever == null
           ? const <MemoryHit>[]
@@ -215,14 +226,16 @@ class AgentRunner {
                 workspaceId: workspaceId,
               )).memories,
             );
-      approvedUnderstanding = await _confirmUnderstanding(
-        task: task,
-        registry: registry,
-        environment: environment,
-        conversationContext: conversationContext,
-        relevantMemories: relevantMemories,
-        onUnderstandingConfirmation: onUnderstandingConfirmation,
-      );
+      if (actions == null) {
+        approvedUnderstanding = await _confirmUnderstanding(
+          task: task,
+          registry: registry,
+          environment: environment,
+          conversationContext: conversationContext,
+          relevantMemories: relevantMemories,
+          onUnderstandingConfirmation: onUnderstandingConfirmation,
+        );
+      }
       if (_cancellationManager.isRequested) {
         return await _cancelTask(
           task.id,
@@ -231,7 +244,7 @@ class AgentRunner {
           understanding: approvedUnderstanding,
         );
       }
-      if (approvedUnderstanding == null) {
+      if (actions == null && approvedUnderstanding == null) {
         return await _failTask(
           task.id,
           attempt,
@@ -244,7 +257,9 @@ class AgentRunner {
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.taskStarted,
-        description: 'Task execution started after understanding approval.',
+        description: actions == null
+            ? 'Task execution started after understanding approval.'
+            : 'Task execution started.',
         status: AgentEventStatus.running,
       );
 
@@ -261,6 +276,8 @@ class AgentRunner {
         registry: registry,
         attempt: attempt,
         approvedUnderstanding: approvedUnderstanding,
+        actions: actions,
+        firstStep: firstStep,
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
@@ -332,7 +349,7 @@ class AgentRunner {
     } finally {
       _isBusy = false;
       _activeTaskId = null;
-      _isGenerating = false;
+      _operation = null;
       _completionCommitted = false;
       _cancellationManager.reset();
     }
@@ -414,7 +431,9 @@ class AgentRunner {
     required AgentTask task,
     required ToolRegistry registry,
     required int attempt,
-    required UnderstandingProposal approvedUnderstanding,
+    required UnderstandingProposal? approvedUnderstanding,
+    required ActionSession? actions,
+    required AgentModelResponse? firstStep,
     required SandboxFileSystem? fileSystem,
     required FileSnapshotService? snapshots,
     required FilesystemActionJournal? filesystemActions,
@@ -434,35 +453,59 @@ class AgentRunner {
     for (var step = 1; step <= maxSteps; step++) {
       _throwIfCancelled();
       onStepStarted(step);
-      final promptResult = promptBuilder.buildExecutionPromptWithBudget(
-        userRequest: task.userRequest,
-        approvedUnderstanding: approvedUnderstanding,
-        tools: registry.all,
-        observations: observations,
-        environment: environment,
-        conversationContext: conversationContext,
-        relevantMemories: relevantMemories,
-        parseErrorFeedback: parseErrorFeedback,
-        budget: inferenceBudget,
-        currentView:
-            navigationGateway?.currentView ?? const ApplicationViewContext(),
-      );
-      final prompt = promptResult.prompt;
-      if (prompt == null) {
-        throw const InferenceFailureException(
-          InferenceFailureKind.contextLimit,
-        );
-      }
-      final raw = await _generateText(task.id, prompt);
-      _throwIfCancelled();
-
       final AgentModelResponse parsed;
-      try {
-        parsed = AgentResponseParser.parseStep(raw);
-        parseErrorFeedback = null;
-      } on AgentResponseParseException catch (error) {
-        parseErrorFeedback = error.message;
-        continue;
+      if (actions != null) {
+        parsed =
+            firstStep ??
+            await _nextAction(
+              actions,
+              InferenceOperation(
+                id: task.id,
+                kind: InferenceOperationKind.agentTask,
+              ),
+              previous: observations.last,
+            );
+        firstStep = null;
+        _throwIfCancelled();
+        // The model may claim success anyway, so its text is not used here.
+        if (parsed is FinalAnswerResponse && observations.last.isError) {
+          return await _failTask(
+            task.id,
+            attempt,
+            'The last step did not work, so this is not finished.',
+            stepsUsed: step,
+          );
+        }
+      } else {
+        final promptResult = promptBuilder.buildExecutionPromptWithBudget(
+          userRequest: task.userRequest,
+          approvedUnderstanding: approvedUnderstanding!,
+          tools: registry.all,
+          observations: observations,
+          environment: environment,
+          conversationContext: conversationContext,
+          relevantMemories: relevantMemories,
+          parseErrorFeedback: parseErrorFeedback,
+          budget: inferenceBudget,
+          currentView:
+              navigationGateway?.currentView ?? const ApplicationViewContext(),
+        );
+        final prompt = promptResult.prompt;
+        if (prompt == null) {
+          throw const InferenceFailureException(
+            InferenceFailureKind.contextLimit,
+          );
+        }
+        final raw = await _generateText(task.id, prompt);
+        _throwIfCancelled();
+
+        try {
+          parsed = AgentResponseParser.parseStep(raw);
+          parseErrorFeedback = null;
+        } on AgentResponseParseException catch (error) {
+          parseErrorFeedback = error.message;
+          continue;
+        }
       }
 
       switch (parsed) {
@@ -558,6 +601,16 @@ class AgentRunner {
           );
           observations.add(observation);
           _throwIfCancelled();
+          if (actions != null &&
+              observation.output['error_code'] ==
+                  ToolErrorCode.permissionDenied) {
+            return await _failTask(
+              task.id,
+              attempt,
+              "Okay, I won't do that.",
+              stepsUsed: step,
+            );
+          }
       }
     }
 
@@ -968,13 +1021,83 @@ class AgentRunner {
     return _cancellationManager.raceWithCancel(future);
   }
 
+  /// Decides the first step before any task exists.
+  ///
+  /// Returns a result when the model answered, was cancelled, or failed
+  /// without running anything.
+  Future<({AgentModelResponse? step, AgentRunResult? result})> _firstAction(
+    ActionSession actions,
+  ) async {
+    AgentRunResult result(String status, {String? answer, String? error}) =>
+        AgentRunResult(
+          taskId: '',
+          status: status,
+          finalAnswer: answer,
+          errorDetails: error,
+        );
+    try {
+      final step = await _nextAction(
+        actions,
+        InferenceOperation(
+          id: 'agent-start:${_uuid.v4()}',
+          kind: InferenceOperationKind.agentTask,
+        ),
+      );
+      _throwIfCancelled();
+      return step is FinalAnswerResponse
+          ? (
+              step: null,
+              result: result(AgentTaskStatus.completed, answer: step.answer),
+            )
+          : (step: step, result: null);
+    } on TaskCancelledSignal {
+      return (step: null, result: result(AgentTaskStatus.cancelled));
+    } on InferenceFailureException catch (error) {
+      return (
+        step: null,
+        result: result(AgentTaskStatus.failed, error: error.userMessage),
+      );
+    }
+  }
+
+  Future<AgentModelResponse> _nextAction(
+    ActionSession actions,
+    InferenceOperation operation, {
+    AgentStepObservation? previous,
+  }) => actions.next(
+    (request, onEvent) => _generate(
+      operation,
+      () => inferenceCoordinator.generateTurn(
+        operation: operation,
+        request: request,
+      ),
+      onEvent,
+    ),
+    previous: previous,
+  );
+
   Future<String> _generateText(String taskId, String prompt) async {
-    _isGenerating = true;
     final buffer = StringBuffer();
     final operation = InferenceOperation(
       id: taskId,
       kind: InferenceOperationKind.agentTask,
     );
+    await _generate(
+      operation,
+      () => inferenceCoordinator.generate(operation: operation, prompt: prompt),
+      buffer.write,
+    );
+    return buffer.toString();
+  }
+
+  /// Runs one generation with the task's timeout and cancellation.
+  Future<void> _generate<T>(
+    InferenceOperation operation,
+    Stream<T> Function() start,
+    void Function(T event) onEvent,
+  ) async {
+    _throwIfCancelled();
+    _operation = operation;
     final timeout = generationTimeout;
     var timedOut = false;
     Timer? timer;
@@ -985,23 +1108,18 @@ class AgentRunner {
           unawaited(inferenceCoordinator.cancel(operation));
         });
       }
-      final stream = inferenceCoordinator.generate(
-        operation: operation,
-        prompt: prompt,
-      );
-      await for (final chunk in stream) {
+      await for (final event in start()) {
         if (timedOut) {
           throw const InferenceFailureException(InferenceFailureKind.timeout);
         }
         if (_cancellationManager.isRequested) {
           throw const TaskCancelledSignal();
         }
-        buffer.write(chunk);
+        onEvent(event);
       }
       if (timedOut) {
         throw const InferenceFailureException(InferenceFailureKind.timeout);
       }
-      return buffer.toString();
     } on InferenceCancelledException {
       if (timedOut) {
         throw const InferenceFailureException(InferenceFailureKind.timeout);
@@ -1033,7 +1151,7 @@ class AgentRunner {
       );
     } finally {
       timer?.cancel();
-      _isGenerating = false;
+      _operation = null;
     }
   }
 

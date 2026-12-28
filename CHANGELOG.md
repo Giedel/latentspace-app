@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.3.0-dev.52] - Assistant Uses App Tools Directly
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- In `DIRECT_CHAT` builds (still off by default), the model now calls the app's tools natively instead of writing JSON steps. There is no understanding card, and a task is created only when something runs.
+- The reply starts with a short sentence such as "Got it! I'll check your schedule.", and the outcome follows in the same message.
+- Six common read-only lookups are ready from the start. For anything else, `inspectDomain` opens the tools for one action in one domain.
+- Permissions, audit, and Stop use the same code as before. Declining a permission ends the request. If the last step failed, the model's own text is not shown.
+- The same successful call is not run twice in a request. Lookups may run again after a change.
+- Chat history may now use half of what the instruction and tools leave free, instead of a limit that also counted them.
+
+### 3. Why It Changed
+- A read-only request took 41–48 seconds on an RMX3085 just to reach its approval card.
+
+### 4. Files Affected
+- Added: `action_session.dart`, `action_introduction.dart`, `native_agent_loop_test.dart`.
+- Modified: `agent_runner.dart`, `agent_coordinator.dart`, `action_directory.dart`, `action_gateway.dart`, `direct_chat_session.dart`, `chat_controller.dart`, `assistant_overlay.dart`, `AI_RUNTIME_DESIGN.md`, and their tests.
+
+### 5. Testing
+- Chat, runtime, and application knowledge tests → **212 / 212 passed**. `flutter analyze` → **No issues found!**
+- `test/core/ai/agent` → **554 passed, 29 failed**. The same 29 failed before 1.3.0-dev.51.
+- RMX3085, debug build: schedule question answered in about 13 seconds, general questions in 4–6 seconds. On the build before the last instruction change: creating a note took 29 seconds, and deleting it reached its permission prompt in about 30 seconds; declining and allowing both worked.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- Adding, changing, and deleting are slower than lookups, because the model must read the opened tools first.
+- A declined request is shown as "Failed" and listed under "Needs attention".
+- The composer's agent mode still uses JSON steps and the understanding card.
+- Internet requests, edits, and requests spanning two domains were not tested on a device.
+
 ## [1.3.0-dev.51] - Permissions Only for Deletes, Files & Internet
 
 ### 1. Date

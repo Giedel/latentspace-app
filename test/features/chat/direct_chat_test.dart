@@ -6,6 +6,7 @@ import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
@@ -17,6 +18,7 @@ import 'package:latentspace/core/ai/runtime/model_lifecycle/model_lifecycle_stat
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
+import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 import 'package:latentspace/features/chat/models/chat_state.dart';
 import 'package:latentspace/features/chat/services/direct_chat_session.dart';
@@ -60,6 +62,12 @@ class _Engine implements StructuredInferenceEngine {
 class _Agent implements AgentCoordinator {
   final requests = <String>[];
   final messageIds = <String?>[];
+  Completer<void>? gate;
+  AgentRunResult result = const AgentRunResult(
+    taskId: 'task',
+    status: AgentTaskStatus.completed,
+    finalAnswer: 'You have one event.',
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -68,13 +76,10 @@ class _Agent implements AgentCoordinator {
     }
     requests.add(invocation.namedArguments[#userRequest] as String);
     messageIds.add(invocation.namedArguments[#assistantMessageId] as String?);
-    return Future.value(
-      const AgentRunResult(
-        taskId: 'task',
-        status: AgentTaskStatus.completed,
-        finalAnswer: 'You have one event.',
-      ),
-    );
+    expect(invocation.namedArguments[#actions], isA<ActionSession>());
+    final running = gate;
+    if (running != null) return running.future.then((_) => result);
+    return Future.value(result);
   }
 }
 
@@ -137,7 +142,10 @@ void main() {
       .getContextMessages(state().conversationId!);
 
   const openPlanner = InferenceToolCallsRequested([
-    InferenceToolCall(name: 'inspectDomain', arguments: {'domain': 'planner'}),
+    InferenceToolCall(
+      name: 'inspectDomain',
+      arguments: {'domain': 'planner', 'action': 'add'},
+    ),
   ]);
 
   test('prepares when ready, then streams the answer in one step', () async {
@@ -173,19 +181,30 @@ void main() {
   });
 
   test(
-    'a domain request becomes one agent task and drops stray text',
+    'a domain request says what it will do, then becomes one agent task',
     () async {
+      agent.gate = Completer();
       await send("What's on my schedule?");
-      await reply(const [
-        InferenceTextDelta('Let me see'),
+      const [
+        InferenceTextDelta("Got it! I'll check."),
         openPlanner,
         InferenceTextDelta('ignored'),
-      ]);
+      ].forEach(engine.turn.add);
+      await engine.turn.close();
+      await until(() => agent.requests.isNotEmpty);
+      // Still on screen while the agent works.
+      expect(state().streamingContent, "Got it! I'll check.");
+      agent.gate!.complete();
+      await until(() => !state().isBusy);
+      expect(state().streamingContent, isNull);
       expect(agent.requests, ["What's on my schedule?"]);
       final messages = await saved();
       expect(messages, hasLength(2));
       expect(messages.last.id, agent.messageIds.single);
-      expect(messages.last.content, 'You have one event.');
+      expect(
+        messages.last.content,
+        "Got it! I'll check.\n\nYou have one event.",
+      );
 
       // The outcome is part of what the model reads next.
       await until(
@@ -195,10 +214,31 @@ void main() {
       );
       expect(
         (engine.prefaces.last.history.last as InferenceModelMessage).text,
-        'You have one event.',
+        endsWith('You have one event.'),
       );
+
+      // The finished activity does not stay under the next answer.
+      expect(state().agent.phase, AgentSessionPhase.completed);
+      await send('Thanks');
+      expect(state().agent.phase, AgentSessionPhase.idle);
+      await reply(const [InferenceTextDelta('Any time.')]);
     },
   );
+
+  test('a reply without any action leaves no activity behind', () async {
+    agent.result = const AgentRunResult(
+      taskId: '',
+      status: AgentTaskStatus.completed,
+      finalAnswer: 'What time?',
+    );
+    await send('Add an event');
+    await reply(const [openPlanner]);
+    expect(
+      (await saved()).last.content,
+      "Got it! I'll work on your schedule.\n\nWhat time?",
+    );
+    expect(state().agent.phase, AgentSessionPhase.idle);
+  });
 
   test('cancelling stops the answer and forgets the request', () async {
     await send('Tell me a story');
@@ -229,6 +269,18 @@ void main() {
     expect((await saved()).last.content, 'Hi');
   });
 
+  test('the prepared part leaves room for a real conversation', () async {
+    final session = container.read(directChatSessionProvider)
+      ..start([
+        for (var i = 0; i < 4; i++) ...[
+          InferenceUserMessage('question $i ${'word ' * 20}'),
+          InferenceModelMessage(text: 'answer $i ${'word ' * 40}'),
+        ],
+      ]);
+    await session.prepare();
+    expect(engine.prefaces.last.history, hasLength(8));
+  });
+
   test('reopening a chat prepares its saved history', () async {
     await send('First');
     await reply(const [InferenceTextDelta('One')]);
@@ -257,7 +309,7 @@ void main() {
       );
     }
     expect(preface.systemInstruction, isNot(contains('create_file')));
-    final properties = preface.tools.single.parameters['properties']! as Map;
+    final properties = preface.tools.first.parameters['properties']! as Map;
     expect((properties['domain'] as Map)['enum'], [
       'navigation',
       'planner',
@@ -296,11 +348,24 @@ void main() {
     await until(() => engine.requests.isNotEmpty);
     engine.turn.add(const InferenceTextDelta('ok'));
     await engine.turn.close();
-    expect(await answer, isTrue);
+    expect(await answer, isNull);
 
     final request = engine.requests.single;
     final history = request.preface.history;
-    expect(small.inputBudget.estimateTurn(request), lessThan(1100));
+    final budget = small.inputBudget;
+    final used = engine.requests.single.preface;
+    final fixed = budget.estimatePreface(
+      InferenceTurnPreface(
+        systemInstruction: used.systemInstruction,
+        history: const [],
+        tools: used.tools,
+      ),
+    );
+    // History takes at most half of what the fixed part leaves free.
+    expect(
+      budget.estimatePreface(used) - fixed,
+      lessThanOrEqualTo((budget.budgetTokens - fixed) ~/ 2),
+    );
     expect(history.first, isA<InferenceUserMessage>());
     expect((history.last as InferenceModelMessage).text, 'answer 19');
   });
@@ -326,7 +391,8 @@ void main() {
         now: DateTime(2026, 12, 28, 17, 40),
         page: ApplicationDestinationId.planner,
       ),
-      'Now: Mon 2026-12-28T17:40. Current page: Planner.',
+      'Now: Mon 2026-12-28T17:40. This week ends 2027-01-03. '
+      'Last month was 2026-11. Current page: Planner.',
     );
   });
 
