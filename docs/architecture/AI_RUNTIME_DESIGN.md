@@ -466,6 +466,8 @@ from `inferenceCoordinatorProvider`.
 holds the system instruction, message history, and tool declarations; the result is a
 stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does not yet.
 
+- Cancelling ends the owner's stream at once. LiteRT-LM cannot interrupt a prompt it is
+  reading, so the runtime stays reserved, and the next request waits, until it has stopped.
 - `InferenceCoordinator.generateTurn` shares the queue, budget guard, and cancellation
   of `generate`.
 - Requests are always complete. The native side keeps the last structured conversation

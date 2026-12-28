@@ -44,8 +44,8 @@ The following was verified against the repository on `main` (`447d4fc`):
 - Chat and Agent Tasks generate through the shared application
   `InferenceCoordinator`.
 - Risk-based tool permissions are implemented through the persisted Permission Prompt
-  Mode (`ask_every_time`, `ask_destructive` default, `never_ask`). Understanding approval
-  confirms the plan only and grants no tools. Ask-every-time prompts for every call,
+  Mode (`ask_destructive` default, `never_ask`). Understanding approval
+  confirms the plan only and grants no tools.
   Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive,
   and external tools, and Auto runs all four risk levels without prompts. Application
   safeguards (validation, availability, denial, cancellation, audit) apply in every mode.
@@ -185,8 +185,8 @@ When a permission prompt appears, keep the existing decisions:
 - **Allow for task.**
 - **Deny.**
 
-`Allow for task` is offered only for destructive tools in Ask-for-risky mode. It is
-hidden in Ask-every-time, and `sensitive` or `external` tools never offer it.
+`Allow for task` is offered only for destructive tools in Ask-for-risky mode;
+`sensitive` or `external` tools never offer it.
 
 A task-level permission must not become a permanent or workspace-wide permission.
 Workspace-level permission memory remains a possible future capability. It is **not** part
@@ -212,14 +212,13 @@ All three settings must respect these rules:
 
 **Implemented (verified 2026-12-17):**
 
-- Settings exposes a three-option **Permission preset**: "Ask every time", "Ask before
-  sensitive operations" (default), and "Auto". They persist `ask_every_time`,
-  `ask_destructive`, and `never_ask` through `SettingsRepository`.
+- Settings exposes a two-option **Permission preset**: "Ask before sensitive operations"
+  (default) and "Auto". They persist `ask_destructive` and `never_ask` through
+  `SettingsRepository`. The former `ask_every_time` value reads as the default.
 - `AgentRunner` reads the persisted mode for each task and builds the tool permission
   policy from it.
 - Understanding approval confirms the plan only; it carries no tool grant and no task
   scope.
-- `ask_every_time` auto-approves nothing and caches no task-level approval.
 - `ask_destructive` auto-approves safe tools, prompts for destructive, sensitive, and
   external tools, and caches `Allow for task` for destructive tools only.
 - `never_ask` (Auto) auto-approves all four risk levels and shows no prompts. Explicit

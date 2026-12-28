@@ -922,18 +922,18 @@ void main() {
       'TaskPermissionMode', () async {
     // A legacy value that used to imply autonomous execution.
     await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
-    // The current setting requires a prompt even for a safe tool.
-    await settingsRepo.setPermissionPromptMode(
-      PermissionPromptMode.askEveryTime,
+    // Stored by an older version; now the same as the default.
+    await settingsRepo.setString(
+      PermissionPromptMode.settingKey,
+      'ask_every_time',
     );
-    await fileSystem.writeText('read.txt', 'hello');
 
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Read read.txt","proposed_actions":["Read read.txt"]}',
+        '{"understanding":"Create new.txt","proposed_actions":["Create new.txt"]}',
       ),
       (_) => _emitText(
-        '{"type":"tool_call","tool":"read_file","arguments":{"path":"read.txt"}}',
+        '{"type":"tool_call","tool":"create_file","arguments":{"path":"new.txt","content":"ok"}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
@@ -941,7 +941,7 @@ void main() {
     final prompted = <String>[];
 
     final result = await runner.runTask(
-      userRequest: 'Read read.txt',
+      userRequest: 'Create new.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
       snapshots: snapshots,
@@ -955,8 +955,8 @@ void main() {
     );
 
     expect(result.status, AgentTaskStatus.completed);
-    // ask_every_time prompts even for safe tools; legacy autonomous would not.
-    expect(prompted, ['read_file']);
+    // Legacy autonomous would not have prompted.
+    expect(prompted, ['create_file']);
   });
 
   test('ask_destructive mode auto-approves safe tools while keeping '

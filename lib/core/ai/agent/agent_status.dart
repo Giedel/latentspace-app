@@ -124,15 +124,15 @@ abstract final class ApprovalState {
 /// execution.
 ///
 /// The C4.1 Permission Prompt Mode replaces the legacy two-mode setting.
-/// Legacy values remain readable so older databases do not fail validation.
+/// Any other stored value, including the removed `ask_every_time`, reads as
+/// [defaultMode].
 abstract final class PermissionPromptMode {
   static const settingKey = 'permission_prompt_mode';
-  static const askEveryTime = 'ask_every_time';
   static const askDestructive = 'ask_destructive';
   static const neverAsk = 'never_ask';
   static const defaultMode = askDestructive;
 
-  static const all = <String>{askEveryTime, askDestructive, neverAsk};
+  static const all = <String>{askDestructive, neverAsk};
 }
 
 /// Legacy C2/C3 permission preference retained for migration compatibility.

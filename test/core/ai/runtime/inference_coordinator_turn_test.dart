@@ -35,6 +35,12 @@ class _PromptEngine implements InferenceEngine {
   Future<void> dispose() async {}
 }
 
+/// Keeps working after a cancel, like LiteRT-LM while it reads a prompt.
+class _SlowToStopEngine extends _PromptEngine {
+  @override
+  Future<void> cancel() async => cancels++;
+}
+
 class _StructuredEngine extends _PromptEngine
     implements StructuredInferenceEngine {
   @override
@@ -134,6 +140,32 @@ void main() {
     expect(await coordinator.cancel(operation('a')), isTrue);
     await result;
     expect(engine.cancels, 1);
+    expect(coordinator.isGenerating, isFalse);
+  });
+
+  test('cancelling ends the request before a slow engine stops', () async {
+    final engine = _SlowToStopEngine();
+    final coordinator = await loaded(engine);
+    final cancelled = expectLater(
+      coordinator.generate(operation: operation('a'), prompt: 'a').toList(),
+      throwsA(isA<InferenceCancelledException>()),
+    );
+    await pumpEventQueue();
+    await coordinator.cancel(operation('a'));
+    await cancelled;
+
+    final next = coordinator
+        .generate(operation: operation('b'), prompt: 'b')
+        .toList();
+    await pumpEventQueue();
+    expect(engine.started, ['a'], reason: 'the engine is still busy');
+
+    engine.streams.single.addError(StateError('cancelled'));
+    await pumpEventQueue();
+    expect(engine.started, ['a', 'b']);
+    engine.streams.last.add('answer');
+    await engine.streams.last.close();
+    expect(await next, ['answer']);
     expect(coordinator.isGenerating, isFalse);
   });
 

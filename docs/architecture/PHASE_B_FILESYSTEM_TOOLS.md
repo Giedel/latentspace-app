@@ -98,7 +98,6 @@ to no requirements.
 `ToolExecutor` always validates arguments before authorization and execution.
 `ToolPermissionPolicy` is risk-based and configured per permission mode:
 
-- in Ask-every-time, nothing is auto-approved and no task-level approval is cached;
 - in Ask-for-risky (default), safe tools are auto-approved, destructive tools require
   approval and may use `Allow for task`, and sensitive/external tools require per-call
   approval;

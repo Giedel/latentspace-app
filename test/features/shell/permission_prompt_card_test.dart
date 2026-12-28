@@ -36,19 +36,6 @@ Future<void> _pump(
 
 void main() {
   group('PermissionPromptCard', () {
-    testWidgets('Ask every time hides Allow for task but keeps Deny and Allow '
-        'once', (tester) async {
-      await _pump(
-        tester,
-        permissionMode: PermissionPromptMode.askEveryTime,
-        risk: ToolRisk.safe,
-      );
-
-      expect(find.text('Allow for task'), findsNothing);
-      expect(find.text('Allow once'), findsOneWidget);
-      expect(find.text('Deny'), findsOneWidget);
-    });
-
     testWidgets('Ask for risky actions keeps Allow for task for destructive '
         'tools', (tester) async {
       await _pump(

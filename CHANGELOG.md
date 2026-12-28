@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.3.0-dev.50] - Two Permission Options & Immediate Stop
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Removed the "Ask every time" permission option. "Ask before sensitive operations" (default) and "Auto" remain. A stored "Ask every time" now reads as the default; no data migration is needed.
+- Stopping a task or a chat answer now ends it at once instead of waiting for the model engine. The engine finishes in the background, and the next message waits for it.
+- Repaired the model setup in two permission audit test files, which had failed before checking any permission since the model-loading change.
+
+### 3. Why It Changed
+- Asking before every harmless action cost users time.
+- LiteRT-LM cannot be interrupted while it reads a prompt. One stop on an RMX3085 took 27 seconds to show, so Stop looked broken.
+
+### 4. Files Affected
+- Modified: `inference_coordinator.dart`, `agent_runner.dart`, `agent_status.dart`, `permission_preset.dart`, `permission_prompt_card.dart`, architecture docs, and their tests.
+
+### 5. Testing
+- Focused chat, runtime, settings, permission, and agent runner tests → **303 / 303 passed**. `flutter analyze` → **No issues found!**
+- Permission audit test files → **25 tests still fail**. They failed before this change too, and expect a task whose only tool call was denied or failed to end as completed; the app now reports it as failed.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The first message sent right after stopping can still wait while the engine finishes.
+- The 25 outdated audit expectations need a separate update.
+
 ## [1.3.0-dev.49] - Action Directory & Gateway
 
 ### 1. Date

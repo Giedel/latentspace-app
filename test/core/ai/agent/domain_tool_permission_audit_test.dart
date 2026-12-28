@@ -13,6 +13,7 @@ import 'package:latentspace/core/ai/agent/tools/notes/update_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/agent_tool_call_dao.dart';
@@ -25,6 +26,12 @@ import 'package:latentspace/core/notes/notes_service.dart';
 
 import '../../../helpers/domain_tool_test_doubles.dart';
 import '../../../helpers/test_database.dart';
+
+InferenceCoordinator _readyCoordinator(InferenceEngine engine) {
+  final coordinator = InferenceCoordinator(engine);
+  unawaited(coordinator.loadModel('test-model'));
+  return coordinator;
+}
 
 /// Minimal scripted inference engine for one agent task.
 ///
@@ -147,7 +154,7 @@ class DomainHarness {
       resolvedDatabase.agentEventDao,
     );
     final runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: _readyCoordinator(engine),
       toolRegistry: registry,
       taskRepository: taskRepository,
       eventRepository: eventRepository,
@@ -847,30 +854,6 @@ void main() {
     );
   });
 
-  group('ask_every_time', () {
-    for (final risk in _riskLevels) {
-      test('ask_every_time prompts for $risk domain tools', () async {
-        final scenario = await _runDomainTool(
-          mode: PermissionPromptMode.askEveryTime,
-          risk: risk,
-          approve: true,
-        );
-
-        await _expectExecuted(scenario, prompts: 1);
-      });
-
-      test('ask_every_time denial blocks $risk domain tools', () async {
-        final scenario = await _runDomainTool(
-          mode: PermissionPromptMode.askEveryTime,
-          risk: risk,
-          approve: false,
-        );
-
-        await _expectBlocked(scenario, prompted: true);
-      });
-    }
-  });
-
   group('ask_destructive', () {
     for (final risk in _riskLevels) {
       test('ask_destructive handles $risk domain tools', () async {
@@ -930,22 +913,6 @@ void main() {
         );
       },
     );
-
-    test('ask_every_time never reuses allowForTask approval', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.askEveryTime,
-        risk: ToolRisk.destructive,
-        approve: true,
-        calls: _twoCalls,
-        onPermissionDecision: (_) async => ToolPermissionGrant.allowForTask,
-      );
-
-      await _expectRepeatedExecutions(
-        scenario,
-        calls: _twoCalls,
-        promptsPerCall: const [1, 1],
-      );
-    });
 
     test(
       'ask_destructive does not cache allowForTask for sensitive domain tools',
@@ -1574,61 +1541,68 @@ void main() {
       return harness;
     }
 
-    test('ask-for-risky approval executes and audits exact arguments', () async {
-      final harness = await createNotesHarness();
-      const arguments = <String, Object?>{
-        'title': 'Audit',
-        'content': 'Body',
-      };
-      harness.engine
-        ..enqueueUnderstanding()
-        ..enqueueToolCall('create_note', arguments: arguments)
-        ..enqueueFinalAnswer();
+    test(
+      'ask-for-risky approval executes and audits exact arguments',
+      () async {
+        final harness = await createNotesHarness();
+        const arguments = <String, Object?>{
+          'title': 'Audit',
+          'content': 'Body',
+        };
+        harness.engine
+          ..enqueueUnderstanding()
+          ..enqueueToolCall('create_note', arguments: arguments)
+          ..enqueueFinalAnswer();
 
-      final result = await harness.run(
-        onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
-      );
+        final result = await harness.run(
+          onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
+        );
 
-      expect(result.status, AgentTaskStatus.completed);
-      final request = harness.permissionRequests.single;
-      expect(request.toolName, 'create_note');
-      expect(request.risk, ToolRisk.destructive);
-      expect(request.arguments, arguments);
+        expect(result.status, AgentTaskStatus.completed);
+        final request = harness.permissionRequests.single;
+        expect(request.toolName, 'create_note');
+        expect(request.risk, ToolRisk.destructive);
+        expect(request.arguments, arguments);
 
-      final call = (await harness.toolCalls(result.taskId)).single;
-      expect(call.toolName, 'create_note');
-      expect(call.riskLevel, ToolRisk.destructive);
-      expect(jsonDecode(call.argumentsJson), arguments);
-      expect(call.approvalState, ApprovalState.approved);
-      expect(call.errorDetails, isNull);
-      final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(auditResult['created'], isTrue);
-      expect(auditResult['title'], 'Audit');
-      expect(auditResult.containsKey('content'), isFalse);
-      expect(
-        (await harness.database.notesDao.getActiveNotes()).single.title,
-        'Audit',
-      );
+        final call = (await harness.toolCalls(result.taskId)).single;
+        expect(call.toolName, 'create_note');
+        expect(call.riskLevel, ToolRisk.destructive);
+        expect(jsonDecode(call.argumentsJson), arguments);
+        expect(call.approvalState, ApprovalState.approved);
+        expect(call.errorDetails, isNull);
+        final auditResult =
+            jsonDecode(call.resultJson!) as Map<String, Object?>;
+        expect(auditResult['created'], isTrue);
+        expect(auditResult['title'], 'Audit');
+        expect(auditResult.containsKey('content'), isFalse);
+        expect(
+          (await harness.database.notesDao.getActiveNotes()).single.title,
+          'Audit',
+        );
 
-      final events = await harness.events(result.taskId);
-      expectEventTypes(events, [
-        AgentEventType.taskStarted,
-        AgentEventType.toolStarted,
-        AgentEventType.permissionRequested,
-        AgentEventType.permissionResolved,
-        AgentEventType.toolFinished,
-        AgentEventType.taskCompleted,
-      ]);
-      expect(
-        events
-            .firstWhere(
-              (event) => event.eventType == AgentEventType.toolFinished,
-            )
-            .status,
-        AgentEventStatus.success,
-      );
-      expectObservation(lastObservationFromPrompt(harness.engine.prompts.last), isError: false);
-    });
+        final events = await harness.events(result.taskId);
+        expectEventTypes(events, [
+          AgentEventType.taskStarted,
+          AgentEventType.toolStarted,
+          AgentEventType.permissionRequested,
+          AgentEventType.permissionResolved,
+          AgentEventType.toolFinished,
+          AgentEventType.taskCompleted,
+        ]);
+        expect(
+          events
+              .firstWhere(
+                (event) => event.eventType == AgentEventType.toolFinished,
+              )
+              .status,
+          AgentEventStatus.success,
+        );
+        expectObservation(
+          lastObservationFromPrompt(harness.engine.prompts.last),
+          isError: false,
+        );
+      },
+    );
 
     test('ask-for-risky denial creates nothing and is audited', () async {
       final harness = await createNotesHarness();
@@ -1657,35 +1631,6 @@ void main() {
       );
     });
 
-    test('ask-every-time prompts for every call', () async {
-      final harness = await createNotesHarness(
-        permissionMode: PermissionPromptMode.askEveryTime,
-      );
-      harness.engine
-        ..enqueueUnderstanding()
-        ..enqueueToolCall('create_note', arguments: const {'content': 'First'})
-        ..enqueueToolCall('create_note', arguments: const {'content': 'Second'})
-        ..enqueueFinalAnswer();
-
-      final result = await harness.run(
-        onPermissionDecision: (_) async => ToolPermissionGrant.allowForTask,
-      );
-
-      expect(result.status, AgentTaskStatus.completed);
-      expect(harness.permissionRequests, hasLength(2));
-      expect(
-        harness.permissionRequests.map((request) => request.toolName),
-        everyElement('create_note'),
-      );
-      final calls = await harness.toolCalls(result.taskId);
-      expect(calls, hasLength(2));
-      expect(
-        calls.map((call) => call.approvalState),
-        everyElement(ApprovalState.approved),
-      );
-      expect(await harness.database.notesDao.getActiveNotes(), hasLength(2));
-    });
-
     test('never-ask runs the write tool without prompting', () async {
       final harness = await createNotesHarness(
         permissionMode: PermissionPromptMode.neverAsk,
@@ -1704,36 +1649,40 @@ void main() {
       expect(call.riskLevel, ToolRisk.destructive);
     });
 
-    test('invalid arguments are rejected without a permission prompt', () async {
-      final harness = await createNotesHarness();
-      harness.engine
-        ..enqueueUnderstanding()
-        ..enqueueToolCall('create_note', arguments: const {'content': 1})
-        ..enqueueFinalAnswer();
+    test(
+      'invalid arguments are rejected without a permission prompt',
+      () async {
+        final harness = await createNotesHarness();
+        harness.engine
+          ..enqueueUnderstanding()
+          ..enqueueToolCall('create_note', arguments: const {'content': 1})
+          ..enqueueFinalAnswer();
 
-      final result = await harness.run(
-        onPermissionDecision: (_) async {
-          throw StateError('permission prompt must not happen');
-        },
-      );
+        final result = await harness.run(
+          onPermissionDecision: (_) async {
+            throw StateError('permission prompt must not happen');
+          },
+        );
 
-      expect(result.status, AgentTaskStatus.completed);
-      expect(harness.permissionRequests, isEmpty);
-      expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
-      final call = (await harness.toolCalls(result.taskId)).single;
-      expect(call.approvalState, ApprovalState.notRequired);
-      final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(auditResult['error_code'], ToolErrorCode.invalidArguments);
-      expect(
-        call.errorDetails,
-        '"create_note" could not run because its input was invalid.',
-      );
-      expectObservation(
-        lastObservationFromPrompt(harness.engine.prompts.last),
-        isError: true,
-        errorCode: ToolErrorCode.invalidArguments,
-      );
-    });
+        expect(result.status, AgentTaskStatus.completed);
+        expect(harness.permissionRequests, isEmpty);
+        expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
+        final call = (await harness.toolCalls(result.taskId)).single;
+        expect(call.approvalState, ApprovalState.notRequired);
+        final auditResult =
+            jsonDecode(call.resultJson!) as Map<String, Object?>;
+        expect(auditResult['error_code'], ToolErrorCode.invalidArguments);
+        expect(
+          call.errorDetails,
+          '"create_note" could not run because its input was invalid.',
+        );
+        expectObservation(
+          lastObservationFromPrompt(harness.engine.prompts.last),
+          isError: true,
+          errorCode: ToolErrorCode.invalidArguments,
+        );
+      },
+    );
 
     test('unexpected service errors stay out of the model and audit', () async {
       final harness = await createNotesHarness(
@@ -1831,7 +1780,8 @@ class _NotesHarness {
     NotesService Function(AppDatabase database)? serviceFactory,
   }) async {
     final database = createTestDatabase();
-    final service = serviceFactory?.call(database) ??
+    final service =
+        serviceFactory?.call(database) ??
         NotesService(
           database.notesDao,
           journal: database.domainActionJournalDao,
@@ -1847,18 +1797,14 @@ class _NotesHarness {
     await settingsRepository.setPermissionPromptMode(permissionMode);
     final engine = ScriptedInferenceEngine();
     final runner = AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: _readyCoordinator(engine),
       toolRegistry: registry,
       taskRepository: AgentTaskRepository(database.agentTaskDao),
       eventRepository: AgentEventRepository(database.agentEventDao),
       toolCallDao: database.agentToolCallDao,
       settingsRepository: settingsRepository,
     );
-    return _NotesHarness._(
-      database: database,
-      engine: engine,
-      runner: runner,
-    );
+    return _NotesHarness._(database: database, engine: engine, runner: runner);
   }
 
   Future<AgentRunResult> run({

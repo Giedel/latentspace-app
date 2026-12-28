@@ -4,10 +4,9 @@ import 'package:latentspace/features/settings/models/permission_preset.dart';
 
 void main() {
   group('PermissionPreset', () {
-    test('offers exactly the three approved presets in order', () {
-      expect(PermissionPreset.values, hasLength(3));
+    test('offers exactly the two approved presets in order', () {
+      expect(PermissionPreset.values, hasLength(2));
       expect(PermissionPreset.values.map((preset) => preset.label), [
-        'Ask every time',
         'Ask before sensitive operations',
         'Auto',
       ]);
@@ -37,10 +36,6 @@ void main() {
 
     test('presets map to the existing runtime permission modes', () {
       expect(
-        PermissionPreset.askEveryTime.mode,
-        PermissionPromptMode.askEveryTime,
-      );
-      expect(
         PermissionPreset.askBeforeSensitive.mode,
         PermissionPromptMode.askDestructive,
       );
@@ -48,10 +43,6 @@ void main() {
     });
 
     test('a persisted mode resolves back to its preset', () {
-      expect(
-        PermissionPreset.fromMode(PermissionPromptMode.askEveryTime),
-        PermissionPreset.askEveryTime,
-      );
       expect(
         PermissionPreset.fromMode(PermissionPromptMode.askDestructive),
         PermissionPreset.askBeforeSensitive,
@@ -64,7 +55,7 @@ void main() {
 
     test('unknown persisted values fall back to the runtime default', () {
       expect(
-        PermissionPreset.fromMode('something_else'),
+        PermissionPreset.fromMode('ask_every_time'),
         PermissionPreset.askBeforeSensitive,
       );
       expect(

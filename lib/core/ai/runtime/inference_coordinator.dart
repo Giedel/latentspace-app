@@ -151,10 +151,20 @@ class InferenceCoordinator {
       throw const InferenceCancelledException();
     }
 
+    final StreamIterator<T> source;
     try {
-      await for (final event in start()) {
-        if (request.cancelled) throw const InferenceCancelledException();
-        yield event;
+      source = StreamIterator(start());
+    } catch (_) {
+      _release(request);
+      rethrow;
+    }
+    var next = source.moveNext();
+    try {
+      while (await Future.any([next, request.whenCancelled])) {
+        if (request.cancelled) break;
+        yield source.current;
+        if (request.cancelled) break;
+        next = source.moveNext();
       }
       if (request.cancelled) throw const InferenceCancelledException();
     } catch (error) {
@@ -163,17 +173,41 @@ class InferenceCoordinator {
       }
       rethrow;
     } finally {
+      if (request.cancelled) {
+        unawaited(_releaseWhenStopped(request, source, next));
+      } else {
+        await source.cancel();
+        _release(request);
+      }
+    }
+  }
+
+  /// Keeps the runtime reserved until a cancelled engine call responds, which
+  /// can take many seconds, while its owner is already done.
+  Future<void> _releaseWhenStopped<T>(
+    _GenerationRequest request,
+    StreamIterator<T> source,
+    Future<bool> next,
+  ) async {
+    try {
+      await next;
+      await source.cancel();
+    } catch (_) {
+      // The owner was already told that the request was cancelled.
+    } finally {
       _release(request);
     }
   }
 
   /// Cancels only the generation owned by [operation].
   ///
-  /// Returns true when an active or queued request was cancelled.
+  /// The owner's stream ends at once. The next request still waits until the
+  /// engine has stopped. Returns true when an active or queued request was
+  /// cancelled.
   Future<bool> cancel(InferenceOperation operation) async {
     final active = _active;
     if (active != null && active.operation.id == operation.id) {
-      active.cancelled = true;
+      active.cancel();
       await _engine.cancel();
       return true;
     }
@@ -198,7 +232,7 @@ class InferenceCoordinator {
     _queue.clear();
     final active = _active;
     if (active != null) {
-      active.cancelled = true;
+      active.cancel();
       try {
         await _engine.cancel();
       } catch (_) {
@@ -287,5 +321,14 @@ class _GenerationRequest {
 
   final InferenceOperation operation;
   final Completer<void> ready = Completer<void>();
+  final Completer<bool> _cancellation = Completer<bool>();
   bool cancelled = false;
+
+  /// Completes with false when an active request is cancelled.
+  Future<bool> get whenCancelled => _cancellation.future;
+
+  void cancel() {
+    cancelled = true;
+    if (!_cancellation.isCompleted) _cancellation.complete(false);
+  }
 }

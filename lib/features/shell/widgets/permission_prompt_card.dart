@@ -10,10 +10,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 /// Asks the user to resolve one pending tool permission request.
 ///
-/// [permissionMode] is the persisted [PermissionPromptMode]. In
-/// [PermissionPromptMode.askEveryTime] each call needs its own decision, so
-/// task-level approval is not offered. `sensitive` and `external` tools never
-/// offer task-level approval in any mode.
+/// [permissionMode] is the persisted [PermissionPromptMode], or null while it
+/// loads, when task-level approval is not offered. `sensitive` and `external`
+/// tools never offer task-level approval.
 class PermissionPromptCard extends StatelessWidget {
   const PermissionPromptCard({
     super.key,
@@ -28,7 +27,6 @@ class PermissionPromptCard extends StatelessWidget {
 
   bool get _canApproveForTask =>
       permissionMode != null &&
-      permissionMode != PermissionPromptMode.askEveryTime &&
       request.risk != ToolRisk.sensitive &&
       request.risk != ToolRisk.external;
 

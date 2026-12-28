@@ -270,7 +270,6 @@ class AgentRunner {
         policy: policy,
         executor: executor,
         taskApprovedTools: taskApprovedTools,
-        cacheTaskApprovals: permissionMode != PermissionPromptMode.askEveryTime,
         onPermissionRequest: onPermissionRequest,
         onPermissionDecision: onPermissionDecision,
         onStepStarted: (step) => stepsUsed = step,
@@ -425,7 +424,6 @@ class AgentRunner {
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
-    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
     required void Function(int step) onStepStarted,
@@ -555,7 +553,6 @@ class AgentRunner {
             policy: policy,
             executor: executor,
             taskApprovedTools: taskApprovedTools,
-            cacheTaskApprovals: cacheTaskApprovals,
             onPermissionRequest: onPermissionRequest,
             onPermissionDecision: onPermissionDecision,
           );
@@ -589,7 +586,6 @@ class AgentRunner {
     required ToolPermissionPolicy policy,
     required ToolExecutor executor,
     required Set<String> taskApprovedTools,
-    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
@@ -687,7 +683,6 @@ class AgentRunner {
               arguments: call.arguments,
               reason: decision.reason,
               taskApprovedTools: taskApprovedTools,
-              cacheTaskApprovals: cacheTaskApprovals,
               onPermissionRequest: onPermissionRequest,
               onPermissionDecision: onPermissionDecision,
             );
@@ -839,7 +834,6 @@ class AgentRunner {
     required Map<String, Object?> arguments,
     required String reason,
     required Set<String> taskApprovedTools,
-    required bool cacheTaskApprovals,
     required ToolPermissionHandler? onPermissionRequest,
     required ToolPermissionDecisionHandler? onPermissionDecision,
   }) async {
@@ -902,9 +896,7 @@ class AgentRunner {
     var resolvedDescription = '${tool.name} permission $resolved';
     if (grant == ToolPermissionGrant.allowForTask) {
       final canCacheForTask =
-          cacheTaskApprovals &&
-          tool.risk != ToolRisk.sensitive &&
-          tool.risk != ToolRisk.external;
+          tool.risk != ToolRisk.sensitive && tool.risk != ToolRisk.external;
       if (canCacheForTask) {
         taskApprovedTools.add(tool.name);
         resolvedDescription = '${tool.name} permission approved (task scope)';
@@ -932,15 +924,13 @@ class AgentRunner {
   /// and any per-task approvals granted during execution.
   ///
   /// `neverAsk` (Auto) auto-approves every risk level, including `sensitive`
-  /// and `external`; the other modes keep `sensitive` and `external` behind
+  /// and `external`; the default mode keeps `sensitive` and `external` behind
   /// explicit per-call approval.
   ToolPermissionPolicy _policyForMode(
     String mode, {
     Set<String> taskApprovedTools = const {},
   }) {
     switch (mode) {
-      case PermissionPromptMode.askEveryTime:
-        return const ToolPermissionPolicy(autoApproveRiskLevels: {});
       case PermissionPromptMode.neverAsk:
         return const ToolPermissionPolicy(
           autoApproveRiskLevels: ToolRisk.all,
