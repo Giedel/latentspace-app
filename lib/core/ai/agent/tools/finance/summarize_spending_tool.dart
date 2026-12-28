@@ -15,8 +15,8 @@ class SummarizeSpendingTool implements AgentTool {
 
   @override
   String get description =>
-      'Summarize one month of stored finance data: income, expense and net '
-      'per currency, totals per category, budget progress and whether '
+      'Summarize one month of income, spending and budgets. Gives income, '
+      'expense and net per currency, totals per category, and whether '
       'uncategorized spending or several currencies are present. Give the '
       'month as an ISO-8601 date; any day of the month works. Amounts are '
       'integer minor units and are never converted between currencies.';

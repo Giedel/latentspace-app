@@ -261,6 +261,11 @@ class AgentRunner {
             ? 'Task execution started after understanding approval.'
             : 'Task execution started.',
         status: AgentEventStatus.running,
+        metadataJson: actions == null || actions.introduction.isEmpty
+            ? null
+            : jsonEncode({
+                AgentEventMetadata.introduction: actions.introduction,
+              }),
       );
 
       final permissionMode = await settingsRepository.getPermissionPromptMode();

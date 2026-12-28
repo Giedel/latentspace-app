@@ -22,7 +22,7 @@ enum PreApprovalProgress {
     PreApprovalProgress.lookingThroughSavedInformation =>
       'Looking through your saved information...',
     PreApprovalProgress.planningSteps => 'Planning the steps...',
-    PreApprovalProgress.thinking => 'Thinking...',
+    PreApprovalProgress.thinking => 'Thinking…',
   };
 }
 

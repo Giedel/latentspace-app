@@ -33,6 +33,7 @@ class ActionSession {
     this.onText,
     DateTime Function()? clock,
   }) : _gateway = ActionGateway(_directory, clock: clock),
+       _request = request.text,
        _messages = [request, opening],
        _pending = [...opening.toolCalls],
        _first = opening.toolCalls.first;
@@ -59,6 +60,7 @@ class ActionSession {
 
   /// This request, its calls, and their results.
   final List<InferenceMessage> _messages;
+  final String _request;
   final InferenceToolCall _first;
   List<InferenceToolCall> _pending;
   List<InferenceToolResult> _results = [];
@@ -66,6 +68,27 @@ class ActionSession {
   /// Successful calls that would give nothing new if repeated.
   final Set<String> _completedCalls = {};
   final Set<String> _lookups = {};
+
+  /// What the user was told before the first action. Saved with the task.
+  String introduction = '';
+
+  static const _maxMessageChars = 200;
+
+  /// The model's own sentence about what it will do, or null when it gave none
+  /// that can be shown.
+  String? get assistantReply {
+    final value = _first.arguments[ActionGateway.assistantReply];
+    if (value is! String) return null;
+    final text = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    // A small model sometimes repeats the question instead.
+    final repeats = _words(_request).contains(_words(text));
+    return text.length > _maxMessageChars || repeats ? null : text;
+  }
+
+  static String _words(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+      .trim();
 
   /// The app domain the model turned to first, or null when it is unknown.
   String? get firstDomain => _first.name == ActionDirectory.inspectDomain
@@ -151,6 +174,12 @@ class ActionSession {
     _reply({
       'status': outcome.isError ? 'failed' : 'done',
       ...ActionValues.resultForModel(outcome.output),
+      // Without this a small model answers "I have shown you your notes".
+      if (!outcome.isError && risk == ToolRisk.safe)
+        'note':
+            'The user sees only your answer, not this list. "Here they are" is '
+            'not an answer. Write each item that fits the request on its own '
+            'line, with its title or amount.',
     });
   }
 

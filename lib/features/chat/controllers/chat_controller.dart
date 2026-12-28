@@ -469,7 +469,9 @@ class ChatController extends Notifier<ChatState> {
         existingInteraction: interaction,
         existingAssistantMessageId: buffer.messageId,
         actions: actions,
-        introduction: written.isEmpty ? introduceActions(actions) : written,
+        introduction: written.isNotEmpty
+            ? written
+            : actions.assistantReply ?? introduceActions(actions),
       );
     } catch (error, stackTrace) {
       await _finalizeChatStream(
@@ -728,8 +730,11 @@ class ChatController extends Notifier<ChatState> {
       agent: AgentTaskSessionState(
         phase: AgentSessionPhase.submitting,
         userRequest: trimmed,
+        messageId: existingAssistantMessageId,
+        introduction: introduction,
       ),
     );
+    actions?.introduction = introduction;
     actions?.onText = (text) {
       if (_disposed || run != _runSerial) return;
       state = state.copyWith(
@@ -745,6 +750,7 @@ class ChatController extends Notifier<ChatState> {
           existingAssistantMessageId ??
           (await _manager.startAssistantMessage(conversationId)).id;
       assistantMessageId = messageId;
+      state = state.copyWith(agent: state.agent.copyWith(messageId: messageId));
       final contextMessages = await _manager.getContextMessages(conversationId);
       final conversationContext = _formatConversationContext(
         contextMessages,

@@ -52,6 +52,15 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
         .getSingleOrNull();
   }
 
+  /// The newest task that answers in [messageId], if any.
+  Future<AgentTask?> findByAssistantMessage(String messageId) {
+    return (select(agentTasks)
+          ..where((t) => t.assistantMessageId.equals(messageId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// Other tasks that reference [messageId] as their user or assistant message.
   ///
   /// The task named by [excludingTaskId] is omitted so its own links never

@@ -42,6 +42,18 @@ abstract final class SchedulingToolSupport {
     return _parseInstant(raw, key);
   }
 
+  /// Parses the end of a range. A date without a time includes that whole day,
+  /// so "Monday to Sunday" does not leave out Sunday.
+  static DateTime? optionalEnd(Map<String, Object?> arguments, String key) {
+    final end = optionalInstant(arguments, key);
+    final raw = arguments[key];
+    if (end == null || raw is! String || !_dateOnly.hasMatch(raw.trim())) {
+      return end;
+    }
+    return DateTime(end.year, end.month, end.day + 1);
+  }
+
+  static final _dateOnly = RegExp(r'^\d{4}-?\d{2}-?\d{2}$');
   static final _calendarDate = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})');
 
   /// Rejects dates that do not exist. [DateTime.tryParse] would move them, so

@@ -1,9 +1,6 @@
 import '../../../core/ai/agent/gateway/action_session.dart';
 
-/// The first sentence of a reply that needs app data, shown while it works.
-///
-/// The app writes it because the model often skips it, and because it must not
-/// promise a result.
+/// Stands in for the model's own first sentence when it did not write one.
 String introduceActions(ActionSession actions) {
   final verb = actions.startsWithLookup ? 'check' : 'work on';
   return switch (actions.firstDomain) {

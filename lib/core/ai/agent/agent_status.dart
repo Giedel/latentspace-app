@@ -70,6 +70,9 @@ abstract final class AgentEventMetadata {
   static const cancellation = 'cancellation';
   static const toolOutcome = 'tool_outcome';
 
+  /// What the assistant told the user before the task started.
+  static const introduction = 'introduction';
+
   /// Cancellation was already requested when the tool Future settled.
   static const observedAtToolSettlement = 'observed_at_tool_settlement';
 

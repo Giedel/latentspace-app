@@ -225,6 +225,38 @@ void main() {
     },
   );
 
+  test("the model's own sentence is used when it gives one", () async {
+    await send("What's on my schedule?");
+    await reply(const [
+      InferenceToolCallsRequested([
+        InferenceToolCall(
+          name: 'list_upcoming',
+          arguments: {'assistant_reply': ' Sure thing,\nchecking your week! '},
+        ),
+      ]),
+    ]);
+    expect(
+      (await saved()).last.content,
+      'Sure thing, checking your week!\n\nYou have one event.',
+    );
+  });
+
+  test('repeating the question is not used as the first sentence', () async {
+    await send("What's on my schedule?");
+    await reply(const [
+      InferenceToolCallsRequested([
+        InferenceToolCall(
+          name: 'list_upcoming',
+          arguments: {'assistant_reply': "what's on my schedule"},
+        ),
+      ]),
+    ]);
+    expect(
+      (await saved()).last.content,
+      "Got it! I'll check your schedule.\n\nYou have one event.",
+    );
+  });
+
   test('a reply without any action leaves no activity behind', () async {
     agent.result = const AgentRunResult(
       taskId: '',
@@ -391,7 +423,7 @@ void main() {
         now: DateTime(2026, 12, 28, 17, 40),
         page: ApplicationDestinationId.planner,
       ),
-      'Now: Mon 2026-12-28T17:40. This week ends 2027-01-03. '
+      'Now: Mon 2026-12-28T17:40. This week: 2026-12-28 to 2027-01-03. '
       'Last month was 2026-11. Current page: Planner.',
     );
   });

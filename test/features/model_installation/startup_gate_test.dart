@@ -64,7 +64,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Starting LatentSpace'), findsOneWidget);
+      expect(find.text('Starting LatentSpace…'), findsOneWidget);
       expect(downloads.locationRequested, isTrue);
 
       downloads.location.complete(
@@ -76,7 +76,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      expect(find.text('Starting LatentSpace'), findsOneWidget);
+      expect(find.text('Starting LatentSpace…'), findsOneWidget);
 
       startup.complete();
       await tester.pump();

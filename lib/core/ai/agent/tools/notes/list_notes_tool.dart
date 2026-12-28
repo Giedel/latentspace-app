@@ -16,7 +16,7 @@ class ListNotesTool implements AgentTool {
 
   @override
   String get description =>
-      'List active notes, newest first. Returns bounded summaries only; use '
+      'Show notes, newest first. Returns bounded summaries only; use '
       'read_note to read a selected note.';
 
   @override

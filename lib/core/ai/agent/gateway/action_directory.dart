@@ -114,8 +114,8 @@ class ActionDirectory {
       InferenceToolDeclaration(
         name: inspectDomain,
         description:
-            'Required first step to add, change, or delete anything. Gives the '
-            'functions for one action in an app domain.',
+            'Required first step to add, change, or delete anything. Opens '
+            'its functions.',
         parameters: {
           'type': 'object',
           'properties': {

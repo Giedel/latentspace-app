@@ -325,12 +325,13 @@ class InferenceChannelHandler(
             generationJob = launch {
                 var didResetConversation = false
                 var failed = false
+                var ended = false
                 try {
                     open()
                         .catch { error ->
                             failed = true
                             Log.e(TAG, "Error in message stream: ${error.message}", error)
-                            mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, error.message ?: "Stream error", null) }
+                            mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, error.message ?: "Stream error", turnId) }
                         }
                         .onCompletion { cause ->
                             isGenerating = false
@@ -350,6 +351,7 @@ class InferenceChannelHandler(
                                 recreateConversationSafe()
                             }
                             onEnd()
+                            ended = true
                             Log.i(TAG, "Generation finished (cause=$cause).")
                         }
                         .collect { message -> onMessage(message) }
@@ -361,7 +363,11 @@ class InferenceChannelHandler(
                         recreateConversationSafe()
                     }
                     Log.e(TAG, "Generation collect error: ${e.message}", e)
-                    mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", null) }
+                    // After the end nobody listens for this turn. Flutter would keep the error and
+                    // hand it to the next one, so a stopped turn made the next message fail.
+                    if (!ended) {
+                        mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", turnId) }
+                    }
                 }
             }
         }

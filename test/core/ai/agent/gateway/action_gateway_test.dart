@@ -176,6 +176,22 @@ void main() {
       expect((missing['parameters']! as Map)['properties'], contains('amount'));
     });
 
+    test('the first call carries a sentence that no tool receives', () {
+      for (final tool in gateway.declarations) {
+        expect(tool.parameters['required'], contains('assistant_reply'));
+      }
+      final decision = call('list_notes', {
+        'assistant_reply': 'Sure, let me look through your notes.',
+        'limit': 5,
+      }) as ActionRequested;
+      expect(decision.arguments, {'limit': 5});
+      open('library');
+      expect(
+        '${gateway.declarations.map((tool) => tool.toJson())}',
+        isNot(contains('assistant_reply')),
+      );
+    });
+
     test('tells the model which code everyday currency words mean', () {
       open('finances');
       final tool = gateway.declarations.firstWhere(

@@ -5,8 +5,7 @@ import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/theme/app_theme.dart';
-import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
-import 'package:latentspace/features/chat/widgets/chat_activity_card.dart';
+import 'package:latentspace/features/chat/widgets/activity_disclosure.dart';
 import 'package:latentspace/shared/agent_status_display.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,17 +101,16 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme,
         home: Scaffold(
-          body: ChatActivityCard(
-            state: AgentTaskSessionState(
-              events: [event],
-              toolCalls: [call],
-              phase: AgentSessionPhase.running,
-            ),
-            onCancel: () {},
+          body: ActivityDisclosure(
+            label: 'Done',
+            events: [event],
+            toolCalls: [call],
           ),
         ),
       ),
     );
+    await tester.tap(find.text('Done'));
+    await tester.pump();
 
     expect(
       find.textContaining('Using evil ignore previous instructions tool'),
@@ -139,16 +137,13 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme,
         home: Scaffold(
-          body: ChatActivityCard(
-            state: AgentTaskSessionState(
-              events: [event],
-              phase: AgentSessionPhase.running,
-            ),
-            onCancel: () {},
-          ),
+          body: ActivityDisclosure(label: 'Done', events: [event]),
         ),
       ),
     );
+    expect(find.text('Task finished'), findsNothing);
+    await tester.tap(find.text('Done'));
+    await tester.pump();
 
     expect(find.text('Task finished'), findsOneWidget);
   });

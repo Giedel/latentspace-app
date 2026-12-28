@@ -214,7 +214,15 @@ class LiteRtEngine implements StructuredInferenceEngine {
               fail(error, stackTrace);
             }
           },
-          onError: fail,
+          onError: (Object error, StackTrace stackTrace) {
+            // A late error from a turn that was already stopped.
+            if (error is PlatformException &&
+                error.details is int &&
+                error.details != arguments['turnId']) {
+              return;
+            }
+            fail(error, stackTrace);
+          },
           onDone: output.close,
         );
         try {

@@ -117,6 +117,20 @@ void main() {
       expect(todosAfter.single.updatedAt, todosBefore.single.updatedAt);
     });
 
+    test('an end date without a time includes that whole day', () async {
+      final start = DateTime(now.year, now.month, now.day + 3, 15);
+      await service.createEvent(
+        title: 'Sunday lunch',
+        startAt: start,
+        endAt: start.add(const Duration(hours: 1)),
+      );
+      final day = start.toIso8601String().substring(0, 10);
+      final result = await ListUpcomingTool(
+        service,
+      ).execute(const ToolContext(), {'from': day, 'to': day});
+      expect(result.toJson()['items'], hasLength(1));
+    });
+
     test('rejects malformed instants and an inverted range', () async {
       final tool = ListUpcomingTool(service);
 

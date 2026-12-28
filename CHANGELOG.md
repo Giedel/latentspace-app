@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.3.0-dev.54] - Inline Progress That Stays in the Chat
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Replaced the "Agent activity" card with one line without a frame, such as "Working…" or "Done · 2 steps". Tapping it shows the steps. It sits between the assistant's first sentence and the outcome.
+- The steps stay in the conversation, also after the app restarts. They are read from the task records the app already kept, so older chats show them too; no data migration is needed.
+- "Thinking…", "Working…", and the model start screens now show a light sweeping across the text instead of a spinner. It is still text when the device asks for reduced motion. "Generating…" is gone.
+- In `DIRECT_CHAT` builds the model writes the first sentence itself, as a required part of its first tool call. The app's sentence is only a fallback, also when the model repeats the question.
+- Lookups are answered with what was found, such as the note's title, instead of "Here are your notes".
+- Fixed the message after a stopped one sometimes failing: a leftover native error from the stopped turn reached the next one.
+- Fixed `list_upcoming` leaving out the last day when the end date has no time, and rejecting a range of one day.
+
+### 3. Why It Changed
+- The steps disappeared when a chat was reopened, and the card took attention away from the conversation.
+
+### 4. Files Affected
+- Added: `activity_disclosure.dart`, `conversation_message_view.dart`, `message_activity_provider.dart`, `task_activity.dart`, `cancellation_report_section.dart`, `glint_text.dart`, `conversation_message_view_test.dart`.
+- Removed: `chat_activity_card.dart`.
+- Modified: `chat_message_bubble.dart`, `assistant_overlay.dart`, `chat_controller.dart`, `model_installation_gate.dart`, `action_gateway.dart`, `action_session.dart`, `agent_runner.dart`, `agent_task_dao.dart`, `litert_engine.dart`, `InferenceChannelHandler.kt`, `list_upcoming_tool.dart`, `scheduling_tool_support.dart`, tool descriptions, `AI_RUNTIME_DESIGN.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Chat, inference runtime, application knowledge, model installation, composer, permission prompt, screen refresh, and history tests: 262 passed.
+- `test/core/ai/agent`: 558 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: first sentence, "Working…", steps, and outcome for notes, schedule, and spending questions; steps still shown after an app restart; a general question answered right after a stopped one.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- In older chats the steps appear above the whole reply, because the first sentence was not saved separately then.
+- The model start screens were checked in widget tests only, not seen on the device.
+
 ## [1.3.0-dev.53] - Assistant Changes Appear on Open Screens
 
 ### 1. Date

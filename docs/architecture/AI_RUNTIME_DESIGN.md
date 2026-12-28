@@ -512,14 +512,18 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - `ActionValues` shows the model decimal amounts and local times instead of minor units
   and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
   includes common dates already worked out.
-- Estimated declarations: 784 tokens for the starting set, and under 1,000 for any opened
-  action (a test enforces the second limit).
+- Declarations stay under 1,000 estimated tokens for any opened action, and the starting
+  set leaves room for at least four earlier exchanges. Tests enforce both.
 
 ### 13.7 Native agent steps (`DIRECT_CHAT` builds)
 
 - When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
-  the conversation and that call. The app shows a first sentence at once, such as "Got it!
-  I'll check your schedule.", and the outcome follows in the same message.
+  the conversation and that call. The first call has a required `assistant_reply`, the
+  model's own sentence about what it will do; tools never receive it. The app has a
+  fallback sentence if it is empty or repeats the question.
+- That sentence is saved with the task's first event. Chat shows it, then the steps, then
+  the outcome. The steps are read from the stored task through its assistant message, both
+  live and after a restart.
 - `AgentRunner.runTask(actions: ...)` asks the session for each next step instead of
   prompting for JSON. Permission, `ToolExecutor`, audit, and cancellation are the same
   code for both kinds of step.
@@ -531,6 +535,8 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - A common lookup keeps the instruction, tools, and history as they were, so the engine
   continues without reading anything again, also for the next message. Opening a domain
   changes them, so that turn is read from the start, with only the last two exchanges.
+- A successful lookup tells the model that the user sees only its answer. Without that it
+  replied "Here are your notes" and named none.
 - The composer's explicit agent mode, which adds workspace files, still uses JSON steps
   and the understanding card.
 

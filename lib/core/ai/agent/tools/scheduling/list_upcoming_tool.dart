@@ -17,8 +17,8 @@ class ListUpcomingTool implements AgentTool {
 
   @override
   String get description =>
-      'List upcoming events, reminders and dated todos in the next bounded '
-      'window (at most 90 days), ordered by time. Times are UTC.';
+      'Show events, reminders and dated to-dos by time. Covers at most 90 '
+      'days. Times are UTC.';
 
   @override
   String get risk => ToolRisk.safe;
@@ -58,7 +58,7 @@ class ListUpcomingTool implements AgentTool {
     Map<String, Object?> arguments,
   ) async {
     final from = SchedulingToolSupport.optionalInstant(arguments, 'from');
-    final to = SchedulingToolSupport.optionalInstant(arguments, 'to');
+    final to = SchedulingToolSupport.optionalEnd(arguments, 'to');
     if (from != null && to != null && !to.isAfter(from)) {
       throw const ToolValidationException('to must be after from');
     }

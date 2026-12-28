@@ -39,6 +39,12 @@ class ActionGateway {
   /// Enough for a request that spans several domains, with a bound on loops.
   static const maxInspections = 4;
 
+  /// Extra argument of the first call: the sentence the user reads meanwhile.
+  ///
+  /// Asked for as text, the model often skipped it; it does fill in a required
+  /// argument. It never reaches a tool.
+  static const assistantReply = 'assistant_reply';
+
   static const _maxDescriptionChars = 90;
 
   final ActionDirectory directory;
@@ -59,19 +65,44 @@ class ActionGateway {
 
   /// Functions to declare in the next model step.
   List<InferenceToolDeclaration> get declarations => [
-    directory.inspectDeclaration,
+    if (_open == null)
+      InferenceToolDeclaration(
+        name: directory.inspectDeclaration.name,
+        description: directory.inspectDeclaration.description,
+        parameters: _withReply(directory.inspectDeclaration.parameters),
+      )
+    else
+      directory.inspectDeclaration,
     for (final tool in _tools)
       InferenceToolDeclaration(
         name: tool.name,
         description: _firstSentence(tool.description),
-        parameters: ActionValues.schemaForModel(tool.parameterSchema),
+        parameters: _open == null
+            ? _withReply(ActionValues.schemaForModel(tool.parameterSchema))
+            : ActionValues.schemaForModel(tool.parameterSchema),
       ),
   ];
+
+  static Map<String, Object?> _withReply(Map<String, Object?> schema) => {
+    ...schema,
+    'properties': {
+      // The same short hint everywhere: only on one function, it made the model
+      // prefer that function.
+      assistantReply: {'type': 'string', 'description': 'Sure, I will ...'},
+      ...schema['properties']! as Map,
+    },
+    'required': [assistantReply, ...?schema['required'] as List?],
+  };
 
   GatewayDecision handle(InferenceToolCall call) =>
       call.name == ActionDirectory.inspectDomain
       ? _inspect(call.arguments['domain'], call.arguments['action'])
-      : _request(call);
+      : _request(
+          InferenceToolCall(
+            name: call.name,
+            arguments: {...call.arguments}..remove(assistantReply),
+          ),
+        );
 
   GatewayDecision _inspect(Object? name, Object? actionName) {
     final domain = directory.find(name);

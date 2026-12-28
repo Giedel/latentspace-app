@@ -111,7 +111,7 @@ void main() {
         ],
       ),
       onText: texts.add,
-    ),
+    )..introduction = 'Let me look.',
     onUnderstandingConfirmation: (_) => fail('No plan card is expected'),
     onPermissionDecision: (request) async {
       prompts.add(request);
@@ -150,12 +150,15 @@ void main() {
     final call = (await db.agentToolCallDao.getForTask(result.taskId)).single;
     expect(call.toolName, 'list_notes');
     expect(call.approvalState, ApprovalState.notRequired);
+    final events = await db.agentEventDao.getForTask(result.taskId);
+    expect(events.first.metadataJson, contains('Let me look.'));
 
     // Nothing the model already read has changed, so nothing is read again.
     final request = engine.requests.single;
     expect(request.systemInstruction, 'Chat');
     expect((request.messages.first as InferenceUserMessage).text, 'Earlier');
     expect(lastResult()['status'], 'done');
+    expect(lastResult()['note'], contains('sees only your answer'));
     expect(session.continuation, hasLength(6));
   });
 

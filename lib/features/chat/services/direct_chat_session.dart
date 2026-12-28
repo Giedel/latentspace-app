@@ -168,7 +168,8 @@ class DirectChatSession {
     return [
       'Now: ${weekdays[now.weekday - 1]} '
           '${now.toIso8601String().substring(0, 16)}. '
-          'This week ends ${_day(now, 7 - now.weekday)}. '
+          'This week: ${_day(now, 1 - now.weekday)} to '
+          '${_day(now, 7 - now.weekday)}. '
           'Last month was ${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
           '${label == null ? '' : ' Current page: $label.'}',
       if (memories.isNotEmpty) MemoryRetriever.formatForPrompt(memories),
@@ -220,6 +221,8 @@ class DirectChatSession {
         'lookup. Example: "Add a note" is inspectDomain with domain library '
         'and action add.',
     'Talking about an action is not a request to do it.',
+    'assistant_reply is your own short sentence to the user, in their '
+        'language. Never say it is done.',
     'If your last message asked for a detail, a short reply is the answer: '
         'carry out that earlier request with it.',
     'If the target of a request is unclear, ask one short question. If no '

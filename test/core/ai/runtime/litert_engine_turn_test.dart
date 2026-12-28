@@ -246,6 +246,26 @@ void main() {
     );
   });
 
+  test('a late error from a stopped turn does not fail the next one', () async {
+    emitTurn = (turnId) => sink
+      ..error(
+        code: 'GENERATE_FAILED',
+        message: 'StandaloneCoroutine was cancelled',
+        details: turnId - 1,
+      )
+      ..success({'turnId': turnId, 'text': 'Hi'})
+      ..success({'turnId': turnId, 'done': true});
+    final events = await LiteRtEngine().generateTurn(request()).toList();
+    expect((events.single as InferenceTextDelta).text, 'Hi');
+
+    emitTurn = (turnId) =>
+        sink.error(code: 'GENERATE_FAILED', message: 'boom', details: turnId);
+    await expectLater(
+      LiteRtEngine().generateTurn(request()).toList(),
+      throwsA(isA<InferenceEngineException>()),
+    );
+  });
+
   test('a turn must end with something for the model to answer', () {
     expect(() => request(const []), throwsArgumentError);
     expect(
