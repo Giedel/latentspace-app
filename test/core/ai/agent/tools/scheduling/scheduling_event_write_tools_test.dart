@@ -67,6 +67,24 @@ void main() {
       expect(stored.startAt.isUtc, isTrue);
     });
 
+    test('rejects dates that do not exist instead of moving them', () async {
+      Future<ToolResult> create(String start, String end) =>
+          CreateEventTool(service).execute(const ToolContext(), {
+            'title': 'Trip',
+            'start_at': start,
+            'end_at': end,
+          });
+      for (final start in ['2026-02-30T09:00', '20260230T0900', '2026-13-01']) {
+        await expectLater(
+          create(start, '2026-12-31T10:00'),
+          throwsA(isA<ToolValidationException>()),
+          reason: start,
+        );
+      }
+      expect(await database.select(database.scheduleEvents).get(), isEmpty);
+      await create('2028-02-29T09:00', '2028-02-29T10:00');
+    });
+
     test('stores instants in UTC', () async {
       final local = DateTime(2026, 3, 1, 9);
       final result = await CreateEventTool(service)

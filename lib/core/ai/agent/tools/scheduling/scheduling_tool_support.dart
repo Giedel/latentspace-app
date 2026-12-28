@@ -27,12 +27,7 @@ abstract final class SchedulingToolSupport {
   /// Instants without an offset are interpreted in the device time zone by the
   /// scheduling service, which stores every instant in UTC.
   static DateTime requireInstant(Map<String, Object?> arguments, String key) {
-    final value = ToolArguments.requireString(arguments, key).trim();
-    final parsed = DateTime.tryParse(value);
-    if (parsed == null) {
-      throw ToolValidationException('$key must be an ISO-8601 date-time');
-    }
-    return parsed;
+    return _parseInstant(ToolArguments.requireString(arguments, key), key);
   }
 
   /// Parses an optional ISO-8601 instant argument.
@@ -42,9 +37,27 @@ abstract final class SchedulingToolSupport {
     if (raw is! String) {
       throw ToolValidationException('$key must be a string');
     }
-    final parsed = DateTime.tryParse(raw.trim());
+    return _parseInstant(raw, key);
+  }
+
+  static final _calendarDate = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})');
+
+  /// Rejects dates that do not exist. [DateTime.tryParse] would move them, so
+  /// February 30 would silently be saved as March 2.
+  static DateTime _parseInstant(String raw, String key) {
+    final value = raw.trim();
+    final parsed = DateTime.tryParse(value);
     if (parsed == null) {
       throw ToolValidationException('$key must be an ISO-8601 date-time');
+    }
+    final match = _calendarDate.firstMatch(value);
+    if (match != null) {
+      final month = int.parse(match.group(2)!);
+      final day = int.parse(match.group(3)!);
+      final date = DateTime.utc(int.parse(match.group(1)!), month, day);
+      if (date.month != month || date.day != day) {
+        throw ToolValidationException('$key must be a valid calendar date');
+      }
     }
     return parsed;
   }

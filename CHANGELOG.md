@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.3.0-dev.49] - Action Directory & Gateway
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Added `ActionDirectory`, which groups the available agent tools into domains from the existing application catalog. Direct chat now takes its domain list from it.
+- Added `ActionGateway`, which opens one domain at a time, declares that domain's real tools to the model, and checks each requested call. It never runs a tool. The agent does not use it yet.
+- Added translation between tool values and model values: decimal amounts instead of minor units, and local times instead of UTC.
+- Fixed planner tools accepting dates that do not exist. February 30 was saved as March 2; it is now rejected.
+
+### 3. Why It Changed
+- In device tests the model filled in real tool parameters far more reliably than a generic action call, and misread minor units and dates.
+
+### 4. Files Affected
+- Added: `action_directory.dart`, `action_gateway.dart`, `action_values.dart`, `action_gateway_test.dart`.
+- Modified: `direct_chat_session.dart`, `scheduling_tool_support.dart`, `AI_RUNTIME_DESIGN.md`, and their tests.
+
+### 5. Testing
+- Focused gateway tests → **12 / 12 passed**. Agent tool and application catalog tests → **399 / 399 passed**. Chat and runtime tests → **198 / 198 passed**.
+- `flutter analyze` → **No issues found!**
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The gateway has not been run with the model on a device; that follows once the agent uses it.
+
 ## [1.3.0-dev.48] - Direct Chat Without The Intent Router (Off By Default)
 
 ### 1. Date

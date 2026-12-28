@@ -1,0 +1,222 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
+import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_token_estimator.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
+import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/services/service_providers.dart';
+
+import '../../../../helpers/test_database.dart';
+
+void main() {
+  late AppDatabase database;
+  late ProviderContainer container;
+  late ToolRegistry registry;
+  late ActionDirectory directory;
+  late ActionGateway gateway;
+
+  setUp(() {
+    database = createTestDatabase();
+    container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(database)],
+    );
+    registry = container.read(toolRegistryProvider);
+    directory = ActionDirectory(registry.availableIn(const ToolEnvironment()));
+    gateway = ActionGateway(
+      directory,
+      clock: () => DateTime(2026, 12, 28, 17, 40),
+    );
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await database.close();
+  });
+
+  GatewayDecision call(
+    String name, [
+    Map<String, Object?> arguments = const {},
+  ]) => gateway.handle(InferenceToolCall(name: name, arguments: arguments));
+  Map<String, Object?> reply(GatewayDecision decision) =>
+      (decision as GatewayReply).response;
+  Map<String, Object?> open(String domain) =>
+      reply(call('inspectDomain', {'domain': domain}));
+  List<String> declared() => [
+    for (final tool in gateway.declarations) tool.name,
+  ];
+
+  group('directory', () {
+    test('puts every registry tool in exactly one domain', () {
+      final everything = ActionDirectory(registry);
+      final listed = [
+        for (final domain in everything.domains)
+          for (final tool in domain.tools) tool.name,
+      ]..sort();
+      expect(listed, [for (final tool in registry.all) tool.name]);
+    });
+
+    test('offers files only when a workspace is available', () {
+      expect(directory.find('filesystem'), isNull);
+      final withFiles = ActionDirectory(
+        registry.availableIn(
+          const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
+        ),
+      );
+      expect(withFiles.find('filesystem'), isNotNull);
+    });
+  });
+
+  group('open domain', () {
+    test('starts closed and declares only the domain opened last', () {
+      expect(declared(), ['inspectDomain']);
+      open('planner');
+      expect(declared(), containsAll(['create_reminder', 'list_upcoming']));
+      open('library');
+      expect(declared(), contains('create_note'));
+      expect(declared(), isNot(contains('create_reminder')));
+    });
+
+    test('explains the domain, with dates worked out where needed', () {
+      final planner = open('planner');
+      expect(planner['status'], 'opened');
+      expect(
+        planner['dates'],
+        'Now is Monday 2026-12-28T17:40. Yesterday 2026-12-27. '
+        'Tomorrow 2026-12-29. This week 2026-12-28 to 2027-01-03. '
+        'Next week 2027-01-04 to 2027-01-10. This month 2026-12. '
+        'Last month 2026-11. Write times as local time, e.g. '
+        '2026-12-29T09:00.',
+      );
+      expect(open('library'), isNot(contains('dates')));
+    });
+
+    test('rejects unknown domains and stops endless inspection', () {
+      expect(open('projects')['status'], 'not_executed');
+      expect(reply(call('inspectDomain'))['status'], 'not_executed');
+      for (final name in ['planner', 'library', 'planner', 'library']) {
+        expect(open(name)['status'], 'opened');
+      }
+      expect(open('library')['status'], 'opened', reason: 'already open');
+      expect(open('finances')['status'], 'not_executed');
+      expect(gateway.openDomain?.name, 'library');
+    });
+
+    test('every domain fits the budget with room for the conversation', () {
+      const estimator = InferenceTokenEstimator();
+      for (final domain in directory.domains) {
+        final opened = ActionGateway(directory);
+        opened.handle(
+          InferenceToolCall(
+            name: 'inspectDomain',
+            arguments: {'domain': domain.name},
+          ),
+        );
+        final size = [
+          for (final tool in opened.declarations)
+            estimator.estimate(jsonEncode(tool.toJson())),
+        ].reduce((a, b) => a + b);
+        printOnFailure('${domain.name}: $size');
+        expect(size, lessThan(1900), reason: domain.name);
+      }
+    });
+  });
+
+  group('actions', () {
+    test('passes on a valid call without running it', () async {
+      open('library');
+      final decision =
+          call('create_note', {'content': 'Milk'}) as ActionRequested;
+      expect(decision.toolName, 'create_note');
+      expect(decision.arguments, {'content': 'Milk'});
+      expect(await database.select(database.notes).get(), isEmpty);
+    });
+
+    test('names the right domain when the tool is not open', () {
+      expect(reply(call('create_note'))['error'], contains('library'));
+      open('planner');
+      expect(reply(call('create_note'))['error'], contains('library'));
+      expect(reply(call('drop_database'))['status'], 'not_executed');
+    });
+
+    test('says what is wrong and repeats the parameters', () {
+      open('finances');
+      final response = reply(
+        call('create_transaction', {'kind': 'gift', 'amount': 5}),
+      );
+      expect(response['status'], 'not_executed');
+      expect(response['error'], contains('currency'));
+
+      final missing = reply(call('create_transaction', {'kind': 'gift'}));
+      expect(missing['error'], contains('amount is required'));
+      expect(missing['error'], contains('kind must be one of'));
+      expect('$missing', isNot(contains('minor')));
+      expect((missing['parameters']! as Map)['properties'], contains('amount'));
+    });
+
+    test('converts decimal amounts by currency', () {
+      open('finances');
+      Object? minor(Object amount, String currency) =>
+          (call('create_transaction', {
+            'kind': 'expense',
+            'amount': amount,
+            'currency': currency,
+            'occurred_at': '2026-12-28',
+          }) as ActionRequested).arguments['amount_minor'];
+      expect(minor(12.5, 'usd'), 1250);
+      expect(minor(12, 'USD'), 1200);
+      expect(minor('1,200.05', 'USD'), 120005);
+      expect(minor(500, 'JPY'), 500);
+      expect(minor(500.0, 'JPY'), 500);
+      expect(minor(12.0, 'USD'), 1200);
+      expect(minor(0.29, 'EUR'), 29);
+    });
+
+    test('never guesses at unusable amounts', () {
+      open('finances');
+      Map<String, Object?> rejected(Map<String, Object?> arguments) => reply(
+        call('create_transaction', {
+          'kind': 'expense',
+          'currency': 'USD',
+          'occurred_at': '2026-12-28',
+          ...arguments,
+        }),
+      );
+      for (final amount in <Object>[-5, 0, 1.234, 'ten']) {
+        expect(rejected({'amount': amount})['status'], 'not_executed');
+      }
+      expect(rejected({'amount_minor': 5})['error'], contains('use amount'));
+      expect(
+        reply(call('update_transaction', {'id': 'a', 'amount': 5}))['error'],
+        contains('currency'),
+      );
+    });
+  });
+
+  test('results show money and local times instead of raw values', () {
+    final at = DateTime(2026, 12, 29, 9);
+    final result = ActionValues.resultForModel({
+      'amount_minor': 1250,
+      'currency': 'USD',
+      'trigger_at': at.toUtc().toIso8601String(),
+      'due_at': null,
+      'items': [
+        {'at': at.toUtc().toIso8601String(), 'title': 'Meet at 2026Z'},
+        {'spent_minor': 500, 'currency': 'JPY'},
+      ],
+    });
+    expect(result['amount'], r'$12.50');
+    expect(result, isNot(contains('amount_minor')));
+    expect(result['trigger_at'], '2026-12-29T09:00');
+    expect(result['due_at'], isNull);
+    final items = result['items']! as List;
+    expect(items[0], {'at': '2026-12-29T09:00', 'title': 'Meet at 2026Z'});
+    expect((items[1] as Map)['spent'], '¥500');
+  });
+}

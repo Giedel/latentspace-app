@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
 import 'package:latentspace/core/ai/runtime/budget/inference_budget_policy.dart';
 import 'package:latentspace/core/ai/runtime/budget/inference_turn_budget.dart';
@@ -272,13 +274,16 @@ void main() {
       budgetPolicy: InferenceBudgetPolicy(inputLimitTokens: 2256),
     );
     await small.loadModel('model');
-    final session = DirectChatSession(inference: small, availableTools: {})
-      ..start([
-        for (var i = 0; i < 20; i++) ...[
-          InferenceUserMessage('question $i ${'x' * 200}'),
-          InferenceModelMessage(text: 'answer $i'),
-        ],
-      ]);
+    final session =
+        DirectChatSession(
+          inference: small,
+          directory: ActionDirectory(ToolRegistry()),
+        )..start([
+          for (var i = 0; i < 20; i++) ...[
+            InferenceUserMessage('question $i ${'x' * 200}'),
+            InferenceModelMessage(text: 'answer $i'),
+          ],
+        ]);
     final answer = session.answer(
       operation: const InferenceOperation(
         id: 'a',

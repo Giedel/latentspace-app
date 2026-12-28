@@ -495,6 +495,21 @@ sends the message to the model with one declared tool, `inspectDomain`:
   answer is cancelled or fails.
 - When a chat outgrows the input budget, its history is cut to half the budget at once.
 
+### 13.6 Action directory and gateway (not used by the agent yet)
+
+- `ActionDirectory` groups the available registry tools by `ApplicationKnowledgeCatalog`
+  area. Direct chat takes its domain list and `inspectDomain` declaration from it.
+- `ActionGateway` tracks the one open domain for a request and declares only that
+  domain's real tools. Opening another domain closes the first; at most four can be
+  opened per request.
+- It checks each call against the tool's schema and returns either a reply for the model
+  or an `ActionRequested`. It never runs a tool, and a request is not an authorization:
+  `ToolExecutor`, permissions, and audit still apply.
+- `ActionValues` shows the model decimal amounts and local times instead of minor units
+  and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
+  includes common dates already worked out.
+- Estimated declaration size per domain: 320 (navigation) to 1,787 (finances) tokens.
+
 ---
 
 ## 14. Inference Budgeting & Prompt Compaction (M7-T7)
