@@ -40,6 +40,10 @@ class _StructuredEngine extends _PromptEngine
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) =>
       open((request.messages.last as InferenceUserMessage).text);
+
+  @override
+  Future<void> prepareTurn(InferenceTurnPreface preface) =>
+      open<Object>('prepare').drain<void>();
 }
 
 void main() {
@@ -84,6 +88,37 @@ void main() {
     expect(await second, isEmpty);
     expect(coordinator.isGenerating, isFalse);
   });
+
+  test(
+    'a turn waits for a running preparation, a queued one is dropped',
+    () async {
+      final engine = _StructuredEngine();
+      final coordinator = await loaded(engine);
+      final preface = turn('x').preface;
+      final first = coordinator.prepareTurn(
+        operation: operation('p1'),
+        preface: preface,
+      );
+      final replaced = expectLater(
+        coordinator.prepareTurn(operation: operation('p2'), preface: preface),
+        throwsA(isA<InferenceCancelledException>()),
+      );
+      final answer = coordinator
+          .generateTurn(operation: operation('a'), request: turn('turn'))
+          .toList();
+      await pumpEventQueue();
+      expect(engine.started, ['prepare']);
+      await coordinator.cancel(operation('p2'));
+      await replaced;
+
+      await engine.streams.last.close();
+      await first;
+      await pumpEventQueue();
+      expect(engine.started, ['prepare', 'turn']);
+      await engine.streams.last.close();
+      await answer;
+    },
+  );
 
   test('cancels an active turn and releases the runtime', () async {
     final engine = _StructuredEngine();

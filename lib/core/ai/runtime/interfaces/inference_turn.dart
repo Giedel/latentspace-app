@@ -1,6 +1,6 @@
 import 'inference_engine.dart';
 
-/// Engine that can run a structured, stateless turn with native tool calling.
+/// Engine that can run a structured turn with native tool calling.
 ///
 /// Separate from [InferenceEngine] so prompt-only engines stay valid.
 abstract interface class StructuredInferenceEngine implements InferenceEngine {
@@ -9,9 +9,32 @@ abstract interface class StructuredInferenceEngine implements InferenceEngine {
   /// The engine only reports tool calls. It never executes them: validation,
   /// permission, and audit stay with the application.
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request);
+
+  /// Processes [preface] ahead of time, so a following turn that starts with it
+  /// only has to read its new message.
+  ///
+  /// This only saves time. A turn gives the same result without it.
+  Future<void> prepareTurn(InferenceTurnPreface preface);
 }
 
-/// Everything the model sees in one step. Nothing is kept between steps.
+/// Everything the model reads before the message it answers.
+class InferenceTurnPreface {
+  InferenceTurnPreface({
+    required this.systemInstruction,
+    List<InferenceMessage> history = const [],
+    List<InferenceToolDeclaration> tools = const [],
+  }) : history = List.unmodifiable(history),
+       tools = List.unmodifiable(tools);
+
+  final String systemInstruction;
+
+  /// Oldest first.
+  final List<InferenceMessage> history;
+  final List<InferenceToolDeclaration> tools;
+}
+
+/// Everything the model sees in one step. Requests are always complete, even
+/// when the engine can continue an open conversation.
 class InferenceTurnRequest {
   InferenceTurnRequest({
     required this.systemInstruction,
@@ -33,6 +56,12 @@ class InferenceTurnRequest {
   /// Oldest first. The last message is the one the model answers.
   final List<InferenceMessage> messages;
   final List<InferenceToolDeclaration> tools;
+
+  InferenceTurnPreface get preface => InferenceTurnPreface(
+    systemInstruction: systemInstruction,
+    history: messages.sublist(0, messages.length - 1),
+    tools: tools,
+  );
 
   InferenceTurnRequest copyWithMessages(List<InferenceMessage> next) {
     return InferenceTurnRequest(

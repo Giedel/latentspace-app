@@ -107,15 +107,34 @@ class InferenceCoordinator {
     required InferenceTurnRequest request,
   }) async* {
     _ensureReady();
-    final engine = _engine;
-    if (engine is! StructuredInferenceEngine) {
-      throw const InferenceEngineException(
-        code: 'UNSUPPORTED',
-        message: 'The active engine does not support structured turns',
-      );
-    }
+    final engine = _structuredEngine;
     _throwIfOverBudget(inputBudget.validateTurn(request));
     yield* _runExclusive(operation, () => engine.generateTurn(request));
+  }
+
+  /// Processes [preface] ahead of the turn that will use it.
+  ///
+  /// Waits its turn like a generation. Once running it cannot be interrupted.
+  Future<void> prepareTurn({
+    required InferenceOperation operation,
+    required InferenceTurnPreface preface,
+  }) async {
+    _ensureReady();
+    final engine = _structuredEngine;
+    _throwIfOverBudget(inputBudget.validatePreface(preface));
+    await _runExclusive(
+      operation,
+      () => Stream.fromFuture(engine.prepareTurn(preface)),
+    ).drain<void>();
+  }
+
+  StructuredInferenceEngine get _structuredEngine {
+    final engine = _engine;
+    if (engine is StructuredInferenceEngine) return engine;
+    throw const InferenceEngineException(
+      code: 'UNSUPPORTED',
+      message: 'The active engine does not support structured turns',
+    );
   }
 
   Stream<T> _runExclusive<T>(

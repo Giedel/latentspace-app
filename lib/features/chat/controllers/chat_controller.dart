@@ -11,6 +11,7 @@ import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/inference_failure.dart';
+import '../../../core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
@@ -27,6 +28,7 @@ import '../services/assistant_intent_router.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
+import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
 
 /// Owns unified Chat state: normal local-model messages and Agent Task runs.
@@ -52,10 +54,23 @@ class ChatController extends Notifier<ChatState> {
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
 
+  /// Null while messages still go through the intent router.
+  DirectChatSession? get _directChat => ref.read(directChatEnabledProvider)
+      ? ref.read(directChatSessionProvider)
+      : null;
+
   @override
   ChatState build() {
     _subscriptionManager = ConversationSubscriptionManager(_manager);
     ref.onDispose(_dispose);
+    if (ref.read(directChatEnabledProvider)) {
+      ref.listen(modelLifecycleStateProvider, (_, next) {
+        if (next.value?.phase == ModelLifecyclePhase.ready) {
+          // Deferred because this can fire before the first state exists.
+          scheduleMicrotask(_prepareDirectChat);
+        }
+      }, fireImmediately: true);
+    }
     return const ChatState();
   }
 
@@ -71,6 +86,7 @@ class ChatController extends Notifier<ChatState> {
       isLoadingConversation: true,
     );
     _subscribeToConversation(conversationId);
+    unawaited(_prepareDirectChat());
     return true;
   }
 
@@ -81,6 +97,7 @@ class ChatController extends Notifier<ChatState> {
     }
     _resetConversation();
     state = const ChatState();
+    unawaited(_prepareDirectChat());
     return true;
   }
 
@@ -147,6 +164,27 @@ class ChatController extends Notifier<ChatState> {
       );
       final relevantMemories = await _retrieveMemoriesSafely(trimmed);
       if (!_isCurrentSend(sendSerial)) return;
+      final directChat = _directChat;
+      if (directChat != null) {
+        final directBuffer = buffer = StreamingMessageBuffer(
+          manager: _manager,
+          messageId: assistantMessage.id,
+        );
+        if (!directChat.isStarted) {
+          directChat.start(DirectChatSession.historyFrom(context));
+        }
+        unawaited(
+          _answerDirectly(
+            directChat,
+            directBuffer,
+            sendSerial,
+            message: trimmed,
+            interaction: resolvedInteraction,
+            memories: relevantMemories,
+          ),
+        );
+        return;
+      }
       state = state.copyWith(
         preApprovalProgress: () =>
             PreApprovalProgress.checkingAvailableFeatures,
@@ -370,6 +408,115 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Streams the model's answer, or hands the message to an Agent Task when
+  /// the model asks for app data.
+  Future<void> _answerDirectly(
+    DirectChatSession session,
+    StreamingMessageBuffer buffer,
+    int sendSerial, {
+    required String message,
+    required ({String conversationId, String userMessageId}) interaction,
+    required List<MemoryHit> memories,
+  }) async {
+    final operation = InferenceOperation(
+      id:
+          'chat:${interaction.conversationId}:'
+          '${DateTime.now().microsecondsSinceEpoch}',
+      kind: InferenceOperationKind.chat,
+    );
+    _chatOperation = operation;
+    _assistantBuffer = buffer;
+    state = state.copyWith(
+      streamingMessageId: () => buffer.messageId,
+      streamingContent: () => '',
+      errorMessage: () => null,
+      preApprovalProgress: () => PreApprovalProgress.thinking,
+    );
+    try {
+      final answered = await session.answer(
+        operation: operation,
+        message: message,
+        context: DirectChatSession.describeContext(
+          now: DateTime.now(),
+          page: ref.read(appNavigationGatewayProvider).currentView.destination,
+          memories: memories,
+        ),
+        onText: (text) {
+          if (!_isCurrentSend(sendSerial)) return;
+          buffer.append(text);
+          state = state.copyWith(
+            streamingContent: () => buffer.content,
+            preApprovalProgress: () => null,
+          );
+        },
+      );
+      if (!_isCurrentSend(sendSerial)) return;
+      if (answered) {
+        await _finalizeChatStream(buffer, sendSerial);
+        return;
+      }
+      await buffer.release();
+      if (!_isCurrentSend(sendSerial)) return;
+      _assistantBuffer = null;
+      _chatOperation = null;
+      state = state.copyWith(
+        streamingMessageId: () => null,
+        streamingContent: () => null,
+      );
+      await startAgentTask(
+        message,
+        existingInteraction: interaction,
+        existingAssistantMessageId: buffer.messageId,
+        memorySnapshot: _freezeMemorySnapshot(memories),
+      );
+    } catch (error, stackTrace) {
+      await _finalizeChatStream(
+        buffer,
+        sendSerial,
+        inferenceError: error,
+        errorStackTrace: stackTrace,
+      );
+      unawaited(_prepareDirectChat());
+    }
+  }
+
+  /// Lets the model read its instruction and this chat before the next message.
+  ///
+  /// Only saves time, so a failure is logged and the next message still works.
+  Future<void> _prepareDirectChat() async {
+    if (_disposed) return;
+    final session = _directChat;
+    if (session == null ||
+        !ref.read(inferenceCoordinatorProvider).isModelLoaded) {
+      return;
+    }
+    final sendSerial = _sendSerial;
+    final conversationId = state.conversationId;
+    try {
+      if (!session.isStarted) {
+        final messages = conversationId == null
+            ? const <ConversationMessage>[]
+            : await _manager.getContextMessages(conversationId);
+        if (_disposed ||
+            sendSerial != _sendSerial ||
+            conversationId != state.conversationId) {
+          return;
+        }
+        session.start(DirectChatSession.historyFrom(messages));
+      }
+      await session.prepare();
+    } on InferenceCancelledException {
+      // Replaced by a newer preparation.
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not prepare the chat model ahead of time.',
+        name: 'ChatController',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> _finalizeChatStream(
     StreamingMessageBuffer buffer,
     int sendSerial, {
@@ -564,6 +711,7 @@ class ChatController extends Notifier<ChatState> {
     final conversationId = resolvedInteraction.conversationId;
 
     final run = ++_runSerial;
+    _directChat?.reset();
     // Reset the previous run before starting this one so its subscriptions and
     // pending prompts never leak into the new run.
     _resetAgentState();
@@ -647,6 +795,7 @@ class ChatController extends Notifier<ChatState> {
         );
       }
     }
+    unawaited(_prepareDirectChat());
   }
 
   List<MemoryHit> _freezeMemorySnapshot(List<MemoryHit> memories) =>
@@ -1023,6 +1172,7 @@ class ChatController extends Notifier<ChatState> {
 
   void _resetConversation() {
     _sendSerial++;
+    _directChat?.reset();
     _generationSubscription?.cancel();
     _generationSubscription = null;
     _chatOperation = null;

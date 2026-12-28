@@ -1,0 +1,333 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
+import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
+import 'package:latentspace/core/ai/agent/agent_status.dart';
+import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_budget_policy.dart';
+import 'package:latentspace/core/ai/runtime/budget/inference_turn_budget.dart';
+import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
+import 'package:latentspace/core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
+import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/services/service_providers.dart';
+import 'package:latentspace/features/chat/controllers/chat_controller.dart';
+import 'package:latentspace/features/chat/models/chat_state.dart';
+import 'package:latentspace/features/chat/services/direct_chat_session.dart';
+
+import '../../helpers/test_database.dart';
+
+class _Engine implements StructuredInferenceEngine {
+  final prefaces = <InferenceTurnPreface>[];
+  final requests = <InferenceTurnRequest>[];
+  final prompts = <String>[];
+  late StreamController<InferenceTurnEvent> turn;
+
+  @override
+  Future<void> loadModel(String modelPath) async {}
+
+  @override
+  Stream<String> generate(String prompt) {
+    prompts.add(prompt);
+    return const Stream.empty();
+  }
+
+  @override
+  Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    requests.add(request);
+    turn = StreamController();
+    return turn.stream;
+  }
+
+  @override
+  Future<void> prepareTurn(InferenceTurnPreface preface) async =>
+      prefaces.add(preface);
+
+  @override
+  Future<void> cancel() => turn.close();
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// Records handed-off requests instead of running a real agent.
+class _Agent implements AgentCoordinator {
+  final requests = <String>[];
+  final messageIds = <String?>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName != #runTask) {
+      return super.noSuchMethod(invocation);
+    }
+    requests.add(invocation.namedArguments[#userRequest] as String);
+    messageIds.add(invocation.namedArguments[#assistantMessageId] as String?);
+    return Future.value(
+      const AgentRunResult(
+        taskId: 'task',
+        status: AgentTaskStatus.completed,
+        finalAnswer: 'You have one event.',
+      ),
+    );
+  }
+}
+
+void main() {
+  late AppDatabase database;
+  late _Engine engine;
+  late _Agent agent;
+  late ProviderContainer container;
+
+  setUp(() async {
+    database = createTestDatabase();
+    engine = _Engine();
+    agent = _Agent();
+    final coordinator = InferenceCoordinator(engine);
+    await coordinator.loadModel('model');
+    container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        inferenceCoordinatorProvider.overrideWithValue(coordinator),
+        agentCoordinatorProvider.overrideWithValue(agent),
+        directChatEnabledProvider.overrideWithValue(true),
+        modelLifecycleStateProvider.overrideWith(
+          (ref) => Stream.value(
+            const ModelLifecycleState(phase: ModelLifecyclePhase.ready),
+          ),
+        ),
+      ],
+    );
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await database.close();
+  });
+
+  ChatController chat() => container.read(chatControllerProvider.notifier);
+  ChatState state() => container.read(chatControllerProvider);
+
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 300 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(done(), isTrue, reason: 'Timed out');
+  }
+
+  Future<void> send(String text) async {
+    final count = engine.requests.length;
+    await chat().sendMessage(text);
+    await until(() => engine.requests.length > count);
+  }
+
+  Future<void> reply(List<InferenceTurnEvent> events) async {
+    events.forEach(engine.turn.add);
+    await engine.turn.close();
+    await until(() => !state().isBusy);
+  }
+
+  Future<List<ConversationMessage>> saved() => container
+      .read(conversationManagerProvider)
+      .getContextMessages(state().conversationId!);
+
+  const openPlanner = InferenceToolCallsRequested([
+    InferenceToolCall(name: 'inspectDomain', arguments: {'domain': 'planner'}),
+  ]);
+
+  test('prepares when ready, then streams the answer in one step', () async {
+    // Like the shell: a controller nobody listens to misses the ready event.
+    container.listen(chatControllerProvider.notifier, (_, _) {});
+    await until(() => engine.prefaces.isNotEmpty);
+
+    await send('Why is the sky blue?');
+    expect(state().preApprovalProgress, PreApprovalProgress.thinking);
+    engine.turn.add(const InferenceTextDelta('Because '));
+    await until(() => state().streamingContent == 'Because ');
+    expect(state().preApprovalProgress, isNull);
+    await reply(const [InferenceTextDelta('of scattering.')]);
+
+    expect(engine.prompts, isEmpty);
+    expect(agent.requests, isEmpty);
+    expect((await saved()).last.content, 'Because of scattering.');
+    // What was prepared is exactly what the first turn started with.
+    final prepared = engine.prefaces.single;
+    final used = engine.requests.single.preface;
+    expect(used.systemInstruction, prepared.systemInstruction);
+    expect(used.history, isEmpty);
+  });
+
+  test('a follow-up continues the exact previous exchange', () async {
+    await send('First');
+    await reply(const [InferenceTextDelta('One')]);
+    await send('Second');
+    final history = engine.requests.last.preface.history;
+    expect(history.first, same(engine.requests.first.messages.last));
+    expect((history.last as InferenceModelMessage).text, 'One');
+    await reply(const [InferenceTextDelta('Two')]);
+  });
+
+  test(
+    'a domain request becomes one agent task and drops stray text',
+    () async {
+      await send("What's on my schedule?");
+      await reply(const [
+        InferenceTextDelta('Let me see'),
+        openPlanner,
+        InferenceTextDelta('ignored'),
+      ]);
+      expect(agent.requests, ["What's on my schedule?"]);
+      final messages = await saved();
+      expect(messages, hasLength(2));
+      expect(messages.last.id, agent.messageIds.single);
+      expect(messages.last.content, 'You have one event.');
+
+      // The outcome is part of what the model reads next.
+      await until(
+        () =>
+            engine.prefaces.isNotEmpty &&
+            engine.prefaces.last.history.length == 2,
+      );
+      expect(
+        (engine.prefaces.last.history.last as InferenceModelMessage).text,
+        'You have one event.',
+      );
+    },
+  );
+
+  test('cancelling stops the answer and forgets the request', () async {
+    await send('Tell me a story');
+    engine.turn.add(const InferenceTextDelta('Once'));
+    await until(() => state().streamingContent == 'Once');
+    await chat().cancelChat();
+    expect(state().isBusy, isFalse);
+    expect(agent.requests, isEmpty);
+
+    await send('Hello');
+    expect(engine.requests.last.preface.history, isEmpty);
+    await reply(const [InferenceTextDelta('Hi')]);
+    expect(state().errorMessage, isNull);
+  });
+
+  test('empty and failed answers are reported, and chat recovers', () async {
+    await send('Hello');
+    await reply(const []);
+    expect(state().errorMessage, isNotNull);
+
+    await send('Hello again');
+    engine.turn.addError(StateError('boom'));
+    await until(() => !state().isBusy);
+    expect(state().errorMessage, isNotNull);
+
+    await send('Third');
+    await reply(const [InferenceTextDelta('Hi')]);
+    expect((await saved()).last.content, 'Hi');
+  });
+
+  test('reopening a chat prepares its saved history', () async {
+    await send('First');
+    await reply(const [InferenceTextDelta('One')]);
+    final id = state().conversationId!;
+    chat().startNewConversation();
+    await until(() => engine.prefaces.isNotEmpty);
+    expect(engine.prefaces.last.history, isEmpty);
+    chat().openConversation(id);
+    await until(() => engine.prefaces.last.history.length == 2);
+  });
+
+  test('the directory lists every available tool once', () async {
+    final session = container.read(directChatSessionProvider)..start([]);
+    await session.prepare();
+    final preface = engine.prefaces.last;
+    final words = preface.systemInstruction.split(RegExp('[^a-z_]+'));
+    final tools = container
+        .read(toolRegistryProvider)
+        .availableIn(const ToolEnvironment())
+        .all;
+    for (final tool in tools) {
+      expect(
+        words.where((w) => w == tool.name),
+        hasLength(1),
+        reason: tool.name,
+      );
+    }
+    expect(preface.systemInstruction, isNot(contains('create_file')));
+    final properties = preface.tools.single.parameters['properties']! as Map;
+    expect((properties['domain'] as Map)['enum'], [
+      'navigation',
+      'planner',
+      'library',
+      'finances',
+      'memory',
+      'research',
+    ]);
+  });
+
+  test('a long chat is cut to its newest half, leaving room', () async {
+    final small = InferenceCoordinator(
+      engine,
+      budgetPolicy: InferenceBudgetPolicy(inputLimitTokens: 2256),
+    );
+    await small.loadModel('model');
+    final session = DirectChatSession(inference: small, availableTools: {})
+      ..start([
+        for (var i = 0; i < 20; i++) ...[
+          InferenceUserMessage('question $i ${'x' * 200}'),
+          InferenceModelMessage(text: 'answer $i'),
+        ],
+      ]);
+    final answer = session.answer(
+      operation: const InferenceOperation(
+        id: 'a',
+        kind: InferenceOperationKind.chat,
+      ),
+      message: 'Latest',
+      context: 'Now',
+      onText: (_) {},
+    );
+    await until(() => engine.requests.isNotEmpty);
+    engine.turn.add(const InferenceTextDelta('ok'));
+    await engine.turn.close();
+    expect(await answer, isTrue);
+
+    final request = engine.requests.single;
+    final history = request.preface.history;
+    expect(small.inputBudget.estimateTurn(request), lessThan(1100));
+    expect(history.first, isA<InferenceUserMessage>());
+    expect((history.last as InferenceModelMessage).text, 'answer 19');
+  });
+
+  test('history keeps answered requests only, in pairs', () async {
+    final manager = container.read(conversationManagerProvider);
+    final conversation = await manager.createConversation();
+    await manager.saveUserMessage(conversation.id, 'unanswered');
+    await manager.saveUserMessage(conversation.id, 'asked');
+    final assistant = await manager.startAssistantMessage(conversation.id);
+    await manager.completeAssistantMessage(assistant.id, content: 'answered');
+    await manager.saveUserMessage(conversation.id, 'current');
+    final history = DirectChatSession.historyFrom(
+      await manager.getContextMessages(conversation.id),
+    );
+    expect(history, hasLength(2));
+    expect((history.first as InferenceUserMessage).text, 'asked');
+  });
+
+  test('context names the day and the page', () {
+    expect(
+      DirectChatSession.describeContext(
+        now: DateTime(2026, 12, 28, 17, 40),
+        page: ApplicationDestinationId.planner,
+      ),
+      'Now: Mon 2026-12-28T17:40. Current page: Planner.',
+    );
+  });
+
+  test('is off by default', () {
+    final plain = ProviderContainer();
+    addTearDown(plain.dispose);
+    expect(plain.read(directChatEnabledProvider), isFalse);
+  });
+}

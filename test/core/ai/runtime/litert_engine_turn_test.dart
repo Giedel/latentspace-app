@@ -40,6 +40,9 @@ void main() {
         sink.success('early');
         sink.success('endOfStream');
       }
+      if (call.method == 'prepareTurn') {
+        sent = call.arguments as Map<Object?, Object?>;
+      }
       if (call.method == 'generateTurn') {
         sent = call.arguments as Map<Object?, Object?>;
         emitTurn(sent['turnId']! as int);
@@ -93,7 +96,8 @@ void main() {
         .drain<void>();
 
     expect(sent['systemInstruction'], 'Rules');
-    expect(sent['messages'], [
+    expect(sent['continues'], isNull);
+    expect(sent['history'], [
       {'role': 'user', 'text': 'Add milk'},
       {
         'role': 'model',
@@ -105,17 +109,72 @@ void main() {
           },
         ],
       },
-      {
-        'role': 'tool',
-        'results': [
-          {'name': 'create_todo', 'response': '{"id":1}'},
-        ],
-      },
     ]);
+    expect(sent['message'], {
+      'role': 'tool',
+      'results': [
+        {'name': 'create_todo', 'response': '{"id":1}'},
+      ],
+    });
     expect(sent['tools'], [
       '{"name":"create_todo","description":"Create a to-do.",'
           '"parameters":{"type":"object"}}',
     ]);
+  });
+
+  test('continues a conversation only when its history matches', () async {
+    final engine = LiteRtEngine();
+    emitTurn = (turnId) => sink
+      ..success({'turnId': turnId, 'text': 'Hel'})
+      ..success({'turnId': turnId, 'text': 'lo'})
+      ..success({'turnId': turnId, 'done': true});
+
+    await engine.prepareTurn(request().preface);
+    final prepared = sent['turnId'];
+    expect(sent, isNot(contains('message')));
+    await engine.generateTurn(request()).drain<void>();
+    expect(sent['continues'], prepared);
+    final answered = sent['turnId'];
+
+    const followUp = [
+      InferenceUserMessage('Hi'),
+      InferenceModelMessage(text: 'Hello'),
+      InferenceUserMessage('More'),
+    ];
+    await engine.generateTurn(request(followUp)).drain<void>();
+    expect(sent['continues'], answered);
+    // The native side may have lost it, so the history is always sent.
+    expect(sent['history'], hasLength(2));
+
+    await engine.generateTurn(request(followUp)).drain<void>();
+    expect(sent['continues'], isNull);
+  });
+
+  test('a failed turn is never continued', () async {
+    final engine = LiteRtEngine();
+    await engine.prepareTurn(request().preface);
+    startError = PlatformException(code: 'GENERATE_FAILED');
+    await expectLater(
+      engine.prepareTurn(
+        request(const [
+          InferenceUserMessage('Hi'),
+          InferenceModelMessage(text: 'Hello'),
+          InferenceUserMessage('More'),
+        ]).preface,
+      ),
+      throwsA(isA<InferenceEngineException>()),
+    );
+    startError = null;
+    await engine
+        .generateTurn(
+          request(const [
+            InferenceUserMessage('Hi'),
+            InferenceModelMessage(text: 'Hello'),
+            InferenceUserMessage('More'),
+          ]),
+        )
+        .drain<void>();
+    expect(sent['continues'], isNull);
   });
 
   test('emits text and typed tool calls, ignoring other turns', () async {

@@ -337,11 +337,16 @@ class StreamingMessageBuffer {
     (content) => _manager.failAssistantMessage(messageId, content: content),
   );
 
-  Future<void> _finish(Future<void> Function(String content) persist) async {
+  /// Stops writing without finishing the message, so another owner can.
+  Future<void> release() async {
     _finished = true;
     _timer?.cancel();
     _timer = null;
     await _pendingFlush;
+  }
+
+  Future<void> _finish(Future<void> Function(String content) persist) async {
+    await release();
     await persist(content);
   }
 }

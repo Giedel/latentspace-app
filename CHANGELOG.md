@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.3.0-dev.48] - Direct Chat Without The Intent Router (Off By Default)
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Added direct chat behind `--dart-define=DIRECT_CHAT=true`. The model receives the message directly and either answers, with text streaming at once, or calls `inspectDomain`, which hands the message to the existing Agent Task flow. Understanding, permission, and audit behavior is unchanged.
+- The model now sees every available tool name, grouped by domain. The intent router's capped list hides nine of them.
+- Added `prepareTurn`, which reads the fixed instruction and chat history ahead of the next message, and reuse of an open native conversation when its content matches exactly.
+- Without the flag, Chat still uses the intent router.
+
+### 3. Why It Changed
+- On an RMX3085, one general question took about 68 seconds, of which about 59 were spent in the intent router.
+
+### 4. Files Affected
+- Added: `direct_chat_session.dart`, `direct_chat_test.dart`.
+- Modified: `chat_controller.dart`, `chat_state.dart`, `app_shell.dart`, `conversation_manager.dart`, `inference_turn.dart`, `inference_turn_budget.dart`, `inference_coordinator.dart`, `litert_engine.dart`, `litert_turn_codec.dart`, `InferenceChannelHandler.kt`, `StructuredTurnMapper.kt`, `AI_RUNTIME_DESIGN.md`, and runtime tests.
+
+### 5. Testing
+- Focused Chat tests → **121 / 121 passed**. Focused runtime tests → **77 / 77 passed**.
+- `flutter analyze` → **No issues found!**
+- `flutter build apk --debug --target-platform android-arm64 --dart-define=DIRECT_CHAT=true` → **succeeded**.
+- Not passing, with the same failures before this change: 26 shell widget tests (notification plugin not initialized in the test environment) and 5 tests in `agent_coordinator_cleanup_test.dart`.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- Not yet run on a device. In a separate test harness on an RMX3085, a prepared conversation began answering in 2-3 seconds and preparation took 11-14 seconds.
+- A message sent during preparation waits for it to finish.
+- Requests that use app data still run the existing Agent Task flow at its current speed.
+
 ## [1.3.0-dev.47] - Structured Inference Turns & LiteRT-LM 0.21.0
 
 ### 1. Date

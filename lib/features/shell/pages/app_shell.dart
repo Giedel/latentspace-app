@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../chat/controllers/chat_controller.dart';
+import '../../chat/services/direct_chat_session.dart';
 import '../../finances/pages/finances_page.dart';
 import '../../home/pages/home_page.dart';
 import '../../library/pages/library_page.dart';
@@ -31,6 +32,11 @@ class AppShell extends ConsumerWidget {
     final current = ref.watch(shellNavigationControllerProvider);
     final controller = ref.read(shellNavigationControllerProvider.notifier);
     final overlay = ref.read(assistantOverlayControllerProvider.notifier);
+    if (ref.watch(directChatEnabledProvider)) {
+      // Keeps the controller listening for the model, so it can prepare the
+      // chat before the assistant is first opened.
+      ref.watch(chatControllerProvider.notifier);
+    }
     final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
 
     void onSelected(ShellDestination destination) {

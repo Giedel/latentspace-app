@@ -8,11 +8,17 @@ import com.google.ai.edge.litertlm.OpenApiTool
 import com.google.ai.edge.litertlm.ToolCall
 import com.google.ai.edge.litertlm.tool
 
-/** One structured turn, ready for LiteRT-LM. */
+/**
+ * One structured turn, ready for LiteRT-LM.
+ *
+ * [continues] is the open conversation that already holds this turn's history, if any.
+ * [message] is null when the conversation is only being prepared.
+ */
 class StructuredTurn(
     val id: Int,
+    val continues: Int?,
     val config: ConversationConfig,
-    val message: Message,
+    val message: Message?,
     val hasTools: Boolean
 )
 
@@ -26,19 +32,21 @@ object StructuredTurnMapper {
     /** Throws [IllegalArgumentException] when the arguments are malformed. */
     fun parse(arguments: Any?): StructuredTurn {
         val request = arguments.asMap("turn")
-        val messages = request["messages"].asList("messages").map(::message)
-        require(messages.isNotEmpty()) { "messages must not be empty." }
+        val message = request["message"]?.let(::message)
         val tools = request["tools"].asList("tools").map { tool(DeclaredTool(it as String)) }
         return StructuredTurn(
             id = (request["turnId"] as Number).toInt(),
+            continues = (request["continues"] as Number?)?.toInt(),
             config = ConversationConfig(
                 systemInstruction = Contents.of(request["systemInstruction"] as String),
-                initialMessages = messages.dropLast(1),
+                initialMessages = request["history"].asList("history").map(::message),
                 tools = tools,
                 // Dart validates, authorizes, and runs every call.
-                automaticToolCalling = false
+                automaticToolCalling = false,
+                // Reading ahead only helps when no message is waiting.
+                prefillPrefaceOnInit = message == null
             ),
-            message = messages.last(),
+            message = message,
             hasTools = tools.isNotEmpty()
         )
     }

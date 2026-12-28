@@ -464,15 +464,36 @@ from `inferenceCoordinatorProvider`.
 
 `StructuredInferenceEngine` adds `generateTurn` for native tool calling. One request
 holds the system instruction, message history, and tool declarations; the result is a
-stream of text deltas and tool calls. Chat and the agent do not use it yet.
+stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does not yet.
 
 - `InferenceCoordinator.generateTurn` shares the queue, budget guard, and cancellation
   of `generate`.
-- Every turn runs in a fresh native conversation, so nothing is held between steps.
+- Requests are always complete. The native side keeps the last structured conversation
+  open and continues it only when the engine names its id, which it does only when the
+  instruction, tools, and history are identical. Otherwise it rebuilds the conversation.
+- `prepareTurn` reads the instruction, tools, and history ahead of the next message. It
+  waits in the same queue and cannot be interrupted once running.
+- Cancellation, errors, prompt-only generation, and closing the engine discard the open
+  conversation.
 - Automatic tool calling is off. The native side only relays calls; validation,
   permission, and audit stay in Dart.
 - Constrained decoding is on only for turns that declare tools.
 - Events carry a turn id, so late events from a cancelled turn are ignored.
+
+### 13.5 Direct chat (off by default)
+
+With `--dart-define=DIRECT_CHAT=true`, Chat skips the intent router. `DirectChatSession`
+sends the message to the model with one declared tool, `inspectDomain`:
+
+- Text is the answer and streams immediately.
+- A tool call hands the unchanged message to the existing Agent Task flow, including the
+  Understanding card, permissions, and audit. The call itself authorizes nothing.
+- The instruction and domain list come from `ApplicationKnowledgeCatalog` and never
+  change. Time, page, and memories travel with each message, so the prepared part stays
+  valid.
+- Preparation runs when the model is ready, a chat is opened, an Agent Task ends, or an
+  answer is cancelled or fails.
+- When a chat outgrows the input budget, its history is cut to half the budget at once.
 
 ---
 

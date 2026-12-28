@@ -6,20 +6,41 @@ import 'inference_input_budget.dart';
 /// Applies the shared input budget to a whole structured turn: instruction,
 /// declarations, history, calls, and results.
 extension InferenceTurnBudget on InferenceInputBudget {
-  int estimateTurn(InferenceTurnRequest request) {
-    var total = estimator.estimate(request.systemInstruction);
-    for (final tool in request.tools) {
+  int estimateTurn(InferenceTurnRequest request) =>
+      estimatePreface(request.preface) +
+      _estimateMessage(request.messages.last);
+
+  int estimatePreface(InferenceTurnPreface preface) {
+    var total = estimator.estimate(preface.systemInstruction);
+    for (final tool in preface.tools) {
       total += estimator.estimate(jsonEncode(tool.toJson()));
     }
-    for (final message in request.messages) {
+    for (final message in preface.history) {
       total += _estimateMessage(message);
     }
     return total;
   }
 
   /// Returns null when [request] fits, otherwise a content-free failure.
-  InferenceBudgetFailure? validateTurn(InferenceTurnRequest request) {
-    final estimated = estimateTurn(request);
+  InferenceBudgetFailure? validateTurn(InferenceTurnRequest request) =>
+      _validate(
+        estimateTurn(request),
+        messageCount: request.messages.length,
+        toolCount: request.tools.length,
+      );
+
+  InferenceBudgetFailure? validatePreface(InferenceTurnPreface preface) =>
+      _validate(
+        estimatePreface(preface),
+        messageCount: preface.history.length,
+        toolCount: preface.tools.length,
+      );
+
+  InferenceBudgetFailure? _validate(
+    int estimated, {
+    required int messageCount,
+    required int toolCount,
+  }) {
     if (estimated <= budgetTokens) return null;
     return InferenceBudgetFailure(
       code: InferenceBudgetFailureCode.promptExceedsBudget,
@@ -29,8 +50,8 @@ extension InferenceTurnBudget on InferenceInputBudget {
       diagnostics: {
         'estimatedTokens': estimated,
         'budgetTokens': budgetTokens,
-        'messageCount': request.messages.length,
-        'toolCount': request.tools.length,
+        'messageCount': messageCount,
+        'toolCount': toolCount,
       },
     );
   }

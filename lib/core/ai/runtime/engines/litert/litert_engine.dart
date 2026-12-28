@@ -11,7 +11,7 @@ import 'litert_turn_codec.dart';
 /// Communicates with the native Kotlin [InferenceChannelHandler] via
 /// Android Platform Channels:
 ///
-///   MethodChannel  "com.latentspace/inference"    → loadModel, generate, generateTurn, cancel, closeEngine
+///   MethodChannel  "com.latentspace/inference"    → loadModel, generate, generateTurn, prepareTurn, cancel, closeEngine
 ///   EventChannel   "com.latentspace/token_stream" → streaming token events from native
 ///
 /// Model installation and integrity are owned by `ModelLifecycleManager`;
@@ -37,6 +37,11 @@ class LiteRtEngine implements StructuredInferenceEngine {
   static const _endOfStreamSentinel = 'endOfStream';
 
   static int _nextTurnId = 1;
+
+  /// The conversation the native side was last known to hold open, and what it
+  /// contains. Only a hint: the native side checks the id and rebuilds the
+  /// conversation when it no longer has it.
+  ({int id, String prefaceKey})? _open;
 
   /// Returns the absolute path to the default model directory inside the
   /// app's internal storage (`<context.filesDir>/models/litert`).
@@ -105,18 +110,72 @@ class LiteRtEngine implements StructuredInferenceEngine {
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
     final turnId = _nextTurnId++;
+    final text = StringBuffer();
+    final calls = <InferenceToolCall>[];
     return _receive<InferenceTurnEvent>(
       method: 'generateTurn',
-      arguments: LiteRtTurnCodec.encodeRequest(request, turnId: turnId),
+      arguments: LiteRtTurnCodec.encodeRequest(
+        request,
+        turnId: turnId,
+        continues: _continues(LiteRtTurnCodec.prefaceKey(request.preface)),
+      ),
       onEvent: (event, output) {
         if (event is! Map || event['turnId'] != turnId) return;
         if (event['done'] == true) {
+          _open = (
+            id: turnId,
+            prefaceKey: LiteRtTurnCodec.prefaceKey(
+              InferenceTurnPreface(
+                systemInstruction: request.systemInstruction,
+                history: [
+                  ...request.messages,
+                  InferenceModelMessage(text: '$text', toolCalls: calls),
+                ],
+                tools: request.tools,
+              ),
+            ),
+          );
           output.close();
-        } else {
-          output.add(LiteRtTurnCodec.decodeEvent(event));
+          return;
         }
+        final decoded = LiteRtTurnCodec.decodeEvent(event);
+        switch (decoded) {
+          case InferenceTextDelta(text: final delta):
+            text.write(delta);
+          case InferenceToolCallsRequested(calls: final requested):
+            calls.addAll(requested);
+        }
+        output.add(decoded);
       },
     );
+  }
+
+  @override
+  Future<void> prepareTurn(InferenceTurnPreface preface) async {
+    final turnId = _nextTurnId++;
+    final key = LiteRtTurnCodec.prefaceKey(preface);
+    try {
+      await _methodChannel.invokeMethod<void>(
+        'prepareTurn',
+        LiteRtTurnCodec.encodePreface(
+          preface,
+          turnId: turnId,
+          continues: _continues(key),
+        ),
+      );
+    } on PlatformException catch (e) {
+      throw InferenceEngineException(
+        code: e.code,
+        message: e.message ?? 'prepareTurn failed',
+        details: e.details?.toString(),
+      );
+    }
+    _open = (id: turnId, prefaceKey: key);
+  }
+
+  int? _continues(String prefaceKey) {
+    final open = _open;
+    return open?.prefaceKey == prefaceKey ? open?.id : null;
   }
 
   /// Listens to native events before invoking [method], so events sent right

@@ -7,17 +7,36 @@ import '../../interfaces/inference_turn.dart';
 ///
 /// Kotlin counterpart: `StructuredTurnMapper.kt`.
 abstract final class LiteRtTurnCodec {
+  /// [continues] names the open conversation this turn may continue. The full
+  /// request is still sent, in case the native side no longer has it.
   static Map<String, Object?> encodeRequest(
     InferenceTurnRequest request, {
     required int turnId,
+    int? continues,
+  }) {
+    return {
+      ...encodePreface(request.preface, turnId: turnId, continues: continues),
+      'message': _message(request.messages.last),
+    };
+  }
+
+  static Map<String, Object?> encodePreface(
+    InferenceTurnPreface preface, {
+    required int turnId,
+    int? continues,
   }) {
     return {
       'turnId': turnId,
-      'systemInstruction': request.systemInstruction,
-      'messages': [for (final message in request.messages) _message(message)],
-      'tools': [for (final tool in request.tools) jsonEncode(tool.toJson())],
+      'continues': continues,
+      'systemInstruction': preface.systemInstruction,
+      'history': [for (final message in preface.history) _message(message)],
+      'tools': [for (final tool in preface.tools) jsonEncode(tool.toJson())],
     };
   }
+
+  /// Equal for prefaces the model would read identically.
+  static String prefaceKey(InferenceTurnPreface preface) =>
+      jsonEncode(encodePreface(preface, turnId: 0));
 
   /// Decodes a text or tool-call event.
   static InferenceTurnEvent decodeEvent(Map<Object?, Object?> event) {
