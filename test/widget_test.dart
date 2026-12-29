@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
 import 'package:latentspace/core/constants/app_constants.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
-import 'package:latentspace/core/database/database_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/ready_app.dart';
 import 'helpers/test_database.dart';
 
 void main() {
@@ -21,7 +21,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        overrides: readyAppOverrides(database),
         child: const LatentSpaceApp(),
       ),
     );

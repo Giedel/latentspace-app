@@ -17,6 +17,7 @@ import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 late ProviderContainer _container;
@@ -28,9 +29,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   _database = createTestDatabase();
-  _container = ProviderContainer(
-    overrides: [appDatabaseProvider.overrideWithValue(_database)],
-  );
+  _container = ProviderContainer(overrides: readyAppOverrides(_database));
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: _container,

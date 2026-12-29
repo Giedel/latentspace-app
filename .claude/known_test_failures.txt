@@ -1,11 +1,7 @@
 # Tests that already failed when the automation was set up.
 # The quality gate tolerates only these. Remove a line once its test passes;
 # never add a line to get a change through.
-test/core/ai/agent/agent_coordinator_cleanup_test.dart :: attaches a preserved result and keeps the task
-test/core/ai/agent/agent_coordinator_cleanup_test.dart :: discards filesystem snapshots when a filesystem run is cancelled
 test/core/ai/agent/agent_coordinator_cleanup_test.dart :: does not load cleanup for a completed run
-test/core/ai/agent/agent_coordinator_cleanup_test.dart :: keeps the cancelled result when cleanup cannot be loaded
-test/core/ai/agent/agent_coordinator_cleanup_test.dart :: reverses a completed Note action when the run is cancelled
 test/core/ai/agent/cross_capability_integration_test.dart :: combines memory retrieval, notes read, and todo creation safely
 test/core/ai/agent/cross_capability_integration_test.dart :: denied write executes zero side effects and model failure never completes
 test/core/ai/agent/cross_capability_integration_test.dart :: enforces workspace and sensitivity isolation across real memory tools
@@ -30,38 +26,3 @@ test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain argu
 test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments never_ask rejects unexpected argument safely
 test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments never_ask rejects wrong argument type safely
 test/core/ai/agent/domain_tool_permission_audit_test.dart :: permission control paths denying a domain permission decision returns a safe observation
-test/features/home/dashboard_test.dart :: dashboard does not show the AI runtime test entry
-test/features/home/dashboard_test.dart :: dashboard shows a real finished task
-test/features/home/dashboard_test.dart :: dashboard shows an empty state without finished tasks
-test/features/home/today_focus_test.dart :: Today's Focus fits a narrow screen without overflow
-test/features/home/today_focus_test.dart :: Today's Focus lists a real failed task instead of an overview
-test/features/home/today_focus_test.dart :: Today's Focus shows an honest empty state
-test/features/home/today_focus_test.dart :: a focus item opens its existing task detail page
-test/features/home/today_focus_test.dart :: interrupted tasks appear and completed tasks stay out
-test/features/shell/app_shell_test.dart :: Finances destination switches the embedded page
-test/features/shell/app_shell_test.dart :: History is reachable from the Home dashboard
-test/features/shell/app_shell_test.dart :: Library destination switches the embedded page
-test/features/shell/app_shell_test.dart :: Planner destination switches the embedded page
-test/features/shell/app_shell_test.dart :: assistant action opens the global overlay
-test/features/shell/app_shell_test.dart :: compact layout uses only the floating navigation bar
-test/features/shell/app_shell_test.dart :: dragging the handle bounces back or dismisses the sheet
-test/features/shell/app_shell_test.dart :: recent conversation reopens in the assistant overlay
-test/features/shell/app_shell_test.dart :: selecting Settings from the account action shows settings
-test/features/shell/app_shell_test.dart :: wide layout assistant action opens the overlay
-test/features/shell/app_shell_test.dart :: wide layout uses only the navigation rail
-test/features/shell/application_navigation_test.dart :: navigation from the assistant overlay preserves the overlay
-test/features/shell/application_navigation_test.dart :: opens supported pushed destinations from normal app state
-test/features/shell/application_navigation_test.dart :: tracks current page from manual navigation and unknown routes
-test/features/shell/assistant_session_test.dart :: a bounced drag does not reset the open conversation
-test/features/shell/assistant_session_test.dart :: a rebuild does not reset the open conversation
-test/features/shell/assistant_session_test.dart :: reopening after a close starts a fresh conversation
-test/features/shell/assistant_session_test.dart :: the assistant panel has no chat header
-test/features/shell/assistant_session_test.dart :: the sheet still opens from the wide navigation rail
-test/features/shell/navigation_visuals_test.dart :: active background keeps balanced space from the bar edges
-test/features/shell/navigation_visuals_test.dart :: compact active background fills the whole navigation item
-test/features/shell/navigation_visuals_test.dart :: navigation icons do not animate between destinations
-test/features/shell/navigation_visuals_test.dart :: navigation items keep hover and press feedback
-test/features/shell/navigation_visuals_test.dart :: only the selected destination uses the filled rounded glyph
-test/features/shell/navigation_visuals_test.dart :: rail active background fills the whole destination
-test/features/shell/navigation_visuals_test.dart :: the indicator keeps following the theme in dark mode
-test/widget_test.dart :: LatentSpace shell smoke test shows dashboard and navigation

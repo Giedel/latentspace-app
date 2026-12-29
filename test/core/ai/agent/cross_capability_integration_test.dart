@@ -15,6 +15,7 @@ import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_retriever.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
+import '../../../helpers/ready_inference.dart';
 import '../../../helpers/test_database.dart';
 
 class _ScriptedEngine implements InferenceEngine {
@@ -61,7 +62,7 @@ void main() {
 
   AgentRunner buildRunner(_ScriptedEngine engine) {
     return AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyInferenceCoordinator(engine),
       toolRegistry: container.read(toolRegistryProvider),
       taskRepository: AgentTaskRepository(db.agentTaskDao),
       eventRepository: AgentEventRepository(db.agentEventDao),

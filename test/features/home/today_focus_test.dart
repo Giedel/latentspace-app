@@ -5,10 +5,10 @@ import 'package:latentspace/app.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/core/database/app_database.dart';
-import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/history/pages/task_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 void _useSurface(WidgetTester tester, [Size size = const Size(500, 1200)]) {
@@ -32,7 +32,7 @@ Future<AppDatabase> _pumpHome(
   await seed(database);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [appDatabaseProvider.overrideWithValue(database)],
+      overrides: readyAppOverrides(database),
       child: const LatentSpaceApp(),
     ),
   );
