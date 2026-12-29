@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
-import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/theme/app_tokens.dart';
 import 'package:latentspace/features/shell/models/shell_destination.dart';
 import 'package:latentspace/features/shell/widgets/app_navigation_rail.dart';
@@ -10,6 +9,7 @@ import 'package:latentspace/shared/widgets/app_rounded_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 void _useSurface(WidgetTester tester, Size size) {
@@ -68,7 +68,7 @@ Future<void> _pumpApp(WidgetTester tester, {Brightness? brightness}) async {
   }
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [appDatabaseProvider.overrideWithValue(database)],
+      overrides: readyAppOverrides(database),
       child: const LatentSpaceApp(),
     ),
   );

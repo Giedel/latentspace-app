@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/core/database/app_database.dart';
-import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/chat/widgets/chat_message_bubble.dart';
 import 'package:latentspace/features/history/pages/task_history_page.dart';
 import 'package:latentspace/features/settings/pages/settings_page.dart';
@@ -16,6 +15,7 @@ import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
 import 'package:latentspace/features/shell/widgets/floating_navigation_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -35,9 +35,7 @@ Future<ProviderContainer> _pumpApp(
   Future<void> Function(AppDatabase database)? seed,
 }) async {
   _appDatabase = createTestDatabase();
-  _appContainer = ProviderContainer(
-    overrides: [appDatabaseProvider.overrideWithValue(_appDatabase)],
-  );
+  _appContainer = ProviderContainer(overrides: readyAppOverrides(_appDatabase));
   if (seed != null) await seed(_appDatabase);
   await tester.pumpWidget(
     UncontrolledProviderScope(

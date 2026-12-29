@@ -29,6 +29,7 @@ import 'package:latentspace/core/reversal/journal_reversal_service.dart';
 import 'package:latentspace/core/reversal/reversal_handler_registry.dart';
 import 'package:latentspace/core/services/agent_workspace.dart';
 
+import '../../../helpers/ready_inference.dart';
 import '../../../helpers/reversal_test_doubles.dart';
 import '../../../helpers/test_database.dart';
 
@@ -146,7 +147,7 @@ void main() {
 
   AgentRunner buildRunner(InferenceEngine engine) {
     return AgentRunner(
-      inferenceEngine: engine,
+      inferenceCoordinator: readyInferenceCoordinator(engine),
       toolRegistry: createAgentToolRegistry(
         domainTools: createNotesTools(notes),
       ),
