@@ -5,7 +5,6 @@ import '../../runtime/budget/inference_input_budget.dart';
 import '../../runtime/budget/inference_turn_budget.dart';
 import '../../runtime/inference_failure.dart';
 import '../../runtime/interfaces/inference_turn.dart';
-import '../agent_prompt_builder.dart';
 import '../agent_response.dart';
 import '../agent_status.dart';
 import '../tools/agent_tool.dart';

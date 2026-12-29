@@ -11,7 +11,6 @@ import '../../database/repositories/agent_task_repository.dart';
 import '../../filesystem/file_snapshot_service.dart';
 import '../../filesystem/filesystem_action_journal.dart';
 import '../../filesystem/sandbox_file_system.dart';
-import 'agent_prompt_builder.dart';
 import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';

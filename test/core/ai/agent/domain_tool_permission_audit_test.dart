@@ -25,6 +25,7 @@ import 'package:latentspace/core/filesystem/temp_directory_file_system.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 
 import '../../../helpers/domain_tool_test_doubles.dart';
+import '../../../helpers/scripted_steps.dart';
 import '../../../helpers/test_database.dart';
 
 InferenceCoordinator _readyCoordinator(InferenceEngine engine) {
@@ -35,9 +36,9 @@ InferenceCoordinator _readyCoordinator(InferenceEngine engine) {
 
 /// Minimal scripted inference engine for one agent task.
 ///
-/// Responses are queued in the exact order the agent asks for them:
-/// understanding first, then one entry per execution step.
-class ScriptedInferenceEngine implements InferenceEngine {
+/// Responses are queued in the exact order the agent asks for them, one entry
+/// per step.
+class ScriptedInferenceEngine with TextTurns {
   final List<Stream<String> Function(String prompt)> _handlers = [];
   final List<String> prompts = [];
   int _index = 0;
@@ -45,18 +46,6 @@ class ScriptedInferenceEngine implements InferenceEngine {
 
   void enqueueText(String text) {
     _handlers.add((_) => Stream.value(text));
-  }
-
-  void enqueueUnderstanding({
-    String understanding = 'Run the domain tool',
-    List<String> proposedActions = const ['Use the domain tool'],
-  }) {
-    enqueueText(
-      jsonEncode({
-        'understanding': understanding,
-        'proposed_actions': proposedActions,
-      }),
-    );
   }
 
   void enqueueToolCall(
@@ -187,8 +176,7 @@ class DomainHarness {
     return runner.runTask(
       userRequest: userRequest,
       fileSystem: fileSystem,
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
+      actions: ScriptedSteps(),
       onPermissionRequest: onPermissionRequest == null
           ? null
           : (request) {
@@ -377,7 +365,6 @@ Future<_DomainScenario> _runDomainTool({
     storeError: storeError,
   );
   addTearDown(harness.close);
-  harness.engine.enqueueUnderstanding();
   for (final arguments in calls) {
     harness.engine.enqueueToolCall(_domainToolName, arguments: arguments);
   }
@@ -508,7 +495,7 @@ Future<void> _expectBlocked(
   );
 
   // The denial ends the task, so the model is not asked again.
-  expect(harness.engine.prompts, hasLength(2));
+  expect(harness.engine.prompts, hasLength(1));
   expectNoRawDetails(
     [
       call.resultJson ?? '',
@@ -804,7 +791,7 @@ Future<void> _expectCancelledDuringExecution(_DomainScenario scenario) async {
   expect(task?.errorDetails, isNull);
 
   // No model turn follows the cancelled step.
-  expect(harness.engine.prompts, hasLength(2));
+  expect(harness.engine.prompts, hasLength(1));
 }
 
 void main() {
@@ -812,7 +799,6 @@ void main() {
     final harness = await DomainHarness.create();
     addTearDown(harness.close);
     harness.engine
-      ..enqueueUnderstanding()
       ..enqueueToolCall('fake_domain_write', arguments: {'value': 'hello'})
       ..enqueueFinalAnswer();
 
@@ -992,7 +978,6 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1051,7 +1036,7 @@ void main() {
       );
 
       // A control failure ends the task; there is no further model step.
-      expect(harness.engine.prompts, hasLength(2));
+      expect(harness.engine.prompts, hasLength(1));
 
       final persisted = [
         call.resultJson ?? '',
@@ -1073,7 +1058,6 @@ void main() {
         );
         addTearDown(harness.close);
         harness.engine
-          ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
           ..enqueueFinalAnswer();
 
@@ -1136,7 +1120,7 @@ void main() {
               .status,
           AgentEventStatus.cancelled,
         );
-        expect(harness.engine.prompts, hasLength(2));
+        expect(harness.engine.prompts, hasLength(1));
       },
     );
 
@@ -1156,7 +1140,6 @@ void main() {
       addTearDown(harness.close);
       runner = harness.runner;
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1209,7 +1192,7 @@ void main() {
             .status,
         AgentEventStatus.cancelled,
       );
-      expect(harness.engine.prompts, hasLength(2));
+      expect(harness.engine.prompts, hasLength(1));
     });
   });
 
@@ -1333,7 +1316,6 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1360,7 +1342,6 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1380,85 +1361,77 @@ void main() {
       requiredCapabilities: {ToolCapability.fileSystem},
     );
 
-    test(
-      'an unavailable domain tool is not offered and fails as unknown',
-      () async {
-        final harness = await DomainHarness.create(
-          availability: requiresFileSystem,
-        );
-        addTearDown(harness.close);
-        harness.engine
-          ..enqueueUnderstanding()
-          ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
-          ..enqueueFinalAnswer()
-          ..enqueueFinalAnswer();
+    test('an unavailable domain tool fails as unknown', () async {
+      final harness = await DomainHarness.create(
+        availability: requiresFileSystem,
+      );
+      addTearDown(harness.close);
+      harness.engine
+        ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
+        ..enqueueFinalAnswer()
+        ..enqueueFinalAnswer();
 
-        final result = await harness.run();
+      final result = await harness.run();
 
-        expect(result.status, AgentTaskStatus.failed);
-        expect(result.finalAnswer, isNull);
-        expect(harness.service.calls, 0);
-        expect(harness.tool.sawFileSystem, isNull);
-        expect(harness.permissionRequests, isEmpty);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.finalAnswer, isNull);
+      expect(harness.service.calls, 0);
+      expect(harness.tool.sawFileSystem, isNull);
+      expect(harness.permissionRequests, isEmpty);
 
-        // The filtered registry does not offer the tool to the model.
-        expect(harness.engine.prompts.first, isNot(contains(_domainToolName)));
-        expect(harness.engine.prompts[1], isNot(contains(_domainToolName)));
+      final call = (await harness.toolCalls(result.taskId)).single;
+      final audit = jsonEncode({
+        'status': 'error',
+        'error_code': ToolErrorCode.unknownTool,
+        'message':
+            'Unknown tool: "$_domainToolName". '
+            'Use one of the tools listed in the prompt.',
+        'diagnostic': {'type': 'UnknownToolException'},
+      });
+      expectToolCall(
+        call,
+        toolName: _domainToolName,
+        risk: 'unknown',
+        approvalState: ApprovalState.notRequired,
+        argumentsJson: jsonEncode(_domainArguments),
+        resultJson: audit,
+        errorDetails: 'The assistant tried to use an unavailable tool.',
+        checkResultJson: true,
+        checkErrorDetails: true,
+      );
 
-        final call = (await harness.toolCalls(result.taskId)).single;
-        final audit = jsonEncode({
-          'status': 'error',
-          'error_code': ToolErrorCode.unknownTool,
-          'message':
-              'Unknown tool: "$_domainToolName". '
-              'Use one of the tools listed in the prompt.',
-          'diagnostic': {'type': 'UnknownToolException'},
-        });
-        expectToolCall(
-          call,
-          toolName: _domainToolName,
-          risk: 'unknown',
-          approvalState: ApprovalState.notRequired,
-          argumentsJson: jsonEncode(_domainArguments),
-          resultJson: audit,
-          errorDetails: 'The assistant tried to use an unavailable tool.',
-          checkResultJson: true,
-          checkErrorDetails: true,
-        );
+      final events = await harness.events(result.taskId);
+      expectEventTypes(events, [
+        AgentEventType.taskStarted,
+        AgentEventType.toolStarted,
+        AgentEventType.toolFinished,
+        AgentEventType.taskFailed,
+      ]);
+      expectSequencesMonotonic(events);
+      expect(
+        events
+            .firstWhere(
+              (event) => event.eventType == AgentEventType.toolFinished,
+            )
+            .status,
+        AgentEventStatus.failed,
+      );
 
-        final events = await harness.events(result.taskId);
-        expectEventTypes(events, [
-          AgentEventType.taskStarted,
-          AgentEventType.toolStarted,
-          AgentEventType.toolFinished,
-          AgentEventType.taskFailed,
-        ]);
-        expectSequencesMonotonic(events);
-        expect(
-          events
-              .firstWhere(
-                (event) => event.eventType == AgentEventType.toolFinished,
-              )
-              .status,
-          AgentEventStatus.failed,
-        );
-
-        expectObservation(
-          lastObservationFromPrompt(harness.engine.prompts.last),
-          isError: true,
-          errorCode: ToolErrorCode.unknownTool,
-        );
-        expectNoRawDetails(harness.engine.prompts.last, [
-          'ToolCapability',
-          'requiredCapabilities',
-          'availableIn',
-        ]);
-        expect(
-          (await harness.task(result.taskId))?.status,
-          AgentTaskStatus.failed,
-        );
-      },
-    );
+      expectObservation(
+        lastObservationFromPrompt(harness.engine.prompts.last),
+        isError: true,
+        errorCode: ToolErrorCode.unknownTool,
+      );
+      expectNoRawDetails(harness.engine.prompts.last, [
+        'ToolCapability',
+        'requiredCapabilities',
+        'availableIn',
+      ]);
+      expect(
+        (await harness.task(result.taskId))?.status,
+        AgentTaskStatus.failed,
+      );
+    });
 
     test('Auto mode still rejects an unavailable domain tool', () async {
       final harness = await DomainHarness.create(
@@ -1467,7 +1440,6 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer()
         ..enqueueFinalAnswer();
@@ -1498,7 +1470,6 @@ void main() {
       );
       addTearDown(harness.close);
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
         ..enqueueFinalAnswer();
 
@@ -1508,7 +1479,6 @@ void main() {
       expect(harness.service.calls, 1);
       expect(harness.tool.sawFileSystem, isTrue);
       expect(harness.permissionRequests, isEmpty);
-      expect(harness.engine.prompts.first, contains(_domainToolName));
 
       final call = (await harness.toolCalls(result.taskId)).single;
       expectToolCall(
@@ -1567,7 +1537,6 @@ void main() {
       final harness = await createNotesHarness();
       const arguments = <String, Object?>{'title': 'Audit', 'content': 'Body'};
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall('create_note', arguments: arguments)
         ..enqueueFinalAnswer();
 
@@ -1619,7 +1588,6 @@ void main() {
       final note = await NotesService(harness.database.notesDao)
           .createNote(title: 'Kept', content: 'Body');
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
 
@@ -1637,7 +1605,7 @@ void main() {
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.permissionDenied);
       expect(call.errorDetails, 'Permission was denied for "delete_note".');
-      expect(harness.engine.prompts, hasLength(2));
+      expect(harness.engine.prompts, hasLength(1));
     });
 
     test('never-ask runs the write tool without prompting', () async {
@@ -1647,7 +1615,6 @@ void main() {
       final note = await NotesService(harness.database.notesDao)
           .createNote(title: 'Gone', content: 'Body');
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
 
@@ -1666,7 +1633,6 @@ void main() {
       () async {
         final harness = await createNotesHarness();
         harness.engine
-          ..enqueueUnderstanding()
           ..enqueueToolCall('create_note', arguments: const {'content': 1})
           ..enqueueFinalAnswer()
           ..enqueueFinalAnswer();
@@ -1703,7 +1669,6 @@ void main() {
         serviceFactory: (database) => _FailingNotesService(database.notesDao),
       );
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall('create_note', arguments: const {'content': 'Body'})
         ..enqueueFinalAnswer()
         ..enqueueFinalAnswer();
@@ -1735,7 +1700,6 @@ void main() {
       final note = await NotesService(harness.database.notesDao)
           .createNote(title: 'Kept', content: 'Body');
       harness.engine
-        ..enqueueUnderstanding()
         ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
       final promptStarted = Completer<void>();
@@ -1831,8 +1795,7 @@ class _NotesHarness {
   }) {
     return runner.runTask(
       userRequest: 'Manage a note',
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
+      actions: ScriptedSteps(),
       onPermissionRequest: onPermissionRequest == null
           ? null
           : (request) {

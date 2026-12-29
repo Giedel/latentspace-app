@@ -1,7 +1,6 @@
 import '../../database/app_database.dart';
 import '../../database/repositories/agent_event_repository.dart';
 import '../../database/repositories/agent_task_repository.dart';
-import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'cancellation_manager.dart';
@@ -30,7 +29,6 @@ class AgentTaskEnding {
     String taskId,
     int attempt, {
     int stepsUsed = 0,
-    UnderstandingProposal? understanding,
   }) async {
     final now = DateTime.now();
     if (await _tasks.markCancelled(
@@ -46,7 +44,6 @@ class AgentTaskEnding {
           attempt,
           now: now,
           stepsUsed: stepsUsed,
-          understanding: understanding,
         ) ??
         (throw StateError(
           'Failed to mark task $taskId as cancelled '
@@ -59,7 +56,6 @@ class AgentTaskEnding {
     int attempt,
     String answer, {
     required int stepsUsed,
-    UnderstandingProposal? understanding,
   }) async {
     final now = DateTime.now();
     final didComplete = await _cancellation.raceWithCancel(
@@ -71,7 +67,7 @@ class AgentTaskEnding {
       ),
     );
     if (didComplete) {
-      return _completed(taskId, attempt, now, stepsUsed, answer, understanding);
+      return _completed(taskId, attempt, now, stepsUsed, answer);
     }
     final persisted = await _tasks.findById(taskId);
     final ended = await _alreadyEnded(
@@ -79,7 +75,6 @@ class AgentTaskEnding {
       attempt,
       now: now,
       stepsUsed: stepsUsed,
-      understanding: understanding,
       answer: answer,
     );
     if (ended != null) return ended;
@@ -95,7 +90,6 @@ class AgentTaskEnding {
     int attempt,
     String errorDetails, {
     int stepsUsed = 0,
-    UnderstandingProposal? understanding,
   }) async {
     final now = DateTime.now();
     if (await _tasks.markFailed(
@@ -117,7 +111,6 @@ class AgentTaskEnding {
         status: AgentTaskStatus.failed,
         errorDetails: errorDetails,
         stepsUsed: stepsUsed,
-        understanding: understanding,
       );
     }
 
@@ -132,7 +125,6 @@ class AgentTaskEnding {
           attempt,
           now: now,
           stepsUsed: stepsUsed,
-          understanding: understanding,
         ) ??
         AgentRunResult(
           taskId: taskId,
@@ -140,7 +132,6 @@ class AgentTaskEnding {
           finalAnswer: persisted.resultPayload,
           errorDetails: persisted.errorDetails ?? errorDetails,
           stepsUsed: stepsUsed,
-          understanding: understanding,
         );
   }
 
@@ -150,7 +141,6 @@ class AgentTaskEnding {
     int attempt, {
     required DateTime now,
     required int stepsUsed,
-    required UnderstandingProposal? understanding,
     String? answer,
   }) async {
     if (task == null) return null;
@@ -162,7 +152,6 @@ class AgentTaskEnding {
         endedAt,
         stepsUsed,
         task.resultPayload ?? answer,
-        understanding,
       ),
       AgentTaskStatus.cancelled => await _cancelled(
         task.id,
@@ -180,7 +169,6 @@ class AgentTaskEnding {
     DateTime at,
     int stepsUsed,
     String? answer,
-    UnderstandingProposal? understanding,
   ) async {
     isCompleted = true;
     await _events.appendIfAbsent(
@@ -196,7 +184,6 @@ class AgentTaskEnding {
       status: AgentTaskStatus.completed,
       finalAnswer: answer,
       stepsUsed: stepsUsed,
-      understanding: understanding,
     );
   }
 

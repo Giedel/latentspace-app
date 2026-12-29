@@ -145,25 +145,3 @@ class ApplicationViewContext {
   final ApplicationDestinationId? destination;
   final String? taskId;
 }
-
-/// Result of relevance-scoped application-knowledge retrieval.
-class ApplicationKnowledgeResult {
-  const ApplicationKnowledgeResult({
-    required this.areas,
-    required this.relationships,
-    required this.currentDestination,
-    required this.promptText,
-    required this.maxChars,
-  });
-
-  final List<ApplicationArea> areas;
-  final List<ApplicationRelationship> relationships;
-  final ApplicationDestination? currentDestination;
-  final String promptText;
-  final int maxChars;
-
-  bool get hasContent =>
-      areas.isNotEmpty ||
-      relationships.isNotEmpty ||
-      currentDestination != null;
-}

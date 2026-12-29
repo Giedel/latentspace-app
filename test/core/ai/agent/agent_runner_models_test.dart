@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latentspace/core/ai/agent/agent_response.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
@@ -9,10 +8,6 @@ void main() {
     taskId: 'task-1',
     status: CancellationCleanupStatus.cleaned,
     removedMessages: 2,
-  );
-  const understanding = UnderstandingProposal(
-    understanding: 'Do the thing',
-    proposedActions: ['Do it'],
   );
 
   group('AgentRunResult cancellation cleanup', () {
@@ -44,7 +39,6 @@ void main() {
         finalAnswer: 'answer',
         errorDetails: 'details',
         stepsUsed: 3,
-        understanding: understanding,
       );
 
       final attached = result.withCancellationCleanup(cleanup);
@@ -54,7 +48,6 @@ void main() {
       expect(attached.finalAnswer, 'answer');
       expect(attached.errorDetails, 'details');
       expect(attached.stepsUsed, 3);
-      expect(attached.understanding, same(understanding));
     });
   });
 }

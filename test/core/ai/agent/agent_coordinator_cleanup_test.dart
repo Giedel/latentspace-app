@@ -31,9 +31,10 @@ import 'package:latentspace/core/services/agent_workspace.dart';
 
 import '../../../helpers/ready_inference.dart';
 import '../../../helpers/reversal_test_doubles.dart';
+import '../../../helpers/scripted_steps.dart';
 import '../../../helpers/test_database.dart';
 
-class _ScriptedInferenceEngine implements InferenceEngine {
+class _ScriptedInferenceEngine with TextTurns {
   _ScriptedInferenceEngine(this._handlers);
 
   final List<Stream<String> Function(String prompt)> _handlers;
@@ -205,17 +206,13 @@ void main() {
       userMessageId: userMessage.id,
       assistantMessageId: assistantMessage.id,
       enableFilesystem: enableFilesystem,
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
+      actions: ScriptedSteps(),
     );
   }
 
   test('reverses a completed Note action when the run is cancelled', () async {
     late AgentRunner runner;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Create a note","proposed_actions":["Create a note"]}',
-      ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"create_note",'
         '"arguments":{"content":"remember me"}}',
@@ -255,9 +252,6 @@ void main() {
       late AgentRunner runner;
       final engine = _ScriptedInferenceEngine([
         (_) => _emitText(
-          '{"understanding":"Edit a file","proposed_actions":["Edit a.txt"]}',
-        ),
-        (_) => _emitText(
           '{"type":"tool_call","tool":"edit_file",'
           '"arguments":{"path":"a.txt","old_text":"old","new_text":"new"}}',
         ),
@@ -286,7 +280,6 @@ void main() {
   test('does not load cleanup for a completed run', () async {
     var cleanupCalls = 0;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText('{"understanding":"Look","proposed_actions":["Look"]}'),
       (_) =>
           _emitText('{"type":"tool_call","tool":"list_notes","arguments":{}}'),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
@@ -315,7 +308,7 @@ void main() {
     var cleanupCalls = 0;
     final engine = _ScriptedInferenceEngine([
       (_) =>
-          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
+          _emitText('{"type":"tool_call","tool":"list_notes","arguments":{}}'),
       (_) => throw const InferenceEngineException(
         code: 'ENGINE_FAILED',
         message: 'engine failed',
@@ -341,7 +334,7 @@ void main() {
     late AgentRunner runner;
     final engine = _ScriptedInferenceEngine([
       (_) =>
-          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
+          _emitText('{"type":"tool_call","tool":"list_notes","arguments":{}}'),
       (_) {
         unawaited(runner.cancelActiveTask());
         return _emitText('{"type":"final_answer","answer":"too late"}');
@@ -373,7 +366,7 @@ void main() {
     late AgentRunner runner;
     final engine = _ScriptedInferenceEngine([
       (_) =>
-          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
+          _emitText('{"type":"tool_call","tool":"list_notes","arguments":{}}'),
       (_) async* {
         final taskId = runner.activeTaskId!;
         await database.domainActionJournalDao.insertEntry(

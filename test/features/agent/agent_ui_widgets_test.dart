@@ -1,11 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latentspace/core/ai/agent/agent_response.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/features/agent/widgets/task_progress_timeline.dart';
-import 'package:latentspace/features/agent/widgets/understanding_review_card.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
 import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
@@ -14,50 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
-  testWidgets('understanding card approves or submits a correction', (
-    tester,
-  ) async {
-    var approved = false;
-    String? correction;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: UnderstandingReviewCard(
-            proposal: const UnderstandingProposal(
-              understanding: 'Create a note',
-              proposedActions: ['Create note.txt'],
-            ),
-            onApprove: () => approved = true,
-            onCorrect: (text) => correction = text,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Create a note'), findsOneWidget);
-    expect(find.textContaining('Create note.txt'), findsOneWidget);
-    // Tools are no longer user-selectable; execution is gated by permission
-    // mode instead.
-    expect(find.byType(CheckboxListTile), findsNothing);
-    expect(find.byType(Checkbox), findsNothing);
-    expect(find.byType(Switch), findsNothing);
-    expect(
-      find.textContaining('does not grant tool permissions'),
-      findsOneWidget,
-    );
-
-    await tester.enterText(find.byType(TextField), 'Use a different name');
-    await tester.tap(find.text('Approve'));
-    await tester.pumpAndSettle();
-    expect(correction, 'Use a different name');
-    expect(approved, isFalse);
-
-    await tester.tap(find.text('Approve'));
-    await tester.pumpAndSettle();
-    expect(approved, isTrue);
-  });
-
   testWidgets('timeline renders persisted events with shared microcopy', (
     tester,
   ) async {

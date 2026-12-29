@@ -117,7 +117,6 @@ void main() {
       ),
       onText: texts.add,
     )..introduction = 'Let me look.',
-    onUnderstandingConfirmation: (_) => fail('No plan card is expected'),
     onPermissionDecision: (request) async {
       prompts.add(request);
       return grant;

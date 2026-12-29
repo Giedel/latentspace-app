@@ -104,7 +104,6 @@ void main() {
         appDatabaseProvider.overrideWithValue(database),
         inferenceCoordinatorProvider.overrideWithValue(coordinator),
         agentCoordinatorProvider.overrideWithValue(agent),
-        directChatEnabledProvider.overrideWithValue(true),
         modelLifecycleStateProvider.overrideWith(
           (ref) => Stream.value(
             const ModelLifecycleState(phase: ModelLifecyclePhase.ready),
@@ -347,7 +346,7 @@ void main() {
     expect(state().agent.phase, AgentSessionPhase.idle);
   });
 
-  group('the agent button', () {
+  group('workspace files', () {
     List<Object?> domains() =>
         ((engine.requests.last.tools.first.parameters['properties']!
                     as Map)['domain']
@@ -356,11 +355,11 @@ void main() {
 
     Future<void> press(String text, {required bool files}) async {
       final count = engine.requests.length;
-      await chat().startAgentTask(text, enableFilesystem: files);
+      await chat().sendMessage(text, enableFilesystem: files);
       await until(() => engine.requests.length > count);
     }
 
-    test('sends an ordinary message without the plan card', () async {
+    test('an ordinary message has no file access', () async {
       await press("What's on my schedule?", files: false);
       expect(domains(), isNot(contains('filesystem')));
       await reply(const [openPlanner]);
@@ -369,7 +368,7 @@ void main() {
       expect(await saved(), hasLength(2));
     });
 
-    test('gives file access to that one request only', () async {
+    test('are available to that one request only', () async {
       await send('Hello');
       await reply(const [InferenceTextDelta('Hi')]);
 
@@ -571,11 +570,5 @@ void main() {
       '[Today is Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
       'Current page: Planner.]',
     );
-  });
-
-  test('is off by default', () {
-    final plain = ProviderContainer();
-    addTearDown(plain.dispose);
-    expect(plain.read(directChatEnabledProvider), isFalse);
   });
 }

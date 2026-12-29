@@ -464,7 +464,7 @@ from `inferenceCoordinatorProvider`.
 
 `StructuredInferenceEngine` adds `generateTurn` for native tool calling. One request
 holds the system instruction, message history, and tool declarations; the result is a
-stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does not yet.
+stream of text deltas and tool calls. Chat (13.5) and the agent (13.7) use it.
 
 - Cancelling ends the owner's stream at once. LiteRT-LM cannot interrupt a prompt it is
   reading, so the runtime stays reserved, and the next request waits, until it has stopped.
@@ -482,10 +482,9 @@ stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does
 - Constrained decoding is on only for turns that declare tools.
 - Events carry a turn id, so late events from a cancelled turn are ignored.
 
-### 13.5 Direct chat (off by default)
+### 13.5 Direct chat
 
-With `--dart-define=DIRECT_CHAT=true`, Chat skips the intent router. `DirectChatSession`
-sends the message to the model with `inspectDomain` and six common read-only lookups
+Every message goes straight to the model. `DirectChatSession` sends it with `inspectDomain` and six common read-only lookups
 (schedule, notes, transactions, budgets, spending):
 
 - Text is the answer and streams immediately.
@@ -525,7 +524,7 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - Declarations stay under 1,000 estimated tokens for any opened action, and the starting
   set leaves room for at least four earlier exchanges. Tests enforce both.
 
-### 13.7 Native agent steps (`DIRECT_CHAT` builds)
+### 13.7 Native agent steps
 
 - When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
   the conversation and that call. The first call has a required `assistant_reply`, the
@@ -538,11 +537,9 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - That sentence is saved with the task's first event. Chat shows it, then the steps, then
   the outcome. The steps are read from the stored task through its assistant message, both
   live and after a restart.
-- `AgentRunner.runTask(actions: ...)` asks the session for each next step instead of
-  prompting for JSON. Permission, `ToolExecutor`, audit, and cancellation are the same
-  code for both kinds of step.
-- There is no understanding card, and the task is created only when the model asks to run
-  a tool. A reply without any action returns an empty task id and leaves no activity.
+- `AgentRunner.runTask(actions: ...)` asks the session for each next step, and applies
+  permission, `ToolExecutor`, audit, and cancellation to it.
+- The task is created only when the model asks to run a tool. A reply without any action returns an empty task id and leaves no activity.
 - A failed last step fails the task, and the model's own text is not shown, because it may
   claim success. An identical successful change is not run twice.
 - An answer such as "I have deleted it" is not shown when no change succeeded in the
@@ -591,12 +588,6 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - The composer's files button gives one message access to workspace files. That message
   uses a separate `DirectChatSession` that declares the file tools, so the ordinary
   conversation never does. It is read from the start, which takes longer.
-- JSON steps and the understanding card are used only without `DIRECT_CHAT`. That path
-  follows the same rules for ending a task: a denial ends it with the app's own text, and an
-  answer without a successful last step is questioned once and then stored as failed. Its
-  prompts state the date, and the intent prompt lists every available tool, with shorter
-  descriptions when there are many. The intent may be wrapped in one Markdown code block;
-  any other text around it makes it invalid.
 
 ### 13.8 Device evaluation
 
@@ -620,39 +611,11 @@ A centralized budget manager (`InferenceInputBudget`) ensures that generated pro
 never exceed the physical token limit. It uses:
 
 - **Token Estimation:** Conservative character-to-token ratio estimation.
-- **Section Priority:** A clear priority order for trimming (e.g., conversation history
-  is trimmed before safety guidance).
-- **Deterministic Trimming:** Hard limits on context turns and line lengths.
-- **Protected Content:** Core system instructions and safety guidance are protected
-  from trimming.
-
-### 14.2 Tool Compaction (AgentToolPromptFormatter)
-
-When the full tool schemas are too large for the budget, the system automatically
-falls back to a **compact tool representation** (`AgentToolPromptFormatter`):
-
-- Uses shorthand type notation (e.g., `req(p:string)`).
-- Clips long descriptions to 72 characters.
-- Replaces full JSON schemas with a dense, readable format.
-- Reduces the tool spec size by ~60% while maintaining agent understanding.
-- When the latest result is longer than 1,000 characters, tools are listed by name and
-  required arguments only, so that the model can read more of the result.
-
-### 14.3 Observation Compaction
-
-For long-running tasks with many steps, the `AgentPromptBuilder` compacts earlier
-successful tool observations:
-
-- **Latest result:** Kept in full if it fits. Otherwise its longest text is shortened to
-  the room that is left (`shortenToolOutput`). The cut is marked, and the end is kept
-  because it can hold the marker that closes untrusted content.
-- **Error results:** Kept in full.
-- **Historical successful results:** Compacted to `ToolName: Outcome`.
-- **Large results:** Automatically clipped to a safe maximum size.
+- **Rejection:** A request that is still too large is refused before it reaches the engine.
 
 **Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
 
-### 14.4 Structured Turn Budget
+### 14.2 Structured Turn Budget
 
 `InferenceTurnBudget` estimates a whole structured turn, including declarations, calls,
 and results. `fitTurn` drops the oldest complete exchanges first, then the bodies of

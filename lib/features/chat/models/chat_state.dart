@@ -1,6 +1,5 @@
 import '../../../core/database/app_database.dart';
 import '../../agent/models/agent_task_session_state.dart';
-import '../services/assistant_intent.dart';
 
 /// Ephemeral pre-approval work shown while a chat request is being prepared.
 ///
@@ -8,20 +7,12 @@ import '../services/assistant_intent.dart';
 /// create an Agent Task or event. Each value maps to work that is actually
 /// running at that moment.
 enum PreApprovalProgress {
-  understandingRequest,
-  checkingAvailableFeatures,
   lookingThroughSavedInformation,
-  planningSteps,
   thinking;
 
   String get label => switch (this) {
-    PreApprovalProgress.understandingRequest =>
-      'Understanding and answering your request...',
-    PreApprovalProgress.checkingAvailableFeatures =>
-      'Checking available features...',
     PreApprovalProgress.lookingThroughSavedInformation =>
       'Looking through your saved information...',
-    PreApprovalProgress.planningSteps => 'Planning the steps...',
     PreApprovalProgress.thinking => 'Thinking…',
   };
 }
@@ -39,7 +30,6 @@ class ChatState {
     this.streamingContent,
     this.agent = const AgentTaskSessionState(),
     this.errorMessage,
-    this.pendingIntent,
     this.preApprovalProgress,
   });
 
@@ -62,8 +52,6 @@ class ChatState {
 
   final String? errorMessage;
 
-  final AssistantIntent? pendingIntent;
-
   /// Live-only progress for the preparation work of the current send.
   final PreApprovalProgress? preApprovalProgress;
 
@@ -82,7 +70,6 @@ class ChatState {
     String? Function()? streamingContent,
     AgentTaskSessionState? agent,
     String? Function()? errorMessage,
-    AssistantIntent? Function()? pendingIntent,
     PreApprovalProgress? Function()? preApprovalProgress,
   }) {
     return ChatState(
@@ -103,9 +90,6 @@ class ChatState {
           : this.streamingContent,
       agent: agent ?? this.agent,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
-      pendingIntent: pendingIntent != null
-          ? pendingIntent()
-          : this.pendingIntent,
       preApprovalProgress: preApprovalProgress != null
           ? preApprovalProgress()
           : this.preApprovalProgress,

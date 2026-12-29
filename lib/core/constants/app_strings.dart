@@ -24,7 +24,6 @@ abstract final class AppStrings {
       'reminders will join them once Planner is available.';
   static const String todaysFocusUnavailable =
       'Today\'s Focus is unavailable right now.';
-  static const String startAgentTask = 'Start Agent Task';
   static const String newChat = 'New chat';
   static const String openChat = 'Open chat';
   static const String recentChatsTitle = 'Recent chats';

@@ -3,7 +3,7 @@ import 'dart:async';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/inference_failure.dart';
 import '../runtime/interfaces/inference_engine.dart';
-import 'agent_prompt_builder.dart';
+import '../runtime/interfaces/inference_turn.dart';
 import 'agent_response.dart';
 import 'cancellation_manager.dart';
 import 'gateway/action_session.dart';
@@ -41,25 +41,11 @@ class AgentModelTurn {
     previous: previous,
   );
 
-  Future<String> generateText(String taskId, String prompt) async {
-    final buffer = StringBuffer();
-    final operation = InferenceOperation(
-      id: taskId,
-      kind: InferenceOperationKind.agentTask,
-    );
-    await _generate(
-      operation,
-      () => _inference.generate(operation: operation, prompt: prompt),
-      buffer.write,
-    );
-    return buffer.toString();
-  }
-
   /// Runs one generation with the task's timeout and cancellation.
-  Future<void> _generate<T>(
+  Future<void> _generate(
     InferenceOperation operation,
-    Stream<T> Function() start,
-    void Function(T event) onEvent,
+    Stream<InferenceTurnEvent> Function() start,
+    void Function(InferenceTurnEvent event) onEvent,
   ) async {
     _cancellation.throwIfCancelled();
     _operation = operation;
