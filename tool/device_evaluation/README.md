@@ -24,7 +24,7 @@ flutter build apk --debug -t tool/device_evaluation/main.dart --dart-define=EVAL
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-Open the app and leave it open. Then read the results, one JSON line per request, and
+Open the app and leave it open. It keeps the screen on until it has finished. Then read the results, one JSON line per request, and
 delete them:
 
 ```sh
