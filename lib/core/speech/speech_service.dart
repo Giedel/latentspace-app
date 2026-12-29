@@ -5,6 +5,9 @@ enum SpeechProblem {
   permissionDenied,
   nothingHeard,
   languageMissing,
+
+  /// Android can download the language, see [SpeechService.downloadLanguage].
+  languageDownloadable,
   unavailable,
   failed,
 
@@ -21,10 +24,13 @@ class SpeechException implements Exception {
   String toString() => 'SpeechException: ${problem.name}';
 }
 
-/// Turns speech into text and text into speech, on the device only.
+/// Turns speech into text, on the device only.
 abstract interface class SpeechService {
   /// Whether the device recognizes speech without sending audio anywhere.
   Future<bool> canListen();
+
+  /// Lets Android download what [listen] needs. Android shows the progress.
+  Future<void> downloadLanguage();
 
   /// Listens until the user stops talking and returns the words.
   ///
@@ -37,18 +43,10 @@ abstract interface class SpeechService {
 
   /// Ends listening and discards what was heard.
   Future<void> cancelListening();
-
-  /// Whether the device has a voice that works offline.
-  Future<bool> canSpeak();
-
-  /// Returns once the text was read or stopped. Throws a [SpeechException].
-  Future<void> speak(String text);
-
-  Future<void> stopSpeaking();
 }
 
-/// Uses the speech services of Android. Other platforms report that they
-/// cannot listen or speak.
+/// Uses the speech recognition of Android. Other platforms report that they
+/// cannot listen.
 class PlatformSpeechService implements SpeechService {
   PlatformSpeechService() {
     _channel.setMethodCallHandler((call) async {
@@ -64,7 +62,7 @@ class PlatformSpeechService implements SpeechService {
   Future<bool> canListen() => _can('canListen');
 
   @override
-  Future<bool> canSpeak() => _can('canSpeak');
+  Future<void> downloadLanguage() => _call<void>('downloadLanguage');
 
   @override
   Future<String> listen({required void Function(String text) onHeard}) async {
@@ -82,12 +80,6 @@ class PlatformSpeechService implements SpeechService {
 
   @override
   Future<void> cancelListening() => _call<void>('cancelListening');
-
-  @override
-  Future<void> speak(String text) => _call<void>('speak', {'text': text});
-
-  @override
-  Future<void> stopSpeaking() => _call<void>('stopSpeaking');
 
   Future<bool> _can(String method) async {
     try {
@@ -109,6 +101,7 @@ class PlatformSpeechService implements SpeechService {
         'PERMISSION' => SpeechProblem.permissionDenied,
         'NOTHING_HEARD' => SpeechProblem.nothingHeard,
         'LANGUAGE' => SpeechProblem.languageMissing,
+        'LANGUAGE_DOWNLOAD' => SpeechProblem.languageDownloadable,
         'UNAVAILABLE' => SpeechProblem.unavailable,
         'CANCELLED' => SpeechProblem.cancelled,
         _ => SpeechProblem.failed,

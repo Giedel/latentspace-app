@@ -8,12 +8,13 @@ import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/app_rounded_icon.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../chat/controllers/chat_controller.dart';
-import '../../chat/controllers/read_aloud_controller.dart';
 import '../../chat/controllers/voice_input_controller.dart';
 import '../../settings/controllers/voice_command_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
+import 'language_download_button.dart';
 
 /// Composer for assistant messages at the bottom of the assistant overlay.
 ///
@@ -136,11 +137,10 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     if (ref.read(voiceCommandControllerProvider).value ?? false) await _send();
   }
 
-  /// Nothing may listen or speak behind a closed panel.
+  /// Nothing may listen behind a closed panel.
   void _onPanelChanged(AssistantOverlayState? _, AssistantOverlayState panel) {
     if (panel.isOpen) return;
     unawaited(ref.read(voiceInputControllerProvider.notifier).cancel());
-    unawaited(ref.read(readAloudControllerProvider.notifier).stop());
   }
 
   void _stop() {
@@ -211,9 +211,19 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   child: Text(
                     problem,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.error,
+                      color: voice.canDownloadLanguage
+                          ? colors.onSurfaceVariant
+                          : colors.error,
                     ),
                   ),
+                ),
+              ),
+            if (voice.canDownloadLanguage)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: LanguageDownloadButton(),
                 ),
               ),
             if (_useFiles || _attachment != null)
@@ -257,14 +267,19 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   )
                 else
                   MenuAnchor(
+                    alignmentOffset: const Offset(0, AppSpacing.sm),
                     menuChildren: [
                       MenuItemButton(
-                        leadingIcon: const Icon(Symbols.description_rounded),
+                        leadingIcon: const _MenuIcon(
+                          Symbols.description_rounded,
+                        ),
                         onPressed: () => unawaited(_attach()),
                         child: const Text('Attach a text file'),
                       ),
                       MenuItemButton(
-                        leadingIcon: const Icon(Symbols.folder_open_rounded),
+                        leadingIcon: const _MenuIcon(
+                          Symbols.folder_open_rounded,
+                        ),
                         onPressed: () => setState(() => _useFiles = true),
                         child: const Text('Use workspace files'),
                       ),
@@ -379,6 +394,20 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
       onPressed: onPressed,
     );
   }
+}
+
+class _MenuIcon extends StatelessWidget {
+  const _MenuIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => AppRoundedIcon(
+    icon,
+    filled: true,
+    size: AppSizes.iconMd,
+    color: Theme.of(context).colorScheme.primary,
+  );
 }
 
 /// Something that goes with the next message, and can be taken away again.

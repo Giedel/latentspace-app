@@ -351,14 +351,16 @@ The tool layer is general rather than filesystem-specific:
 
 ### 7.1 Speech (Implemented on Android)
 
-- `SpeechService` (`lib/core/speech/`) listens and speaks through `SpeechChannelHandler.kt`.
-  It uses only Android's on-device recognizer (Android 12 and later) and voices that need no
-  network. On other devices the buttons are not shown. The app stores no audio.
+- `SpeechService` (`lib/core/speech/`) listens through `SpeechChannelHandler.kt`. It uses
+  only Android's on-device recognizer (Android 12 and later). On other devices the microphone is
+  not shown. The app stores no audio, and the assistant answers in text only.
+- `SpeechLanguage.kt` uses the device language, or another region of it when Android has no offline
+  recognition for that region. If Android can download it, the app offers that (Android 13 and
+  later).
 - A spoken message goes into the text field, where the user can correct it. The setting
   "Send spoken messages at once" (off by default) sends it directly. Either way it takes the
   same path as a typed message, with the same permission rules.
-- Listening and reading aloud stop when the assistant panel closes or the app is left. A new
-  request also stops reading aloud.
+- Listening stops when the assistant panel closes or the app is left.
 
 ### 7.2 Attached Text Files (Implemented)
 
