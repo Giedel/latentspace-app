@@ -166,17 +166,33 @@ mixin _TransactionOperations on _FinanceCore {
 
   /// Finds active transactions by the words someone used for them, such as
   /// "zebra snack" or "3 pesos yesterday". An id finds exactly that one.
-  Future<TransactionMatches> findTransactions(String words) async {
+  Future<WordMatches<FinanceTransaction>> findTransactions(String words) async {
     final byId = await getTransaction(words.trim());
     if (byId != null) return (items: [byId], isCertain: true);
-    final categories = await _categories.getActiveCategories();
-    return TransactionMatcher.find(
+    final categories = {
+      for (final category in await _categories.getActiveCategories())
+        category.id: category.name,
+    };
+    return WordMatcher.find(
       await _transactions.getActiveTransactions(),
       words,
-      categoryNames: {for (final c in categories) c.id: c.name},
+      textOf: (item) => '${item.note} ${categories[item.categoryId] ?? ''}',
+      dayOf: (item) => item.occurredAt,
       today: _clock(),
+      kindWords: _transactionWords,
+      alsoFits: (word, item) =>
+          switch (Money.parse(word, currency: item.currency)) {
+            MoneyParsed(:final money) => money.minorUnits == item.amountMinor,
+            _ => false,
+          },
     );
   }
+
+  static const _transactionWords = {
+    ...{'expense', 'expenses', 'income', 'transaction', 'transactions'},
+    ...{'entry', 'payment', 'purchase', 'cost', 'record', 'spent', 'paid'},
+    ...{'peso', 'pesos', 'php', 'dollar', 'dollars', 'usd', 'euro', 'euros'},
+  };
 
   /// Lists active transactions newest first.
   ///

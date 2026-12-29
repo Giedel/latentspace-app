@@ -103,7 +103,7 @@ void main() {
                       .parameters['properties']!
                   as Map)
               .keys;
-      expect(filters(), ['assistant_reply', 'limit']);
+      expect(filters(), ['assistant_reply']);
       open('finances', 'read');
       expect(filters(), containsAll(['from', 'to']));
       for (final action in ['change', 'delete']) {
@@ -118,7 +118,9 @@ void main() {
       expect(
         planner['dates'],
         'Now is Monday 2026-12-28T17:40. Yesterday 2026-12-27. '
-        'Tomorrow 2026-12-29. This week 2026-12-28 to 2027-01-03. '
+        'Tomorrow 2026-12-29. Next Tuesday 2026-12-29, Wednesday 2026-12-30, '
+        'Thursday 2026-12-31, Friday 2027-01-01, Saturday 2027-01-02, '
+        'Sunday 2027-01-03, Monday 2027-01-04. This week 2026-12-28 to 2027-01-03. '
         'Next week 2027-01-04 to 2027-01-10. This month 2026-12. '
         'Last month 2026-11. Write times as local time, e.g. '
         '2026-12-29T09:00.',
@@ -135,7 +137,18 @@ void main() {
           expect(declared(), contains(tool.name));
         }
       }
-      expect(open('research', 'delete')['error'], contains('read'));
+      expect(open('library', 'other')['error'], contains('read'));
+    });
+
+    test('a to-do can also be finished after opening delete', () {
+      open('planner', 'delete');
+      expect(declared(), containsAll(['delete_todo', 'complete_todo']));
+      expect(declared(), isNot(contains('update_todo')));
+    });
+
+    test('a wrong guess is accepted where only one action exists', () {
+      expect(open('navigation', 'add')['status'], 'opened');
+      expect(declared(), contains('open_app_destination'));
     });
 
     test('rejects unknown domains and stops endless inspection', () {
@@ -280,7 +293,7 @@ void main() {
 
   test('results show money and local times instead of raw values', () {
     final at = DateTime(2026, 12, 29, 9);
-    final result = ActionValues.resultForModel({
+    final result = ActionValues.resultForModel(now: DateTime(2026, 12, 29), {
       'amount_minor': 1250,
       'currency': 'USD',
       'trigger_at': at.toUtc().toIso8601String(),
@@ -295,7 +308,11 @@ void main() {
     expect(result['trigger_at'], '2026-12-29T09:00');
     expect(result['due_at'], isNull);
     final items = result['items']! as List;
-    expect(items[0], {'at': '2026-12-29T09:00', 'title': 'Meet at 2026Z'});
+    expect(items[0], {
+      'at': '2026-12-29T09:00',
+      'title': 'Meet at 2026Z',
+      'day': 'Tuesday, today',
+    });
     expect((items[1] as Map)['spent'], '¥500');
   });
 }

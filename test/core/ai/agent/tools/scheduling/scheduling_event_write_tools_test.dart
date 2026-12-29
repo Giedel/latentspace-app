@@ -206,6 +206,20 @@ void main() {
       expect(stored.startAt, event.startAt);
     });
 
+    test('a new start with the old end keeps the length', () async {
+      final start = event.startAt.add(const Duration(hours: 6));
+      await UpdateEventTool(service, notifications).execute(
+        const ToolContext(),
+        {
+          'id': event.id,
+          'start_at': start.toIso8601String(),
+          'end_at': event.endAt.toIso8601String(),
+        },
+      );
+      final stored = await service.getEvent(event.id);
+      expect(stored!.endAt, start.add(const Duration(hours: 1)));
+    });
+
     test(
       'rejects an update with no fields before calling the service',
       () async {
@@ -246,6 +260,7 @@ void main() {
           {
             'id': event.id,
             'start_at': now.add(const Duration(hours: 5)).toIso8601String(),
+            'end_at': now.add(const Duration(hours: 4)).toIso8601String(),
           },
         );
       } catch (error) {

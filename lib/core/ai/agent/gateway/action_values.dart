@@ -8,6 +8,10 @@ abstract final class ActionValues {
   static const _toolAmount = 'amount_minor';
   static const _modelAmount = 'amount';
   static const _minorSuffix = '_minor';
+  static const _weekdays = [
+    ...['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+    ...['Saturday', 'Sunday'],
+  ];
 
   /// A tool schema as declared to the model.
   ///
@@ -102,11 +106,16 @@ abstract final class ActionValues {
       .replaceAll(_toolAmount, _modelAmount)
       .replaceFirst(RegExp(r'^arguments\.'), '');
 
-  /// A tool result as shown to the model.
-  static Map<String, Object?> resultForModel(Map<String, Object?> result) =>
-      _mapForModel(result);
+  /// A tool result as shown to the model. [now] names the days of its dates.
+  static Map<String, Object?> resultForModel(
+    Map<String, Object?> result, {
+    required DateTime now,
+  }) => _mapForModel(result, now);
 
-  static Map<String, Object?> _mapForModel(Map<Object?, Object?> source) {
+  static Map<String, Object?> _mapForModel(
+    Map<Object?, Object?> source,
+    DateTime now,
+  ) {
     final currency = source['currency'];
     return {
       for (final entry in source.entries)
@@ -114,8 +123,35 @@ abstract final class ActionValues {
           if (_amountOf(key, entry.value, currency) case final amount?)
             key.substring(0, key.length - _minorSuffix.length): amount
           else
-            key: _valueForModel(key, entry.value),
+            key: _valueForModel(key, entry.value, now),
+      'day': ?_dayOf(source, now),
     };
+  }
+
+  /// "Wednesday, tomorrow". The model confused days when it had to work them
+  /// out from a date.
+  static String? _dayOf(Map<Object?, Object?> item, DateTime now) {
+    final value = [
+      for (final key in const ['at', 'start_at', 'trigger_at', 'occurred_on'])
+        if (item[key] case final String text) text,
+    ].firstOrNull;
+    final instant = value == null ? null : DateTime.tryParse(value);
+    if (instant == null) return null;
+    final day = instant.toLocal();
+    final offset = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    return [
+      _weekdays[day.weekday - 1],
+      ?switch (offset) {
+        -1 => 'yesterday',
+        0 => 'today',
+        1 => 'tomorrow',
+        _ => null,
+      },
+    ].join(', ');
   }
 
   static String? _amountOf(String key, Object? value, Object? currency) {
@@ -126,12 +162,13 @@ abstract final class ActionValues {
     return Money(minorUnits: value, currency: currency).format(locale: 'en');
   }
 
-  static Object? _valueForModel(String key, Object? value) => switch (value) {
-    Map() => _mapForModel(value),
-    List() => [for (final item in value) _valueForModel('', item)],
-    String() when key == 'at' || key.endsWith('_at') => _localTime(value),
-    _ => value,
-  };
+  static Object? _valueForModel(String key, Object? value, DateTime now) =>
+      switch (value) {
+        Map() => _mapForModel(value, now),
+        List() => [for (final item in value) _valueForModel('', item, now)],
+        String() when key == 'at' || key.endsWith('_at') => _localTime(value),
+        _ => value,
+      };
 
   /// `2026-12-28T17:40`, matching how the model is asked to write times.
   static String _localTime(String value) {
@@ -149,6 +186,18 @@ abstract final class ActionValues {
         );
   }
 
+  static const _months = [
+    ...['January', 'February', 'March', 'April', 'May', 'June', 'July'],
+    ...['August', 'September', 'October', 'November', 'December'],
+  ];
+
+  /// "Tuesday, December 29, 2026, 1:45 AM". In digits only, the model said it
+  /// did not know the date.
+  static String describeNow(DateTime now) =>
+      '${_weekdays[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}, '
+      '${now.year}, ${(now.hour + 11) % 12 + 1}:'
+      '${'${now.minute}'.padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
+
   /// Dates people usually refer to, already worked out.
   static String describeDates(DateTime now) {
     String date(DateTime day) => day.toIso8601String().substring(0, 10);
@@ -159,19 +208,12 @@ abstract final class ActionValues {
       now.year,
       now.month + offset,
     ).toIso8601String().substring(0, 7);
-    const weekdays = [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ];
     final monday = 1 - now.weekday;
-    return 'Now is ${weekdays[now.weekday - 1]} '
+    return 'Now is ${_weekdays[now.weekday - 1]} '
         '${now.toIso8601String().substring(0, 16)}. '
         'Yesterday ${date(day(-1))}. Tomorrow ${date(day(1))}. '
+        // Asked for Friday, the model otherwise picked another day.
+        'Next ${[for (var i = 1; i <= 7; i++) '${_weekdays[(now.weekday - 1 + i) % 7]} ${date(day(i))}'].join(', ')}. '
         'This week ${date(day(monday))} to ${date(day(monday + 6))}. '
         'Next week ${date(day(monday + 7))} to ${date(day(monday + 13))}. '
         'This month ${month(0)}. Last month ${month(-1)}. '

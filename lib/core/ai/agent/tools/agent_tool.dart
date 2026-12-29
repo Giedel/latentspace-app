@@ -1,3 +1,4 @@
+import '../../../matching/word_matcher.dart';
 import '../../../filesystem/filesystem_action_journal.dart';
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
@@ -180,3 +181,20 @@ typedef TargetMatches = ({
 abstract interface class FindsTarget {
   Future<TargetMatches> findTargets(String words);
 }
+
+/// A tool whose optional `category_id` the application finds from a name.
+///
+/// Asked for the id, the model took the first category in the list.
+abstract interface class FindsCategory {
+  /// Null when there is no such category.
+  Future<String?> findCategoryId(String name, {String? kind});
+}
+
+/// Names what a service found, for [FindsTarget].
+TargetMatches namedTargets<T>(
+  WordMatches<T> found,
+  ({String id, String label}) Function(T item) name,
+) => (
+  items: [for (final item in found.items) name(item)],
+  isCertain: found.isCertain,
+);

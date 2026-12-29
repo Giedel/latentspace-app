@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Updates an active note and returns a bounded summary.
-class UpdateNoteTool implements AgentTool {
+class UpdateNoteTool implements AgentTool, FindsTarget {
   UpdateNoteTool(this._notes);
 
   final NotesService _notes;
@@ -51,6 +51,12 @@ class UpdateNoteTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) async => namedTargets(
+    await _notes.findNotes(words),
+    (note) => (id: note.id, label: note.title),
+  );
 
   @override
   Future<ToolResult> execute(

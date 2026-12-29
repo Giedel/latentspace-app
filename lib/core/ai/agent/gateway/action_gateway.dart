@@ -22,7 +22,15 @@ class GatewayReply extends GatewayDecision {
 /// A well-formed call to [toolName]. It is not authorized: permission,
 /// approval, and audit still apply before it runs.
 class ActionRequested extends GatewayDecision {
-  const ActionRequested(this.toolName, this.arguments, {this.targetWords});
+  const ActionRequested(
+    this.toolName,
+    this.arguments, {
+    this.targetWords,
+    this.categoryName,
+  });
+
+  /// The category the model named. The application must look up its id.
+  final String? categoryName;
 
   /// What the user called the item. When set, the application must find its id
   /// and put it in [arguments] before anything runs.
@@ -38,8 +46,11 @@ class ActionRequested extends GatewayDecision {
 /// them with that action's tools, so the request stays small. The gateway never
 /// runs a tool.
 class ActionGateway {
-  ActionGateway(this.directory, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  ActionGateway(
+    this.directory, {
+    DateTime Function()? clock,
+    this.hidden = const {},
+  }) : _clock = clock ?? DateTime.now;
 
   /// Enough for a request that spans several domains, with a bound on loops.
   static const maxInspections = 4;
@@ -53,13 +64,25 @@ class ActionGateway {
   /// Replaces `id` for tools that can find the item from the user's words.
   static const _item = 'item';
 
+  /// Replaces `category_id` for tools that can find a category by name.
+  static const _category = 'category';
+  static const _categoryId = 'category_id';
+
   static const _maxDescriptionChars = 90;
 
   final ActionDirectory directory;
   final DateTime Function() _clock;
 
+  /// Functions this request has no use for. They are not declared.
+  final Set<String> hidden;
+
   ({ActionDomain domain, DomainAction action})? _open;
   int _inspections = 0;
+
+  static const _rangeLookups = {'list_transactions', 'list_upcoming'};
+
+  /// The time every step of this request uses.
+  DateTime get now => _clock();
 
   /// Null until the model opens a domain.
   ActionDomain? get openDomain => _open?.domain;
@@ -76,6 +99,12 @@ class ActionGateway {
     ];
   }
 
+  /// Opened functions that find their item from the user's words.
+  List<String> get targetTools => [
+    for (final tool in _open == null ? const <AgentTool>[] : _tools)
+      if (tool is FindsTarget) tool.name,
+  ];
+
   static bool _needsItem(DomainAction action) =>
       action == DomainAction.change || action == DomainAction.delete;
 
@@ -83,7 +112,10 @@ class ActionGateway {
     final open = _open;
     return open == null
         ? directory.directLookups
-        : open.domain.toolsFor(open.action);
+        : [
+            for (final tool in open.domain.toolsFor(open.action))
+              if (!hidden.contains(tool.name)) tool,
+          ];
   }
 
   /// Functions to declare in the next model step.
@@ -106,21 +138,24 @@ class ActionGateway {
       ),
   ];
 
-  /// Offers a date range for expenses only after opening finances to read.
-  /// Elsewhere the model filled in "this week" unasked and missed the item, or
-  /// picked another one. The newest expenses carry their dates anyway.
+  /// Offers a date range only after opening a domain to read. Elsewhere the
+  /// model filled in "this week" unasked, or the wrong day, and missed the
+  /// item. The results name their days anyway.
   Map<String, Object?> _schemaFor(AgentTool tool) {
-    final schema = ActionValues.schemaForModel(tool.parameterSchema);
+    var schema = ActionValues.schemaForModel(tool.parameterSchema);
+    if (tool is FindsCategory) schema = _withCategory(schema);
     if (tool is FindsTarget) return _withItem(schema);
-    if (tool.name != 'list_transactions' ||
-        _open?.action == DomainAction.read) {
-      return schema;
-    }
+    if (_open?.action == DomainAction.read) return schema;
     return {
       ...schema,
       'properties': {...schema['properties']! as Map}
-        ..remove('from')
-        ..remove('to'),
+        ..removeWhere(
+          (key, _) =>
+              _rangeLookups.contains(tool.name) &&
+                  (key == 'from' || key == 'to') ||
+              // Asked about yesterday, the model looked at one entry only.
+              _open == null && key == 'limit',
+        ),
     };
   }
 
@@ -131,12 +166,24 @@ class ActionGateway {
     return tool is FindsTarget ? text.replaceFirst(' by id', '') : text;
   }
 
+  static Map<String, Object?> _withCategory(Map<String, Object?> schema) => {
+    ...schema,
+    'properties': {
+      for (final MapEntry(:key, :value)
+          in (schema['properties']! as Map).entries)
+        if (key == _categoryId)
+          _category: {'type': 'string', 'description': 'e.g. Transport'}
+        else
+          key: value,
+    },
+  };
+
   static Map<String, Object?> _withItem(Map<String, Object?> schema) => {
     ...schema,
     'properties': {
       _item: {
         'type': 'string',
-        'description': 'What the user called it, e.g. coffee yesterday',
+        'description': "The user's words, e.g. lunch today",
       },
       ...{...schema['properties']! as Map}..remove('id'),
     },
@@ -176,7 +223,10 @@ class ActionGateway {
         '${directory.domains.map((domain) => domain.name).join(', ')}.',
       );
     }
-    final action = DomainAction.values.asNameMap()[actionName];
+    // With one possible action, a wrong guess is no reason to refuse.
+    final action = domain.actions.length == 1
+        ? domain.actions.single
+        : DomainAction.values.asNameMap()[actionName];
     if (action == null || !domain.actions.contains(action)) {
       return _reject(
         'Unknown action for ${domain.name}. Use one of: '
@@ -207,11 +257,12 @@ class ActionGateway {
 
   String _nextHint(ActionDomain domain, DomainAction action) {
     final opened = 'The ${domain.name} functions are available now.';
+    if (action == DomainAction.add) {
+      return '$opened Call the one you need. If the user left out something '
+          'it needs, such as a time, ask for it; never make it up.';
+    }
     if (!_needsItem(action)) return '$opened Call the one you need.';
-    final byWords = [
-      for (final tool in _tools)
-        if (tool is FindsTarget) tool.name,
-    ];
+    final byWords = targetTools;
     return [
       opened,
       if (byWords.isNotEmpty)
@@ -236,7 +287,7 @@ class ActionGateway {
       );
     }
     final schema = tool.parameterSchema;
-    var given = call.arguments;
+    var given = _withLocalTimes(call.arguments);
     String? targetWords;
     if (tool is FindsTarget) {
       targetWords = '${given[_item] ?? given['id'] ?? ''}'.trim();
@@ -244,6 +295,13 @@ class ActionGateway {
         return _reject('item is required: what the user called it', tool: tool);
       }
       given = {...given, 'id': 'to be found'}..remove(_item);
+    }
+    String? categoryName;
+    if (tool is FindsCategory) {
+      categoryName = '${given[_category] ?? given[_categoryId] ?? ''}'.trim();
+      given = {...given}
+        ..remove(_category)
+        ..remove(_categoryId);
     }
     final translated = ActionValues.argumentsForTool(given, schema);
     final problems = [
@@ -263,8 +321,19 @@ class ActionGateway {
       call.name,
       translated.arguments,
       targetWords: targetWords,
+      categoryName: categoryName == '' ? null : categoryName,
     );
   }
+
+  /// The model is given local times and asked for them, but sometimes adds the
+  /// UTC mark. "5 pm" would then be saved as another hour.
+  static Map<String, Object?> _withLocalTimes(Map<String, Object?> arguments) =>
+      {
+        for (final MapEntry(:key, :value) in arguments.entries)
+          key: value is String && key.endsWith('_at')
+              ? value.replaceFirst(RegExp(r'(?<=\d)(?:Z|\+00:00)$'), '')
+              : value,
+      };
 
   /// Says plainly that nothing ran, so the model cannot report success.
   GatewayReply _reject(String error, {AgentTool? tool}) => GatewayReply({

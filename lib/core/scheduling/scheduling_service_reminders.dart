@@ -42,6 +42,20 @@ mixin _ReminderOperations on _SchedulingCore {
     return reminder;
   }
 
+  /// Finds pending reminders by the words someone used, or by id.
+  Future<WordMatches<Reminder>> findReminders(String words) async {
+    final byId = await getReminder(words.trim());
+    if (byId != null) return (items: [byId], isCertain: true);
+    return WordMatcher.find(
+      await _reminders.getPendingReminders(),
+      words,
+      textOf: (reminder) => reminder.title ?? '',
+      dayOf: (reminder) => reminder.triggerAt.toLocal(),
+      today: _clock().toLocal(),
+      kindWords: const {'reminder', 'remind', 'me', 'alarm'},
+    );
+  }
+
   /// Updates the active reminder and returns the stored row.
   ///
   /// A null argument leaves that field unchanged. The merged parent links must

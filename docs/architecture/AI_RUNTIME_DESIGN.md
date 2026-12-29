@@ -493,7 +493,8 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   permissions and audit. The call itself authorizes nothing.
 - The instruction and domain list come from `ApplicationKnowledgeCatalog` and never
   change. Time, page, and memories travel with each message, so the prepared part stays
-  valid.
+  valid. The app's line is in square brackets and spells out the weekday and month: with
+  digits only the model said it did not know the date, and unmarked it repeated the line.
 - Preparation runs when the model is ready, a chat is opened, an Agent Task ends, or an
   answer is cancelled or fails.
 - History is cut at once when it uses more than half of what the instruction and tools
@@ -511,7 +512,15 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   `ToolExecutor`, permissions, and audit still apply.
 - `ActionValues` shows the model decimal amounts and local times instead of minor units
   and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
-  includes common dates already worked out.
+  includes common dates already worked out, and dated items in results name their day,
+  such as "Wednesday, tomorrow".
+- Ready lookups take no date range or limit. The model filled them in unasked and missed
+  the item. They are offered once the domain is opened to read.
+- A tool that implements `FindsCategory` takes the category's name, not an id. Only an exact
+  name of the matching kind is used; otherwise the entry has no category. `create_category`
+  is offered only when the request mentions a category or budget.
+- A UTC mark on a time from the model is dropped, because it means the user's local time.
+- A domain with one action opens for any requested action.
 - Declarations stay under 1,000 estimated tokens for any opened action, and the starting
   set leaves room for at least four earlier exchanges. Tests enforce both.
 
@@ -536,13 +545,26 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   The check knows English wording only.
 - A reply that only announces an action is sent back once with the request to do it, in
   direct chat and during a task. This check is English only as well.
-- If the model answers a change or deletion without having looked anything up, the
-  session runs the domain's `list_` tools as if the model had called them. They take the
-  same permission and audit path.
-- A tool that implements `FindsTarget` (changing or deleting a transaction) asks the model
-  for `item`, the user's own words, instead of an id. The session finds the id through
-  the domain service before permission is asked. If nothing fits, several fit, or only
-  part of the words fit, the app itself asks the user with a short list and runs nothing.
+- If the model answers a change or deletion without having called a function for it, it is
+  told once to pass on the user's words, which continues the same conversation. If the
+  request contains an item's whole name, the app tells the model which item is meant. If it
+  still does not, or the function needs an id, the session runs the domain's `list_` tools
+  as if the model had called them. They take the same permission and audit path, but the
+  model then reads the request again, which takes much longer.
+- `create_event` and `create_reminder` run only when the user named a time of day in the
+  request or the one it completes. Otherwise the app asks for it once (`TimeWords`). If the
+  request names one day, a new event or reminder is moved to that day.
+- When the user asks for a note with a title and the model picks a planner tool for it, the
+  session opens the notes domain instead.
+- `create_note` does not run when the user only asked for a text to be written. The check
+  knows English wording only.
+- Opening a domain to read right after one of its ready lookups is refused once, so the
+  model answers from the result it already has.
+- A tool that implements `FindsTarget` (changing or deleting a transaction, event, to-do,
+  reminder, or note) asks the model for `item`, the user's own words, instead of an id. The
+  session finds the id through the domain service before permission is asked. If nothing
+  fits, several fit, or only part of the words fit, the app itself asks the user with a
+  short list and runs nothing.
 - Denying a permission ends the request without another model turn. The task is stored as
   completed, with the app's own text and the denied call, and chat shows "Skipped". It is
   not stored as cancelled, because that would undo earlier steps and remove the messages.
@@ -555,6 +577,14 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   uses a separate `DirectChatSession` that declares the file tools, so the ordinary
   conversation never does. It is read from the start, which takes longer.
 - JSON steps and the understanding card are used only without `DIRECT_CHAT`.
+
+### 13.8 Device evaluation
+
+`tool/device_evaluation` runs a fixed set of everyday requests through the real chat,
+model, and tools on a phone, with made-up data, and scores the outcome. A change nobody
+asked for counts separately from a wrong answer. See its README. Run it after changing
+instructions, declarations, or the model, because unit tests cannot show how the model
+reacts to them.
 
 ---
 

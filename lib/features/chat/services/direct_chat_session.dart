@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/ai/agent/gateway/action_directory.dart';
 import '../../../core/ai/agent/gateway/action_gateway.dart';
 import '../../../core/ai/agent/gateway/action_session.dart';
+import '../../../core/ai/agent/gateway/action_values.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_catalog.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
@@ -110,7 +111,9 @@ class DirectChatSession {
   }) async {
     var history = _history ?? const <InferenceMessage>[];
     _history = null;
-    var userMessage = InferenceUserMessage('$context\n\nUser: $message');
+    var userMessage = InferenceUserMessage(
+      '$context${ActionSession.userMarker}$message',
+    );
     InferenceTurnRequest request() => InferenceTurnRequest(
       systemInstruction: _systemInstruction,
       messages: [...history, userMessage],
@@ -121,8 +124,8 @@ class DirectChatSession {
     }
 
     var (text, calls) = await _read(operation, request(), onText);
-    if (calls.isEmpty && ActionSession.onlyPromises(text)) {
-      // It stopped after saying what it will do. Ask once to do it.
+    if (calls.isEmpty && _needsAction(text, history)) {
+      // It only said what it will do, or that it did it. Ask once to do it.
       onText('\n\n');
       history = [...history, userMessage, InferenceModelMessage(text: text)];
       userMessage = ActionSession.promiseCorrection;
@@ -144,6 +147,15 @@ class DirectChatSession {
     _history = [...history, userMessage, InferenceModelMessage(text: text)];
     return null;
   }
+
+  /// A claim after an earlier one may just repeat it, and following up could
+  /// then make the same change twice.
+  static bool _needsAction(String text, List<InferenceMessage> history) =>
+      ActionSession.onlyPromises(text) ||
+      ActionSession.claimsChange(text) &&
+          !history.whereType<InferenceModelMessage>().any(
+            (message) => ActionSession.claimsChange(message.text),
+          );
 
   Future<(String, List<InferenceToolCall>)> _read(
     InferenceOperation operation,
@@ -199,26 +211,16 @@ class DirectChatSession {
     ApplicationDestinationId? page,
     List<MemoryHit> memories = const [],
   }) {
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final label = page == null
         ? null
         : ApplicationKnowledgeCatalog.destinationById(page)?.label;
     return [
-      'Now: ${weekdays[now.weekday - 1]} '
-          '${now.toIso8601String().substring(0, 16)}. '
-          'This week: ${_day(now, 1 - now.weekday)} to '
-          '${_day(now, 7 - now.weekday)}. '
-          'Last month was ${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
-          '${label == null ? '' : ' Current page: $label.'}',
+      '[Today is ${ActionValues.describeNow(now)}. Last month was '
+          '${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
+          '${label == null ? '' : ' Current page: $label.'}]',
       if (memories.isNotEmpty) MemoryRetriever.formatForPrompt(memories),
     ].join('\n');
   }
-
-  static String _day(DateTime now, int offset) => DateTime.utc(
-    now.year,
-    now.month,
-    now.day + offset,
-  ).toIso8601String().substring(0, 10);
 
   /// Drops the oldest exchanges until history uses at most half of what the
   /// instruction and tools leave free, so a long chat is shortened once in a
@@ -249,15 +251,17 @@ class DirectChatSession {
 
   late final String _systemInstruction = [
     'You are LatentSpace, a personal assistant inside a mobile app.',
-    'Answer general knowledge questions yourself, directly and concisely, '
-        'without functions and without offering to search. Search the web only '
-        'when the user asks for it or needs current information.',
+    'Answer general questions, calculate, and write texts yourself in the '
+        'chat, concisely, without functions: "Write a poem" is answered with '
+        'the poem, not saved. '
+        'The line in [brackets] is from the app: use it for dates and never '
+        'repeat it.',
     "To see the user's schedule, notes, or finances, call the matching function. "
         'Then answer in one or two short sentences without ids.',
     'To add, change, or delete app data, open a page, search the web, or read '
         'anything else, call inspectDomain first, never a lookup. '
-        'Examples: "Add a note" opens library, add. "I spent 50 on '
-        'lunch" opens finances, add.',
+        'Examples: "Remind me at 8" opens planner, add. "I spent 50 on '
+        'lunch" opens finances, add. "Search the web" opens research, read.',
     'Talking about an action is not a request to do it.',
     'assistant_reply is your own short sentence to the user, in their '
         'language. Never say it is done.',

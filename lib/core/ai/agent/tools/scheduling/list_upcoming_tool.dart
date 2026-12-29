@@ -17,8 +17,8 @@ class ListUpcomingTool implements AgentTool {
 
   @override
   String get description =>
-      'Show events, reminders and dated to-dos by time. Covers at most 90 '
-      'days. Times are UTC.';
+      'Show the schedule and to-do list: events, reminders and open to-dos. '
+      'Covers at most 90 days. Times are UTC.';
 
   @override
   String get risk => ToolRisk.safe;
@@ -69,6 +69,16 @@ class ListUpcomingTool implements AgentTool {
     final items = await SchedulingToolSupport.guard(
       () => _scheduling.getUpcoming(from: from, to: to, limit: limit),
     );
-    return ToolResult(SchedulingToolSupport.upcomingResult(items));
+    // They have no time to list them by, so without this nobody could see them.
+    final undated = [
+      for (final todo in await _scheduling.listOpenTodos())
+        if (todo.dueAt == null) todo,
+    ];
+    return ToolResult(
+      SchedulingToolSupport.upcomingResult(
+        items,
+        undatedTodos: undated.take(limit).toList(),
+      ),
+    );
   }
 }

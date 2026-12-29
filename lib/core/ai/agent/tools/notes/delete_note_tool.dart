@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Soft-deletes an active note.
-class DeleteNoteTool implements AgentTool, NamesTarget {
+class DeleteNoteTool implements AgentTool, NamesTarget, FindsTarget {
   DeleteNoteTool(this._notes);
 
   final NotesService _notes;
@@ -47,6 +47,12 @@ class DeleteNoteTool implements AgentTool, NamesTarget {
   Future<String?> targetName(Map<String, Object?> arguments) async {
     return (await _notes.getActiveNote('${arguments['id']}'))?.title;
   }
+
+  @override
+  Future<TargetMatches> findTargets(String words) async => namedTargets(
+    await _notes.findNotes(words),
+    (note) => (id: note.id, label: note.title),
+  );
 
   @override
   Future<ToolResult> execute(

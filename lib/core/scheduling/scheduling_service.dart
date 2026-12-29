@@ -5,6 +5,7 @@ import '../database/app_database.dart';
 import '../database/daos/reminder_dao.dart';
 import '../database/daos/schedule_event_dao.dart';
 import '../database/daos/todo_item_dao.dart';
+import '../matching/word_matcher.dart';
 import 'recurrence.dart';
 import 'scheduling_errors.dart';
 import 'scheduling_time.dart';

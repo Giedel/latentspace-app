@@ -6,7 +6,7 @@ import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a finance transaction and returns a compact summary.
-class CreateTransactionTool implements AgentTool {
+class CreateTransactionTool implements AgentTool, FindsCategory {
   CreateTransactionTool(this._finance, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
 
@@ -61,6 +61,10 @@ class CreateTransactionTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> findCategoryId(String name, {String? kind}) =>
+      FinanceToolSupport.findCategoryId(_finance, name, kind: kind);
 
   @override
   Future<ToolResult> execute(

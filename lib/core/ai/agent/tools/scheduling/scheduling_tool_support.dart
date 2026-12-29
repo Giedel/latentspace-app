@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../database/app_database.dart'
     show Reminder, ScheduleEvent, TodoItem;
+import '../../../../matching/word_matcher.dart';
 import '../../../../scheduling/scheduling_errors.dart';
 import '../../../../scheduling/upcoming_agenda.dart';
+import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
@@ -97,7 +99,10 @@ abstract final class SchedulingToolSupport {
     };
   }
 
-  static Map<String, Object?> upcomingResult(List<UpcomingItem> items) => {
+  static Map<String, Object?> upcomingResult(
+    List<UpcomingItem> items, {
+    List<TodoItem> undatedTodos = const [],
+  }) => {
     'items': [
       for (final item in items)
         {
@@ -111,6 +116,10 @@ abstract final class SchedulingToolSupport {
         },
     ],
     'count': items.length,
+    if (undatedTodos.isNotEmpty)
+      'todos_without_a_date': [
+        for (final todo in undatedTodos) {'id': todo.id, 'title': todo.title},
+      ],
     'untrusted_content_notice': untrustedContentNotice,
   };
 
@@ -234,6 +243,27 @@ abstract final class SchedulingToolSupport {
   /// `Tue 29 Dec, 15:00`, for text shown to the user.
   static String describeLocalTime(DateTime value) =>
       DateFormat('EEE d MMM, HH:mm').format(value.toLocal());
+
+  static String eventLabel(ScheduleEvent event) =>
+      '${event.title}, ${describeLocalTime(event.startAt)}';
+
+  static TargetMatches eventTargets(WordMatches<ScheduleEvent> found) =>
+      namedTargets(found, (event) => (id: event.id, label: eventLabel(event)));
+
+  static TargetMatches todoTargets(WordMatches<TodoItem> found) =>
+      namedTargets(found, (todo) => (id: todo.id, label: todo.title));
+
+  static TargetMatches reminderTargets(WordMatches<Reminder> found) =>
+      namedTargets(
+        found,
+        (reminder) => (
+          id: reminder.id,
+          label: [
+            ?reminder.title,
+            describeLocalTime(reminder.triggerAt),
+          ].join(', '),
+        ),
+      );
 
   static String _iso(DateTime value) => value.toUtc().toIso8601String();
 

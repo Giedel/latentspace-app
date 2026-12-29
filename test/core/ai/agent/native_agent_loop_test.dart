@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/runtime/engines/litert/litert_turn_codec.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -86,6 +87,11 @@ void main() {
     String action, {
     InferenceToolCall? opening,
     ToolPermissionGrant grant = ToolPermissionGrant.allowOnce,
+    String request = 'request',
+    List<InferenceMessage> history = const [
+      InferenceUserMessage('Earlier'),
+      InferenceModelMessage(text: 'Yes'),
+    ],
   }) => runner.runTask(
     userRequest: 'request',
     actions: session = ActionSession(
@@ -96,11 +102,8 @@ void main() {
       ),
       budget: inference.inputBudget,
       instruction: 'Chat',
-      history: const [
-        InferenceUserMessage('Earlier'),
-        InferenceModelMessage(text: 'Yes'),
-      ],
-      request: const InferenceUserMessage('request'),
+      history: history,
+      request: InferenceUserMessage(request),
       opening: InferenceModelMessage(
         toolCalls: [
           opening ??
@@ -165,6 +168,7 @@ void main() {
   test('opening an action declares only its tools', () async {
     engine.script.addAll([
       [_call('list_notes')],
+      const [InferenceTextDelta('Done looking.')],
       const [InferenceTextDelta('Done looking.')],
     ]);
     await run('delete');
@@ -282,32 +286,287 @@ void main() {
     expect(engine.requests, hasLength(1), reason: 'no further model turn');
   });
 
-  test('asking for an id makes the app look the item up', () async {
-    final gone = await note('Groceries');
-    engine.script.addAll([
-      const [InferenceTextDelta('What is the id of the note?')],
-      [
-        _call('delete_note', {'id': gone.id}),
-      ],
-      const [InferenceTextDelta('Deleted "Groceries".')],
-    ]);
-    expect((await run('delete')).finalAnswer, 'Deleted "Groceries".');
-    // The model reads the list as the result of its own call.
-    final messages = engine.requests[1].messages;
-    final call = messages[messages.length - 2] as InferenceModelMessage;
-    expect(call.toolCalls.single.name, 'list_notes');
-    expect(
-      '${(messages.last as InferenceToolResultsMessage).results.single.response}',
-      allOf(contains('Groceries'), contains('change or delete it now')),
-    );
+  test(
+    'asking for the exact name makes the model try the words first',
+    () async {
+      await note('Groceries');
+      engine.script.addAll([
+        const [InferenceTextDelta('What is the note called?')],
+        [
+          _call('delete_note', {'item': 'groceries'}),
+        ],
+        const [InferenceTextDelta('Deleted "Groceries".')],
+      ]);
+      expect((await run('delete')).finalAnswer, 'Deleted "Groceries".');
+      expect(
+        (engine.requests[1].messages.last as InferenceUserMessage).text,
+        contains('call delete_note now'),
+      );
+      expect(await notes(), isEmpty);
+    },
+  );
 
-    // With the list in hand, its question reaches the user.
-    await note('Books');
+  test('the reminder names the item when the request contains it', () async {
+    await note('Groceries');
+    await note('Trip ideas');
+    engine.script.addAll([
+      const [InferenceTextDelta('What is the note called?')],
+      [
+        _call('delete_note', {'item': 'Trip ideas'}),
+      ],
+      const [InferenceTextDelta('Deleted it.')],
+    ]);
+    await run('delete', request: 'Please delete my trip ideas note');
+    expect(
+      (engine.requests[1].messages.last as InferenceUserMessage).text,
+      contains('means "Trip ideas"'),
+    );
+    expect((await notes()).single.title, 'Groceries');
+  });
+
+  test('a note is not saved as a to-do when the planner is open', () async {
+    engine.script.addAll([
+      [
+        _call('create_todo', {'title': 'Buy balloons'}),
+      ],
+      [
+        _call('create_todo', {'title': 'Party'}),
+      ],
+      [
+        _call('create_note', {'title': 'Party', 'content': 'cake'}),
+      ],
+      const [InferenceTextDelta('Added both.')],
+    ]);
+    await run(
+      '',
+      request:
+          'Add buy balloons to my to-dos and a note titled Party with cake',
+      opening: const InferenceToolCall(
+        name: ActionDirectory.inspectDomain,
+        arguments: {'domain': 'planner', 'action': 'add'},
+      ),
+    );
+    final todos = await container
+        .read(schedulingServiceProvider)
+        .findTodos('Party');
+    expect(todos.items, isEmpty);
+    expect((await notes()).single.title, 'Party');
+  });
+
+  for (final (name, saved) in [
+    ('transport', 'Transport'),
+    ('Gas', null),
+    ('Salary', null), // An income category does not fit an expense.
+  ]) {
+    test('category "$name" is saved as $saved', () async {
+      engine.script.addAll([
+        [
+          _call('create_transaction', {
+            'kind': 'expense',
+            'amount': 80,
+            'currency': 'PHP',
+            'category': name,
+          }),
+        ],
+        const [InferenceTextDelta('Recorded.')],
+      ]);
+      await run(
+        '',
+        opening: const InferenceToolCall(
+          name: ActionDirectory.inspectDomain,
+          arguments: {'domain': 'finances', 'action': 'add'},
+        ),
+      );
+      final finance = container.read(financeServiceProvider);
+      final id = (await finance.listTransactions()).single.categoryId;
+      final categories = await finance.listActiveCategories();
+      expect(
+        categories.where((item) => item.id == id).firstOrNull?.name,
+        saved,
+      );
+    });
+  }
+
+  test('when it still asks, the app looks the items up', () async {
+    await note('Groceries');
     engine.script.addAll(const [
-      [InferenceTextDelta('Id?')],
+      [InferenceTextDelta('What is the id of the note?')],
+      [InferenceTextDelta('I need the id.')],
       [InferenceTextDelta('Which note?')],
     ]);
     expect((await run('delete')).finalAnswer, 'Which note?');
+    // The model reads the list as the result of its own call.
+    final messages = engine.requests.last.messages;
+    final call = messages[messages.length - 2] as InferenceModelMessage;
+    expect(call.toolCalls.single.name, 'list_notes');
+    expect('${lastResult()}', contains('change or delete it now'));
+    expect(await notes(), hasLength(1));
+  });
+
+  test('a text is saved as a note only when the user asked for it', () async {
+    final create = _call('create_note', {'title': 'Poem', 'content': 'Roses'});
+    Future<int> ask(String request) async {
+      engine.script
+        ..clear()
+        ..addAll([
+          [create],
+          const [InferenceTextDelta('Roses are red.')],
+        ]);
+      await run('add', request: request);
+      return (await notes()).length;
+    }
+
+    expect(await ask('Write a poem for my sister'), 0);
+    expect(await ask('Can you draft a birthday greeting?'), 0);
+    expect(lastResult()['error'], contains('did not ask to save'));
+    expect(await ask('Write a note with a poem'), 1);
+    expect(await ask('Write this down: roses'), 2);
+    expect(await ask('New idea: roses'), 3);
+  });
+
+  group('an event without a time', () {
+    const openPlanner = InferenceToolCall(
+      name: ActionDirectory.inspectDomain,
+      arguments: {'domain': 'planner', 'action': 'add'},
+    );
+    Future<AgentRunResult> add(
+      String request, [
+      List<InferenceMessage> history = const [],
+    ]) {
+      engine.script.addAll([
+        [
+          _call('create_event', {
+            'title': 'Yoga',
+            'start_at': '2026-12-30T08:00',
+            'end_at': '2026-12-30T10:00',
+          }),
+        ],
+        const [InferenceTextDelta('Added.')],
+      ]);
+      return run('', opening: openPlanner, request: request, history: history);
+    }
+
+    Future<int> events() async =>
+        (await container.read(schedulingServiceProvider).findEvents('Yoga'))
+            .items
+            .length;
+
+    test('is not created: the app asks for the time', () async {
+      const request = '[Today is Tuesday, 1:45 AM.]\n\nUser: Add yoga tomorrow';
+      final result = await add(request);
+      expect(result.finalAnswer, 'What time should "Yoga" be?');
+      expect(await events(), 0);
+
+      // A time from an unrelated earlier request does not count.
+      engine.script.clear();
+      final again = await add(request, const [
+        InferenceUserMessage('Add a haircut at 3 pm'),
+        InferenceModelMessage(text: 'Added your haircut.'),
+      ]);
+      expect(again.finalAnswer, 'What time should "Yoga" be?');
+    });
+
+    test('is moved to the day the user named', () async {
+      final now = DateTime.now();
+      final tomorrow = DateTime(now.year, now.month, now.day + 1, 7);
+      engine.script.addAll([
+        [
+          _call('create_event', {
+            'title': 'Yoga',
+            'start_at': '2020-01-01T07:00:00Z',
+            'end_at': '2020-01-01T08:30:00Z',
+          }),
+        ],
+        const [InferenceTextDelta('Added.')],
+      ]);
+      await run('', opening: openPlanner, request: 'Yoga tomorrow at 7 am');
+      final event =
+          (await container.read(schedulingServiceProvider).findEvents('Yoga'))
+              .items
+              .single;
+      expect(event.startAt.toLocal(), tomorrow);
+      expect(event.endAt.difference(event.startAt).inMinutes, 90);
+    });
+
+    test('is created once the user said when', () async {
+      await add('Add yoga tomorrow at 7');
+      expect(await events(), 1);
+    });
+
+    test('is never asked about twice', () async {
+      await add('early', const [
+        InferenceUserMessage('Add yoga tomorrow'),
+        InferenceModelMessage(text: 'What time should "Yoga" be?'),
+      ]);
+      expect(await events(), 1);
+    });
+
+    test('uses the time of the request this one completes', () async {
+      await add('tomorrow', const [
+        InferenceUserMessage('Add yoga at 7 am'),
+        InferenceModelMessage(text: 'On which day?'),
+      ]);
+      expect(await events(), 1);
+    });
+  });
+
+  test(
+    'a call to open a domain that is written as text still counts',
+    () async {
+      engine.script.addAll([
+        const [
+          InferenceTextDelta('inspectDomain: {\n "action": "add", '),
+          InferenceTextDelta('"domain": "library"\n}'),
+        ],
+        [
+          _call('create_note', {'title': 'Trip', 'content': 'Pack'}),
+        ],
+        const [InferenceTextDelta('Saved.')],
+      ]);
+      final result = await run(
+        '',
+        opening: const InferenceToolCall(name: 'list_notes', arguments: {}),
+      );
+      expect(result.finalAnswer, 'Saved.');
+      expect(await notes(), hasLength(1));
+    },
+  );
+
+  test('categories are offered only when the user speaks of them', () async {
+    Future<List<String>> offered(String request) async {
+      engine.script.add(const [InferenceTextDelta('How much?')]);
+      await run(
+        '',
+        request: request,
+        opening: const InferenceToolCall(
+          name: ActionDirectory.inspectDomain,
+          arguments: {'domain': 'finances', 'action': 'add'},
+        ),
+      );
+      return [for (final tool in engine.requests.last.tools) tool.name];
+    }
+
+    expect(
+      await offered('I spent 250 on gas'),
+      isNot(contains('create_category')),
+    );
+    expect(await offered('Add a category Gas'), contains('create_category'));
+  });
+
+  test('a ready lookup is not repeated by opening its domain', () async {
+    await note('Groceries');
+    engine.script.addAll([
+      [
+        _call('inspectDomain', {'domain': 'library', 'action': 'read'}),
+      ],
+      const [InferenceTextDelta('You have Groceries.')],
+    ]);
+    final result = await run(
+      '',
+      opening: const InferenceToolCall(name: 'list_notes', arguments: {}),
+    );
+    expect(lastResult()['status'], 'already_looked_up');
+    expect(result.finalAnswer, 'You have Groceries.');
   });
 
   test('a change that never ran is not reported as done', () async {
@@ -337,6 +596,30 @@ void main() {
     final insisted = await run('delete', opening: lookup);
     expect(insisted.finalAnswer, contains('Nothing was changed'));
     expect(await notes(), hasLength(1));
+  });
+
+  test('a correction continues the conversation the engine has open', () async {
+    await note('Groceries');
+    engine.script.addAll(const [
+      [InferenceTextDelta('I have deleted the note. ')],
+      [InferenceTextDelta('I could not do it.')],
+      [InferenceTextDelta('Which note?')],
+    ]);
+    await run('delete');
+    final [first, second, ...] = engine.requests;
+    expect(
+      LiteRtTurnCodec.prefaceKey(second.preface),
+      LiteRtTurnCodec.prefaceKey(
+        InferenceTurnPreface(
+          systemInstruction: first.systemInstruction,
+          history: [
+            ...first.messages,
+            const InferenceModelMessage(text: 'I have deleted the note. '),
+          ],
+          tools: first.tools,
+        ),
+      ),
+    );
   });
 
   test('an allowed delete runs', () async {
@@ -396,9 +679,11 @@ void main() {
   });
 
   test('success claimed after a failed step is not shown', () async {
+    await note('Groceries');
     engine.script.addAll([
       [
-        _call('update_note', {'id': 'missing', 'title': 'New'}),
+        // Names no field to change, which only the tool itself rejects.
+        _call('update_note', {'item': 'Groceries'}),
       ],
       const [InferenceTextDelta('I renamed it!')],
     ]);

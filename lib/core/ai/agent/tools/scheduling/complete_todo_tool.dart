@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Marks an active todo done and disables its linked reminders.
-class CompleteTodoTool implements AgentTool {
+class CompleteTodoTool implements AgentTool, FindsTarget {
   CompleteTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -44,6 +44,10 @@ class CompleteTodoTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.todoTargets(await _scheduling.findTodos(words));
 
   @override
   Future<ToolResult> execute(

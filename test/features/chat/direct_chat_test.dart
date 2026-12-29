@@ -7,6 +7,7 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
@@ -273,6 +274,20 @@ void main() {
     expect((await saved()).last.content, '$promise\n\nYou have one event.');
   });
 
+  test('a claim that nothing backs is followed up, but never twice', () async {
+    const claim = 'I have noted that you got paid.';
+    await send('I got paid 20000 pesos');
+    engine.turn.add(const InferenceTextDelta(claim));
+    await engine.turn.close();
+    await until(() => engine.requests.length == 2);
+    await reply(const [InferenceTextDelta(claim)]);
+
+    // Repeating an earlier claim must not make the change again.
+    await send('Thanks');
+    await reply(const [InferenceTextDelta(claim)]);
+    expect(engine.requests, hasLength(3));
+  });
+
   test('only a bare announcement counts as a promise', () {
     for (final text in ["I'll check your notes.", 'Let me look at that.']) {
       expect(ActionSession.onlyPromises(text), isTrue, reason: text);
@@ -359,7 +374,7 @@ void main() {
         (message as InferenceUserMessage).text,
         anyOf([
           for (final time in [before, after])
-            contains(time.toIso8601String().substring(0, 16)),
+            contains(ActionValues.describeNow(time)),
         ]),
       );
       await reply(const [InferenceTextDelta('Hi')]);
@@ -523,8 +538,8 @@ void main() {
         now: DateTime(2026, 12, 28, 17, 40),
         page: ApplicationDestinationId.planner,
       ),
-      'Now: Mon 2026-12-28T17:40. This week: 2026-12-28 to 2027-01-03. '
-      'Last month was 2026-11. Current page: Planner.',
+      '[Today is Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
+      'Current page: Planner.]',
     );
   });
 

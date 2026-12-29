@@ -61,6 +61,20 @@ void main() {
       expect(updated.endAt, base.add(const Duration(hours: 1)));
     });
 
+    test('moving only the start keeps the length', () async {
+      final created = await service.createEvent(
+        title: 'Dentist',
+        startAt: base,
+        endAt: base.add(const Duration(hours: 1)),
+      );
+      final updated = await service.updateEvent(
+        created.id,
+        startAt: base.add(const Duration(hours: 6)),
+      );
+      expect(updated.startAt, base.add(const Duration(hours: 6)));
+      expect(updated.endAt, base.add(const Duration(hours: 7)));
+    });
+
     test('rejects an update that would end before the start', () async {
       final created = await service.createEvent(
         title: 'Valid',

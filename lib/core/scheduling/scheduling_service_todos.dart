@@ -43,6 +43,20 @@ mixin _TodoOperations on _SchedulingCore {
     return _todos.getOpenTodos(limit: limit);
   }
 
+  /// Finds open todos by the words someone used, or by id.
+  Future<WordMatches<TodoItem>> findTodos(String words) async {
+    final byId = await getTodo(words.trim());
+    if (byId != null) return (items: [byId], isCertain: true);
+    return WordMatcher.find(
+      await listOpenTodos(),
+      words,
+      textOf: (todo) => todo.title,
+      dayOf: (todo) => todo.dueAt?.toLocal(),
+      today: _clock().toLocal(),
+      kindWords: const {'todo', 'todos', 'do', 'dos', 'task', 'list'},
+    );
+  }
+
   /// Updates the active todo and returns the stored row.
   ///
   /// A null argument leaves that field unchanged. Because null already means

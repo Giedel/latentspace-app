@@ -168,15 +168,22 @@ abstract final class FinanceToolSupport {
   static Future<TargetMatches> findTransactions(
     FinanceService finance,
     String words,
-  ) async {
-    final found = await finance.findTransactions(words);
-    return (
-      items: [
-        for (final item in found.items)
-          (id: item.id, label: transactionLabel(item)),
-      ],
-      isCertain: found.isCertain,
-    );
+  ) async => namedTargets(
+    await finance.findTransactions(words),
+    (item) => (id: item.id, label: transactionLabel(item)),
+  );
+
+  static Future<String?> findCategoryId(
+    FinanceService finance,
+    String name, {
+    String? kind,
+  }) async {
+    final wanted = name.trim().toLowerCase();
+    return (await finance.listActiveCategories())
+        .where((item) => item.name.trim().toLowerCase() == wanted)
+        .where((item) => kind == null || item.kind == kind)
+        .firstOrNull
+        ?.id;
   }
 
   static Map<String, Object?> transactionSummary(FinanceTransaction t) => {

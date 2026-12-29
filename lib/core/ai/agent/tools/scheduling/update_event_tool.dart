@@ -8,7 +8,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active event and returns a bounded summary.
-class UpdateEventTool implements AgentTool {
+class UpdateEventTool implements AgentTool, FindsTarget {
   UpdateEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -75,6 +75,10 @@ class UpdateEventTool implements AgentTool {
   ToolAvailability get availability => const ToolAvailability();
 
   @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.eventTargets(await _scheduling.findEvents(words));
+
+  @override
   Future<ToolResult> execute(
     ToolContext context,
     Map<String, Object?> arguments,
@@ -116,7 +120,10 @@ class UpdateEventTool implements AgentTool {
         description: description,
         location: location,
         startAt: startAt,
-        endAt: endAt,
+        // With a new start, repeating the old end is not a wish to change it.
+        endAt: startAt != null && endAt?.toUtc() == existing.endAt.toUtc()
+            ? null
+            : endAt,
         recurrenceRule: recurrenceRule,
       ),
     );

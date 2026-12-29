@@ -16,7 +16,7 @@ class SearchNotesTool implements AgentTool {
 
   @override
   String get description =>
-      'Search note titles and contents. Returns bounded excerpts with '
+      'Search the saved notes, not the web. Returns bounded excerpts with '
       'note ids that can be passed to read_note.';
 
   @override

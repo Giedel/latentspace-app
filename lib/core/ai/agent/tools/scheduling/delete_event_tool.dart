@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active event and its linked reminders.
-class DeleteEventTool implements AgentTool, NamesTarget {
+class DeleteEventTool implements AgentTool, NamesTarget, FindsTarget {
   DeleteEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -49,9 +49,12 @@ class DeleteEventTool implements AgentTool, NamesTarget {
   @override
   Future<String?> targetName(Map<String, Object?> arguments) async {
     final event = await _scheduling.getEvent('${arguments['id']}');
-    if (event == null) return null;
-    return '${event.title}, ${SchedulingToolSupport.describeLocalTime(event.startAt)}';
+    return event == null ? null : SchedulingToolSupport.eventLabel(event);
   }
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.eventTargets(await _scheduling.findEvents(words));
 
   @override
   Future<ToolResult> execute(

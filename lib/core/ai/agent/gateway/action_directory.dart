@@ -40,10 +40,14 @@ class ActionDomain {
   final List<AgentTool> tools;
 
   /// Tools to declare for [action]. Lookups are always included, because a
-  /// change needs the id of an existing item.
+  /// change needs the id of an existing item. Finishing an item is offered for
+  /// deleting too, because the model confuses the two.
   List<AgentTool> toolsFor(DomainAction action) => [
     for (final tool in tools)
-      if (DomainAction.of(tool) == action || _isLookup(tool)) tool,
+      if (DomainAction.of(tool) == action ||
+          _isLookup(tool) ||
+          action == DomainAction.delete && tool.name.startsWith('complete_'))
+        tool,
   ];
 
   bool _isLookup(AgentTool tool) =>
@@ -125,6 +129,7 @@ class ActionDirectory {
             },
             'action': {
               'type': 'string',
+              'description': 'Marking as done is change; canceling is delete',
               'enum': [for (final action in DomainAction.values) action.name],
             },
           },
