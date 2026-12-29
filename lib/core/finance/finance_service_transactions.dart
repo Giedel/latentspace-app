@@ -164,6 +164,20 @@ mixin _TransactionOperations on _FinanceCore {
     }
   }
 
+  /// Erases a soft-deleted transaction for good.
+  Future<void> eraseTransaction(String id) async {
+    await _runWrite(
+      () => _transactions.transaction(() async {
+        if (await _transactions.permanentlyDeleteTransaction(id) != 1) {
+          throw const FinanceException(
+            FinanceErrorCode.transactionNotFound,
+            'The transaction was not found',
+          );
+        }
+      }),
+    );
+  }
+
   /// Finds active transactions by the words someone used for them, such as
   /// "zebra snack" or "3 pesos yesterday". An id finds exactly that one.
   Future<WordMatches<FinanceTransaction>> findTransactions(String words) async {

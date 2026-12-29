@@ -179,4 +179,16 @@ mixin _TodoOperations on _SchedulingCore {
       throw SchedulingValidationException('Todo $id could not be restored');
     }
   }
+
+  /// Erases a soft-deleted to-do for good, with its deleted reminders.
+  ///
+  /// Throws [SchedulingValidationException] when it is missing or not deleted.
+  Future<void> eraseTodo(String id) async {
+    await _todos.transaction(() async {
+      await _reminders.permanentlyDeleteRemindersOf(todoId: id);
+      if (await _todos.permanentlyDeleteTodo(id) != 1) {
+        throw SchedulingValidationException('Todo $id was not found');
+      }
+    });
+  }
 }

@@ -111,6 +111,21 @@ mixin _CategoryOperations on _FinanceCore {
     }
   }
 
+  /// Erases a soft-deleted category for good, with its deleted budgets.
+  Future<void> eraseCategory(String id) async {
+    await _runWrite(
+      () => _categories.transaction(() async {
+        await _budgets.permanentlyDeleteBudgetsOf(id);
+        if (await _categories.permanentlyDeleteCategory(id) != 1) {
+          throw const FinanceException(
+            FinanceErrorCode.categoryNotFound,
+            'The category was not found',
+          );
+        }
+      }),
+    );
+  }
+
   /// Rejects a name that another active category already uses.
   ///
   /// Comparison is trimmed and case-insensitive. The check is best-effort

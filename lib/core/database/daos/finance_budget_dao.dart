@@ -76,6 +76,19 @@ class FinanceBudgetDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Erases a soft-deleted row for good. Returns 0 when it is missing or
+  /// active, so an active row can never be erased by mistake.
+  Future<int> permanentlyDeleteBudget(String id) => (delete(
+    financeBudgets,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).go();
+
+  /// Erases the soft-deleted budgets of one category for good.
+  Future<int> permanentlyDeleteBudgetsOf(String categoryId) =>
+      (delete(financeBudgets)..where(
+            (t) => t.categoryId.equals(categoryId) & t.deletedAt.isNotNull(),
+          ))
+          .go();
+
   /// Clears the soft-delete marker. Returns 0 when the budget is missing or
   /// already active. Throws a [SqliteException] when another active budget
   /// already exists for the same category.

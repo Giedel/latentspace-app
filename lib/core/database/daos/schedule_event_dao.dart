@@ -146,6 +146,12 @@ class ScheduleEventDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Erases a soft-deleted row for good. Returns 0 when it is missing or
+  /// active, so an active row can never be erased by mistake.
+  Future<int> permanentlyDeleteEvent(String id) => (delete(
+    scheduleEvents,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).go();
+
   /// Clears the soft-delete marker. Returns 0 when the event is missing or
   /// already active.
   Future<int> restoreEvent(String id, {required DateTime updatedAt}) {

@@ -70,6 +70,12 @@ class FinanceCategoryDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Erases a soft-deleted row for good. Returns 0 when it is missing or
+  /// active, so an active row can never be erased by mistake.
+  Future<int> permanentlyDeleteCategory(String id) => (delete(
+    financeCategories,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).go();
+
   /// Clears the soft-delete marker. Returns 0 when the category is missing or
   /// already active.
   Future<int> restoreCategory(String id, {required DateTime updatedAt}) {
