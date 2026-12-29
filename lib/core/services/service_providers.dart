@@ -27,6 +27,8 @@ import '../ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
+import '../export/export_service.dart';
+import '../export/file_saver.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
 import '../memory/memory_retriever.dart';
@@ -154,6 +156,20 @@ final memoryMaintenanceProvider = FutureProvider<void>((ref) async {
     debugPrint('Memory maintenance failed: $error');
   }
 });
+
+/// Writes the user's data as JSON.
+final exportServiceProvider = Provider<ExportService>(
+  (ref) => ExportService(
+    database: ref.watch(appDatabaseProvider),
+    notes: ref.watch(notesServiceProvider),
+    scheduling: ref.watch(schedulingServiceProvider),
+    finance: ref.watch(financeServiceProvider),
+    memory: ref.watch(memoryServiceProvider),
+  ),
+);
+
+/// Saves files where the user chooses, outside the app.
+final fileSaverProvider = Provider<FileSaver>((ref) => const PickerFileSaver());
 
 /// Deleted items of every domain, with restore and permanent deletion.
 final trashServiceProvider = Provider<TrashService>(

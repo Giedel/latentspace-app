@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../export/widgets/export_card.dart';
 import '../../trash/pages/trash_page.dart';
 import '../providers/backup_providers.dart';
 import '../widgets/backup_tile.dart';
@@ -42,6 +43,8 @@ class YourDataPage extends ConsumerWidget {
                 isCreating: action is BackupCreating,
                 onCreate: action.isBusy ? null : controller.create,
               ),
+              const SizedBox(height: AppSpacing.md),
+              const ExportCard(),
               const SizedBox(height: AppSpacing.md),
               const _TrashCard(),
               const SizedBox(height: AppSpacing.xxl),
@@ -81,9 +84,16 @@ class YourDataPage extends ConsumerWidget {
                               child: BackupTile(
                                 key: ValueKey(backup.name),
                                 backup: backup,
-                                isDeleting:
-                                    action is BackupDeleting &&
-                                    action.backup.name == backup.name,
+                                isBusy: switch (action) {
+                                  BackupDeleting(backup: final active) ||
+                                  BackupCopying(
+                                    backup: final active,
+                                  ) => active.name == backup.name,
+                                  _ => false,
+                                },
+                                onSaveCopy: action.isBusy
+                                    ? null
+                                    : () => controller.saveCopy(backup),
                                 onDelete: action.isBusy
                                     ? null
                                     : () => _confirmDelete(
@@ -138,6 +148,9 @@ class YourDataPage extends ConsumerWidget {
       BackupDeleted() => 'Backup deleted',
       BackupFailed(failure: BackupFailure.create) =>
         'The backup could not be created. Your data was not changed.',
+      BackupCopied() => 'Copy saved',
+      BackupFailed(failure: BackupFailure.copy) =>
+        'The copy could not be saved. The backup is still here.',
       BackupFailed(failure: BackupFailure.delete) =>
         'The backup could not be deleted. It is still here.',
       _ => null,
@@ -213,7 +226,7 @@ class _CreateBackupCard extends StatelessWidget {
           Text(
             'A backup holds your notes, plans, finances, memories and chats '
             'as they are now. Backups stay inside the app, so uninstalling '
-            'LatentSpace removes them too.',
+            'LatentSpace removes them too. Save a copy to keep one elsewhere.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

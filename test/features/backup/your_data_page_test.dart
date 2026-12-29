@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/core/theme/app_theme.dart';
 import 'package:latentspace/features/backup/pages/your_data_page.dart';
 import 'package:latentspace/features/backup/providers/backup_providers.dart';
@@ -12,12 +13,17 @@ import 'package:latentspace/shared/widgets/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_backup_library.dart';
+import '../../helpers/fake_file_saver.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
   late FakeBackupLibrary library;
+  late FakeFileSaver saver;
 
-  setUp(() => library = FakeBackupLibrary());
+  setUp(() {
+    library = FakeBackupLibrary();
+    saver = FakeFileSaver();
+  });
 
   Future<void> pumpPage(
     WidgetTester tester, {
@@ -35,6 +41,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
           backupLibraryProvider.overrideWithValue(library),
+          fileSaverProvider.overrideWithValue(saver),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,
@@ -79,6 +86,8 @@ void main() {
     library
       ..listError = null
       ..add(DateTime.utc(2026, 12, 29));
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.byType(BackupTile), findsOneWidget);
@@ -154,6 +163,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('could not be deleted'), findsOneWidget);
+    expect(find.byType(BackupTile), findsOneWidget);
+  });
+
+  testWidgets('saves a copy of a backup where the user chooses', (
+    tester,
+  ) async {
+    final backup = library.add(DateTime.utc(2026, 12, 29, 12));
+    await pumpPage(tester);
+    await tester.pumpAndSettle();
+    final saveCopy = find.byTooltip('Save a copy');
+
+    saver.accepts = false;
+    await tester.tap(saveCopy);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy saved'), findsNothing);
+
+    saver.accepts = true;
+    await tester.tap(saveCopy);
+    await tester.pumpAndSettle();
+    expect(saver.saved.last.source.path, backup.file.path);
+    expect(saver.saved.last.fileName, backup.name);
+    expect(find.text('Copy saved'), findsOneWidget);
+
+    saver.error = const FileSystemException('disk full');
+    await tester.tap(saveCopy);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('could not be saved'), findsOneWidget);
+    expect(find.textContaining('disk full'), findsNothing);
     expect(find.byType(BackupTile), findsOneWidget);
   });
 
