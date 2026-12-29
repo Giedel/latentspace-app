@@ -34,7 +34,8 @@ abstract final class AppBreakpoints {
   /// At or above this width the shell switches from a bottom bar to a rail.
   static const double medium = 600;
 
-  /// At or above this width content is centered at [AppSizes.maxContentWidth].
+  /// At or above this width a page can show two panes. Single-column content
+  /// is centered at [AppSizes.maxContentWidth].
   static const double wide = 1000;
 }
 
@@ -93,6 +94,12 @@ abstract final class AppSizes {
 
   /// Maximum content width on wide layouts for comfortable reading.
   static const double maxContentWidth = 960;
+
+  /// Maximum width of a page that shows two panes side by side.
+  static const double maxTwoPaneWidth = 1280;
+
+  /// Width of the list beside a detail pane.
+  static const double listPaneWidth = 408;
 
   /// Maximum width of the assistant sheet on wide layouts.
   static const double assistantSheetMaxWidth = 760;
