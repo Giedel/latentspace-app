@@ -7,6 +7,9 @@ enum SpeechProblem {
   permissionDenied,
   nothingHeard,
   languageMissing,
+
+  /// Android can download the language, see [SpeechService.downloadLanguage].
+  languageDownloadable,
   unavailable,
   failed,
 
@@ -31,6 +34,9 @@ typedef HeardSpeech = ({String text, bool isFinal});
 abstract interface class SpeechService {
   /// Whether the device recognizes speech without sending audio anywhere.
   Future<bool> canListen();
+
+  /// Lets Android download what [listen] needs. Android shows the progress.
+  Future<void> downloadLanguage();
 
   /// Listens until the user stops talking and returns the words.
   ///
@@ -99,6 +105,9 @@ class PlatformSpeechService implements SpeechService {
 
   @override
   Future<bool> canSpeak() => _can('canSpeak');
+
+  @override
+  Future<void> downloadLanguage() => _call<void>('downloadLanguage');
 
   @override
   Future<String> listen({required void Function(String text) onHeard}) async {
@@ -177,6 +186,7 @@ class PlatformSpeechService implements SpeechService {
     'PERMISSION' => SpeechProblem.permissionDenied,
     'NOTHING_HEARD' => SpeechProblem.nothingHeard,
     'LANGUAGE' => SpeechProblem.languageMissing,
+    'LANGUAGE_DOWNLOAD' => SpeechProblem.languageDownloadable,
     'UNAVAILABLE' => SpeechProblem.unavailable,
     'CANCELLED' => SpeechProblem.cancelled,
     _ => SpeechProblem.failed,

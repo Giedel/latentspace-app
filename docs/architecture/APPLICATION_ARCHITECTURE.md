@@ -370,6 +370,9 @@ message goes through `ChatController` and is saved.
   records in call mode with echo cancelling and hands the sound to the on-device recognizer, so
   the user is heard while the assistant talks. If the device or its recognizer cannot do that,
   listening pauses while it talks and a tap interrupts. No sound is stored.
+- **Language:** `SpeechLanguage.kt` uses the device language, or another region of it when Android
+  has no offline recognition for that region. If Android can download it, the app offers that
+  (Android 13 and later). Dictation uses the same choice.
 - **Turns:** `SpokenTurns` ignores the assistant's own words. Two new words, or "stop", end its
   turn: reading stops, and the answer written so far stays in the chat. Words said before any
   answer are added to the request. A running Agent Task is not stopped; what was said meanwhile

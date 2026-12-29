@@ -15,6 +15,10 @@ class FakeSpeechService implements SpeechService {
   /// 'finish' and 'cancel', as requested by the app.
   final ended = <String>[];
 
+  /// How often the language was requested, and why that fails, if it does.
+  int downloads = 0;
+  SpeechProblem? downloadProblem;
+
   /// Whether a conversation can be interrupted by talking.
   bool isInterruptible = true;
 
@@ -62,6 +66,12 @@ class FakeSpeechService implements SpeechService {
 
   @override
   Future<bool> canSpeak() async => speaks;
+
+  @override
+  Future<void> downloadLanguage() async {
+    downloads++;
+    if (downloadProblem case final problem?) throw SpeechException(problem);
+  }
 
   @override
   Future<String> listen({required void Function(String text) onHeard}) {

@@ -12,6 +12,7 @@ import '../../chat/controllers/voice_conversation_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'permission_prompt_card.dart';
 import 'voice_orb.dart';
+import 'language_download_button.dart';
 
 /// The whole screen during a voice conversation. Takes no space otherwise.
 class VoiceConversationView extends ConsumerWidget {
@@ -131,15 +132,21 @@ class _ConversationState extends ConsumerState<_Conversation> {
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.xl),
-                              if (state.problem case final problem?)
+                              if (state.problem case final problem?) ...[
                                 Text(
                                   problem,
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colors.error,
+                                    color: state.canDownloadLanguage
+                                        ? colors.onSurfaceVariant
+                                        : colors.error,
                                   ),
-                                )
-                              else
+                                ),
+                                if (state.canDownloadLanguage) ...const [
+                                  SizedBox(height: AppSpacing.sm),
+                                  LanguageDownloadButton(),
+                                ],
+                              ] else
                                 Text(
                                   state.speaking.isNotEmpty
                                       ? state.speaking

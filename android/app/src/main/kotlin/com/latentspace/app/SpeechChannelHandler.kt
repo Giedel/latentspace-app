@@ -14,9 +14,9 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.util.Locale
 
 /**
  * Speech input and output that never leave the device.
@@ -38,6 +38,7 @@ class SpeechChannelHandler(
         const val ERR_PERMISSION = "PERMISSION"
         const val ERR_NOTHING_HEARD = "NOTHING_HEARD"
         const val ERR_LANGUAGE = "LANGUAGE"
+        const val ERR_LANGUAGE_DOWNLOAD = "LANGUAGE_DOWNLOAD"
         const val ERR_UNAVAILABLE = "UNAVAILABLE"
         const val ERR_FAILED = "FAILED"
         const val ERR_CANCELLED = "CANCELLED"
@@ -47,6 +48,8 @@ class SpeechChannelHandler(
 
     private var recognizer: SpeechRecognizer? = null
     private var listening: MethodChannel.Result? = null
+
+    private var language: SpeechLanguage? = null
 
     private var conversation: ConversationAudio? = null
     private var conversationRequest: MethodChannel.Result? = null
@@ -72,6 +75,7 @@ class SpeechChannelHandler(
                 endListening { it.error(ERR_CANCELLED, null, null) }
                 result.success(null)
             }
+            "downloadLanguage" -> downloadLanguage(result)
             "startConversation" -> startConversation(result)
             "stopConversation" -> {
                 stopConversation()
@@ -107,6 +111,7 @@ class SpeechChannelHandler(
 
     fun dispose() {
         onStop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) language?.dispose()
         speech?.shutdown()
         speech = null
     }
@@ -140,9 +145,45 @@ class SpeechChannelHandler(
 
     private fun startRecognizer() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity).apply {
-            setRecognitionListener(Listener(this))
-            startListening(speechIntent())
+        val request = listening
+        findLanguage({ code -> if (listening === request) endListening { it.error(code, null, null) } }) { tag ->
+            // Cancelled in the meantime.
+            if (listening == null || listening !== request) return@findLanguage
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity).apply {
+                setRecognitionListener(Listener(this))
+                startListening(speechIntent(tag))
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun languages(): SpeechLanguage =
+        language ?: SpeechLanguage(activity).also { language = it }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun findLanguage(fail: (code: String) -> Unit, use: (tag: String) -> Unit) =
+        languages().find {
+            when (it) {
+                is SpeechLanguage.Choice.Installed -> use(it.tag)
+                is SpeechLanguage.Choice.Downloadable -> fail(ERR_LANGUAGE_DOWNLOAD)
+                SpeechLanguage.Choice.Unsupported -> fail(ERR_LANGUAGE)
+            }
+        }
+
+    private fun downloadLanguage(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            result.error(ERR_UNAVAILABLE, null, null)
+            return
+        }
+        languages().find {
+            when (it) {
+                is SpeechLanguage.Choice.Downloadable -> {
+                    languages().download(it.tag)
+                    result.success(null)
+                }
+                is SpeechLanguage.Choice.Installed -> result.success(null)
+                SpeechLanguage.Choice.Unsupported -> result.error(ERR_LANGUAGE, null, null)
+            }
         }
     }
 
@@ -215,20 +256,31 @@ class SpeechChannelHandler(
         conversationRequest = result
         withSpeech { canSpeak ->
             // Null when the app was left in the meantime.
-            if (conversationRequest === result) {
+            if (conversationRequest !== result) return@withSpeech
+            if (!canSpeak || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 conversationRequest = null
-                openConversation(result, canSpeak)
+                result.error(ERR_UNAVAILABLE, null, null)
+                return@withSpeech
+            }
+            findLanguage({ code ->
+                if (conversationRequest === result) {
+                    conversationRequest = null
+                    result.error(code, null, null)
+                }
+            }) { tag ->
+                if (conversationRequest === result) {
+                    conversationRequest = null
+                    openConversation(result, tag)
+                }
             }
         }
     }
 
-    private fun openConversation(result: MethodChannel.Result, canSpeak: Boolean) {
-        if (!canSpeak || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            result.error(ERR_UNAVAILABLE, null, null)
-            return
-        }
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun openConversation(result: MethodChannel.Result, language: String) {
         val audio = ConversationAudio(
             activity,
+            language,
             onHeard = { text, isFinal ->
                 channel.invokeMethod("conversationHeard", mapOf("text" to text, "isFinal" to isFinal))
             },
@@ -381,9 +433,9 @@ class SpeechChannelHandler(
     }
 }
 
-internal fun speechIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+internal fun speechIntent(language: String): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
 
 internal fun textOf(results: Bundle?): String =

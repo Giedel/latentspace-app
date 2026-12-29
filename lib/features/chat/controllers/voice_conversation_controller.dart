@@ -25,6 +25,7 @@ class VoiceConversationState {
     this.isInterruptible = false,
     this.isMuted = false,
     this.problem,
+    this.canDownloadLanguage = false,
   });
 
   final bool isOpen;
@@ -43,6 +44,9 @@ class VoiceConversationState {
   /// What went wrong, in plain words for the user.
   final String? problem;
 
+  /// Whether downloading the language solves [problem].
+  final bool canDownloadLanguage;
+
   VoiceConversationState copyWith({
     VoiceConversationPhase? phase,
     String? heard,
@@ -50,6 +54,7 @@ class VoiceConversationState {
     bool? isInterruptible,
     bool? isMuted,
     String? Function()? problem,
+    bool? canDownloadLanguage,
   }) => VoiceConversationState(
     isOpen: isOpen,
     phase: phase ?? this.phase,
@@ -58,6 +63,7 @@ class VoiceConversationState {
     isInterruptible: isInterruptible ?? this.isInterruptible,
     isMuted: isMuted ?? this.isMuted,
     problem: problem == null ? this.problem : problem(),
+    canDownloadLanguage: canDownloadLanguage ?? this.canDownloadLanguage,
   );
 }
 
@@ -151,7 +157,13 @@ class VoiceConversationController extends Notifier<VoiceConversationState> {
                 : SpeechProblem.failed;
             final message = speechProblemMessage(problem);
             // Leaving the app or a phone call ends it without a message.
-            message == null ? unawaited(close()) : _end(message);
+            message == null
+                ? unawaited(close())
+                : _end(
+                    message,
+                    canDownloadLanguage:
+                        problem == SpeechProblem.languageDownloadable,
+                  );
           },
         );
   }
@@ -163,13 +175,14 @@ class VoiceConversationController extends Notifier<VoiceConversationState> {
     state = const VoiceConversationState();
   }
 
-  void _end(String problem) {
+  void _end(String problem, {bool canDownloadLanguage = false}) {
     _release();
     state = state.copyWith(
       phase: VoiceConversationPhase.ended,
       heard: '',
       speaking: '',
       problem: () => problem,
+      canDownloadLanguage: canDownloadLanguage,
     );
   }
 

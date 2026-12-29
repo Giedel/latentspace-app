@@ -38,6 +38,7 @@ import kotlin.concurrent.thread
 @RequiresApi(Build.VERSION_CODES.S)
 class ConversationAudio(
     private val activity: Activity,
+    private val language: String,
     private val onHeard: (text: String, isFinal: Boolean) -> Unit,
     private val onInterruptible: (Boolean) -> Unit,
     private val onEnded: (code: String) -> Unit,
@@ -193,7 +194,7 @@ class ConversationAudio(
     private fun openRecognizer() {
         closeRecognizer()
         if (!isRunning || (isSpeaking && microphone == null)) return
-        val intent = speechIntent()
+        val intent = speechIntent(language)
         if (microphone != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val (read, write) = ParcelFileDescriptor.createPipe()
             readEnd = read

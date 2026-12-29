@@ -332,6 +332,17 @@ void main() {
     expect(speech.spoken, ['The assistant is not ready yet.']);
   });
 
+  testWidgets('offers the download of a missing language', (tester) async {
+    await start(tester);
+    speech.endConversation(SpeechProblem.languageDownloadable);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+    expect(speech.downloads, 1);
+    expect(find.byTooltip('Try again'), findsOneWidget);
+  });
+
   testWidgets('a device without offline speech gets an explanation', (
     tester,
   ) async {
