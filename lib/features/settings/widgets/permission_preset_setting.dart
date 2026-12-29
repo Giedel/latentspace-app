@@ -45,7 +45,7 @@ class PermissionPresetSetting extends StatelessWidget {
           maximumSize: const WidgetStatePropertyAll(Size(320, 420)),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               side: BorderSide(
                 color: colors.outlineVariant.withValues(alpha: 0.6),
               ),
