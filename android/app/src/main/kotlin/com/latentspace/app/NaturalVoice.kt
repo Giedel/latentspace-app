@@ -55,9 +55,6 @@ class NaturalVoice(private val context: Context) {
     private var engine: TextToSpeech? = null
     private var engineFile: File? = null
 
-    /** How long one second of speech takes to make on this phone, in seconds. */
-    private var pace = FIRST_PACE
-
     fun speak(file: File, voiceId: String, text: String, usage: Int, onEnd: (Outcome) -> Unit) {
         stop()
         mainHandler.removeCallbacks(releaseWhenIdle)
@@ -65,9 +62,7 @@ class NaturalVoice(private val context: Context) {
         current = reading
         worker.execute {
             val outcome = try {
-                reading.run(load(file), voiceId, text, pace).also {
-                    reading.pace?.let { new -> pace = (pace + new) / 2 }
-                }
+                reading.run(load(file), voiceId, text)
             } catch (error: Exception) {
                 Log.w(TAG, "The voice failed", error)
                 reading.outcomeOfFailure()
@@ -130,18 +125,16 @@ class NaturalVoice(private val context: Context) {
         private var stream: TtsStream? = null
         private var track: AudioTrack? = null
 
-        /** Known once the whole text was made. */
-        var pace: Float? = null
-            private set
-
         fun outcomeOfFailure(): Outcome =
             synchronized(lock) { if (track == null) Outcome.NOT_STARTED else Outcome.BROKE_OFF }
 
-        fun run(engine: TextToSpeech, voiceId: String, text: String, expectedPace: Float): Outcome {
+        fun run(engine: TextToSpeech, voiceId: String, text: String): Outcome {
             val started = SystemClock.elapsedRealtime()
             var firstSound = 0L
             var making = 0L
-            val headStart = headStartFor(text, expectedPace)
+            // The first piece takes longer, so the speed is measured from the second one on.
+            var firstMaking = 0L
+            var firstFrames = 0
             var frames = 0
             var rate = 0
             try {
@@ -165,7 +158,17 @@ class NaturalVoice(private val context: Context) {
                         }
                         // Fills the buffer without a sound until it is started.
                         frames += play(output, chunk.samples)
-                        if (firstSound == 0L && frames * 1000L / rate >= headStart) {
+                        if (firstFrames == 0) {
+                            firstMaking = making
+                            firstFrames = frames
+                        }
+                        val isReady = firstSound == 0L && isEnough(
+                            ready = frames * 1000L / rate,
+                            expected = text.length * MILLIS_PER_CHARACTER,
+                            pace = (making - firstMaking).toFloat() * rate /
+                                ((frames - firstFrames).coerceAtLeast(1) * 1000L),
+                        )
+                        if (isReady) {
                             if (!start(frames)) return Outcome.FINISHED
                             firstSound = SystemClock.elapsedRealtime() - started
                         }
@@ -177,13 +180,12 @@ class NaturalVoice(private val context: Context) {
                     if (!start(frames)) return Outcome.FINISHED
                     firstSound = SystemClock.elapsedRealtime() - started
                 }
-                pace = making.toFloat() * rate / (frames * 1000L)
                 // Shows whether a device keeps up, without the text. Read before the end, which
                 // Android counts as a gap too.
                 val gaps = synchronized(lock) { if (isStopped) 0 else track?.underrunCount ?: 0 }
                 Log.i(
                     TAG,
-                    "First sound after $firstSound ms, ${frames * 1000L / rate} ms made in " +
+                    "$voiceId: first sound after $firstSound ms, ${frames * 1000L / rate} ms made in " +
                         "$making ms, $gaps gaps",
                 )
                 waitUntilHeard(frames, rate)
@@ -227,11 +229,16 @@ class NaturalVoice(private val context: Context) {
             true
         }
 
-        /** Milliseconds of sound that have to be ready, so that the rest is made in time. */
-        private fun headStartFor(text: String, pace: Float): Long {
-            val length = text.length * MILLIS_PER_CHARACTER
-            val delay = length * (pace * PACE_MARGIN - 1).coerceAtLeast(0f)
-            return (SMALLEST_HEAD_START_MILLIS + delay).toLong().coerceAtMost(BUFFER_MILLIS / 2L)
+        /**
+         * Whether the rest is made in time when the sound starts now.
+         *
+         * [ready] and [expected] are milliseconds of sound. [pace] is how long one second of this
+         * text takes to make, because other work can slow the phone down at any time.
+         */
+        private fun isEnough(ready: Long, expected: Int, pace: Float): Boolean {
+            if (ready < SMALLEST_HEAD_START_MILLIS) return false
+            if (ready >= LARGEST_HEAD_START_MILLIS) return true
+            return ready >= (expected - ready) * (pace * PACE_MARGIN - 1)
         }
 
         private fun open(rate: Int) = AudioTrack.Builder()
@@ -284,14 +291,15 @@ class NaturalVoice(private val context: Context) {
         const val TAG = "NaturalVoice"
         const val IDLE_MILLIS = 60_000L
         const val BUFFER_MILLIS = 10_000
-        const val SMALLEST_HEAD_START_MILLIS = 300
+
+        /** Enough to measure the speed. */
+        const val SMALLEST_HEAD_START_MILLIS = 700
+
+        /** Well below the buffer, which would block when it is full. */
+        const val LARGEST_HEAD_START_MILLIS = 5_000
         const val MILLIS_PER_CHARACTER = 75
 
-        /** A guess until the first text was made. */
-        const val FIRST_PACE = 1f
-
-        /** Other work can slow the phone down in between. */
-        const val PACE_MARGIN = 1.15f
+        const val PACE_MARGIN = 1.1f
         const val LATENCY_MILLIS = 600
         const val POLL_MILLIS = 20L
     }
