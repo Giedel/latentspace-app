@@ -6,6 +6,8 @@ import '../../../core/scheduling/scheduling_errors.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/discard_dialog.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
@@ -38,6 +40,9 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   /// A to-do due date was changed, so a null value now means "clear it".
   bool _dueAtChanged = false;
 
+  /// Set when the form sits in a pane instead of a sheet.
+  DetailPane? _pane;
+
   PlannerDraft? get _draft => widget.draft;
 
   bool get _isEditing => _draft?.isEditing ?? false;
@@ -55,6 +60,42 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     _at = draft?.at;
     _endAt = draft?.endAt;
     _recurrenceRule = draft?.recurrenceRule;
+    _title.addListener(_reportToPane);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pane = DetailPane.maybeOf(context)?..controller.guard(_confirmLeave);
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _reportToPane();
+  }
+
+  bool get _hasUnsavedChanges {
+    final draft = _draft;
+    if (draft == null) return _title.text.trim().isNotEmpty;
+    return _title.text != draft.title ||
+        _at != draft.at ||
+        _endAt != draft.endAt;
+  }
+
+  void _reportToPane() =>
+      _pane?.controller.blocksLeaving.value = _saving || _hasUnsavedChanges;
+
+  Future<bool> _confirmLeave() async =>
+      !_saving && await confirmDiscard(context, keyPrefix: 'planner');
+
+  Future<void> _requestClose() async {
+    final pane = _pane;
+    if (pane == null) {
+      await Navigator.of(context).maybePop();
+    } else if (await pane.controller.canLeave()) {
+      pane.onClose();
+    }
   }
 
   @override
@@ -146,10 +187,12 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       if (!mounted) return;
       final notice = plannerAlertNotice(alert);
       if (notice != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(notice)));
+        (_pane?.messenger ?? ScaffoldMessenger.of(context)).showSnackBar(
+          SnackBar(content: Text(notice)),
+        );
       }
-      Navigator.of(context).pop();
+      final pane = _pane;
+      pane == null ? Navigator.of(context).pop() : pane.onClose();
     } on PastReminderException {
       if (!mounted) return;
       setState(() {
@@ -197,9 +240,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
                 ),
                 IconButton(
                   tooltip: 'Close',
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).maybePop(),
+                  onPressed: _saving ? null : _requestClose,
                   icon: const Icon(Symbols.close_rounded),
                 ),
               ],
@@ -262,9 +303,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
+                    onPressed: _saving ? null : _requestClose,
                     child: const Text('Cancel'),
                   ),
                 ),

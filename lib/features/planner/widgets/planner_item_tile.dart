@@ -23,6 +23,7 @@ class PlannerItemTile extends StatelessWidget {
     required this.onDelete,
     this.onComplete,
     this.showDay = false,
+    this.selected = false,
   });
 
   final PlannerEntry entry;
@@ -34,6 +35,7 @@ class PlannerItemTile extends StatelessWidget {
 
   /// Shows the date next to the time, for rows without a day header.
   final bool showDay;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,7 @@ class PlannerItemTile extends StatelessWidget {
         AppSpacing.xs,
         AppSpacing.sm,
       ),
+      selected: selected,
       onTap: onTap,
       semanticLabel: _semanticLabel(
         showSubtitle: showSubtitle,
