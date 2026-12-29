@@ -93,8 +93,8 @@ need a separate task-management surface to manage normal assistant work.
 
 Task History and Task Detail remain available as audit views. Understanding review and
 permission prompts are rendered inside the Assistant overlay, not on separate pages. The
-unified text Chat is implemented through that overlay. Attachments and voice remain out
-of scope for the first release.
+unified text Chat is implemented through that overlay. Attachments remain out
+of scope for the first release. Voice was added later, see `APPLICATION_ARCHITECTURE.md` §7.1.
 
 ---
 

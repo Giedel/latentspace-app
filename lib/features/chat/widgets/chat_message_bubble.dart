@@ -21,6 +21,7 @@ class ChatMessageBubble extends StatelessWidget {
     this.progressLabel,
     this.introduction = '',
     this.activity,
+    this.footer,
   });
 
   final ConversationMessage message;
@@ -35,6 +36,9 @@ class ChatMessageBubble extends StatelessWidget {
   /// The steps behind this message, shown between the first sentence and the
   /// outcome.
   final Widget? activity;
+
+  /// What can be done with this answer.
+  final Widget? footer;
 
   bool get _isUser => message.role == ConversationRole.user;
 
@@ -68,6 +72,7 @@ class ChatMessageBubble extends StatelessWidget {
       progressLabel: activity == null && content.trim().isEmpty
           ? progressLabel
           : null,
+      footer: footer,
       theme: theme,
       colors: colors,
     );
@@ -146,6 +151,7 @@ class _AssistantMessage extends StatelessWidget {
     required this.content,
     required this.statusLabel,
     required this.progressLabel,
+    required this.footer,
     required this.theme,
     required this.colors,
   });
@@ -155,6 +161,7 @@ class _AssistantMessage extends StatelessWidget {
   final String content;
   final String? statusLabel;
   final String? progressLabel;
+  final Widget? footer;
   final ThemeData theme;
   final ColorScheme colors;
 
@@ -216,6 +223,7 @@ class _AssistantMessage extends StatelessWidget {
                     ),
                   ),
                 ],
+                ?footer,
               ],
             ),
           ),

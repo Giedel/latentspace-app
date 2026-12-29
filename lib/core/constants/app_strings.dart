@@ -41,6 +41,10 @@ abstract final class AppStrings {
   // Settings.
   static const String appearanceSection = 'Appearance';
   static const String toolsSection = 'Tools';
+  static const String voiceCommandsTitle = 'Send spoken messages at once';
+  static const String voiceCommandsSubtitle =
+      'Without checking the text first. The assistant still asks for '
+      'permission as set below.';
   static const String permissionsSection = 'Permissions';
   static const String permissionPresetLabel = 'Permission preset';
   static const String dataSection = 'Data';

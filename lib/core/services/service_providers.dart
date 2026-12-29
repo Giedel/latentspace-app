@@ -55,6 +55,7 @@ import '../scheduling/scheduling_service.dart';
 import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
+import '../speech/speech_service.dart';
 import '../startup/startup_timing.dart';
 import '../trash/trash_service.dart';
 import '../../features/settings/controllers/text_scale_controller.dart';
@@ -176,6 +177,11 @@ final fileSaverProvider = Provider<FileSaver>((ref) => const PickerFileSaver());
 /// Lets the user pick a file from outside the app.
 final fileChooserProvider = Provider<FileChooser>(
   (ref) => const PickerFileChooser(),
+);
+
+/// Speech input and output of the device.
+final speechServiceProvider = Provider<SpeechService>(
+  (ref) => PlatformSpeechService(),
 );
 
 /// Deleted items of every domain, with restore and permanent deletion.

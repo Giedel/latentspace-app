@@ -4,12 +4,15 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/constants/app_constants.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/services/service_providers.dart';
+import 'package:latentspace/features/settings/controllers/voice_command_controller.dart';
 import 'package:latentspace/features/settings/models/permission_preset.dart';
 import 'package:latentspace/features/settings/pages/about_page.dart';
 import 'package:latentspace/features/settings/pages/settings_page.dart';
 import 'package:latentspace/shared/widgets/app_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_speech_service.dart';
 import '../../helpers/test_database.dart';
 
 void _useSurface(WidgetTester tester, [Size size = const Size(520, 1200)]) {
@@ -19,13 +22,19 @@ void _useSurface(WidgetTester tester, [Size size = const Size(520, 1200)]) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Future<ProviderContainer> _pumpSettings(WidgetTester tester) async {
+Future<ProviderContainer> _pumpSettings(
+  WidgetTester tester, {
+  FakeSpeechService? speech,
+}) async {
   final database = createTestDatabase();
   addTearDown(database.close);
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [appDatabaseProvider.overrideWithValue(database)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        if (speech != null) speechServiceProvider.overrideWithValue(speech),
+      ],
       child: const MaterialApp(home: SettingsPage()),
     ),
   );
@@ -46,6 +55,35 @@ void main() {
 
     expect(find.text('AI Runtime Test'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('voice commands are off until switched on, and stay on', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    final container = await _pumpSettings(tester, speech: FakeSpeechService());
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+    await tester.tap(find.text(AppStrings.voiceCommandsTitle));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(
+      await container
+          .read(settingsRepositoryProvider)
+          .getBool(VoiceCommandController.settingKey),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('no voice setting on a device that cannot listen', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    await _pumpSettings(tester, speech: FakeSpeechService(listens: false));
+
+    expect(find.text(AppStrings.voiceCommandsTitle), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
