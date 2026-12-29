@@ -9,7 +9,9 @@ import '../../../core/notes/notes_service.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/discard_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../providers/library_providers.dart';
 import '../utils/note_display.dart';
 
@@ -17,20 +19,25 @@ import '../utils/note_display.dart';
 ///
 /// All writes go through [NotesLibraryController], never the database.
 class NoteEditorPage extends ConsumerWidget {
-  const NoteEditorPage({super.key, this.noteId});
+  const NoteEditorPage({super.key, this.noteId, this.onSaved});
 
   /// Null creates a note; otherwise the active note to edit.
   final String? noteId;
+
+  /// Decides what a pane shows after saving. A route of its own just closes.
+  final ValueChanged<Note>? onSaved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = noteId;
     if (id == null) {
-      return const _NoteEditor(note: null);
+      return _NoteEditor(note: null, onSaved: onSaved);
     }
 
     final note = ref.watch(noteByIdProvider(id));
     return note.when(
+      skipLoadingOnRefresh: true,
+      skipLoadingOnReload: true,
       loading: () => const _EditorFrame(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.xl),
@@ -61,7 +68,7 @@ class NoteEditorPage extends ConsumerWidget {
                 message: 'It may have been deleted from your library.',
               ),
             )
-          : _NoteEditor(note: note),
+          : _NoteEditor(note: note, onSaved: onSaved),
     );
   }
 }
@@ -75,16 +82,20 @@ class _EditorFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Note')),
+      appBar: AppBar(
+        leading: DetailPane.leadingOf(context),
+        title: const Text('Note'),
+      ),
       body: Center(child: child),
     );
   }
 }
 
 class _NoteEditor extends ConsumerStatefulWidget {
-  const _NoteEditor({required this.note});
+  const _NoteEditor({required this.note, required this.onSaved});
 
   final Note? note;
+  final ValueChanged<Note>? onSaved;
 
   @override
   ConsumerState<_NoteEditor> createState() => _NoteEditorState();
@@ -97,6 +108,10 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
   bool _deleting = false;
   String? _error;
 
+  /// The stored note that the text is compared with.
+  Note? _stored;
+  DetailPane? _pane;
+
   bool get _isEditing => widget.note != null;
 
   bool get _busy => _saving || _deleting;
@@ -104,10 +119,40 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
   @override
   void initState() {
     super.initState();
+    _stored = widget.note;
     _titleController = TextEditingController(text: widget.note?.title ?? '');
     _contentController = TextEditingController(
       text: widget.note?.content ?? '',
     );
+    _titleController.addListener(_reportToPane);
+    _contentController.addListener(_reportToPane);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pane = DetailPane.maybeOf(context)?..controller.guard(_confirmLeave);
+  }
+
+  /// Shows a change made elsewhere, unless the user has typed something.
+  @override
+  void didUpdateWidget(_NoteEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final note = widget.note;
+    if (note == null || note == _stored) return;
+    if (_blocksLeaving) return;
+    _stored = note;
+    // After this frame, because the fields may not change while it builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showText(note);
+    });
+  }
+
+  void _showText(Note note) {
+    if (_titleController.text != note.title) _titleController.text = note.title;
+    if (_contentController.text != note.content) {
+      _contentController.text = note.content;
+    }
   }
 
   @override
@@ -118,34 +163,27 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
   }
 
   bool get _hasUnsavedChanges =>
-      _titleController.text != (widget.note?.title ?? '') ||
-      _contentController.text != (widget.note?.content ?? '');
+      _titleController.text != (_stored?.title ?? '') ||
+      _contentController.text != (_stored?.content ?? '');
+
+  bool get _blocksLeaving => _busy || _hasUnsavedChanges;
 
   /// Asks before closing would drop text the user typed.
+  Future<bool> _confirmLeave() async =>
+      !_busy && await confirmDiscard(context, keyPrefix: 'note');
+
   Future<void> _confirmDiscard() async {
-    if (_busy) return;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard your changes?'),
-        content: const Text('What you typed has not been saved.'),
-        actions: [
-          TextButton(
-            key: const ValueKey('note-discard-confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
-          ),
-          FilledButton(
-            key: const ValueKey('note-discard-cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
-          ),
-        ],
-      ),
-    );
-    if (discard != true || !mounted) return;
-    Navigator.of(context).pop();
+    if (await _confirmLeave() && mounted) Navigator.of(context).pop();
   }
+
+  /// Leaves after the note was deleted, or saved in a page of its own.
+  void _close() {
+    final pane = _pane;
+    pane == null ? Navigator.of(context).pop() : pane.onClose();
+  }
+
+  void _reportToPane() =>
+      _pane?.controller.blocksLeaving.value = _blocksLeaving;
 
   Future<void> _save() async {
     if (_busy) return;
@@ -171,30 +209,41 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       _saving = true;
       _error = null;
     });
+    _reportToPane();
 
     try {
       final controller = ref.read(notesLibraryControllerProvider);
       final note = widget.note;
+      final Note saved;
       if (note == null) {
-        await controller.createNote(
+        saved = await controller.createNote(
           title: title.isEmpty ? null : title,
           content: content,
         );
       } else {
-        await controller.updateNote(
+        saved = await controller.updateNote(
           note.id,
           title: title.isEmpty ? derivedTitle : title,
           content: content,
         );
       }
       if (!mounted) return;
-      Navigator.of(context).pop();
+      final onSaved = widget.onSaved;
+      if (_pane == null || onSaved == null) return _close();
+      setState(() {
+        _saving = false;
+        _stored = saved;
+      });
+      _showText(saved);
+      _reportToPane();
+      onSaved(saved);
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _saving = false;
         _error = 'The note could not be saved. Your text is still here.';
       });
+      _reportToPane();
     }
   }
 
@@ -227,18 +276,19 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       _deleting = true;
       _error = null;
     });
+    _reportToPane();
 
     try {
       await ref.read(notesLibraryControllerProvider).deleteNote(note.id);
       unawaited(AppHaptics.deleted());
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (mounted) _close();
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _deleting = false;
         _error = 'The note could not be deleted. Nothing was removed.';
       });
+      _reportToPane();
     }
   }
 
@@ -250,14 +300,16 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     return ListenableBuilder(
       listenable: Listenable.merge([_titleController, _contentController]),
       builder: (context, child) => PopScope(
-        canPop: !_busy && !_hasUnsavedChanges,
+        // In a pane, the layout around it handles Back.
+        canPop: _pane != null || !_blocksLeaving,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmDiscard();
+          if (!didPop && _pane == null) _confirmDiscard();
         },
         child: child!,
       ),
       child: Scaffold(
         appBar: AppBar(
+          leading: DetailPane.leadingOf(context),
           title: Text(_isEditing ? 'Edit note' : 'New note'),
           actions: [
             if (note != null)

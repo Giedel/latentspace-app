@@ -8,10 +8,16 @@ import '../utils/note_display.dart';
 
 /// One note in the Library list: title, content preview, and updated time.
 class NoteTile extends StatelessWidget {
-  const NoteTile({super.key, required this.note, required this.onTap});
+  const NoteTile({
+    super.key,
+    required this.note,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final Note note;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +28,7 @@ class NoteTile extends StatelessWidget {
     return AppSurface(
       tone: AppSurfaceTone.plain,
       border: true,
+      selected: selected,
       radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: onTap,
