@@ -44,6 +44,7 @@ class NaturalVoice(private val context: Context) {
         Thread {
             // The threads of the engine inherit this. A late sound is worse than a late frame.
             Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            FastCores.useForThisThread()
             work.run()
         }
     }

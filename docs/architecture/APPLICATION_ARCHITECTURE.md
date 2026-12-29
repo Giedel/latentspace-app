@@ -394,9 +394,10 @@ Settings > Assistant voice (Android 9 and later).
   its SHA-256 is right. It shares `ResumableDownload` with the assistant's model.
 - **Speaking:** `NaturalVoice.kt` runs MediaPipe's text-to-speech on the device and plays the
   sound while the rest is being made. It measures how fast the phone makes this text, and waits just
-  long enough before the first sound that the speech has no gaps. It plays as a call, so that the
-  echo is removed. The model is released after a minute without use and when the app is left. If the voice
-  cannot start, Android's voice reads the text.
+  long enough before the first sound that the speech has no gaps. `FastCores` keeps this work on
+  the fastest cores of the device. It plays as a call, so that the echo is removed. The model is
+  released after a minute without use and when the app is left. If the voice cannot start,
+  Android's voice reads the text.
 - **Privacy:** no text leaves the device. MediaPipe's usage reporting is excluded from the build in
   `android/app/build.gradle.kts`; keep it that way when the library is updated.
 - `PlatformSpeechService` reads the choice before each text, so callers do not know about voices.
