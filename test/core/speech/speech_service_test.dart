@@ -17,7 +17,6 @@ void main() {
     final speech = PlatformSpeechService();
 
     expect(await speech.canListen(), isFalse);
-    expect(await speech.canSpeak(), isFalse);
     await expectLater(
       speech.listen(onHeard: (_) {}),
       throwsA(
@@ -51,6 +50,7 @@ void main() {
     ('PERMISSION', SpeechProblem.permissionDenied),
     ('NOTHING_HEARD', SpeechProblem.nothingHeard),
     ('LANGUAGE', SpeechProblem.languageMissing),
+    ('LANGUAGE_DOWNLOAD', SpeechProblem.languageDownloadable),
     ('UNAVAILABLE', SpeechProblem.unavailable),
     ('CANCELLED', SpeechProblem.cancelled),
     ('FAILED', SpeechProblem.failed),

@@ -175,6 +175,25 @@ void main() {
     });
   }
 
+  testWidgets('a language that can be downloaded is offered', (tester) async {
+    speech.downloadProblem = SpeechProblem.failed;
+    await pump(tester, textScale: 2);
+    await startSpeaking(tester);
+    speech.failWith(SpeechProblem.languageDownloadable);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Download'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Android was asked'), findsNothing);
+
+    speech.downloadProblem = null;
+    await tester.tap(find.text('Try the download again'));
+    await tester.pumpAndSettle();
+    expect(speech.downloads, 2);
+    expect(find.textContaining('Android was asked'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a device without offline recognition shows no microphone', (
     tester,
   ) async {
