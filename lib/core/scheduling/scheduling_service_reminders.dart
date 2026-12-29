@@ -145,6 +145,15 @@ mixin _ReminderOperations on _SchedulingCore {
     }
   }
 
+  /// Erases a soft-deleted reminder for good.
+  ///
+  /// Throws [SchedulingValidationException] when it is missing or not deleted.
+  Future<void> eraseReminder(String id) async {
+    if (await _reminders.permanentlyDeleteReminder(id) != 1) {
+      throw SchedulingValidationException('Reminder $id was not found');
+    }
+  }
+
   Future<void> _validateReminderTarget({
     required String? title,
     required String? eventId,

@@ -124,6 +124,12 @@ class TodoItemDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Erases a soft-deleted row for good. Returns 0 when it is missing or
+  /// active, so an active row can never be erased by mistake.
+  Future<int> permanentlyDeleteTodo(String id) => (delete(
+    todoItems,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).go();
+
   /// Clears the soft-delete marker. Returns 0 when the item is missing or
   /// already active.
   Future<int> restoreTodo(String id, {required DateTime updatedAt}) {

@@ -192,6 +192,25 @@ class ReminderDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Erases a soft-deleted row for good. Returns 0 when it is missing or
+  /// active, so an active row can never be erased by mistake.
+  Future<int> permanentlyDeleteReminder(String id) => (delete(
+    reminders,
+  )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).go();
+
+  /// Erases the soft-deleted reminders of one event or to-do for good.
+  Future<int> permanentlyDeleteRemindersOf({String? eventId, String? todoId}) {
+    assert((eventId == null) != (todoId == null));
+    return (delete(reminders)..where(
+          (t) =>
+              t.deletedAt.isNotNull() &
+              (eventId != null
+                  ? t.eventId.equals(eventId)
+                  : t.todoId.equals(todoId!)),
+        ))
+        .go();
+  }
+
   /// Clears the soft-delete marker. Returns 0 when the reminder is missing or
   /// already active.
   Future<int> restoreReminder(String id, {required DateTime updatedAt}) {

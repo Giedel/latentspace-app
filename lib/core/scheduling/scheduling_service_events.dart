@@ -157,4 +157,16 @@ mixin _EventOperations on _SchedulingCore {
       throw SchedulingValidationException('Event $id could not be restored');
     }
   }
+
+  /// Erases a soft-deleted event for good, with its deleted reminders.
+  ///
+  /// Throws [SchedulingValidationException] when it is missing or not deleted.
+  Future<void> eraseEvent(String id) async {
+    await _events.transaction(() async {
+      await _reminders.permanentlyDeleteRemindersOf(eventId: id);
+      if (await _events.permanentlyDeleteEvent(id) != 1) {
+        throw SchedulingValidationException('Event $id was not found');
+      }
+    });
+  }
 }

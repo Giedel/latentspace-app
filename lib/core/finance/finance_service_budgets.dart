@@ -121,6 +121,20 @@ mixin _BudgetOperations on _FinanceCore {
     }, onSqlite: _budgetWriteError);
   }
 
+  /// Erases a soft-deleted budget for good.
+  Future<void> eraseBudget(String id) async {
+    await _runWrite(
+      () => _budgets.transaction(() async {
+        if (await _budgets.permanentlyDeleteBudget(id) != 1) {
+          throw const FinanceException(
+            FinanceErrorCode.budgetNotFound,
+            'The budget was not found',
+          );
+        }
+      }),
+    );
+  }
+
   /// Lists active budgets newest first.
   Future<List<FinanceBudget>> listActiveBudgets({int? limit}) async {
     _validateLimit(limit);

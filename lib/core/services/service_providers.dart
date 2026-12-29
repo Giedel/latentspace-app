@@ -53,6 +53,7 @@ import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 import '../startup/startup_timing.dart';
+import '../trash/trash_service.dart';
 import '../../features/settings/controllers/text_scale_controller.dart';
 import '../../features/settings/controllers/theme_controller.dart';
 
@@ -151,6 +152,31 @@ final memoryMaintenanceProvider = FutureProvider<void>((ref) async {
     await ref.read(memoryServiceProvider).runMaintenance();
   } catch (error) {
     debugPrint('Memory maintenance failed: $error');
+  }
+});
+
+/// Deleted items of every domain, with restore and permanent deletion.
+final trashServiceProvider = Provider<TrashService>(
+  (ref) => TrashService(
+    database: ref.watch(appDatabaseProvider),
+    settings: ref.watch(settingsRepositoryProvider),
+    notes: ref.watch(notesServiceProvider),
+    scheduling: ref.watch(schedulingServiceProvider),
+    finance: ref.watch(financeServiceProvider),
+    memory: ref.watch(memoryServiceProvider),
+    notifications: ref.watch(reminderNotificationServiceProvider),
+  ),
+);
+
+/// Erases items that have been in the trash for the whole retention period.
+///
+/// Runs once per start, after the app is ready to use.
+final trashMaintenanceProvider = FutureProvider<void>((ref) async {
+  try {
+    await ref.watch(startupPrerequisitesProvider.future);
+    await ref.read(trashServiceProvider).eraseExpired();
+  } catch (error) {
+    debugPrint('Trash maintenance failed: $error');
   }
 });
 

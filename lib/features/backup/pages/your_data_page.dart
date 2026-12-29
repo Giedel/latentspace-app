@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/backup/backup_library.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../trash/pages/trash_page.dart';
 import '../providers/backup_providers.dart';
 import '../widgets/backup_tile.dart';
 
@@ -40,6 +42,8 @@ class YourDataPage extends ConsumerWidget {
                 isCreating: action is BackupCreating,
                 onCreate: action.isBusy ? null : controller.create,
               ),
+              const SizedBox(height: AppSpacing.md),
+              const _TrashCard(),
               const SizedBox(height: AppSpacing.xxl),
               const SectionHeader(title: 'Backups'),
               backups.when(
@@ -142,6 +146,49 @@ class YourDataPage extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _TrashCard extends StatelessWidget {
+  const _TrashCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppSurface(
+      key: const ValueKey('open-trash'),
+      tone: AppSurfaceTone.plain,
+      border: true,
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const TrashPage())),
+      child: Row(
+        children: [
+          const AppIconBadge(icon: Symbols.delete_rounded),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppStrings.trashTitle, style: theme.textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Restore what you deleted in the last 30 days',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Symbols.chevron_right_rounded,
+            size: AppSizes.iconMd,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
   }
 }
 
