@@ -113,7 +113,8 @@ void main() {
       ..createSync();
     final base = Directory(p.join(nested.path, 'agent_workspace'));
 
-    final workspace = await (await buildBootstrap(base: base)).ensureWorkspace();
+    final workspace = await (await buildBootstrap(base: base))
+        .ensureWorkspace();
 
     expect(workspace.workspaceId, isNotEmpty);
     expect(Directory(p.join(base.path, 'workspace')).existsSync(), isTrue);
@@ -145,11 +146,7 @@ void main() {
       journalDao: database.domainActionJournalDao,
       taskDao: database.agentTaskDao,
       baseDirectory: baseDirectory,
-      expectedSnapshotRoot: p.join(
-        baseDirectory.path,
-        'other',
-        'snapshots',
-      ),
+      expectedSnapshotRoot: p.join(baseDirectory.path, 'other', 'snapshots'),
     );
 
     await expectLater(
@@ -299,7 +296,8 @@ void main() {
     );
   });
 
-  test('genuine database failures are not swallowed', () async {    final bootstrap = AgentWorkspaceBootstrap(
+  test('genuine database failures are not swallowed', () async {
+    final bootstrap = AgentWorkspaceBootstrap(
       workspaceRepository: _FailingWorkspaceRepository(database.workspaceDao),
       snapshotDao: database.fileSnapshotDao,
       journalDao: database.domainActionJournalDao,

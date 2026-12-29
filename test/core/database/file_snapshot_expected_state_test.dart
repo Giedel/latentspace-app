@@ -11,14 +11,10 @@ void main() {
 
   setUp(() async {
     database = createTestDatabase();
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Snapshot test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Snapshot test', workspaceId: workspace.id);
     taskId = task.id;
     await database.fileSnapshotDao.insertSnapshot(
       FileSnapshotsCompanion.insert(

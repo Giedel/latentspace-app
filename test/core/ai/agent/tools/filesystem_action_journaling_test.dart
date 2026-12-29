@@ -166,7 +166,11 @@ void main() {
     });
 
     test('delete records the tree', () async {
-      await context.fileSystem.writeText('tree/a.txt', 'a', createParents: true);
+      await context.fileSystem.writeText(
+        'tree/a.txt',
+        'a',
+        createParents: true,
+      );
 
       await context.runApproved('organize_files', {
         'operation': 'delete',
@@ -224,40 +228,37 @@ void main() {
       expect(entry.status, JournalEntryStatus.failed);
     });
 
-    test(
-      'cancellation after journaling leaves the file unchanged and the entry pending',
-      () async {
-        final token = ToolCancellation();
-        final hooking = FilesystemActionJournal(
-          fileSystem: context.fileSystem,
-          snapshots: context.snapshots,
-          journal: _HookJournalDao(
-            context.database,
-            afterInsert: () async => token.cancel(),
-          ),
-          workspaceId: context.workspaceId,
-        );
+    test('cancellation after journaling leaves the file unchanged and the entry pending', () async {
+      final token = ToolCancellation();
+      final hooking = FilesystemActionJournal(
+        fileSystem: context.fileSystem,
+        snapshots: context.snapshots,
+        journal: _HookJournalDao(
+          context.database,
+          afterInsert: () async => token.cancel(),
+        ),
+        workspaceId: context.workspaceId,
+      );
 
-        await expectLater(
-          executor().execute(
-            toolName: 'create_file',
-            arguments: const {'path': 'a.txt', 'content': 'x'},
-            context: ToolContext(
-              fileSystem: context.fileSystem,
-              snapshots: context.snapshots,
-              filesystemActions: hooking,
-              taskId: context.taskId,
-              workspaceId: context.workspaceId,
-              cancellation: token,
-            ),
-            approvalState: ApprovalState.approved,
+      await expectLater(
+        executor().execute(
+          toolName: 'create_file',
+          arguments: const {'path': 'a.txt', 'content': 'x'},
+          context: ToolContext(
+            fileSystem: context.fileSystem,
+            snapshots: context.snapshots,
+            filesystemActions: hooking,
+            taskId: context.taskId,
+            workspaceId: context.workspaceId,
+            cancellation: token,
           ),
-          throwsA(isA<ToolCancelledException>()),
-        );
-        expect(await context.fileSystem.exists('a.txt'), isFalse);
-        final entry = (await entries()).single;
-        expect(entry.status, JournalEntryStatus.pending);
-      },
-    );
+          approvalState: ApprovalState.approved,
+        ),
+        throwsA(isA<ToolCancelledException>()),
+      );
+      expect(await context.fileSystem.exists('a.txt'), isFalse);
+      final entry = (await entries()).single;
+      expect(entry.status, JournalEntryStatus.pending);
+    });
   });
 }

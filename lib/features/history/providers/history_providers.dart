@@ -55,9 +55,7 @@ final taskRecoveryAssessmentProvider = FutureProvider.autoDispose
     .family<TaskRecoveryAssessment?, String>((ref, taskId) async {
       SnapshotPresenceProbe probe;
       try {
-        final location = await ref.watch(
-          snapshotStorageRootProvider.future,
-        );
+        final location = await ref.watch(snapshotStorageRootProvider.future);
         probe = location.isConfirmable
             ? FileSnapshotPresenceProbe(location: location)
             : const UnknownSnapshotPresenceProbe();

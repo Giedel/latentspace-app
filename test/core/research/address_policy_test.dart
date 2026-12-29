@@ -62,32 +62,33 @@ void main() {
   });
 
   group('AddressPolicy IPv6', () {
-    test('blocks loopback, unique-local, link-local, multicast and unspecified', () {
-      const blocked = [
-        '::',
-        '::1',
-        '::8.8.8.8',
-        'fc00::1',
-        'fd12:3456::1',
-        'fe80::1',
-        'ff02::1',
-        '2001:db8::1',
-      ];
+    test(
+      'blocks loopback, unique-local, link-local, multicast and unspecified',
+      () {
+        const blocked = [
+          '::',
+          '::1',
+          '::8.8.8.8',
+          'fc00::1',
+          'fd12:3456::1',
+          'fe80::1',
+          'ff02::1',
+          '2001:db8::1',
+        ];
 
-      for (final address in blocked) {
-        expect(
-          policy.isBlocked(InternetAddress(address)),
-          isTrue,
-          reason: '$address must be blocked',
-        );
-      }
-    });
+        for (final address in blocked) {
+          expect(
+            policy.isBlocked(InternetAddress(address)),
+            isTrue,
+            reason: '$address must be blocked',
+          );
+        }
+      },
+    );
 
     test('allows public IPv6 addresses', () {
       expect(
-        policy.isBlocked(
-          InternetAddress('2606:2800:220:1:248:1893:25c8:1946'),
-        ),
+        policy.isBlocked(InternetAddress('2606:2800:220:1:248:1893:25c8:1946')),
         isFalse,
       );
     });

@@ -11,14 +11,10 @@ void main() {
 
   setUp(() async {
     database = createTestDatabase();
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Report test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Report test', workspaceId: workspace.id);
     taskId = task.id;
   });
 
@@ -102,9 +98,8 @@ void main() {
     await dao.markResolved('report-1', resolvedAt);
 
     expect(
-      (await dao.findById('report-1'))!.resolvedAt!.isAtSameMomentAs(
-        resolvedAt,
-      ),
+      (await dao.findById('report-1'))!.resolvedAt!
+          .isAtSameMomentAs(resolvedAt),
       isTrue,
     );
   });

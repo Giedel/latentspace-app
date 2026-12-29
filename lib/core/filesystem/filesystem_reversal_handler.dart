@@ -168,11 +168,7 @@ class FilesystemReversalHandler implements ReversalHandler {
         restoreBlocked = true;
         continue;
       }
-      final outcome = await _restorePrior(
-        path,
-        prior,
-        snapshotsByPath[path]!,
-      );
+      final outcome = await _restorePrior(path, prior, snapshotsByPath[path]!);
       switch (outcome) {
         case _RestoreOutcome.restored:
           changed = true;
@@ -228,8 +224,7 @@ class FilesystemReversalHandler implements ReversalHandler {
 
     // Phase C: remove created paths last, children before parents.
     if (!restoreBlocked && !failure) {
-      final removals = created.toList()
-        ..sort((a, b) => _compareDepth(b, a));
+      final removals = created.toList()..sort((a, b) => _compareDepth(b, a));
       for (final path in removals) {
         final expected = expectedByPath[path]!;
         final current = await _readSafe(path);

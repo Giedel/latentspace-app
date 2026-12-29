@@ -35,9 +35,8 @@ void main() {
   });
 
   Future<DomainActionJournalEntry> latestEntry() async =>
-      (await context.database.domainActionJournalDao.getForTask(
-        context.taskId,
-      )).last;
+      (await context.database.domainActionJournalDao.getForTask(context.taskId))
+          .last;
 
   JournalReversalService serviceWith(List<ReversalHandler> handlers) =>
       JournalReversalService(
@@ -141,9 +140,8 @@ void main() {
         'new_text': 'v2',
       });
 
-      final summary = await serviceWith([
-        handler,
-      ]).reverseTaskActions(taskId: context.taskId);
+      final summary = await serviceWith([handler])
+          .reverseTaskActions(taskId: context.taskId);
 
       expect(summary.reversed, 2);
       expect(await context.fileSystem.readText('a.txt'), 'v0');
@@ -165,8 +163,16 @@ void main() {
     });
 
     test('restores a deleted directory tree', () async {
-      await context.fileSystem.writeText('tree/a.txt', 'a', createParents: true);
-      await context.fileSystem.writeText('tree/sub/b.txt', 'b', createParents: true);
+      await context.fileSystem.writeText(
+        'tree/a.txt',
+        'a',
+        createParents: true,
+      );
+      await context.fileSystem.writeText(
+        'tree/sub/b.txt',
+        'b',
+        createParents: true,
+      );
       await context.fileSystem.createDirectory('tree/empty/nested');
       await context.runApproved('organize_files', {
         'operation': 'delete',
@@ -282,8 +288,16 @@ void main() {
 
   group('ordering', () {
     test('restores directory parents before children', () async {
-      await context.fileSystem.writeText('tree/a.txt', 'a', createParents: true);
-      await context.fileSystem.writeText('tree/sub/b.txt', 'b', createParents: true);
+      await context.fileSystem.writeText(
+        'tree/a.txt',
+        'a',
+        createParents: true,
+      );
+      await context.fileSystem.writeText(
+        'tree/sub/b.txt',
+        'b',
+        createParents: true,
+      );
       await context.runApproved('organize_files', {
         'operation': 'delete',
         'path': 'tree',
@@ -367,14 +381,13 @@ void main() {
         'path': 'a.txt',
       });
       final entry = await latestEntry();
-      final snapshot =
-          (await context.database.fileSnapshotDao.getForTask(context.taskId))
-              .single;
+      final snapshot = (await context.database.fileSnapshotDao.getForTask(
+        context.taskId,
+      )).single;
       await File(snapshot.snapshotPath).writeAsString('tampered');
 
-      final summary = await serviceWith([
-        handler,
-      ]).reverseTaskActions(taskId: context.taskId);
+      final summary = await serviceWith([handler])
+          .reverseTaskActions(taskId: context.taskId);
 
       expect(summary.failed, 1);
       final preserved = await context.database.domainActionJournalDao.findById(
@@ -391,9 +404,8 @@ void main() {
     });
 
     test('rejects a snapshot owned by another task', () async {
-      final otherTask = await AgentTaskRepository(
-        context.database.agentTaskDao,
-      ).create(userRequest: 'Other task', workspaceId: context.workspaceId);
+      final otherTask = await AgentTaskRepository(context.database.agentTaskDao)
+          .create(userRequest: 'Other task', workspaceId: context.workspaceId);
       await context.fileSystem.writeText('foreign.txt', 'foreign');
       final foreignSnapshot = await context.snapshots.capture(
         taskId: otherTask.id,
@@ -511,7 +523,11 @@ void main() {
 
   group('partial reversal safety', () {
     test('a conflict after a restored deleted path is a failure', () async {
-      await context.fileSystem.writeText('tree/a.txt', 'a', createParents: true);
+      await context.fileSystem.writeText(
+        'tree/a.txt',
+        'a',
+        createParents: true,
+      );
       await context.fileSystem.writeText('tree/b.txt', 'b');
       await context.runApproved('organize_files', {
         'operation': 'delete',
@@ -525,15 +541,15 @@ void main() {
       );
       final entry = await latestEntry();
 
-      final summary = await serviceWith([
-        handler,
-      ]).reverseTaskActions(taskId: context.taskId);
+      final summary = await serviceWith([handler])
+          .reverseTaskActions(taskId: context.taskId);
 
       expect(summary.failed, 1);
       expect(await context.fileSystem.readText('tree/a.txt'), 'a');
       expect(await context.fileSystem.readText('tree/b.txt'), 'user');
-      final preserved = await context.database.domainActionJournalDao
-          .findById(entry.id);
+      final preserved = await context.database.domainActionJournalDao.findById(
+        entry.id,
+      );
       expect(preserved!.status, JournalEntryStatus.failed);
       expect(preserved.resolvedAt, isNull);
     });
@@ -608,15 +624,15 @@ void main() {
         ),
       );
 
-      final summary = await serviceWith([
-        handler,
-      ]).reverseTaskActions(taskId: context.taskId);
+      final summary = await serviceWith([handler])
+          .reverseTaskActions(taskId: context.taskId);
 
       expect(summary.failed, 1);
       expect(await context.fileSystem.readText('a.txt'), 'a-old');
       expect(await context.fileSystem.readText('b.txt'), 'b-user');
-      final preserved = await context.database.domainActionJournalDao
-          .findById('mixed-modified');
+      final preserved = await context.database.domainActionJournalDao.findById(
+        'mixed-modified',
+      );
       expect(preserved!.status, JournalEntryStatus.failed);
     });
 
@@ -628,15 +644,15 @@ void main() {
       await context.fileSystem.writeText('one/user.txt', 'user');
       final entry = await latestEntry();
 
-      final summary = await serviceWith([
-        handler,
-      ]).reverseTaskActions(taskId: context.taskId);
+      final summary = await serviceWith([handler])
+          .reverseTaskActions(taskId: context.taskId);
 
       expect(summary.failed, 1);
       expect(await context.fileSystem.exists('one/two'), isFalse);
       expect(await context.fileSystem.readText('one/user.txt'), 'user');
-      final preserved = await context.database.domainActionJournalDao
-          .findById(entry.id);
+      final preserved = await context.database.domainActionJournalDao.findById(
+        entry.id,
+      );
       expect(preserved!.status, JournalEntryStatus.failed);
     });
 

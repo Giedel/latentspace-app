@@ -73,11 +73,7 @@ class GatedFileSystem implements SandboxFileSystem {
     bool createParents = false,
   }) {
     calls.add('write:$relativePath');
-    return _inner.writeBytes(
-      relativePath,
-      bytes,
-      createParents: createParents,
-    );
+    return _inner.writeBytes(relativePath, bytes, createParents: createParents);
   }
 
   @override

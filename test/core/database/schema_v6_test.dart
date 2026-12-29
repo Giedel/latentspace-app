@@ -127,7 +127,6 @@ void main() {
           .get();
       expect(triggers, hasLength(1));
     });
-
   });
 
   group('v5 to v6 migration', () {
@@ -200,14 +199,10 @@ void main() {
 
     test('upgrades v5 to v6 and preserves existing data', () async {
       final versionSix = openDatabase();
-      final workspace = await WorkspaceRepository(versionSix.workspaceDao).add(
-        name: 'Workspace',
-        rootUri: 'content://tree/workspace',
-      );
-      final task = await AgentTaskRepository(versionSix.agentTaskDao).create(
-        userRequest: 'Preserve me',
-        workspaceId: workspace.id,
-      );
+      final workspace = await WorkspaceRepository(versionSix.workspaceDao)
+          .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+      final task = await AgentTaskRepository(versionSix.agentTaskDao)
+          .create(userRequest: 'Preserve me', workspaceId: workspace.id);
       await versionSix.fileSnapshotDao.insertSnapshot(
         FileSnapshotsCompanion.insert(
           id: 'legacy-snapshot',
@@ -231,14 +226,15 @@ void main() {
       expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
       expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);
 
-      final snapshot = (await upgraded
-              .customSelect(
-                "SELECT action, prior_existed, expected_exists, "
-                "expected_checksum FROM file_snapshots "
-                "WHERE id = 'legacy-snapshot'",
-              )
-              .getSingle())
-          .data;
+      final snapshot =
+          (await upgraded
+                  .customSelect(
+                    "SELECT action, prior_existed, expected_exists, "
+                    "expected_checksum FROM file_snapshots "
+                    "WHERE id = 'legacy-snapshot'",
+                  )
+                  .getSingle())
+              .data;
       expect(snapshot['action'], 'modify');
       expect(snapshot['prior_existed'], 1);
       expect(snapshot['expected_exists'], isNull);

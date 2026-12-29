@@ -16,14 +16,10 @@ void main() {
   setUp(() async {
     database = createTestDatabase();
     dao = database.domainActionJournalDao;
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Journal test',
-      workspaceId: workspace.id,
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Journal test', workspaceId: workspace.id);
     taskId = task.id;
   });
 
@@ -106,9 +102,7 @@ void main() {
     await expectLater(
       dao.insertEntry(entry('journal-1', status: 'not-a-status')),
       throwsA(
-        predicate(
-          (error) => error.toString().toUpperCase().contains('CHECK'),
-        ),
+        predicate((error) => error.toString().toUpperCase().contains('CHECK')),
       ),
     );
   });
@@ -120,8 +114,7 @@ void main() {
       database.agentTaskDao.deleteTask(taskId),
       throwsA(
         predicate(
-          (error) =>
-              error.toString().toUpperCase().contains('FOREIGN KEY'),
+          (error) => error.toString().toUpperCase().contains('FOREIGN KEY'),
         ),
       ),
     );
@@ -143,8 +136,7 @@ void main() {
       database.agentTaskDao.deleteTask(taskId),
       throwsA(
         predicate(
-          (error) =>
-              error.toString().toUpperCase().contains('FOREIGN KEY'),
+          (error) => error.toString().toUpperCase().contains('FOREIGN KEY'),
         ),
       ),
     );
@@ -230,8 +222,7 @@ void main() {
       database.agentTaskDao.deleteTask(taskId),
       throwsA(
         predicate(
-          (error) =>
-              error.toString().toUpperCase().contains('FOREIGN KEY'),
+          (error) => error.toString().toUpperCase().contains('FOREIGN KEY'),
         ),
       ),
     );
@@ -378,7 +369,10 @@ void main() {
         ),
         isNull,
       );
-      expect((await dao.findById('pending'))!.status, JournalEntryStatus.pending);
+      expect(
+        (await dao.findById('pending'))!.status,
+        JournalEntryStatus.pending,
+      );
     });
 
     test('rejects a stale attempt count', () async {

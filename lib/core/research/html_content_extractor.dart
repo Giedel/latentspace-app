@@ -279,8 +279,7 @@ class HtmlContentExtractor {
       if (isEndTag) {
         cursor++;
       }
-      if (cursor >= html.length ||
-          !_isTagNameStart(html.codeUnitAt(cursor))) {
+      if (cursor >= html.length || !_isTagNameStart(html.codeUnitAt(cursor))) {
         index = open + 1;
         continue;
       }

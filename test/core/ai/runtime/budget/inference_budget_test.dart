@@ -124,78 +124,69 @@ void main() {
       expect(plan.wasTrimmed, isTrue);
     });
 
-    test(
-      'falls back to a protected section compact form before failing',
-      () {
-        final budget = InferenceInputBudget(
-          policy: InferenceBudgetPolicy(
-            inputLimitTokens: 120,
-            safetyMarginTokens: 20,
-          ),
-          estimator: estimator,
-        );
-        final oversized = 'Protected rules ${'x' * 300}';
-        final result = budget.plan([
-          const InferencePromptSection(
-            kind: InferencePromptSectionKind.safetyGuidance,
-            content: 'Safety rules apply.',
-            isProtected: true,
-          ),
-          InferencePromptSection(
-            kind: InferencePromptSectionKind.toolInstructions,
-            content: oversized,
-            compactContent: 'compact tool schema',
-            isProtected: true,
-          ),
-          InferencePromptSection(
-            kind: InferencePromptSectionKind.memory,
-            content: 'memory ${'y' * 300}',
-          ),
-        ]);
+    test('falls back to a protected section compact form before failing', () {
+      final budget = InferenceInputBudget(
+        policy: InferenceBudgetPolicy(
+          inputLimitTokens: 120,
+          safetyMarginTokens: 20,
+        ),
+        estimator: estimator,
+      );
+      final oversized = 'Protected rules ${'x' * 300}';
+      final result = budget.plan([
+        const InferencePromptSection(
+          kind: InferencePromptSectionKind.safetyGuidance,
+          content: 'Safety rules apply.',
+          isProtected: true,
+        ),
+        InferencePromptSection(
+          kind: InferencePromptSectionKind.toolInstructions,
+          content: oversized,
+          compactContent: 'compact tool schema',
+          isProtected: true,
+        ),
+        InferencePromptSection(
+          kind: InferencePromptSectionKind.memory,
+          content: 'memory ${'y' * 300}',
+        ),
+      ]);
 
-        expect(result, isA<InferenceBudgetSuccess>());
-        final plan = (result as InferenceBudgetSuccess).plan;
-        expect(plan.wasTrimmed, isTrue);
-        expect(plan.text, contains('compact tool schema'));
-        expect(plan.text, isNot(contains(oversized)));
-        expect(
-          plan.estimatedTokens,
-          lessThanOrEqualTo(budget.budgetTokens),
-        );
-      },
-    );
+      expect(result, isA<InferenceBudgetSuccess>());
+      final plan = (result as InferenceBudgetSuccess).plan;
+      expect(plan.wasTrimmed, isTrue);
+      expect(plan.text, contains('compact tool schema'));
+      expect(plan.text, isNot(contains(oversized)));
+      expect(plan.estimatedTokens, lessThanOrEqualTo(budget.budgetTokens));
+    });
 
-    test(
-      'fails when compacted protected minimum still exceeds budget',
-      () {
-        final budget = InferenceInputBudget(
-          policy: InferenceBudgetPolicy(
-            inputLimitTokens: 60,
-            safetyMarginTokens: 20,
-          ),
-          estimator: estimator,
-        );
-        final result = budget.plan([
-          InferencePromptSection(
-            kind: InferencePromptSectionKind.toolInstructions,
-            content: 'full ${'x' * 300}',
-            compactContent: 'still too large ${'y' * 200}',
-            isProtected: true,
-          ),
-        ]);
+    test('fails when compacted protected minimum still exceeds budget', () {
+      final budget = InferenceInputBudget(
+        policy: InferenceBudgetPolicy(
+          inputLimitTokens: 60,
+          safetyMarginTokens: 20,
+        ),
+        estimator: estimator,
+      );
+      final result = budget.plan([
+        InferencePromptSection(
+          kind: InferencePromptSectionKind.toolInstructions,
+          content: 'full ${'x' * 300}',
+          compactContent: 'still too large ${'y' * 200}',
+          isProtected: true,
+        ),
+      ]);
 
-        expect(result, isA<InferenceBudgetFailure>());
-        final failure = result as InferenceBudgetFailure;
-        expect(
-          failure.code,
-          InferenceBudgetFailureCode.protectedContentExceedsBudget,
-        );
-        expect(
-          failure.diagnostics.values.join(' '),
-          isNot(contains('still too large')),
-        );
-      },
-    );
+      expect(result, isA<InferenceBudgetFailure>());
+      final failure = result as InferenceBudgetFailure;
+      expect(
+        failure.code,
+        InferenceBudgetFailureCode.protectedContentExceedsBudget,
+      );
+      expect(
+        failure.diagnostics.values.join(' '),
+        isNot(contains('still too large')),
+      );
+    });
 
     test('returns typed failure when protected minimum exceeds budget', () {
       final budget = InferenceInputBudget(

@@ -638,28 +638,31 @@ void main() {
   });
 
   group('restoreSnapshotForReversal', () {
-    test('restores again after a snapshot was already marked restored', () async {
-      await fileSystem.writeText('a.txt', 'original');
-      final snapshot = await snapshots.capture(taskId: taskId, path: 'a.txt');
+    test(
+      'restores again after a snapshot was already marked restored',
+      () async {
+        await fileSystem.writeText('a.txt', 'original');
+        final snapshot = await snapshots.capture(taskId: taskId, path: 'a.txt');
 
-      await snapshots.rollback(snapshot.id);
-      expect(await fileSystem.readText('a.txt'), 'original');
-      expect(
-        (await database.fileSnapshotDao.findById(snapshot.id))!.restoredAt,
-        isNotNull,
-      );
+        await snapshots.rollback(snapshot.id);
+        expect(await fileSystem.readText('a.txt'), 'original');
+        expect(
+          (await database.fileSnapshotDao.findById(snapshot.id))!.restoredAt,
+          isNotNull,
+        );
 
-      await fileSystem.writeText('a.txt', 'changed again');
-      final stored = (await database.fileSnapshotDao.findById(snapshot.id))!;
+        await fileSystem.writeText('a.txt', 'changed again');
+        final stored = (await database.fileSnapshotDao.findById(snapshot.id))!;
 
-      await expectLater(
-        snapshots.rollback(snapshot.id),
-        throwsA(isA<FileSnapshotException>()),
-      );
+        await expectLater(
+          snapshots.rollback(snapshot.id),
+          throwsA(isA<FileSnapshotException>()),
+        );
 
-      await snapshots.restoreSnapshotForReversal(stored);
-      expect(await fileSystem.readText('a.txt'), 'original');
-    });
+        await snapshots.restoreSnapshotForReversal(stored);
+        expect(await fileSystem.readText('a.txt'), 'original');
+      },
+    );
 
     test('still verifies the stored checksum', () async {
       await fileSystem.writeText('a.txt', 'original');

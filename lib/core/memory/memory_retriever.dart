@@ -46,12 +46,58 @@ class MemoryRetriever {
   static const String promptFooter = 'End of saved memories.';
 
   static const Set<String> _stopWords = {
-    'the', 'and', 'for', 'that', 'this', 'with', 'from', 'your', 'have',
-    'what', 'when', 'where', 'which', 'who', 'will', 'would', 'could',
-    'should', 'about', 'into', 'just', 'like', 'make', 'more', 'some',
-    'than', 'then', 'them', 'they', 'been', 'being', 'does', 'did', 'not',
-    'but', 'are', 'was', 'were', 'can', 'our', 'out', 'all', 'any', 'how',
-    'you', 'please', 'help', 'tell', 'show', 'give', 'need', 'want',
+    'the',
+    'and',
+    'for',
+    'that',
+    'this',
+    'with',
+    'from',
+    'your',
+    'have',
+    'what',
+    'when',
+    'where',
+    'which',
+    'who',
+    'will',
+    'would',
+    'could',
+    'should',
+    'about',
+    'into',
+    'just',
+    'like',
+    'make',
+    'more',
+    'some',
+    'than',
+    'then',
+    'them',
+    'they',
+    'been',
+    'being',
+    'does',
+    'did',
+    'not',
+    'but',
+    'are',
+    'was',
+    'were',
+    'can',
+    'our',
+    'out',
+    'all',
+    'any',
+    'how',
+    'you',
+    'please',
+    'help',
+    'tell',
+    'show',
+    'give',
+    'need',
+    'want',
   };
 
   final MemoryService _memory;
@@ -165,9 +211,7 @@ class MemoryRetriever {
     final keyTokens = hit.item.memoryKey == null
         ? const <String>{}
         : tokenize(hit.item.memoryKey!);
-    final tagTokens = <String>{
-      for (final tag in hit.tags) ...tokenize(tag),
-    };
+    final tagTokens = <String>{for (final tag in hit.tags) ...tokenize(tag)};
 
     var score = 0;
     for (final token in queryTokens) {

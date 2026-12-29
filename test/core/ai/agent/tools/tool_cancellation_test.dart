@@ -159,10 +159,7 @@ void main() {
       token.cancel();
 
       expect(context.isCancelled, isTrue);
-      expect(
-        context.throwIfCancelled,
-        throwsA(isA<ToolCancelledException>()),
-      );
+      expect(context.throwIfCancelled, throwsA(isA<ToolCancelledException>()));
     });
   });
 }

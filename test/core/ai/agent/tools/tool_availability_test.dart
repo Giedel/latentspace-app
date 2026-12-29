@@ -16,7 +16,8 @@ class _FakeDomainTool implements AgentTool {
   String get name => 'fake_domain_tool';
 
   @override
-  String get description => 'A fake domain tool used to verify tool availability.';
+  String get description =>
+      'A fake domain tool used to verify tool availability.';
 
   @override
   String get risk => ToolRisk.safe;
@@ -45,25 +46,31 @@ class _FakeDomainTool implements AgentTool {
 
 void main() {
   group('ToolAvailability', () {
-    test('a tool with no requirements is available in an empty environment', () {
-      const availability = ToolAvailability();
+    test(
+      'a tool with no requirements is available in an empty environment',
+      () {
+        const availability = ToolAvailability();
 
-      expect(availability.isSatisfiedBy(const ToolEnvironment()), isTrue);
-    });
+        expect(availability.isSatisfiedBy(const ToolEnvironment()), isTrue);
+      },
+    );
 
-    test('a declared filesystem requirement needs the filesystem capability', () {
-      const availability = ToolAvailability(
-        requiredCapabilities: {ToolCapability.fileSystem},
-      );
+    test(
+      'a declared filesystem requirement needs the filesystem capability',
+      () {
+        const availability = ToolAvailability(
+          requiredCapabilities: {ToolCapability.fileSystem},
+        );
 
-      expect(availability.isSatisfiedBy(const ToolEnvironment()), isFalse);
-      expect(
-        availability.isSatisfiedBy(
-          const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
-        ),
-        isTrue,
-      );
-    });
+        expect(availability.isSatisfiedBy(const ToolEnvironment()), isFalse);
+        expect(
+          availability.isSatisfiedBy(
+            const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('ToolRegistry.availableIn', () {
@@ -121,19 +128,21 @@ void main() {
   });
 
   group('general tool execution', () {
-    test('a tool without environmental requirements runs without a workspace',
-        () async {
-      final executor = ToolExecutor(
-        registry: ToolRegistry()..register(_FakeDomainTool()),
-      );
+    test(
+      'a tool without environmental requirements runs without a workspace',
+      () async {
+        final executor = ToolExecutor(
+          registry: ToolRegistry()..register(_FakeDomainTool()),
+        );
 
-      final result = await executor.execute(
-        toolName: 'fake_domain_tool',
-        arguments: const {},
-        context: const ToolContext(),
-      );
+        final result = await executor.execute(
+          toolName: 'fake_domain_tool',
+          arguments: const {},
+          context: const ToolContext(),
+        );
 
-      expect(result.toJson(), {'ok': true});
-    });
+        expect(result.toJson(), {'ok': true});
+      },
+    );
   });
 }

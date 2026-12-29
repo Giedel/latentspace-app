@@ -90,39 +90,42 @@ void main() {
   });
 
   group('organize_files', () {
-    test('an in-flight move finishes after cancellation is requested', () async {
-      await context.fileSystem.writeText('source.txt', 'content');
-      final token = ToolCancellation();
-      final gated = GatedFileSystem(context.fileSystem);
-      final moveStarted = Completer<void>();
-      final releaseMove = Completer<void>();
-      gated.beforeMove = () async {
-        if (!moveStarted.isCompleted) {
-          moveStarted.complete();
-        }
-        await releaseMove.future;
-      };
+    test(
+      'an in-flight move finishes after cancellation is requested',
+      () async {
+        await context.fileSystem.writeText('source.txt', 'content');
+        final token = ToolCancellation();
+        final gated = GatedFileSystem(context.fileSystem);
+        final moveStarted = Completer<void>();
+        final releaseMove = Completer<void>();
+        gated.beforeMove = () async {
+          if (!moveStarted.isCompleted) {
+            moveStarted.complete();
+          }
+          await releaseMove.future;
+        };
 
-      final future = context.executor.execute(
-        toolName: 'organize_files',
-        arguments: const {
-          'operation': 'move',
-          'source': 'source.txt',
-          'destination': 'dest.txt',
-        },
-        context: contextWith(gated, token),
-        approvalState: ApprovalState.approved,
-      );
+        final future = context.executor.execute(
+          toolName: 'organize_files',
+          arguments: const {
+            'operation': 'move',
+            'source': 'source.txt',
+            'destination': 'dest.txt',
+          },
+          context: contextWith(gated, token),
+          approvalState: ApprovalState.approved,
+        );
 
-      await moveStarted.future;
-      token.cancel();
-      releaseMove.complete();
-      final result = await future;
+        await moveStarted.future;
+        token.cancel();
+        releaseMove.complete();
+        final result = await future;
 
-      expect(result.toJson()['operation'], 'move');
-      expect(await context.fileSystem.exists('source.txt'), isFalse);
-      expect(await context.fileSystem.readText('dest.txt'), 'content');
-      expect(gated.moves, 1);
-    });
+        expect(result.toJson()['operation'], 'move');
+        expect(await context.fileSystem.exists('source.txt'), isFalse);
+        expect(await context.fileSystem.readText('dest.txt'), 'content');
+        expect(gated.moves, 1);
+      },
+    );
   });
 }

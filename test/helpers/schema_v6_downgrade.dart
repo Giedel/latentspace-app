@@ -7,9 +7,7 @@ Future<void> downgradeSchemaV6(AppDatabase database) async {
   await database.customStatement(
     'DROP TRIGGER IF EXISTS trg_domain_action_journal_creation_order',
   );
-  await database.customStatement(
-    'DROP TABLE IF EXISTS domain_action_journal',
-  );
+  await database.customStatement('DROP TABLE IF EXISTS domain_action_journal');
   await database.customStatement(
     'DROP TABLE IF EXISTS reversal_failure_reports',
   );

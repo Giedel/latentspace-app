@@ -244,9 +244,7 @@ class _RecoveryDetails extends StatelessWidget {
               Text(
                 'Outcome uncertain: this task was interrupted before pending '
                 'actions were confirmed. Do not repeat them blindly.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.error,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
             ],
             if (assessment.state != RecoveryState.complete) ...[

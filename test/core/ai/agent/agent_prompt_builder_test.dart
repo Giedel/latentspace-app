@@ -413,22 +413,22 @@ void main() {
 
       final understanding = const AgentPromptBuilder()
           .buildUnderstandingPromptWithBudget(
-        userRequest: 'Create a note titled dinner',
-        tools: tools,
-        currentView: const ApplicationViewContext(
-          destination: ApplicationDestinationId.library,
-        ),
-      );
+            userRequest: 'Create a note titled dinner',
+            tools: tools,
+            currentView: const ApplicationViewContext(
+              destination: ApplicationDestinationId.library,
+            ),
+          );
       final execution = const AgentPromptBuilder()
           .buildExecutionPromptWithBudget(
-        userRequest: 'Create a note titled dinner',
-        approvedUnderstanding: proposal,
-        tools: tools,
-        observations: const [],
-        currentView: const ApplicationViewContext(
-          destination: ApplicationDestinationId.library,
-        ),
-      );
+            userRequest: 'Create a note titled dinner',
+            approvedUnderstanding: proposal,
+            tools: tools,
+            observations: const [],
+            currentView: const ApplicationViewContext(
+              destination: ApplicationDestinationId.library,
+            ),
+          );
 
       final defaultBudget = InferenceBudgetPolicy().effectiveInputBudgetTokens;
       expect(understanding.isSuccess, isTrue);

@@ -45,10 +45,7 @@ class ReversalFailureReportDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<int> markResolved(String id, DateTime resolvedAt) {
-    return (update(
-      reversalFailureReports,
-    )..where((t) => t.id.equals(id))).write(
-      ReversalFailureReportsCompanion(resolvedAt: Value(resolvedAt)),
-    );
+    return (update(reversalFailureReports)..where((t) => t.id.equals(id)))
+        .write(ReversalFailureReportsCompanion(resolvedAt: Value(resolvedAt)));
   }
 }

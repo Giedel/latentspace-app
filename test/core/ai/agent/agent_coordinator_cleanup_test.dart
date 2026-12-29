@@ -91,10 +91,8 @@ void main() {
       storage: storage,
       dao: database.fileSnapshotDao,
     );
-    final workspaceRow = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Test Workspace',
-      rootUri: workspaceDir.path,
-    );
+    final workspaceRow = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Test Workspace', rootUri: workspaceDir.path);
     workspaceId = workspaceRow.id;
     filesystemActions = FilesystemActionJournal(
       fileSystem: fileSystem,
@@ -149,7 +147,9 @@ void main() {
   AgentRunner buildRunner(InferenceEngine engine) {
     return AgentRunner(
       inferenceEngine: engine,
-      toolRegistry: createAgentToolRegistry(domainTools: createNotesTools(notes)),
+      toolRegistry: createAgentToolRegistry(
+        domainTools: createNotesTools(notes),
+      ),
       taskRepository: taskRepo,
       eventRepository: eventRepo,
       toolCallDao: database.agentToolCallDao,
@@ -224,10 +224,7 @@ void main() {
       },
     ]);
     runner = buildRunner(engine);
-    final coordinator = buildCoordinator(
-      runner,
-      cleanupLoader: loadCleanup,
-    );
+    final coordinator = buildCoordinator(runner, cleanupLoader: loadCleanup);
 
     final result = await runTask(coordinator);
 
@@ -249,50 +246,46 @@ void main() {
     );
   });
 
-  test('discards filesystem snapshots when a filesystem run is cancelled', () async {
-    await fileSystem.writeText('a.txt', 'old');
-    late AgentRunner runner;
-    final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Edit a file","proposed_actions":["Edit a.txt"]}',
-      ),
-      (_) => _emitText(
-        '{"type":"tool_call","tool":"edit_file",'
-        '"arguments":{"path":"a.txt","old_text":"old","new_text":"new"}}',
-      ),
-      (_) {
-        unawaited(runner.cancelActiveTask());
-        return _emitText('{"type":"final_answer","answer":"too late"}');
-      },
-    ]);
-    runner = buildRunner(engine);
-    final coordinator = buildCoordinator(
-      runner,
-      cleanupLoader: loadCleanup,
-    );
+  test(
+    'discards filesystem snapshots when a filesystem run is cancelled',
+    () async {
+      await fileSystem.writeText('a.txt', 'old');
+      late AgentRunner runner;
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Edit a file","proposed_actions":["Edit a.txt"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"edit_file",'
+          '"arguments":{"path":"a.txt","old_text":"old","new_text":"new"}}',
+        ),
+        (_) {
+          unawaited(runner.cancelActiveTask());
+          return _emitText('{"type":"final_answer","answer":"too late"}');
+        },
+      ]);
+      runner = buildRunner(engine);
+      final coordinator = buildCoordinator(runner, cleanupLoader: loadCleanup);
 
-    final result = await runTask(coordinator, enableFilesystem: true);
+      final result = await runTask(coordinator, enableFilesystem: true);
 
-    expect(result.status, AgentTaskStatus.cancelled);
-    final cleanup = result.cancellationCleanup;
-    expect(cleanup, isNotNull);
-    expect(cleanup!.status, CancellationCleanupStatus.cleaned);
-    expect(cleanup.reversal.reversed, 1);
-    expect(cleanup.discardedSnapshotFiles, 1);
-    expect(cleanup.removedSnapshotRows, 1);
-    expect(await fileSystem.readText('a.txt'), 'old');
-    expect(
-      snapshotDir.listSync(recursive: true).whereType<File>(),
-      isEmpty,
-    );
-  });
+      expect(result.status, AgentTaskStatus.cancelled);
+      final cleanup = result.cancellationCleanup;
+      expect(cleanup, isNotNull);
+      expect(cleanup!.status, CancellationCleanupStatus.cleaned);
+      expect(cleanup.reversal.reversed, 1);
+      expect(cleanup.discardedSnapshotFiles, 1);
+      expect(cleanup.removedSnapshotRows, 1);
+      expect(await fileSystem.readText('a.txt'), 'old');
+      expect(snapshotDir.listSync(recursive: true).whereType<File>(), isEmpty);
+    },
+  );
 
   test('does not load cleanup for a completed run', () async {
     var cleanupCalls = 0;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Answer","proposed_actions":["Answer"]}',
-      ),
+      (_) =>
+          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
     final runner = buildRunner(engine);
@@ -309,16 +302,17 @@ void main() {
     expect(result.status, AgentTaskStatus.completed);
     expect(result.cancellationCleanup, isNull);
     expect(cleanupCalls, 0);
-    expect((await taskRepo.findById(result.taskId))?.status,
-        AgentTaskStatus.completed);
+    expect(
+      (await taskRepo.findById(result.taskId))?.status,
+      AgentTaskStatus.completed,
+    );
   });
 
   test('does not load cleanup for a failed run', () async {
     var cleanupCalls = 0;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Answer","proposed_actions":["Answer"]}',
-      ),
+      (_) =>
+          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
       (_) => throw const InferenceEngineException(
         code: 'ENGINE_FAILED',
         message: 'engine failed',
@@ -343,9 +337,8 @@ void main() {
   test('keeps the cancelled result when cleanup cannot be loaded', () async {
     late AgentRunner runner;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Answer","proposed_actions":["Answer"]}',
-      ),
+      (_) =>
+          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
       (_) {
         unawaited(runner.cancelActiveTask());
         return _emitText('{"type":"final_answer","answer":"too late"}');
@@ -376,9 +369,8 @@ void main() {
   test('attaches a preserved result and keeps the task', () async {
     late AgentRunner runner;
     final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Answer","proposed_actions":["Answer"]}',
-      ),
+      (_) =>
+          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
       (_) async* {
         final taskId = runner.activeTaskId!;
         await database.domainActionJournalDao.insertEntry(
@@ -394,10 +386,7 @@ void main() {
       },
     ]);
     runner = buildRunner(engine);
-    final coordinator = buildCoordinator(
-      runner,
-      cleanupLoader: loadCleanup,
-    );
+    final coordinator = buildCoordinator(runner, cleanupLoader: loadCleanup);
 
     final result = await runTask(coordinator);
 

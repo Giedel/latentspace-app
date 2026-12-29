@@ -7,10 +7,7 @@ import 'package:drift/drift.dart';
 /// It stores correlation ids and a fixed, safe reason only - never note or
 /// conversation content, tool arguments, or stack traces.
 @DataClassName('ReversalFailureReport')
-@TableIndex(
-  name: 'idx_reversal_failure_reports_created',
-  columns: {#createdAt},
-)
+@TableIndex(name: 'idx_reversal_failure_reports_created', columns: {#createdAt})
 @TableIndex(name: 'idx_reversal_failure_reports_task', columns: {#taskId})
 class ReversalFailureReports extends Table {
   TextColumn get id => text()();

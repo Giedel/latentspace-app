@@ -453,7 +453,8 @@ void main() {
       for (final item in [first, second]) {
         final hit = await service.getById(item.item.id);
         expect(hit!.item.state, 'suspended');
-        final actions = (await eventsOf(item.item.id)).map((event) => event.action);
+        final actions = (await eventsOf(item.item.id))
+            .map((event) => event.action);
         expect(actions, ['suspended', 'created']);
       }
     });

@@ -63,7 +63,10 @@ void main() {
   group('listing', () {
     test('lists active notes only, newest first', () async {
       await insertNote(id: 'older', updatedAt: base);
-      await insertNote(id: 'newer', updatedAt: base.add(const Duration(days: 1)));
+      await insertNote(
+        id: 'newer',
+        updatedAt: base.add(const Duration(days: 1)),
+      );
       await insertNote(
         id: 'deleted',
         updatedAt: base.add(const Duration(days: 2)),
@@ -144,19 +147,16 @@ void main() {
       await insertNote(id: 'underscore', content: 'a_b');
       await insertNote(id: 'no-underscore', content: 'axb');
 
-      expect(
-        (await dao.searchActiveNotes('100%')).map((note) => note.id),
-        ['percent'],
-      );
-      expect(
-        (await dao.searchActiveNotes('a_b')).map((note) => note.id),
-        ['underscore'],
-      );
+      expect((await dao.searchActiveNotes('100%')).map((note) => note.id), [
+        'percent',
+      ]);
+      expect((await dao.searchActiveNotes('a_b')).map((note) => note.id), [
+        'underscore',
+      ]);
       // A bare wildcard must match only the literal character.
-      expect(
-        (await dao.searchActiveNotes('%')).map((note) => note.id),
-        ['percent'],
-      );
+      expect((await dao.searchActiveNotes('%')).map((note) => note.id), [
+        'percent',
+      ]);
     });
 
     test('searches for a literal backslash', () async {

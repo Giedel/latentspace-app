@@ -48,15 +48,11 @@ void main() {
       storage: storage,
       dao: database.fileSnapshotDao,
     );
-    final workspace = await WorkspaceRepository(database.workspaceDao).add(
-      name: 'Workspace',
-      rootUri: 'content://tree/workspace',
-    );
+    final workspace = await WorkspaceRepository(database.workspaceDao)
+        .add(name: 'Workspace', rootUri: 'content://tree/workspace');
     workspaceId = workspace.id;
-    final task = await AgentTaskRepository(database.agentTaskDao).create(
-      userRequest: 'Journal test',
-      workspaceId: workspace.id,
-    );
+    final task = await AgentTaskRepository(database.agentTaskDao)
+        .create(userRequest: 'Journal test', workspaceId: workspace.id);
     taskId = task.id;
     actions = FilesystemActionJournal(
       fileSystem: fileSystem,
@@ -111,11 +107,7 @@ void main() {
     test('snapshots an existing file as prior state', () async {
       await fileSystem.writeText('a.txt', 'old');
 
-      await actions.recordWrite(
-        taskId: taskId,
-        path: 'a.txt',
-        content: 'new',
-      );
+      await actions.recordWrite(taskId: taskId, path: 'a.txt', content: 'new');
 
       final entry = await onlyEntry();
       final prior = FilesystemPriorManifest.decode(entry.priorStateJson!);
@@ -152,11 +144,7 @@ void main() {
 
     test('rejects a missing parent when createParents is false', () async {
       await expectLater(
-        actions.recordWrite(
-          taskId: taskId,
-          path: 'a/b.txt',
-          content: 'x',
-        ),
+        actions.recordWrite(taskId: taskId, path: 'a/b.txt', content: 'x'),
         throwsA(isA<FilesystemActionException>()),
       );
       expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
@@ -330,10 +318,7 @@ void main() {
       expect(entry.targetId, 'dest.txt');
       final prior = FilesystemPriorManifest.decode(entry.priorStateJson!);
       expect(
-        prior.paths
-            .firstWhere((path) => path.path == 'dest.txt')
-            .state
-            .kind,
+        prior.paths.firstWhere((path) => path.path == 'dest.txt').state.kind,
         FilesystemEntryKind.file,
       );
       final expected = FilesystemExpectedManifest.decode(
@@ -382,11 +367,7 @@ void main() {
       await fileSystem.writeText('tree/a.txt', 'a', createParents: true);
       await fileSystem.writeText('tree/sub/b.txt', 'b', createParents: true);
 
-      await actions.recordDelete(
-        taskId: taskId,
-        path: 'tree',
-        recursive: true,
-      );
+      await actions.recordDelete(taskId: taskId, path: 'tree', recursive: true);
 
       final entry = await onlyEntry();
       expect(entry.action, 'delete');

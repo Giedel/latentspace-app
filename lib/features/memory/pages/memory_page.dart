@@ -67,10 +67,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Search memories',
-                prefixIcon: Icon(
-                  Symbols.search_rounded,
-                  size: AppSizes.iconSm,
-                ),
+                prefixIcon: Icon(Symbols.search_rounded, size: AppSizes.iconSm),
                 suffixIcon: query.trim().isNotEmpty
                     ? IconButton(
                         key: const ValueKey('memory-search-clear'),
