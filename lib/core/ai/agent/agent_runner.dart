@@ -26,6 +26,7 @@ import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'agent_task_ending.dart';
 import 'agent_tool_step.dart';
+import 'attached_text.dart';
 import 'cancellation_manager.dart';
 import 'gateway/action_session.dart';
 import 'tools/agent_tool.dart';
@@ -164,6 +165,7 @@ class AgentRunner {
     String? assistantMessageId,
     List<String> conversationContext = const [],
     List<MemoryHit>? memorySnapshot,
+    AttachedText? attachment,
     ActionSession? actions,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
@@ -247,6 +249,7 @@ class AgentRunner {
           environment: environment,
           conversationContext: conversationContext,
           relevantMemories: relevantMemories,
+          attachment: attachment,
           onUnderstandingConfirmation: onUnderstandingConfirmation,
         );
       }
@@ -309,6 +312,7 @@ class AgentRunner {
         environment: environment,
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
+        attachment: attachment,
         onStepStarted: (step) => stepsUsed = step,
       );
     } on TaskCancelledSignal {
@@ -380,6 +384,7 @@ class AgentRunner {
     required ToolEnvironment environment,
     required List<String> conversationContext,
     required List<MemoryHit> relevantMemories,
+    required AttachedText? attachment,
     required UnderstandingConfirmationHandler onUnderstandingConfirmation,
   }) async {
     final corrections = <String>[];
@@ -396,6 +401,7 @@ class AgentRunner {
         userCorrections: corrections,
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
+        attachment: attachment,
         parseErrorFeedback: parseErrorFeedback,
         budget: inferenceBudget,
         currentView:
@@ -454,6 +460,7 @@ class AgentRunner {
     required ToolEnvironment environment,
     required List<String> conversationContext,
     required List<MemoryHit> relevantMemories,
+    required AttachedText? attachment,
     required void Function(int step) onStepStarted,
   }) async {
     final task = run.task;
@@ -497,6 +504,7 @@ class AgentRunner {
           environment: environment,
           conversationContext: conversationContext,
           relevantMemories: relevantMemories,
+          attachment: attachment,
           parseErrorFeedback: parseErrorFeedback,
           budget: inferenceBudget,
           currentView:

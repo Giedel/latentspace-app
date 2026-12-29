@@ -25,6 +25,7 @@ class _Chat extends ChatController {
   Future<void> sendMessage(
     String text, {
     bool enableFilesystem = false,
+    Object? attachment,
   }) async => sent.add(text);
 }
 

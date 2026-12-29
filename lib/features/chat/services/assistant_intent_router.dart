@@ -37,6 +37,7 @@ abstract final class AssistantIntentRouter {
     InferenceInputBudget? budget,
     ApplicationViewContext currentView = const ApplicationViewContext(),
     ApplicationKnowledgeResult? applicationKnowledge,
+    bool hasAttachment = false,
     DateTime? now,
   }) async {
     if (_utf8ByteLength(message, stopAfter: _maxLatestMessageBytes) >
@@ -68,6 +69,7 @@ abstract final class AssistantIntentRouter {
       relevantMemories: relevantMemories,
       knowledge: knowledge,
       budget: inputBudget,
+      hasAttachment: hasAttachment,
       now: now ?? DateTime.now(),
     );
     if (planned is! InferenceBudgetSuccess) {
@@ -163,6 +165,7 @@ abstract final class AssistantIntentRouter {
     required List<MemoryHit> relevantMemories,
     required ApplicationKnowledgeResult knowledge,
     required InferenceInputBudget budget,
+    required bool hasAttachment,
     required DateTime now,
   }) {
     final context = conversationContext
@@ -255,6 +258,16 @@ abstract final class AssistantIntentRouter {
         isProtected: true,
         content: 'Today is ${ActionValues.describeNow(now)}.',
       ),
+      if (hasAttachment)
+        const InferencePromptSection(
+          kind: InferencePromptSectionKind.other,
+          isProtected: true,
+          content:
+              'The user attached a text file. The next step reads it, so its '
+              'text is not missing information. A question about the file '
+              'alone, such as a summary, needs no capability and is a '
+              'conversation.',
+        ),
       InferencePromptSection(
         kind: InferencePromptSectionKind.userRequest,
         isProtected: true,

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai/agent/attached_text.dart';
+import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/glint_text.dart';
@@ -36,6 +38,10 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
   /// access is always given for one request.
   bool _useFiles = false;
 
+  /// For the next message only.
+  AttachedText? _attachment;
+  String? _attachmentProblem;
+
   @override
   void initState() {
     super.initState();
@@ -60,15 +66,58 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     if (text.isEmpty) return;
     final chat = ref.read(chatControllerProvider.notifier);
     if (ref.read(chatControllerProvider).isBusy) return;
-    if (_useFiles) {
-      setState(() => _useFiles = false);
+    final attachment = _attachment;
+    final useFiles = _useFiles;
+    setState(() {
+      _useFiles = false;
+      _attachment = null;
+      _attachmentProblem = null;
+    });
+    if (useFiles) {
       _textController.clear();
-      unawaited(chat.startAgentTask(text, enableFilesystem: true));
+      unawaited(
+        chat.startAgentTask(
+          text,
+          enableFilesystem: true,
+          attachment: attachment,
+        ),
+      );
       return;
     }
-    await chat.sendMessage(text);
+    await chat.sendMessage(text, attachment: attachment);
     if (!mounted) return;
     _textController.clear();
+  }
+
+  Future<void> _attach() async {
+    ref.read(voiceInputControllerProvider.notifier).clearProblem();
+    setState(() => _attachmentProblem = null);
+    AttachedText? attachment;
+    String? problem;
+    try {
+      attachment = await ref
+          .read(fileChooserProvider)
+          .choose(AttachedText.read);
+    } on AttachmentException catch (error) {
+      problem = switch (error.problem) {
+        AttachmentProblem.tooLarge =>
+          'That file is too large. Text files up to 1 MB can be attached.',
+        AttachmentProblem.notText =>
+          'Only plain text files can be attached, such as .txt, .md or .csv.',
+        AttachmentProblem.empty => 'That file has no text in it.',
+        AttachmentProblem.unreadable =>
+          'The file could not be read. Please try again.',
+      };
+    } catch (error) {
+      debugPrint('File picker failed: ${error.runtimeType}');
+      problem = 'The file could not be opened. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      // Cancelling keeps the file that was attached before.
+      _attachment = attachment ?? _attachment;
+      _attachmentProblem = problem;
+    });
   }
 
   /// Puts the spoken words into the field, where the user can correct them.
@@ -149,7 +198,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (voice.problem case final problem?)
+            if (voice.problem ?? _attachmentProblem case final problem?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -167,6 +216,34 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   ),
                 ),
               ),
+            if (_useFiles || _attachment != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                  AppSpacing.sm,
+                  0,
+                ),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    if (_attachment case final attachment?)
+                      _MessageExtra(
+                        icon: Symbols.description_rounded,
+                        label: attachment.isCut
+                            ? '${attachment.name} · beginning only'
+                            : attachment.name,
+                        onRemove: () => setState(() => _attachment = null),
+                      ),
+                    if (_useFiles)
+                      _MessageExtra(
+                        icon: Symbols.folder_open_rounded,
+                        label: 'Workspace files',
+                        onRemove: () => setState(() => _useFiles = false),
+                      ),
+                  ],
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -179,20 +256,30 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                     onPressed: voiceController.cancel,
                   )
                 else
-                  _CircleAction(
-                    tooltip: 'Use workspace files',
-                    background: _useFiles
-                        ? colors.primary
-                        : colors.primary.withValues(alpha: 0.1),
-                    foreground: state.isBusy
-                        ? colors.onSurfaceVariant.withValues(alpha: 0.4)
-                        : _useFiles
-                        ? colors.onPrimary
-                        : colors.primary,
-                    icon: Symbols.folder_open_rounded,
-                    onPressed: state.isBusy
-                        ? null
-                        : () => setState(() => _useFiles = !_useFiles),
+                  MenuAnchor(
+                    menuChildren: [
+                      MenuItemButton(
+                        leadingIcon: const Icon(Symbols.description_rounded),
+                        onPressed: () => unawaited(_attach()),
+                        child: const Text('Attach a text file'),
+                      ),
+                      MenuItemButton(
+                        leadingIcon: const Icon(Symbols.folder_open_rounded),
+                        onPressed: () => setState(() => _useFiles = true),
+                        child: const Text('Use workspace files'),
+                      ),
+                    ],
+                    builder: (_, menu, _) => _CircleAction(
+                      tooltip: 'Add to message',
+                      background: colors.primary.withValues(alpha: 0.1),
+                      foreground: state.isBusy
+                          ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+                          : colors.primary,
+                      icon: Symbols.add_rounded,
+                      onPressed: state.isBusy
+                          ? null
+                          : () => menu.isOpen ? menu.close() : menu.open(),
+                    ),
                   ),
                 Expanded(
                   child: TextField(
@@ -203,13 +290,20 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                     maxLines: 4,
                     textInputAction: TextInputAction.send,
                     textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) => voiceController.clearProblem(),
+                    onChanged: (_) {
+                      voiceController.clearProblem();
+                      if (_attachmentProblem != null) {
+                        setState(() => _attachmentProblem = null);
+                      }
+                    },
                     onSubmitted: (_) => _send(),
                     decoration: InputDecoration(
                       hintText: voice.isListening
                           ? null
                           : _useFiles
                           ? 'Message about your files'
+                          : _attachment != null
+                          ? 'Message about this file'
                           : 'Message',
                       hint: voice.isListening
                           ? GlintText(
@@ -285,6 +379,28 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
       onPressed: onPressed,
     );
   }
+}
+
+/// Something that goes with the next message, and can be taken away again.
+class _MessageExtra extends StatelessWidget {
+  const _MessageExtra({
+    required this.icon,
+    required this.label,
+    required this.onRemove,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+    avatar: Icon(icon, size: AppSizes.iconSm),
+    label: Text(label, overflow: TextOverflow.ellipsis),
+    deleteIcon: const Icon(Symbols.close_rounded, size: AppSizes.iconSm),
+    deleteButtonTooltipMessage: 'Remove',
+    onDeleted: onRemove,
+  );
 }
 
 class _CircleAction extends StatelessWidget {

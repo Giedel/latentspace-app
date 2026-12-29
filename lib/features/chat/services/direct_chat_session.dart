@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/ai/agent/gateway/action_directory.dart';
 import '../../../core/ai/agent/gateway/action_gateway.dart';
 import '../../../core/ai/agent/gateway/action_session.dart';
@@ -210,6 +211,7 @@ class DirectChatSession {
     required DateTime now,
     ApplicationDestinationId? page,
     List<MemoryHit> memories = const [],
+    AttachedText? attachment,
   }) {
     final label = page == null
         ? null
@@ -219,6 +221,7 @@ class DirectChatSession {
           '${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
           '${label == null ? '' : ' Current page: $label.'}]',
       if (memories.isNotEmpty) MemoryRetriever.formatForPrompt(memories),
+      ?attachment?.prompt,
     ].join('\n');
   }
 

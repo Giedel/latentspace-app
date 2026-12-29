@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
@@ -134,6 +135,42 @@ void main() {
     addTearDown(container.dispose);
     return container;
   }
+
+  test('a question about an attached file is answered from its text', () async {
+    final engine = _QueueEngine([
+      _intentJson(
+        category: 'conversation',
+        capabilities: const [],
+        executable: false,
+        response: 'A guess made without reading the file',
+      ),
+      'You leave at 9:40.',
+    ]);
+    final container = buildContainer(engine);
+    await container
+        .read(chatControllerProvider.notifier)
+        .sendMessage(
+          'When do I leave?',
+          attachment: AttachedText.fromBytes(
+            'trip.txt',
+            utf8.encode('Ferry at 9:40'),
+          ),
+        );
+    for (var i = 0; i < 300; i++) {
+      if (!container.read(chatControllerProvider).isBusy) break;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+
+    expect(engine.prompts.first, contains('attached a text file'));
+    expect(engine.prompts.first, isNot(contains('Ferry')));
+    expect(engine.prompts.last, contains('Ferry at 9:40'));
+    final messages = await container
+        .read(conversationManagerProvider)
+        .getContextMessages(
+          container.read(chatControllerProvider).conversationId!,
+        );
+    expect(messages.last.content, 'You leave at 9:40.');
+  });
 
   test('actionable Chat handoff reuses its bounded memory snapshot', () async {
     final memoryService = MemoryService(
