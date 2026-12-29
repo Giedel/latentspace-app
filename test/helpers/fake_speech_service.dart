@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:latentspace/core/speech/speech_service.dart';
+import 'package:latentspace/core/speech/voice_pack.dart';
 
 /// Speech whose events a test controls.
 class FakeSpeechService implements SpeechService {
@@ -8,6 +9,7 @@ class FakeSpeechService implements SpeechService {
 
   final bool listens;
   final bool speaks;
+  bool hasNaturalVoices = false;
 
   /// What was read aloud, and 'stop' each time it was stopped.
   final spoken = <String>[];
@@ -101,6 +103,12 @@ class FakeSpeechService implements SpeechService {
     spoken.add(text);
     return (_speaking = Completer<void>()).future;
   }
+
+  @override
+  Future<bool> canUseNaturalVoices() async => hasNaturalVoices;
+
+  @override
+  Future<void> playSample(NaturalVoice voice) => speak(voice.sample);
 
   @override
   Future<void> stopSpeaking() async {

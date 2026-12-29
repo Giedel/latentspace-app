@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private var inferenceHandler: InferenceChannelHandler? = null
     private var modelDownloadHandler: ModelDownloadChannelHandler? = null
     private var speechHandler: SpeechChannelHandler? = null
+    private var voiceDownloadHandler: VoiceDownloadChannelHandler? = null
 
     override fun onStart() {
         super.onStart()
@@ -57,7 +58,13 @@ class MainActivity : FlutterActivity() {
         speechHandler = spHandler
         speechChannel.setMethodCallHandler(spHandler)
 
-        // 4. Lets tool/device_evaluation keep the screen on. Debug builds only.
+        // 4. Downloaded voices
+        val voiceHandler = VoiceDownloadChannelHandler(applicationContext)
+        voiceDownloadHandler = voiceHandler
+        MethodChannel(messenger, VoiceDownloadChannelHandler.METHOD_CHANNEL).setMethodCallHandler(voiceHandler)
+        EventChannel(messenger, VoiceDownloadChannelHandler.EVENT_CHANNEL).setStreamHandler(voiceHandler)
+
+        // 5. Lets tool/device_evaluation keep the screen on. Debug builds only.
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             MethodChannel(messenger, "com.latentspace.app/keep_screen_on").setMethodCallHandler { call, result ->
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -85,6 +92,8 @@ class MainActivity : FlutterActivity() {
         modelDownloadHandler = null
         speechHandler?.dispose()
         speechHandler = null
+        voiceDownloadHandler?.dispose()
+        voiceDownloadHandler = null
         super.onDestroy()
     }
 }

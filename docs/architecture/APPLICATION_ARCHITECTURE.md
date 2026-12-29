@@ -383,6 +383,23 @@ message goes through `ChatController` and is saved.
   audit are the same. An approval needs a tap, so a misheard word cannot allow anything.
 - It ends when the app is left or another app, such as a phone call, needs the sound.
 
+#### Natural voices
+
+The assistant speaks with Android's voice, or with one the user downloaded under
+Settings > Assistant voice (Android 9 and later).
+
+- **Catalog:** `voicePacks` lists each file with a fixed revision, size and SHA-256. Its recordings
+  in `assets/voices/` let the user hear every voice before a download.
+- **Download:** `VoiceDownloadWorker` resumes after an interruption and installs a file only when
+  its SHA-256 is right. It shares `ResumableDownload` with the assistant's model.
+- **Speaking:** `NaturalVoice.kt` runs MediaPipe's text-to-speech on the device and plays the
+  sound while the rest is being made. In a conversation it plays as a call, so that the echo is
+  removed. The model is released after a minute without use and when the app is left. If the voice
+  cannot start, Android's voice reads the text.
+- **Privacy:** no text leaves the device. MediaPipe's usage reporting is excluded from the build in
+  `android/app/build.gradle.kts`; keep it that way when the library is updated.
+- `PlatformSpeechService` reads the choice before each text, so callers do not know about voices.
+
 ### 7.2 Attached Text Files (Implemented)
 
 - The user picks one file with the system file dialog (`FileChooser`). `AttachedText`

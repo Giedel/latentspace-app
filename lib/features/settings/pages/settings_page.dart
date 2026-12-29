@@ -12,6 +12,8 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../backup/pages/your_data_page.dart';
 import '../../chat/controllers/voice_input_controller.dart';
 import '../../history/pages/task_history_page.dart';
+import '../../voices/pages/assistant_voice_page.dart';
+import '../../voices/providers/voice_providers.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
@@ -65,6 +67,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   void _openYourData() {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const YourDataPage()));
+  }
+
+  void _openVoices() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AssistantVoicePage()));
   }
 
   void _openAbout() {
@@ -137,6 +145,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final sendsSpokenMessages =
         ref.watch(voiceCommandControllerProvider).value ?? false;
     final voiceController = ref.read(voiceCommandControllerProvider.notifier);
+    final canUseNaturalVoices =
+        ref.watch(canUseNaturalVoicesProvider).value ?? false;
+    final voice = canUseNaturalVoices ? ref.watch(activeVoiceProvider) : null;
 
     return [
       _SettingEntry(
@@ -165,6 +176,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           onTap: _openHistory,
         ),
       ),
+      if (canUseNaturalVoices)
+        _SettingEntry(
+          area: _SettingsArea.tools,
+          keywords: 'assistant voice speak speech read aloud natural download',
+          child: SettingsRow(
+            icon: Symbols.graphic_eq_rounded,
+            title: AppStrings.assistantVoiceTitle,
+            subtitle: voice?.voice.name ?? 'Your phone’s voice',
+            onTap: _openVoices,
+          ),
+        ),
       if (canSpeakMessage)
         _SettingEntry(
           area: _SettingsArea.tools,

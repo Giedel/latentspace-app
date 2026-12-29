@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,15 +15,21 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
+import io.flutter.FlutterInjector
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.IOException
 
 /**
  * Speech input and output that never leave the device.
  *
  * Listening uses only Android's on-device recognizer, and speaking only voices that need no
- * network. When the device has neither, the feature is reported as unavailable.
+ * network: one that the user downloaded, or else Android's. When the device has neither, the
+ * feature is reported as unavailable.
  *
  * "listen" and "speak" answer when they are finished, so the caller needs no further events. The
  * words heard so far arrive through the "heard" call. Everything here runs on the main thread.
@@ -53,11 +60,15 @@ class SpeechChannelHandler(
 
     private var conversation: ConversationAudio? = null
     private var conversationRequest: MethodChannel.Result? = null
+    private var hasChosenVoice = false
 
     private var speech: TextToSpeech? = null
     private var isSpeechReady = false
     private val waitingForSpeech = mutableListOf<(Boolean) -> Unit>()
     private var speaking: MethodChannel.Result? = null
+
+    private var naturalVoice: NaturalVoice? = null
+    private var sample: MediaPlayer? = null
 
     /** Id of the last part of the current text, so that events of an earlier text are ignored. */
     private var lastPart = ""
@@ -76,13 +87,15 @@ class SpeechChannelHandler(
                 result.success(null)
             }
             "downloadLanguage" -> downloadLanguage(result)
-            "startConversation" -> startConversation(result)
+            "startConversation" -> startConversation(chosenVoice(call) != null, result)
             "stopConversation" -> {
                 stopConversation()
                 result.success(null)
             }
-            "canSpeak" -> withSpeech { result.success(it) }
-            "speak" -> speak(call.argument<String>("text").orEmpty(), result)
+            "canSpeak" -> if (chosenVoice(call) != null) result.success(true) else withSpeech(result::success)
+            "speak" -> speak(call.argument<String>("text").orEmpty(), chosenVoice(call), result)
+            "canUseNaturalVoices" -> result.success(canUseNaturalVoices())
+            "playSample" -> playSample(call.argument<String>("asset").orEmpty(), result)
             "stopSpeaking" -> {
                 stopSpeaking()
                 result.success(null)
@@ -107,11 +120,14 @@ class SpeechChannelHandler(
         if (conversation != null) onConversationEnded(ERR_CANCELLED) else stopConversation()
         endListening { it.error(ERR_CANCELLED, null, null) }
         stopSpeaking()
+        if (canUseNaturalVoices()) naturalVoice?.release()
     }
 
     fun dispose() {
         onStop()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) language?.dispose()
+        if (canUseNaturalVoices()) naturalVoice?.dispose()
+        naturalVoice = null
         speech?.shutdown()
         speech = null
     }
@@ -237,13 +253,14 @@ class SpeechChannelHandler(
     // Conversation
 
     /** Answers whether the user can be heard while a text is being read. */
-    private fun startConversation(result: MethodChannel.Result) {
+    private fun startConversation(hasVoice: Boolean, result: MethodChannel.Result) {
         if (!canListen()) {
             result.error(ERR_UNAVAILABLE, null, null)
             return
         }
         endListening { it.error(ERR_CANCELLED, null, null) }
         stopConversation()
+        hasChosenVoice = hasVoice
         if (mayRecord()) {
             openConversation(result)
         } else {
@@ -257,7 +274,8 @@ class SpeechChannelHandler(
         withSpeech { canSpeak ->
             // Null when the app was left in the meantime.
             if (conversationRequest !== result) return@withSpeech
-            if (!canSpeak || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            val hasVoice = canSpeak || hasChosenVoice
+            if (!hasVoice || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 conversationRequest = null
                 result.error(ERR_UNAVAILABLE, null, null)
                 return@withSpeech
@@ -351,7 +369,81 @@ class SpeechChannelHandler(
         return engine.setVoice(offline) == TextToSpeech.SUCCESS
     }
 
-    private fun speak(text: String, result: MethodChannel.Result) = withSpeech { canSpeak ->
+    private class ChosenVoice(val file: File, val id: String)
+
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    private fun canUseNaturalVoices() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
+    /** Null when Android's voice is to be used. */
+    private fun chosenVoice(call: MethodCall): ChosenVoice? {
+        if (!canUseNaturalVoices()) return null
+        val file = VoiceFiles.installed(activity, call.argument<String>("voiceFile")) ?: return null
+        return ChosenVoice(file, call.argument<String>("voiceId") ?: return null)
+    }
+
+    private fun speak(text: String, voice: ChosenVoice?, result: MethodChannel.Result) {
+        if (voice == null || !canUseNaturalVoices()) {
+            speakWithAndroid(text, result)
+            return
+        }
+        stopSpeaking()
+        if (text.isBlank()) {
+            result.success(null)
+            return
+        }
+        speaking = result
+        conversation?.setSpeaking(true)
+        val usage = if (conversation == null) {
+            AudioAttributes.USAGE_MEDIA
+        } else {
+            AudioAttributes.USAGE_VOICE_COMMUNICATION
+        }
+        val natural = naturalVoice ?: NaturalVoice(activity.applicationContext).also { naturalVoice = it }
+        natural.speak(voice.file, voice.id, text, usage) { outcome ->
+            if (speaking !== result) return@speak
+            when (outcome) {
+                NaturalVoice.Outcome.FINISHED -> endSpeaking { it.success(null) }
+                NaturalVoice.Outcome.BROKE_OFF -> endSpeaking { it.error(ERR_FAILED, null, null) }
+                NaturalVoice.Outcome.NOT_STARTED -> {
+                    speaking = null
+                    conversation?.setSpeaking(false)
+                    speakWithAndroid(text, result)
+                }
+            }
+        }
+    }
+
+    /** Plays a short recording that comes with the app, so a voice can be heard before a download. */
+    private fun playSample(asset: String, result: MethodChannel.Result) {
+        stopSpeaking()
+        val player = MediaPlayer()
+        speaking = result
+        sample = player
+        val finish = { answer: (MethodChannel.Result) -> Unit ->
+            if (sample === player) {
+                sample = null
+                player.release()
+                endSpeaking(answer)
+            }
+        }
+        try {
+            val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
+            activity.assets.openFd(key).use { player.setDataSource(it) }
+            player.setAudioAttributes(voiceOf(AudioAttributes.USAGE_MEDIA))
+            player.setOnPreparedListener { it.start() }
+            player.setOnCompletionListener { finish { it.success(null) } }
+            player.setOnErrorListener { _, _, _ ->
+                finish { it.error(ERR_FAILED, null, null) }
+                true
+            }
+            player.prepareAsync()
+        } catch (error: IOException) {
+            Log.w("SpeechChannelHandler", "The sample could not be played", error)
+            finish { it.error(ERR_FAILED, null, null) }
+        }
+    }
+
+    private fun speakWithAndroid(text: String, result: MethodChannel.Result) = withSpeech { canSpeak ->
         val engine = speech
         if (!canSpeak || engine == null) {
             result.error(ERR_UNAVAILABLE, null, null)
@@ -386,7 +478,11 @@ class SpeechChannelHandler(
         // Answered first, so that a late event of this text finds no open request.
         val wasSpeaking = speaking != null
         endSpeaking { it.success(null) }
-        if (wasSpeaking) speech?.stop()
+        if (!wasSpeaking) return
+        speech?.stop()
+        if (canUseNaturalVoices()) naturalVoice?.stop()
+        sample?.release()
+        sample = null
     }
 
     private fun endSpeaking(answer: (MethodChannel.Result) -> Unit) {

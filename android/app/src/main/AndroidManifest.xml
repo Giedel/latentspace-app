@@ -16,6 +16,8 @@
     <!-- Echo cancelling and the loudspeaker during a voice conversation. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- The natural voices need Android 9. SpeechChannelHandler checks that before using them. -->
+    <uses-sdk tools:overrideLibrary="com.google.mediapipe.tasks.audio, com.google.mediapipe.tasks.core"/>
     <application
         android:label="latentspace"
         android:name="${applicationName}"

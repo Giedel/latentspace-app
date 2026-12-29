@@ -34,6 +34,11 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // MediaPipe's image and text tasks. Speech has its own library.
+        jniLibs.excludes += "**/libmediapipe_tasks_jni.so"
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
@@ -62,6 +67,14 @@ dependencies {
     // 0.19.1 empties free-form object arguments under constrained decoding.
     // Compatible with AGP 9.3.1 and Kotlin 2.4.20.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+
+    // Natural voices, made on the device. Apache 2.0. Needs Android 9, see AndroidManifest.xml.
+    implementation("com.google.mediapipe:tasks-audio:1.5.0") {
+        // LiteRT-LM above brings its own build of the same engine.
+        exclude(group = "com.google.ai.edge.litert")
+        // Usage reports to Google. Speech does not need them, and the app sends none.
+        exclude(group = "com.google.android.datatransport")
+    }
 
     // Backport of newer Java APIs used by flutter_local_notifications.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")

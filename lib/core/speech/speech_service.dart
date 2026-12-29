@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'voice_pack.dart';
 
 /// Why speech did not work.
 enum SpeechProblem {
@@ -64,13 +67,22 @@ abstract interface class SpeechService {
   /// Returns once the text was read or stopped. Throws a [SpeechException].
   Future<void> speak(String text);
 
+  /// Also ends [playSample].
   Future<void> stopSpeaking();
+
+  /// Whether a [VoicePack] can run on this device.
+  Future<bool> canUseNaturalVoices();
+
+  /// Plays the recording of [voice]. Returns once it ended or was stopped.
+  Future<void> playSample(NaturalVoice voice);
 }
 
 /// Uses the speech services of Android. Other platforms report that they
 /// cannot listen or speak.
 class PlatformSpeechService implements SpeechService {
-  PlatformSpeechService() {
+  /// [chosenVoice] is asked before each text. Null means Android's voice, which
+  /// is also used while the chosen one is not installed.
+  PlatformSpeechService({this._chosenVoice}) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'heard':
@@ -96,6 +108,8 @@ class PlatformSpeechService implements SpeechService {
 
   static const _channel = MethodChannel('com.latentspace/speech');
 
+  final Future<VoiceChoice?> Function()? _chosenVoice;
+
   void Function(String text)? _onHeard;
   void Function(bool isInterruptible)? _onInterruptible;
   StreamController<HeardSpeech>? _conversation;
@@ -104,7 +118,7 @@ class PlatformSpeechService implements SpeechService {
   Future<bool> canListen() => _can('canListen');
 
   @override
-  Future<bool> canSpeak() => _can('canSpeak');
+  Future<bool> canSpeak() async => _can('canSpeak', await _voice());
 
   @override
   Future<void> downloadLanguage() => _call<void>('downloadLanguage');
@@ -136,7 +150,10 @@ class PlatformSpeechService implements SpeechService {
         _conversation = conversation;
         _onInterruptible = onInterruptible;
         try {
-          final isInterruptible = await _call<bool>('startConversation');
+          final isInterruptible = await _call<bool>(
+            'startConversation',
+            await _voice(),
+          );
           if (identical(_conversation, conversation)) {
             onInterruptible(isInterruptible ?? false);
           }
@@ -157,14 +174,45 @@ class PlatformSpeechService implements SpeechService {
   }
 
   @override
-  Future<void> speak(String text) => _call<void>('speak', {'text': text});
+  Future<void> speak(String text) async {
+    final request = ++_speakRequest;
+    final voice = await _voice();
+    // Stopped or replaced while the voice was looked up.
+    if (request != _speakRequest) return;
+    await _call<void>('speak', {'text': text, ...voice});
+  }
 
   @override
-  Future<void> stopSpeaking() => _call<void>('stopSpeaking');
+  Future<void> stopSpeaking() {
+    _speakRequest++;
+    return _call<void>('stopSpeaking');
+  }
 
-  Future<bool> _can(String method) async {
+  @override
+  Future<bool> canUseNaturalVoices() => _can('canUseNaturalVoices');
+
+  @override
+  Future<void> playSample(NaturalVoice voice) {
+    _speakRequest++;
+    return _call<void>('playSample', {'asset': voice.sample});
+  }
+
+  int _speakRequest = 0;
+
+  Future<Map<String, String>> _voice() async {
     try {
-      return await _channel.invokeMethod<bool>(method) ?? false;
+      final choice = await _chosenVoice?.call();
+      if (choice == null) return const {};
+      return {'voiceFile': choice.pack.file, 'voiceId': choice.voice.id};
+    } catch (error) {
+      debugPrint('The chosen voice could not be read: $error');
+      return const {};
+    }
+  }
+
+  Future<bool> _can(String method, [Object? arguments]) async {
+    try {
+      return await _channel.invokeMethod<bool>(method, arguments) ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

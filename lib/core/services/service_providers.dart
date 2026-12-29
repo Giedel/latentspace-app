@@ -56,6 +56,8 @@ import '../scheduling/scheduling_time.dart';
 import 'agent_workspace_providers.dart';
 import 'recovery_service.dart';
 import '../speech/speech_service.dart';
+import '../speech/voice_pack.dart';
+import '../speech/voice_pack_service.dart';
 import '../startup/startup_timing.dart';
 import '../trash/trash_service.dart';
 import '../../features/settings/controllers/text_scale_controller.dart';
@@ -181,7 +183,19 @@ final fileChooserProvider = Provider<FileChooser>(
 
 /// Speech input and output of the device.
 final speechServiceProvider = Provider<SpeechService>(
-  (ref) => PlatformSpeechService(),
+  (ref) => PlatformSpeechService(
+    chosenVoice: () async => voiceForKey(
+      await ref.read(settingsRepositoryProvider).getString(assistantVoiceKey),
+    ),
+  ),
+);
+
+/// The setting with the voice of the assistant, see [voiceForKey].
+const assistantVoiceKey = 'assistant_voice';
+
+/// Downloads and removes the natural voices.
+final voicePackServiceProvider = Provider<VoicePackService>(
+  (ref) => PlatformVoicePackService(),
 );
 
 /// Deleted items of every domain, with restore and permanent deletion.

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/speech/speech_service.dart';
+import 'package:latentspace/core/speech/voice_pack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -102,6 +105,52 @@ void main() {
 
     expect(text, 'Buy milk');
     expect(heard, ['Buy']);
+  });
+
+  group('with a chosen voice', () {
+    final pack = voicePacks.first;
+    final choice = (pack: pack, voice: pack.voices.last);
+
+    test('names it for each text', () async {
+      final calls = <MethodCall>[];
+      answer((call) async {
+        calls.add(call);
+        return null;
+      });
+      await PlatformSpeechService(chosenVoice: () async => choice)
+          .speak('Hello');
+      expect(calls.single.arguments, {
+        'text': 'Hello',
+        'voiceFile': pack.file,
+        'voiceId': pack.voices.last.id,
+      });
+    });
+
+    test('stays silent when stopped before the voice is known', () async {
+      final calls = <String>[];
+      answer((call) async {
+        calls.add(call.method);
+        return null;
+      });
+      final known = Completer<VoiceChoice?>();
+      final service = PlatformSpeechService(chosenVoice: () => known.future);
+      final speaking = service.speak('Hello');
+      await service.stopSpeaking();
+      known.complete(choice);
+      await speaking;
+      expect(calls, ['stopSpeaking']);
+    });
+
+    test("uses Android's voice when the setting cannot be read", () async {
+      final calls = <MethodCall>[];
+      answer((call) async {
+        calls.add(call);
+        return null;
+      });
+      await PlatformSpeechService(chosenVoice: () => throw StateError('closed'))
+          .speak('Hello');
+      expect(calls.single.arguments, {'text': 'Hello'});
+    });
   });
 
   for (final (code, problem) in [
