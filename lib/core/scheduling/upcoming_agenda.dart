@@ -178,21 +178,33 @@ class UpcomingAgenda {
   ) async {
     for (final reminder in await _reminders.getUpcomingReminders(from)) {
       if (!reminder.triggerAt.isBefore(to)) continue;
-      final subtitle = await _parentTitle(reminder);
-      if (reminder.eventId != null || reminder.todoId != null) {
-        if (subtitle == null) continue;
-      }
-      items.add(
-        UpcomingItem(
-          key: 'reminder:${reminder.id}',
-          kind: UpcomingKind.reminder,
-          sourceId: reminder.id,
-          title: reminder.title ?? subtitle ?? 'Reminder',
-          subtitle: subtitle,
-          at: reminder.triggerAt,
-        ),
-      );
+      if (await _reminderItem(reminder) case final item?) items.add(item);
     }
+  }
+
+  /// Reminders that were due at or before [now] and never alerted, oldest
+  /// first and at most [maxLimit].
+  Future<List<UpcomingItem>> missedReminders(DateTime now) async => [
+    for (final reminder in await _reminders.getDueReminders(
+      now,
+      limit: maxLimit,
+    ))
+      ?await _reminderItem(reminder),
+  ];
+
+  /// The agenda entry of [reminder], or null when its parent is deleted.
+  Future<UpcomingItem?> _reminderItem(Reminder reminder) async {
+    final subtitle = await _parentTitle(reminder);
+    final isLinked = reminder.eventId != null || reminder.todoId != null;
+    if (isLinked && subtitle == null) return null;
+    return UpcomingItem(
+      key: 'reminder:${reminder.id}',
+      kind: UpcomingKind.reminder,
+      sourceId: reminder.id,
+      title: reminder.title ?? subtitle ?? 'Reminder',
+      subtitle: subtitle,
+      at: reminder.triggerAt,
+    );
   }
 
   /// The active parent's title, or null when the parent is missing/deleted.

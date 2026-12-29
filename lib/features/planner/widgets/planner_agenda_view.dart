@@ -93,6 +93,11 @@ class _PlannerList extends ConsumerWidget {
         ? data.undatedTodos.map(PlannerEntry.fromTodo).toList()
         : const <PlannerEntry>[];
 
+    final missedList =
+        filter == PlannerFilter.all || filter == PlannerFilter.reminders
+        ? data.missedReminders.map(PlannerEntry.fromUpcoming).toList()
+        : const <PlannerEntry>[];
+
     final groups = <DateTime, List<PlannerEntry>>{};
     for (final entry in upcoming) {
       final local = entry.at!.toLocal();
@@ -101,6 +106,7 @@ class _PlannerList extends ConsumerWidget {
     }
 
     if (groups.isEmpty &&
+        missedList.isEmpty &&
         overdueList.isEmpty &&
         laterList.isEmpty &&
         undatedList.isEmpty) {
@@ -144,6 +150,10 @@ class _PlannerList extends ConsumerWidget {
     }
 
     final rows = <Widget>[
+      if (missedList.isNotEmpty) ...[
+        const _DayHeader(label: 'Missed'),
+        for (final entry in missedList) tile(entry, showDay: true),
+      ],
       if (overdueList.isNotEmpty) ...[
         const _DayHeader(label: 'Overdue'),
         for (final entry in overdueList) tile(entry, showDay: true),

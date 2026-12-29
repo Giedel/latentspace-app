@@ -22,6 +22,7 @@ class PlannerAgendaData {
     required this.overdueTodos,
     required this.laterTodos,
     required this.undatedTodos,
+    this.missedReminders = const [],
   });
 
   /// Splits the open to-dos against what the bounded [upcoming] agenda shows.
@@ -34,6 +35,7 @@ class PlannerAgendaData {
     required List<UpcomingItem> upcoming,
     required List<TodoItem> openTodos,
     required DateTime now,
+    List<UpcomingItem> missedReminders = const [],
   }) {
     final shownTodoIds = <String>{
       for (final item in upcoming)
@@ -60,11 +62,15 @@ class PlannerAgendaData {
       overdueTodos: overdue,
       laterTodos: later,
       undatedTodos: undated,
+      missedReminders: missedReminders,
     );
   }
 
   /// Event occurrences, reminders and dated to-dos, soonest first.
   final List<UpcomingItem> upcoming;
+
+  /// Reminders that were due and never alerted, oldest first.
+  final List<UpcomingItem> missedReminders;
 
   /// Open to-dos whose due date has passed, oldest first.
   final List<TodoItem> overdueTodos;
@@ -107,10 +113,18 @@ final plannerAgendaProvider = FutureProvider.autoDispose<PlannerAgendaData>((
     limit: SchedulingService.maxLimit,
   );
   final openTodos = await service.listOpenTodos();
+  try {
+    await ref.watch(reminderNotificationServiceProvider).settleDelivered();
+  } catch (error) {
+    // At worst a reminder that did alert is listed as missed for a while.
+    debugPrint('Delivered reminders could not be settled: $error');
+  }
+  final missed = await service.getMissedReminders(now: now);
   return PlannerAgendaData.from(
     upcoming: upcoming,
     openTodos: openTodos,
     now: now,
+    missedReminders: missed,
   );
 });
 
