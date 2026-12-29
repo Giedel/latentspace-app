@@ -18,14 +18,19 @@ mixin _RetentionOperations on _MemoryCore {
   /// a settings DB failure) rolls the whole pass back and surfaces as
   /// [MemoryErrorCode.storageFailure]; nothing is retried automatically, and
   /// a second run after a success changes nothing (idempotent).
-  Future<MemoryMaintenanceReport> runMaintenance() async {
+  ///
+  /// Memories deleted before [retentionStart] keep the full window from then
+  /// on, because the user could not see or restore them earlier.
+  Future<MemoryMaintenanceReport> runMaintenance({
+    DateTime? retentionStart,
+  }) async {
     final now = _clock();
     try {
       return await _items.transaction(() async {
         final settings = await _loadRetentionSettings();
         await _persistRetentionDefaults();
         final expired = await _expireDue(now);
-        final purged = await _purgeDeleted(now, settings);
+        final purged = await _purgeDeleted(now, settings, retentionStart);
         final pruned = await _pruneRevisionEvents(now, settings);
         return MemoryMaintenanceReport(
           expiredItems: expired,
@@ -123,8 +128,11 @@ mixin _RetentionOperations on _MemoryCore {
   Future<int> _purgeDeleted(
     DateTime now,
     MemoryRetentionSettings settings,
+    DateTime? retentionStart,
   ) async {
     final cutoff = now.subtract(Duration(days: settings.deletedMemoryDays));
+    // No window that began at or after the start can be over yet.
+    if (retentionStart != null && cutoff.isBefore(retentionStart)) return 0;
     final table = _items.attachedDatabase.memoryItems;
     final due =
         await (_items.attachedDatabase.select(table)..where(

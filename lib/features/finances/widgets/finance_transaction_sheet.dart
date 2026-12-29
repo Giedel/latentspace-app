@@ -269,6 +269,7 @@ class _FinanceTransactionSheetState
             KeyedSubtree(
               key: const ValueKey('finance-category-field'),
               child: DropdownButtonFormField<String?>(
+                isExpanded: true,
                 key: ValueKey(
                   'finance-category-dropdown-$_kind-$_selectedCategoryId',
                 ),

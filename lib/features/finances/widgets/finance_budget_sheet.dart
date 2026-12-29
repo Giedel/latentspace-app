@@ -234,6 +234,7 @@ class _FinanceBudgetSheetState extends ConsumerState<FinanceBudgetSheet> {
                 KeyedSubtree(
                   key: const ValueKey('finance-budget-category-field'),
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _categoryId,
                     decoration: const InputDecoration(labelText: 'Category'),
                     items: [

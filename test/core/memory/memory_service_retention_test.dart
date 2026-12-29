@@ -76,6 +76,18 @@ void main() {
       expect(await eventsOf(created.item.id), isEmpty);
     });
 
+    test('a memory deleted before the start keeps the full window', () async {
+      final created = await service.contribute(contribution());
+      await service.softDelete(created.item.id);
+      final start = base.add(const Duration(days: 100));
+
+      for (final (day, purged) in [(100, 0), (129, 0), (130, 1)]) {
+        now = base.add(Duration(days: day));
+        final report = await service.runMaintenance(retentionStart: start);
+        expect(report.purgedItems, purged, reason: 'day $day');
+      }
+    });
+
     test('honors a configured purge window', () async {
       await setSetting(MemorySettingKeys.deletedMemoryDays, '1');
       final created = await service.contribute(contribution());

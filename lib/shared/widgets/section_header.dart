@@ -4,8 +4,9 @@ import '../../core/theme/app_tokens.dart';
 
 /// Section title with an optional trailing action.
 ///
-/// Quiet, and the same size as the day headers, so page content keeps the visual hierarchy:
-/// large editorial headlines first, then small grouped content headings.
+/// Quiet, and the same size as the day headers, so page content keeps the
+/// visual hierarchy: large editorial headlines first, then small grouped
+/// content headings.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -23,19 +24,21 @@ class SectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final showAction = actionLabel != null && onAction != null;
     return Padding(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         left: AppSpacing.xs,
         right: AppSpacing.xs,
-        bottom: AppSpacing.sm,
+        // The action's touch target already adds this space.
+        bottom: showAction ? 0 : AppSpacing.sm,
       ),
-      child: Row(
+      // Wraps, so with large text the action moves below the title.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           if (showAction)
@@ -47,7 +50,6 @@ class SectionHeader extends StatelessWidget {
                   vertical: AppSpacing.xs,
                 ),
                 minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(actionLabel!),
             ),

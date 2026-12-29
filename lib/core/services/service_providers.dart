@@ -151,7 +151,8 @@ final notificationStartupProvider = FutureProvider<void>((ref) async {
 final memoryMaintenanceProvider = FutureProvider<void>((ref) async {
   try {
     await ref.watch(startupPrerequisitesProvider.future);
-    await ref.read(memoryServiceProvider).runMaintenance();
+    final start = await ref.read(trashServiceProvider).retentionStart();
+    await ref.read(memoryServiceProvider).runMaintenance(retentionStart: start);
   } catch (error) {
     debugPrint('Memory maintenance failed: $error');
   }
