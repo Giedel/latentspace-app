@@ -12,6 +12,7 @@ import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/services/service_providers.dart';
+import '../../../shared/agent_status_display.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
 import '../models/chat_state.dart';
@@ -87,6 +88,12 @@ class ChatAgentTask {
       );
     };
     actions.onText?.call('');
+    actions.onActivity = (function, activity) {
+      if (_disposed || run != _runSerial) return;
+      _state = _state.copyWith(
+        agent: _state.agent.copyWith(activity: stepLabel(function, activity)),
+      );
+    };
 
     try {
       final result = await _ref

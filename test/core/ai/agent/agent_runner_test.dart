@@ -922,11 +922,9 @@ void main() {
       actions: ScriptedSteps(),
     );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      'The last step did not work, so this is not finished.',
-    );
+    // Its words are kept; the step itself stays marked as failed.
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Could not complete safely.');
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(calls, hasLength(2));
     expect(
@@ -945,7 +943,7 @@ void main() {
   });
 
   test(
-    'does not claim success after the latest tool observation failed',
+    'a failed step stays failed, whatever the model says about it',
     () async {
       final engine = _ScriptedInferenceEngine([
         (_) => _emitText(
@@ -970,9 +968,17 @@ void main() {
         actions: ScriptedSteps(),
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(result.finalAnswer, isNull);
-      expect(result.errorDetails, contains('The last step did not work'));
+      expect(result.finalAnswer, 'The note was created.');
+      expect(engine.prompts.last, contains('"is_error":true'));
+      final events = await eventRepo.getForTask(result.taskId);
+      expect(
+        events
+            .singleWhere(
+              (event) => event.eventType == AgentEventType.toolFinished,
+            )
+            .status,
+        AgentEventStatus.failed,
+      );
     },
   );
 
@@ -1410,11 +1416,9 @@ void main() {
         actions: ScriptedSteps(),
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(
-        result.errorDetails,
-        'The last step did not work, so this is not finished.',
-      );
+      // Its words are kept; the step itself stays marked as failed.
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Recovered');
 
       final calls = await database.agentToolCallDao.getForTask(result.taskId);
       expect(calls, hasLength(1));
@@ -2119,11 +2123,9 @@ void main() {
         },
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(
-        result.errorDetails,
-        'The last step did not work, so this is not finished.',
-      );
+      // Its words are kept; the step itself stays marked as failed.
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Could not create the file.');
       expect(permissionRequests, isEmpty);
       expect(await fileSystem.exists('invalid.txt'), isFalse);
 
@@ -2142,14 +2144,14 @@ void main() {
       expect(calls.first.approvalState, isNot(ApprovalState.pending));
 
       final task = await taskRepo.findById(result.taskId);
-      expect(task?.status, AgentTaskStatus.failed);
+      expect(task?.status, AgentTaskStatus.completed);
 
       final events = await eventRepo.getForTask(result.taskId);
       expect(events.map((e) => e.eventType), [
         AgentEventType.taskStarted,
         AgentEventType.toolStarted,
         AgentEventType.toolFinished,
-        AgentEventType.taskFailed,
+        AgentEventType.taskCompleted,
       ]);
       expect(events[2].status, AgentEventStatus.failed);
     },
@@ -2794,9 +2796,10 @@ void main() {
     );
 
     expect(result.status, AgentTaskStatus.completed);
-    expect(result.finalAnswer, "Okay, I won't do that.");
-    // The model is not asked again.
-    expect(engine.prompts, hasLength(1));
+    expect(result.finalAnswer, 'Stopped after denial');
+    // The model is told, and answers itself.
+    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts.last, contains('permission_denied'));
     expect(await fileSystem.readText('protected.txt'), 'original');
     final toolCalls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(toolCalls, hasLength(1));
@@ -2940,11 +2943,9 @@ void main() {
       actions: ScriptedSteps(),
     );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      'The last step did not work, so this is not finished.',
-    );
+    // Its words are kept; the step itself stays marked as failed.
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Recovered');
 
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(calls, hasLength(1));
@@ -2986,11 +2987,9 @@ void main() {
         },
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(
-        result.errorDetails,
-        'The last step did not work, so this is not finished.',
-      );
+      // Its words are kept; the step itself stays marked as failed.
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Recovered');
       expect(promptedTools, isEmpty);
 
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
@@ -3032,11 +3031,9 @@ void main() {
       actions: ScriptedSteps(),
     );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      'The last step did not work, so this is not finished.',
-    );
+    // Its words are kept; the step itself stays marked as failed.
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, 'Recovered');
     final events = await eventRepo.getForTask(result.taskId);
     final started = events.firstWhere(
       (event) => event.eventType == AgentEventType.toolStarted,
@@ -3174,11 +3171,9 @@ void main() {
         },
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(
-        result.errorDetails,
-        'The last step did not work, so this is not finished.',
-      );
+      // Its words are kept; the step itself stays marked as failed.
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Recovered');
       expect(promptedTools, isEmpty);
       expect(await fileSystem.exists('invalid.txt'), isFalse);
 
@@ -3224,9 +3219,10 @@ void main() {
       );
 
       expect(result.status, AgentTaskStatus.completed);
-      expect(result.finalAnswer, "Okay, I won't do that.");
-      // The model is not asked again.
-      expect(engine.prompts, hasLength(1));
+      expect(result.finalAnswer, 'Stopped after denial');
+      // The model is told, and answers itself.
+      expect(engine.prompts, hasLength(2));
+      expect(engine.prompts.last, contains('permission_denied'));
       expect(await fileSystem.readText('protected.txt'), 'original');
 
       final call = (await database.agentToolCallDao.getForTask(result.taskId))

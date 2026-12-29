@@ -1,6 +1,6 @@
 import '../../runtime/interfaces/inference_turn.dart';
-import '../agent_status.dart';
 import '../tools/agent_tool.dart';
+import '../tools/scheduling/scheduling_tool_support.dart';
 import '../tools/tool_arguments.dart';
 import 'action_directory.dart';
 import 'action_values.dart';
@@ -46,20 +46,22 @@ class ActionRequested extends GatewayDecision {
 /// them with that action's tools, so the request stays small. The gateway never
 /// runs a tool.
 class ActionGateway {
-  ActionGateway(
-    this.directory, {
-    DateTime Function()? clock,
-    this.hidden = const {},
-  }) : _clock = clock ?? DateTime.now;
+  ActionGateway(this.directory, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   /// Enough for a request that spans several domains, with a bound on loops.
   static const maxInspections = 4;
 
-  /// Extra argument of the first call: the sentence the user reads meanwhile.
-  ///
-  /// Asked for as text, the model often skipped it; it does fill in a required
-  /// argument. It never reaches a tool.
-  static const assistantReply = 'assistant_reply';
+  /// Extra argument of every function: the model's own name for the step. As a
+  /// required argument it is filled in reliably. It never reaches a tool.
+  static const activity = 'step';
+
+  /// How the model should speak before it acts.
+  static const activityInstruction =
+      'Before you call a function, first write one short sentence to the user, '
+      'in your own words and their language, about what you are going to do. '
+      'In $activity, describe it to the user in 2 to 6 everyday words, never '
+      'with a function name.';
 
   /// Replaces `id` for tools that can find the item from the user's words.
   static const _item = 'item';
@@ -73,9 +75,6 @@ class ActionGateway {
   final ActionDirectory directory;
   final DateTime Function() _clock;
 
-  /// Functions this request has no use for. They are not declared.
-  final Set<String> hidden;
-
   ({ActionDomain domain, DomainAction action})? _open;
   int _inspections = 0;
 
@@ -87,28 +86,10 @@ class ActionGateway {
   /// Null until the model opens a domain.
   ActionDomain? get openDomain => _open?.domain;
 
-  /// Lookups that find the item for an opened change or deletion. Empty when
-  /// the opened action needs no existing item.
-  List<String> get itemLookups {
-    final open = _open;
-    if (open == null || !_needsItem(open.action)) return const [];
-    return [
-      for (final tool in _tools)
-        if (tool.risk == ToolRisk.safe && tool.name.startsWith('list_'))
-          tool.name,
-    ];
-  }
-
   /// Opened functions that find their item from the user's words.
   List<String> get targetTools => [
     for (final tool in _open == null ? const <AgentTool>[] : _tools)
       if (tool is FindsTarget) tool.name,
-  ];
-
-  /// Opened functions that do more than look something up.
-  List<String> get openChanges => [
-    for (final tool in _open == null ? const <AgentTool>[] : _tools)
-      if (DomainAction.of(tool) != DomainAction.read) tool.name,
   ];
 
   static bool _needsItem(DomainAction action) =>
@@ -118,29 +99,21 @@ class ActionGateway {
     final open = _open;
     return open == null
         ? directory.directLookups
-        : [
-            for (final tool in open.domain.toolsFor(open.action))
-              if (!hidden.contains(tool.name)) tool,
-          ];
+        : open.domain.toolsFor(open.action);
   }
 
   /// Functions to declare in the next model step.
   List<InferenceToolDeclaration> get declarations => [
-    if (_open == null)
-      InferenceToolDeclaration(
-        name: directory.inspectDeclaration.name,
-        description: directory.inspectDeclaration.description,
-        parameters: _withReply(directory.inspectDeclaration.parameters),
-      )
-    else
-      directory.inspectDeclaration,
+    InferenceToolDeclaration(
+      name: directory.inspectDeclaration.name,
+      description: directory.inspectDeclaration.description,
+      parameters: _withActivity(directory.inspectDeclaration.parameters),
+    ),
     for (final tool in _tools)
       InferenceToolDeclaration(
         name: tool.name,
         description: _descriptionFor(tool),
-        parameters: _open == null
-            ? _withReply(_schemaFor(tool))
-            : _schemaFor(tool),
+        parameters: _withActivity(_schemaFor(tool)),
       ),
   ];
 
@@ -189,9 +162,14 @@ class ActionGateway {
     'properties': {
       _item: {
         'type': 'string',
-        'description': "The user's words, e.g. lunch today",
+        'description': 'Its name, or its id from a result',
       },
-      ...{...schema['properties']! as Map}..remove('id'),
+      for (final MapEntry(:key, :value)
+          in (schema['properties']! as Map).entries)
+        if (key == 'title')
+          key: {...value as Map, 'description': 'Only to rename it'}
+        else if (key != 'id')
+          key: value,
     },
     'required': [
       _item,
@@ -200,15 +178,15 @@ class ActionGateway {
     ],
   };
 
-  static Map<String, Object?> _withReply(Map<String, Object?> schema) => {
+  static Map<String, Object?> _withActivity(Map<String, Object?> schema) => {
     ...schema,
     'properties': {
-      // The same short hint everywhere: only on one function, it made the model
-      // prefer that function.
-      assistantReply: {'type': 'string', 'description': 'Sure, I will ...'},
+      // Explained once in the instruction, because every word here is repeated
+      // for each function.
+      activity: {'type': 'string'},
       ...schema['properties']! as Map,
     },
-    'required': [assistantReply, ...?schema['required'] as List?],
+    'required': [activity, ...?schema['required'] as List?],
   };
 
   GatewayDecision handle(InferenceToolCall call) =>
@@ -217,7 +195,7 @@ class ActionGateway {
       : _request(
           InferenceToolCall(
             name: call.name,
-            arguments: {...call.arguments}..remove(assistantReply),
+            arguments: {...call.arguments}..remove(activity),
           ),
         );
 
@@ -272,11 +250,9 @@ class ActionGateway {
     return [
       opened,
       if (byWords.isNotEmpty)
-        'Call ${byWords.join(' or ')} right away with the words the user used; '
-            'the app finds the item.',
-      '${byWords.isEmpty ? 'Call' : 'For anything else call'} a list or search '
-          'function first to find the item and its id yourself. Never ask the '
-          'user for an id.',
+        '${byWords.join(' and ')} can find the item by its name.',
+      '${byWords.isEmpty ? 'Find' : 'For anything else find'} the item with a '
+          'list or search function first.',
     ].join(' ');
   }
 
@@ -293,7 +269,7 @@ class ActionGateway {
       );
     }
     final schema = tool.parameterSchema;
-    var given = _withLocalTimes(call.arguments);
+    var given = _withTwoDigitHours(call.arguments);
     // The model fills in "" for what it has no value for.
     final required = schema['required'];
     given.removeWhere(
@@ -306,7 +282,7 @@ class ActionGateway {
     if (tool is FindsTarget) {
       targetWords = '${given[_item] ?? given['id'] ?? ''}'.trim();
       if (targetWords.isEmpty) {
-        return _reject('item is required: what the user called it', tool: tool);
+        return _reject('item is required: its name or id', tool: tool);
       }
       given = {...given, 'id': 'to be found'}..remove(_item);
     }
@@ -319,6 +295,7 @@ class ActionGateway {
     }
     final translated = ActionValues.argumentsForTool(given, schema);
     final problems = [
+      ..._timeProblems(tool, given),
       if (translated.problem case final problem?)
         problem
       else
@@ -339,22 +316,40 @@ class ActionGateway {
     );
   }
 
-  /// The model is given local times and asked for them, but sometimes adds the
-  /// UTC mark. "5 pm" would then be saved as another hour. It also writes "7:00"
-  /// where a time needs two digits.
-  static Map<String, Object?> _withLocalTimes(Map<String, Object?> arguments) =>
-      {
-        for (final MapEntry(:key, :value) in arguments.entries)
-          key: value is String && key.endsWith('_at')
-              ? value
-                    .trim()
-                    .replaceFirst(RegExp(r'(?<=\d)(?:Z|\+00:00)$'), '')
-                    .replaceFirstMapped(
-                      RegExp(r'(^|[T ])(\d:)'),
-                      (match) => '${match[1]}0${match[2]}',
-                    )
-              : value,
-      };
+  /// These keep the day of the item when they are given only a time.
+  static const _keepsDay = {'update_event', 'update_reminder'};
+
+  /// Refuses times that would be saved as another moment than the model meant.
+  List<String> _timeProblems(AgentTool tool, Map<String, Object?> given) {
+    final example = '${now.toIso8601String().substring(0, 10)}T16:00';
+    return [
+      for (final MapEntry(:key, :value) in given.entries)
+        if (value is String && key.endsWith('_at'))
+          if (_zone.hasMatch(value.trim()))
+            '$key must be local time without a time zone, e.g. $example'
+          else if (SchedulingToolSupport.isTimeOnly(value) &&
+              !_keepsDay.contains(tool.name))
+            '$key needs the date too, e.g. $example',
+    ];
+  }
+
+  static final _zone = RegExp(
+    r'\d(?:Z|[+-]\d{2}:?\d{2})$',
+    caseSensitive: false,
+  );
+
+  /// Reads "7:00" as "07:00". Only the spelling differs.
+  static Map<String, Object?> _withTwoDigitHours(
+    Map<String, Object?> arguments,
+  ) => {
+    for (final MapEntry(:key, :value) in arguments.entries)
+      key: value is String && key.endsWith('_at')
+          ? value.trim().replaceFirstMapped(
+              RegExp(r'(^|[T ])(\d:)'),
+              (match) => '${match[1]}0${match[2]}',
+            )
+          : value,
+  };
 
   /// Says plainly that nothing ran, so the model cannot report success.
   GatewayReply _reject(String error, {AgentTool? tool}) => GatewayReply({

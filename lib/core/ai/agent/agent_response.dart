@@ -5,10 +5,17 @@ sealed class AgentModelResponse {
 
 /// Request from the model to invoke a registered tool.
 class ToolCallResponse extends AgentModelResponse {
-  const ToolCallResponse({required this.toolName, required this.arguments});
+  const ToolCallResponse({
+    required this.toolName,
+    required this.arguments,
+    this.activity,
+  });
 
   final String toolName;
   final Map<String, Object?> arguments;
+
+  /// The model's own name for this step, if it gave one.
+  final String? activity;
 }
 
 /// Final user-facing answer completing the task.

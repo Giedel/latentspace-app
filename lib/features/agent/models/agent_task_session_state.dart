@@ -30,6 +30,7 @@ class AgentTaskSessionState {
     this.userRequest,
     this.messageId,
     this.introduction = '',
+    this.activity,
     this.taskId,
     this.permissionRequest,
     this.finalAnswer,
@@ -48,6 +49,9 @@ class AgentTaskSessionState {
 
   /// What the assistant said before it started.
   final String introduction;
+
+  /// The assistant's own name for what it is doing now.
+  final String? activity;
   final String? taskId;
   final ToolPermissionRequest? permissionRequest;
   final String? finalAnswer;
@@ -65,6 +69,7 @@ class AgentTaskSessionState {
     AgentSessionPhase? phase,
     String? Function()? userRequest,
     String? messageId,
+    String? activity,
     String? Function()? taskId,
     ToolPermissionRequest? Function()? permissionRequest,
     String? Function()? finalAnswer,
@@ -79,6 +84,7 @@ class AgentTaskSessionState {
       userRequest: userRequest != null ? userRequest() : this.userRequest,
       messageId: messageId ?? this.messageId,
       introduction: introduction,
+      activity: activity ?? this.activity,
       taskId: taskId != null ? taskId() : this.taskId,
       permissionRequest: permissionRequest != null
           ? permissionRequest()

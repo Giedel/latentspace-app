@@ -17,7 +17,6 @@ import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../services/conversation_subscription_manager.dart';
-import '../services/action_introduction.dart';
 import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
 import '../services/chat_context.dart';
@@ -306,16 +305,13 @@ class ChatController extends Notifier<ChatState> {
       if (!_isCurrentSend(sendSerial)) return;
       _assistantBuffer = null;
       _chatOperation = null;
-      final written = buffer.content.trim();
       await _runTask(
         message,
         interaction: interaction,
         assistantMessageId: buffer.messageId,
         actions: actions,
         enableFilesystem: enableFilesystem,
-        introduction: written.isNotEmpty
-            ? written
-            : actions.assistantReply ?? introduceActions(actions),
+        introduction: buffer.content.trim(),
       );
     } catch (error, stackTrace) {
       await _finalizeChatStream(

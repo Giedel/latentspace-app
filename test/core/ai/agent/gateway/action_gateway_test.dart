@@ -92,8 +92,8 @@ void main() {
     });
 
     test('tells the model to find the item itself before changing it', () {
-      expect(open('library', 'delete')['next'], contains('Never ask the user'));
-      expect(open('library', 'add')['next'], isNot(contains('id')));
+      expect(open('library', 'delete')['next'], contains('find the item'));
+      expect(open('library', 'add')['next'], isNot(contains('find the item')));
     });
 
     test('a date range for expenses is offered only for reading them', () {
@@ -103,12 +103,12 @@ void main() {
                       .parameters['properties']!
                   as Map)
               .keys;
-      expect(filters(), ['assistant_reply']);
+      expect(filters(), ['step']);
       open('finances', 'read');
       expect(filters(), containsAll(['from', 'to']));
       for (final action in ['change', 'delete']) {
         open('finances', action);
-        expect(filters(), ['limit']);
+        expect(filters(), ['step', 'limit']);
       }
     });
 
@@ -177,7 +177,13 @@ void main() {
             for (final tool in gateway.declarations)
               estimator.estimate(jsonEncode(tool.toJson())),
           ].reduce((a, b) => a + b);
-          expect(size, lessThan(1000), reason: '${domain.name} ${action.name}');
+          // Naming its step costs each function a little on top.
+          final names = 20 * gateway.declarations.length;
+          expect(
+            size,
+            lessThan(1000 + names),
+            reason: '${domain.name} ${action.name}',
+          );
         }
       }
     });
@@ -215,20 +221,19 @@ void main() {
       expect((missing['parameters']! as Map)['properties'], contains('amount'));
     });
 
-    test('the first call carries a sentence that no tool receives', () {
+    test('every call names its step, which no tool receives', () {
       for (final tool in gateway.declarations) {
-        expect(tool.parameters['required'], contains('assistant_reply'));
+        expect(tool.parameters['required'], contains('step'));
       }
       final decision = call('list_notes', {
-        'assistant_reply': 'Sure, let me look through your notes.',
+        'step': 'Looking through your notes',
         'limit': 5,
       }) as ActionRequested;
       expect(decision.arguments, {'limit': 5});
       open('library');
-      expect(
-        '${gateway.declarations.map((tool) => tool.toJson())}',
-        isNot(contains('assistant_reply')),
-      );
+      for (final tool in gateway.declarations) {
+        expect(tool.parameters['required'], contains('step'));
+      }
     });
 
     test('tells the model which code everyday currency words mean', () {

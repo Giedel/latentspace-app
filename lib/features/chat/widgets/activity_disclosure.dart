@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../agent/models/agent_task_session_state.dart';
+import '../utils/activity_steps.dart';
 
 export '../../../shared/agent_status_display.dart' show toolActivityLabel;
 
@@ -40,14 +41,8 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium;
     final muted = theme.colorScheme.onSurfaceVariant;
-    final canExpand = widget.events.isNotEmpty;
-    final callsById = {for (final call in widget.toolCalls) call.id: call};
-    // An action the user did not allow was stopped, it did not go wrong.
-    String statusOf(AgentEvent event) =>
-        event.eventType == AgentEventType.toolFinished &&
-            _wasDenied(callsById[event.toolCallId])
-        ? AgentEventStatus.cancelled
-        : event.status;
+    final steps = activitySteps(widget.events, widget.toolCalls);
+    final canExpand = steps.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,31 +84,29 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
           ),
         ),
         if (_expanded)
-          for (final (index, event) in widget.events.indexed)
+          for (final (index, step) in steps.indexed)
             _ActivityRow(
-              label: agentEventLabel(
-                event.eventType,
-                status: statusOf(event),
-                toolName: callsById[event.toolCallId]?.toolName,
-                description: event.description,
-              ),
-              color: eventStatusColor(
-                AppStatusColors.of(context),
-                statusOf(event),
-              ),
-              isLast: index == widget.events.length - 1,
+              step: step,
+              color: eventStatusColor(AppStatusColors.of(context), step.status),
+              isLast: index == steps.length - 1,
             ),
       ],
     );
   }
 }
 
-/// The line for a task that is still running.
-String liveActivityLabel(AgentSessionPhase phase) => switch (phase) {
-  AgentSessionPhase.awaitingPermission => 'Waiting for your permission',
-  AgentSessionPhase.cancelling => 'Stopping…',
-  _ => 'Working…',
-};
+/// The line for a task that is still running. [activity] is what the assistant
+/// calls the step it is at.
+String liveActivityLabel(AgentSessionPhase phase, [String? activity]) =>
+    switch (phase) {
+      AgentSessionPhase.awaitingPermission => 'Waiting for your permission',
+      AgentSessionPhase.cancelling => 'Stopping…',
+      _ when activity == null => 'Working…',
+      _ =>
+        activity.endsWith('…')
+            ? activity
+            : '${activity.replaceFirst(RegExp(r'[.\s]+$'), '')}…',
+    };
 
 /// The line for a task that ended. [elapsed] is how long it worked.
 String finishedActivityLabel(
@@ -146,12 +139,12 @@ bool _wasDenied(AgentToolCall? call) =>
 
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow({
-    required this.label,
+    required this.step,
     required this.color,
     required this.isLast,
   });
 
-  final String label;
+  final ActivityStep step;
   final Color color;
   final bool isLast;
 
@@ -192,7 +185,19 @@ class _ActivityRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Text(label, style: theme.textTheme.bodySmall),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(step.label, style: theme.textTheme.bodySmall),
+                  if (step.detail case final detail?)
+                    Text(
+                      detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

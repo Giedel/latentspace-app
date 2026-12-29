@@ -197,8 +197,8 @@ void main() {
         actions: ScriptedSteps(),
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(result.finalAnswer, isNull);
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, isNotNull);
       expect(engine.prompts.last, isNot(contains('Workspace B secret')));
       expect(engine.prompts.last, isNot(contains('Sensitive budget detail')));
 
@@ -240,7 +240,7 @@ void main() {
         onPermissionRequest: (_) async => true,
       );
 
-      expect(result.status, AgentTaskStatus.failed);
+      expect(result.status, AgentTaskStatus.completed);
       final todos = await db.todoItemDao.getActiveTodos();
       expect(todos, hasLength(1));
       expect(todos.single.title, 'Pay electricity bill');
@@ -275,7 +275,7 @@ void main() {
         onPermissionRequest: (_) async => false,
       );
       expect(deniedRun.status, AgentTaskStatus.completed);
-      expect(deniedRun.finalAnswer, "Okay, I won't do that.");
+      expect(deniedRun.finalAnswer, 'Skipped denied write');
       expect(await notesService.listActiveNotes(), hasLength(1));
       final call = (await db.agentToolCallDao.getForTask(deniedRun.taskId))
           .single;

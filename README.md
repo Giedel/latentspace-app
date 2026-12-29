@@ -29,7 +29,8 @@ sensitive operations", it asks before going online, changing files or deleting s
 - The assistant takes a moment: a general question took about 8 seconds on a mid-range phone.
 - The assistant can misunderstand a request, so check what it changed. It has not met its
   reliability targets yet. See [Measure the assistant](#measure-the-assistant).
-- Some of the assistant's safety checks understand English only.
+- The assistant can say that something is done when it is not. Tap "Worked for ..." above its
+  answer to see what was really saved.
 - Files are limited to a private workspace inside the app.
 
 ## What is planned

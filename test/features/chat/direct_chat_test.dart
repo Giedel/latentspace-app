@@ -9,6 +9,7 @@ import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
+import 'package:latentspace/core/ai/agent/gateway/assistant_instruction.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
@@ -257,78 +258,53 @@ void main() {
     },
   );
 
-  test("the model's own sentence is used when it gives one", () async {
+  test('without a first sentence, only the outcome is saved', () async {
     await send("What's on my schedule?");
     await reply(const [
       InferenceToolCallsRequested([
         InferenceToolCall(
           name: 'list_upcoming',
-          arguments: {'assistant_reply': ' Sure thing,\nchecking your week! '},
+          arguments: {'step': 'Checking your week'},
         ),
       ]),
     ]);
-    expect(
-      (await saved()).last.content,
-      'Sure thing, checking your week!\n\nYou have one event.',
-    );
+    expect((await saved()).last.content, 'You have one event.');
   });
 
-  for (final useless in ["what's on my schedule", 'Sure, I will ...']) {
-    test('"$useless" is not used as the first sentence', () async {
-      await send("What's on my schedule?");
-      await reply([
-        InferenceToolCallsRequested([
-          InferenceToolCall(
-            name: 'list_upcoming',
-            arguments: {'assistant_reply': useless},
-          ),
-        ]),
-      ]);
-      expect(
-        (await saved()).last.content,
-        "Got it! I'll check your schedule.\n\nYou have one event.",
-      );
-    });
-  }
-
-  test('a mere promise is followed up once, and then carried out', () async {
-    await send("What's on my schedule?");
-    const promise = 'Sure, I will list your events.';
-    engine.turn.add(const InferenceTextDelta(promise));
-    await engine.turn.close();
-    await until(() => engine.requests.length == 2);
-    final correction = engine.requests.last.messages.last;
-    expect((correction as InferenceUserMessage).text, contains('not done'));
-    await reply(const [openPlanner]);
-    expect((await saved()).last.content, '$promise\n\nYou have one event.');
-  });
-
-  test('a claim that nothing backs is followed up, but never twice', () async {
-    const claim = 'I have noted that you got paid.';
-    await send('I got paid 20000 pesos');
-    engine.turn.add(const InferenceTextDelta(claim));
-    await engine.turn.close();
-    await until(() => engine.requests.length == 2);
-    await reply(const [InferenceTextDelta(claim)]);
-
-    // Repeating an earlier claim must not make the change again.
-    await send('Thanks');
-    await reply(const [InferenceTextDelta(claim)]);
-    expect(engine.requests, hasLength(3));
-  });
-
-  test('only a bare announcement counts as a promise', () {
-    for (final text in ["I'll check your notes.", 'Let me look at that.']) {
-      expect(ActionSession.onlyPromises(text), isTrue, reason: text);
-    }
-    for (final text in [
-      'I will add it once you tell me the time.',
-      'I will always be a language model.',
-      'Shall I add it? I will need a date.',
-      'I will list them:\n- Milk',
+  test('what the model says is never answered with a push to act', () async {
+    for (final words in [
+      'Sure, I will list your events.',
+      'I have noted that you got paid.',
     ]) {
-      expect(ActionSession.onlyPromises(text), isFalse, reason: text);
+      final count = engine.requests.length;
+      await send('Hello');
+      await reply([InferenceTextDelta(words)]);
+      expect((await saved()).last.content, words);
+      expect(engine.requests, hasLength(count + 1));
     }
+    expect(agent.requests, isEmpty);
+  });
+
+  test('the instruction lets it tell the time', () async {
+    await send('What time is it?');
+    final instruction = engine.requests.single.preface.systemInstruction;
+    expect(instruction, startsWith(assistantInstruction));
+    expect(instruction, contains('asks for the time'));
+    expect(instruction, isNot(contains('never repeat')));
+    await reply(const [InferenceTextDelta('It is 5:40 PM.')]);
+  });
+
+  test('nothing the app declares puts words in its mouth', () async {
+    await send('Hello');
+    final request = engine.requests.single;
+    expect(
+      '${request.tools.map((tool) => tool.parameters)}',
+      isNot(contains('Sure')),
+    );
+    for (final tool in request.tools) {
+      expect(tool.parameters['required'], contains('step'));
+    }
+    await reply(const [InferenceTextDelta('Hi')]);
   });
 
   test('a reply without any action leaves no activity behind', () async {
@@ -339,10 +315,7 @@ void main() {
     );
     await send('Add an event');
     await reply(const [openPlanner]);
-    expect(
-      (await saved()).last.content,
-      "Got it! I'll work on your schedule.\n\nWhat time?",
-    );
+    expect((await saved()).last.content, 'What time?');
     expect(state().agent.phase, AgentSessionPhase.idle);
   });
 
@@ -567,7 +540,7 @@ void main() {
         now: DateTime(2026, 12, 28, 17, 40),
         page: ApplicationDestinationId.planner,
       ),
-      '[Today is Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
+      '[It is now Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
       'Current page: Planner.]',
     );
   });

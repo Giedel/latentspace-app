@@ -107,6 +107,9 @@ class AgentToolStep {
       description: 'Running $safeToolName',
       status: AgentEventStatus.running,
       toolCallId: toolCallId,
+      metadataJson: call.activity == null
+          ? null
+          : jsonEncode({AgentEventMetadata.activity: call.activity}),
       startedAt: startedAt,
     );
 

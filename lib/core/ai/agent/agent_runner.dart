@@ -23,7 +23,6 @@ import 'cancellation_manager.dart';
 import 'gateway/action_session.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_executor.dart';
-import 'tools/tool_outcome.dart';
 import 'tools/tool_permissions.dart';
 import 'tools/tool_registry.dart';
 
@@ -309,34 +308,10 @@ class AgentRunner {
 
       switch (next) {
         case FinalAnswerResponse(:final answer):
-          // The model may claim success anyway, so its text is not used here.
-          return previous != null && previous.isError
-              ? await _ending.fail(
-                  task.id,
-                  attempt,
-                  _unfinishedMessage,
-                  stepsUsed: step,
-                )
-              : await _ending.complete(
-                  task.id,
-                  attempt,
-                  answer,
-                  stepsUsed: step,
-                );
+          return _ending.complete(task.id, attempt, answer, stepsUsed: step);
         case ToolCallResponse():
           final observation = await _toolStep.run(run, next);
           _throwIfCancelled();
-          if (observation.output['error_code'] ==
-              ToolErrorCode.permissionDenied) {
-            // The user's choice was carried out, so this is not a failure. It
-            // is not a cancellation either: that would undo earlier steps.
-            return await _ending.complete(
-              task.id,
-              attempt,
-              "Okay, I won't do that.",
-              stepsUsed: step,
-            );
-          }
           previous = observation;
       }
     }
@@ -344,15 +319,10 @@ class AgentRunner {
     return _ending.fail(
       task.id,
       attempt,
-      previous!.isError
-          ? _unfinishedMessage
-          : 'Execution limit reached ($maxSteps steps) without a final answer',
+      'Execution limit reached ($maxSteps steps) without a final answer',
       stepsUsed: maxSteps,
     );
   }
-
-  static const _unfinishedMessage =
-      'The last step did not work, so this is not finished.';
 
   /// Derives the runtime permission policy from the persisted permission mode
   /// and any per-task approvals granted during execution.

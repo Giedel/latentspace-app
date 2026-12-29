@@ -117,7 +117,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         if (showOutcome)
           ActivityDisclosure(
             label: agent.phase.isActive
-                ? liveActivityLabel(agent.phase)
+                ? liveActivityLabel(agent.phase, agent.activity)
                 : finishedActivityLabel(
                     agent.taskStatus ?? agent.phase.name,
                     agent.toolCalls,

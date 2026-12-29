@@ -73,6 +73,10 @@ abstract final class AgentEventMetadata {
   /// What the assistant told the user before the task started.
   static const introduction = 'introduction';
 
+  /// The assistant's own name for a step. It says what was meant, not what
+  /// happened.
+  static const activity = 'activity';
+
   /// Cancellation was already requested when the tool Future settled.
   static const observedAtToolSettlement = 'observed_at_tool_settlement';
 
