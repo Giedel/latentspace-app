@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/backup/backup_library.dart';
 import '../../../core/database/database_providers.dart';
+import '../../../core/services/service_providers.dart';
 
 /// The app-private folder of database backups.
 final backupLibraryProvider = Provider<BackupLibrary>(
@@ -27,7 +28,8 @@ final backupListProvider = FutureProvider<List<BackupFile>>(
 sealed class BackupActionState {
   const BackupActionState();
 
-  bool get isBusy => this is BackupCreating || this is BackupDeleting;
+  bool get isBusy =>
+      this is BackupCreating || this is BackupDeleting || this is BackupCopying;
 }
 
 class BackupIdle extends BackupActionState {
@@ -44,6 +46,17 @@ class BackupDeleting extends BackupActionState {
   final BackupFile backup;
 }
 
+/// A copy is being saved outside the app.
+class BackupCopying extends BackupActionState {
+  const BackupCopying(this.backup);
+
+  final BackupFile backup;
+}
+
+class BackupCopied extends BackupActionState {
+  const BackupCopied();
+}
+
 class BackupCreated extends BackupActionState {
   const BackupCreated(this.backup);
 
@@ -56,7 +69,7 @@ class BackupDeleted extends BackupActionState {
   final BackupFile backup;
 }
 
-enum BackupFailure { create, delete }
+enum BackupFailure { create, delete, copy }
 
 class BackupFailed extends BackupActionState {
   const BackupFailed(this.failure);
@@ -83,6 +96,19 @@ class BackupController extends Notifier<BackupActionState> {
       _run(BackupDeleting(backup), BackupFailure.delete, (library) async {
         await library.delete(backup);
         return BackupDeleted(backup);
+      });
+
+  /// Saves a copy of [backup] where the user chooses.
+  Future<void> saveCopy(BackupFile backup) =>
+      _run(BackupCopying(backup), BackupFailure.copy, (_) async {
+        final saved = await ref
+            .read(fileSaverProvider)
+            .save(
+              source: backup.file,
+              fileName: backup.name,
+              mimeType: 'application/vnd.sqlite3',
+            );
+        return saved ? const BackupCopied() : const BackupIdle();
       });
 
   /// Ignores a request that arrives while another action is running, so a

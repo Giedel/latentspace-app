@@ -208,6 +208,10 @@ mixin _TransactionOperations on _FinanceCore {
     ...{'peso', 'pesos', 'php', 'dollar', 'dollars', 'usd', 'euro', 'euros'},
   };
 
+  /// Lists every active transaction newest first, for an export.
+  Future<List<FinanceTransaction>> listAllTransactions() =>
+      _transactions.getActiveTransactions();
+
   /// Lists active transactions newest first.
   ///
   /// Both range bounds or neither: with both, only rows in the half-open range

@@ -45,6 +45,7 @@ dependencies:
   http: ^1.7.0
   html: ^0.15.8
   intl: ^0.20.3
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

@@ -43,6 +43,9 @@ mixin _TodoOperations on _SchedulingCore {
     return _todos.getOpenTodos(limit: limit);
   }
 
+  /// Lists every active todo, done or not.
+  Future<List<TodoItem>> listActiveTodos() => _todos.getActiveTodos();
+
   /// Finds open todos by the words someone used, or by id.
   Future<WordMatches<TodoItem>> findTodos(String words) async {
     final byId = await getTodo(words.trim());

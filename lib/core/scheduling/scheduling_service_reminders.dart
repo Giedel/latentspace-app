@@ -117,6 +117,12 @@ mixin _ReminderOperations on _SchedulingCore {
     return _requireReminderRow(id);
   }
 
+  /// Lists every active reminder: those still to alert, then those that did.
+  Future<List<Reminder>> listActiveReminders() async => [
+    ...await _reminders.getPendingReminders(),
+    ...await _reminders.getDeliveredReminders(),
+  ];
+
   /// Soft-deletes the active reminder.
   ///
   /// Throws [SchedulingValidationException] when the reminder is missing or

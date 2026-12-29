@@ -30,12 +30,16 @@ class BackupTile extends StatelessWidget {
   const BackupTile({
     super.key,
     required this.backup,
-    required this.isDeleting,
+    required this.isBusy,
+    required this.onSaveCopy,
     required this.onDelete,
   });
 
   final BackupFile backup;
-  final bool isDeleting;
+
+  /// Whether an action on this backup is running.
+  final bool isBusy;
+  final VoidCallback? onSaveCopy;
   final VoidCallback? onDelete;
 
   @override
@@ -70,7 +74,7 @@ class BackupTile extends StatelessWidget {
               ],
             ),
           ),
-          if (isDeleting)
+          if (isBusy)
             const SizedBox.square(
               dimension: AppSizes.minTapTarget,
               child: Padding(
@@ -78,12 +82,18 @@ class BackupTile extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             )
-          else
+          else ...[
+            IconButton(
+              tooltip: 'Save a copy',
+              onPressed: onSaveCopy,
+              icon: const Icon(Symbols.save_alt_rounded),
+            ),
             IconButton(
               tooltip: 'Delete backup',
               onPressed: onDelete,
               icon: const Icon(Symbols.delete_rounded),
             ),
+          ],
         ],
       ),
     );
