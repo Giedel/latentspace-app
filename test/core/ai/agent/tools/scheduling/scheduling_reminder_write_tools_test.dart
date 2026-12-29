@@ -19,6 +19,9 @@ void main() {
   late ReminderNotificationService notifications;
   late DateTime now;
 
+  /// A reminder time that is still to come.
+  final trigger = DateTime.utc(2026, 1, 1, 18);
+
   setUpAll(() {
     tzdata.initializeTimeZones();
   });
@@ -43,7 +46,7 @@ void main() {
     test('creates a standalone reminder with a title', () async {
       final result = await CreateReminderTool(service, notifications).execute(
         const ToolContext(),
-        {'title': '  Call mom  ', 'trigger_at': now.toIso8601String()},
+        {'title': '  Call mom  ', 'trigger_at': trigger.toIso8601String()},
       );
       final output = result.toJson();
 
@@ -53,7 +56,7 @@ void main() {
       final stored = await service.getReminder(output['id']! as String);
       expect(stored, isNotNull);
       expect(stored!.title, 'Call mom');
-      expect(stored.triggerAt, now);
+      expect(stored.triggerAt, trigger);
     });
 
     test('creates a reminder linked to a todo', () async {
@@ -61,7 +64,7 @@ void main() {
 
       final result = await CreateReminderTool(service, notifications).execute(
         const ToolContext(),
-        {'trigger_at': now.toIso8601String(), 'todo_id': todo.id},
+        {'trigger_at': trigger.toIso8601String(), 'todo_id': todo.id},
       );
 
       final stored = await service.getReminder(
@@ -73,10 +76,10 @@ void main() {
 
     test('rejects a reminder without a title or parent', () async {
       await expectLater(
-        CreateReminderTool(
-          service,
-          notifications,
-        ).execute(const ToolContext(), {'trigger_at': now.toIso8601String()}),
+        CreateReminderTool(service, notifications).execute(
+          const ToolContext(),
+          {'trigger_at': trigger.toIso8601String()},
+        ),
         throwsA(isA<ToolValidationException>()),
       );
       expect(await database.reminderDao.getPendingReminders(), isEmpty);
@@ -94,7 +97,7 @@ void main() {
         CreateReminderTool(service, notifications).execute(
           const ToolContext(),
           {
-            'trigger_at': now.toIso8601String(),
+            'trigger_at': trigger.toIso8601String(),
             'event_id': event.id,
             'todo_id': todo.id,
           },
@@ -107,7 +110,7 @@ void main() {
       await expectLater(
         CreateReminderTool(service, notifications).execute(
           const ToolContext(),
-          {'trigger_at': now.toIso8601String(), 'todo_id': 'missing'},
+          {'trigger_at': trigger.toIso8601String(), 'todo_id': 'missing'},
         ),
         throwsA(isA<ToolValidationException>()),
       );
@@ -119,7 +122,7 @@ void main() {
       await expectLater(
         CreateReminderTool(service, notifications).execute(
           ToolContext(cancellation: token),
-          {'title': 'Cancelled', 'trigger_at': now.toIso8601String()},
+          {'title': 'Cancelled', 'trigger_at': trigger.toIso8601String()},
         ),
         throwsA(isA<ToolCancelledException>()),
       );
@@ -131,7 +134,7 @@ void main() {
     late Reminder reminder;
 
     setUp(() async {
-      reminder = await service.createReminder(title: 'Old', triggerAt: now);
+      reminder = await service.createReminder(title: 'Old', triggerAt: trigger);
     });
 
     test('updates the title and trigger instant', () async {
@@ -178,7 +181,7 @@ void main() {
     test('soft-deletes the reminder', () async {
       final reminder = await service.createReminder(
         title: 'Temp',
-        triggerAt: now,
+        triggerAt: trigger,
       );
 
       final result = await DeleteReminderTool(
@@ -205,7 +208,7 @@ void main() {
     test('does not delete after cancellation', () async {
       final reminder = await service.createReminder(
         title: 'Keep',
-        triggerAt: now,
+        triggerAt: trigger,
       );
       final token = ToolCancellation()..cancel();
 

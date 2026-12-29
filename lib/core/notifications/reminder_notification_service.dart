@@ -42,6 +42,21 @@ class TimeZoneSignature {
   String toString() => '$name (${offsetMinutes >= 0 ? '+' : ''}$offsetMinutes)';
 }
 
+/// Whether a changed reminder will alert.
+enum ReminderAlert {
+  /// The platform will show a notification at the reminder time.
+  scheduled,
+
+  /// The reminder has nothing to announce: it is deleted, delivered or past.
+  notNeeded,
+
+  /// Notifications are turned off for the app.
+  blocked,
+
+  /// The platform cannot show notifications.
+  unavailable,
+}
+
 /// Keeps platform reminder notifications in sync with the scheduling tables.
 ///
 /// Only reminders notify: events and todos are silent unless a reminder links
@@ -180,29 +195,37 @@ class ReminderNotificationService {
   /// editing a reminder); model-driven agent tool calls keep the default and
   /// never open a permission prompt. Only a user action may ask for the
   /// notification permission or the exact-alarm permission.
-  Future<void> handleReminderChanged(
+  ///
+  /// Returns whether the reminder will alert, so callers never promise an
+  /// alert that cannot happen.
+  Future<ReminderAlert> handleReminderChanged(
     String reminderId, {
     bool userInitiated = false,
   }) => _serialized(
     () => _handleReminderChanged(reminderId, userInitiated: userInitiated),
   );
 
-  Future<void> _handleReminderChanged(
+  Future<ReminderAlert> _handleReminderChanged(
     String reminderId, {
     required bool userInitiated,
   }) async {
-    if (!_isSupported) return;
     final notification = await _notificationForId(reminderId);
+    if (!_isSupported) {
+      return notification == null
+          ? ReminderAlert.notNeeded
+          : ReminderAlert.unavailable;
+    }
     if (notification == null) {
       await _gateway.cancel(notificationIdFor(reminderId));
-      return;
+      return ReminderAlert.notNeeded;
     }
     final granted = await ensurePermissions(request: userInitiated);
     _lastPermissionGranted = granted;
-    if (!granted) return;
+    if (!granted) return ReminderAlert.blocked;
     // Only a direct user action may open the exact-alarm settings; agent
     // tool calls and background reconciles fall back to an inexact alarm.
     await _gateway.schedule(notification, requestExactAlarms: userInitiated);
+    return ReminderAlert.scheduled;
   }
 
   /// Reconciles when the time zone or the permission changed since the last

@@ -1,3 +1,5 @@
+import '../../../core/notifications/reminder_notification_service.dart'
+    show ReminderAlert;
 import '../../../core/scheduling/upcoming_agenda.dart';
 
 /// The visible filter of the Planner list.
@@ -153,3 +155,13 @@ DateTime _addCalendarDays(DateTime day, int days) =>
     DateTime(day.year, day.month, day.day + days);
 
 String _two(int number) => number.toString().padLeft(2, '0');
+
+/// What to tell the user when a saved reminder will not alert, or null.
+String? plannerAlertNotice(ReminderAlert? alert) => switch (alert) {
+  ReminderAlert.blocked =>
+    'Reminder saved, but it will not alert you. Allow notifications for '
+        'LatentSpace in the device settings.',
+  ReminderAlert.unavailable =>
+    'Reminder saved, but this device cannot show alerts.',
+  _ => null,
+};

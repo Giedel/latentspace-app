@@ -163,4 +163,55 @@ void main() {
       expect(await service.getReminder(created.id), isNull);
     });
   });
+
+  group('a reminder time that has passed', () {
+    final isPast = throwsA(isA<PastReminderException>());
+
+    test('is refused for a new reminder, as is the present moment', () async {
+      for (final time in [now.subtract(const Duration(minutes: 1)), now]) {
+        await expectLater(
+          service.createReminder(title: 'Late', triggerAt: time),
+          isPast,
+        );
+      }
+      expect(await database.reminderDao.getPendingReminders(), isEmpty);
+    });
+
+    test('is refused when moving a reminder', () async {
+      final reminder = await service.createReminder(
+        title: 'Later',
+        triggerAt: now.add(const Duration(hours: 1)),
+      );
+
+      await expectLater(
+        service.updateReminder(
+          reminder.id,
+          triggerAt: now.subtract(const Duration(hours: 1)),
+        ),
+        isPast,
+      );
+      expect(
+        (await service.getReminder(reminder.id))!.triggerAt,
+        reminder.triggerAt,
+      );
+    });
+
+    test('does not stop an old reminder from being renamed', () async {
+      final trigger = now.add(const Duration(minutes: 1));
+      final reminder = await service.createReminder(
+        title: 'Old',
+        triggerAt: trigger,
+      );
+      now = now.add(const Duration(days: 1));
+
+      final renamed = await service.updateReminder(
+        reminder.id,
+        title: 'Renamed',
+        triggerAt: trigger,
+      );
+
+      expect(renamed.title, 'Renamed');
+      expect(renamed.triggerAt, trigger);
+    });
+  });
 }

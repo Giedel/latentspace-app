@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/tools/scheduling/delete_todo_tool.dart
 import 'package:latentspace/core/ai/agent/tools/scheduling/update_event_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/scheduling/update_reminder_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/scheduling/update_todo_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/notifications/reminder_notification_service.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
@@ -64,6 +65,38 @@ void main() {
       final id = result.toJson()['id']! as String;
 
       expect(gateway.scheduled.keys, contains(notificationId(id)));
+    });
+
+    test('tells the model when the reminder will not alert', () async {
+      Future<Map<String, Object?>> create() async =>
+          (await CreateReminderTool(service, notifications).execute(
+            const ToolContext(),
+            {'title': 'Call mom', 'trigger_at': future.toIso8601String()},
+          )).toJson();
+
+      expect(await create(), isNot(contains('alert')));
+
+      gateway.permissionGranted = false;
+      final result = await create();
+      expect(result['created'], isTrue);
+      expect(result['alert'], 'off');
+      expect(result['alert_notice'], contains('turned off'));
+    });
+
+    test('explains that a past time cannot be used', () async {
+      await expectLater(
+        CreateReminderTool(service, notifications).execute(
+          const ToolContext(),
+          {'title': 'Late', 'trigger_at': now.toIso8601String()},
+        ),
+        throwsA(
+          isA<ToolValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('already passed'),
+          ),
+        ),
+      );
     });
 
     test('never asks for permission on a fresh install', () async {

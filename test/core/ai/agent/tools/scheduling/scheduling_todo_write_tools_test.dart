@@ -20,6 +20,9 @@ void main() {
   late ReminderNotificationService notifications;
   late DateTime now;
 
+  /// A reminder time that is still to come.
+  final trigger = DateTime.utc(2026, 1, 1, 18);
+
   setUpAll(() {
     tzdata.initializeTimeZones();
   });
@@ -128,7 +131,7 @@ void main() {
     test('completes the todo and disables linked reminders', () async {
       final todo = await service.createTodo(title: 'Finish report');
       final reminder = await service.createReminder(
-        triggerAt: now,
+        triggerAt: trigger,
         todoId: todo.id,
       );
 
@@ -186,7 +189,7 @@ void main() {
     test('soft-deletes the todo and disables linked reminders', () async {
       final todo = await service.createTodo(title: 'Temp');
       final reminder = await service.createReminder(
-        triggerAt: now,
+        triggerAt: trigger,
         todoId: todo.id,
       );
 

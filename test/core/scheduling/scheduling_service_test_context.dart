@@ -18,12 +18,13 @@ late AppDatabase database;
 late SchedulingService service;
 late DateTime now;
 
+/// When the test items happen, the day after [now].
 final DateTime base = DateTime.utc(2026, 1, 1, 9);
 
 /// Creates a fresh in-memory database and service for one test.
 void setUpSchedulingService() {
   database = createTestDatabase();
-  now = DateTime.utc(2026, 1, 1, 12);
+  now = DateTime.utc(2025, 12, 31, 12);
   service = SchedulingService(
     events: database.scheduleEventDao,
     reminders: database.reminderDao,

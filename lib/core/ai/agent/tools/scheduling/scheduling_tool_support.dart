@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../../../database/app_database.dart'
     show Reminder, ScheduleEvent, TodoItem;
 import '../../../../matching/word_matcher.dart';
+import '../../../../notifications/reminder_notification_service.dart'
+    show ReminderAlert;
 import '../../../../scheduling/scheduling_errors.dart';
 import '../../../../scheduling/upcoming_agenda.dart';
 import '../agent_tool.dart';
@@ -284,13 +286,34 @@ abstract final class SchedulingToolSupport {
   /// The database change is already done, so a platform notification failure
   /// must not turn the tool into an error the agent might retry. The next
   /// reconcile repairs the platform state.
-  static Future<void> notify(Future<void> Function() update) async {
+  static Future<T?> notify<T>(Future<T> Function() update) async {
     try {
-      await update();
+      return await update();
     } catch (error, stackTrace) {
       debugPrint('Reminder notification update failed: $error\n$stackTrace');
+      return null;
     }
   }
+
+  /// Tells the model when a saved reminder will not alert, so it does not
+  /// promise an alert to the user.
+  static Map<String, Object?> alertNotice(ReminderAlert? alert) =>
+      switch (alert) {
+        ReminderAlert.blocked => const {
+          'alert': 'off',
+          'alert_notice':
+              'The reminder is saved but will not alert, because notifications '
+              'are turned off for this app. Tell the user to allow them in the '
+              'device settings.',
+        },
+        ReminderAlert.unavailable => const {
+          'alert': 'off',
+          'alert_notice':
+              'The reminder is saved but will not alert, because notifications '
+              'are not available on this device. Tell the user.',
+        },
+        _ => const {},
+      };
 
   /// Converts expected domain errors into the tool error contract.
   ///
@@ -300,6 +323,10 @@ abstract final class SchedulingToolSupport {
   static Future<T> guard<T>(Future<T> Function() operation) async {
     try {
       return await operation();
+    } on PastReminderException {
+      throw const ToolValidationException(
+        'The reminder time has already passed. Choose a time in the future.',
+      );
     } on SchedulingValidationException {
       throw const ToolValidationException(
         'The scheduling request was rejected as invalid',

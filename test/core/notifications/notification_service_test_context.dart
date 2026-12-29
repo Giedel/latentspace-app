@@ -43,3 +43,17 @@ void setUpNotificationService() {
         TimeZoneSignature(name: zoneName, offsetMinutes: 0),
   );
 }
+
+/// Creates a reminder that was still to come when it was made and is due now.
+Future<Reminder> createDueReminder({
+  required String title,
+  required DateTime triggerAt,
+}) async {
+  final current = now;
+  now = triggerAt.subtract(const Duration(days: 1));
+  try {
+    return await scheduling.createReminder(title: title, triggerAt: triggerAt);
+  } finally {
+    now = current;
+  }
+}
