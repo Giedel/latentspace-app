@@ -123,6 +123,7 @@ class NaturalVoice(private val context: Context) {
         fun run(engine: TextToSpeech, voiceId: String, text: String): Outcome {
             val started = SystemClock.elapsedRealtime()
             var firstSound = 0L
+            var making = 0L
             var frames = 0
             var rate = 0
             try {
@@ -133,7 +134,9 @@ class NaturalVoice(private val context: Context) {
                         .also { stream = it }
                 }
                 while (true) {
+                    val asked = SystemClock.elapsedRealtime()
                     val chunk: AudioChunk = source.readNext() ?: break
+                    making += SystemClock.elapsedRealtime() - asked
                     if (chunk.samples.isNotEmpty()) {
                         rate = chunk.sampleRateHz
                         val output = synchronized(lock) {
@@ -149,9 +152,14 @@ class NaturalVoice(private val context: Context) {
                     if (chunk.isFinal || synchronized(lock) { isStopped }) break
                 }
                 if (frames == 0) return Outcome.NOT_STARTED
-                // How long it took, without the text. Shows whether a device keeps up.
-                val taken = SystemClock.elapsedRealtime() - started
-                Log.i(TAG, "First sound after $firstSound ms, ${frames * 1000L / rate} ms made in $taken ms")
+                // Shows whether a device keeps up, without the text. Read before the end, which
+                // Android counts as a gap too.
+                val gaps = synchronized(lock) { if (isStopped) 0 else track?.underrunCount ?: 0 }
+                Log.i(
+                    TAG,
+                    "First sound after $firstSound ms, ${frames * 1000L / rate} ms made in " +
+                        "$making ms, $gaps gaps",
+                )
                 waitUntilHeard(frames, rate)
                 return Outcome.FINISHED
             } finally {
