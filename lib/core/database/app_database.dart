@@ -142,10 +142,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Opens the on-device database in the application support directory.
-  AppDatabase.open() : super(_openConnection());
+  ///
+  /// [beforeOpen] runs with that directory while nothing holds the file yet.
+  AppDatabase.open({Future<void> Function(Directory support)? beforeOpen})
+    : super(_openConnection(beforeOpen));
+
+  static const fileName = 'latentspace.sqlite';
+  static const currentSchemaVersion = 9;
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration {
@@ -408,10 +414,13 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  static QueryExecutor _openConnection() {
+  static QueryExecutor _openConnection(
+    Future<void> Function(Directory support)? beforeOpen,
+  ) {
     return LazyDatabase(() async {
       final directory = await getApplicationSupportDirectory();
-      final file = File(p.join(directory.path, 'latentspace.sqlite'));
+      await beforeOpen?.call(directory);
+      final file = File(p.join(directory.path, fileName));
       return NativeDatabase.createInBackground(
         file,
         setup: (db) {

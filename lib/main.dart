@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
-import 'core/database/app_database.dart';
 import 'core/database/database_providers.dart';
 import 'core/notifications/device_time_zone.dart';
 import 'core/notifications/flutter_local_notifications_gateway.dart';
@@ -17,9 +16,9 @@ void main() {
   startupTiming.mark('app.initialization.begin');
   WidgetsFlutterBinding.ensureInitialized();
 
-  // AppDatabase.open creates a lazy connection; the actual file open and any
-  // migration happen on the first query after the startup screen is visible.
-  final database = AppDatabase.open();
+  // This creates a lazy connection; a pending restore, the actual file open and
+  // any migration happen on the first query, when the startup screen is visible.
+  final database = openAppDatabase();
   final deviceTimeZone = DeviceTimeZone();
   final notificationGateway = FlutterLocalNotificationsGateway();
   final notificationService = ReminderNotificationService(

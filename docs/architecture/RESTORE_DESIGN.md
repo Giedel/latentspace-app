@@ -1,6 +1,7 @@
 # Restoring a backup
 
-**Status:** Proposed. Nothing here is built; the project owner approves it first (B-05).
+**Status:** Approved by the project owner on 2026-12-29 and built in
+`lib/core/backup/database_restore.dart` (B-06) and `lib/features/backup/` (B-07).
 **Date:** 2026-12-29
 
 ## Decision
@@ -58,7 +59,8 @@ Workspace files, file snapshots and the model are outside the database. After a 
 undo that needs a missing snapshot reports that it cannot run. The user is told before
 confirming that a restore replaces everything since the backup, apart from these files.
 
-## Tests for B-06
+## Tests
 
-Success; damaged file; older and newer schema; failed migration; full disk during the safety
-backup; a stop after each apply step followed by a second start; a leftover `-wal` file.
+`test/core/backup/database_restore_test.dart` covers: success; damaged file; older and newer
+schema; failed migration; full disk during the safety backup; a stop after each apply step
+followed by a second start; a leftover `-wal` file.

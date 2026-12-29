@@ -8,6 +8,7 @@ import '../../../core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/glint_text.dart';
+import '../../backup/widgets/restore_result_notice.dart';
 import '../../shell/pages/app_shell.dart';
 
 class ModelInstallationGate extends ConsumerStatefulWidget {
@@ -72,7 +73,7 @@ class _ModelInstallationGateState extends ConsumerState<ModelInstallationGate> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         timing.mark('home.interactive');
       });
-      return const AppShell();
+      return const RestoreResultNotice(child: AppShell());
     }
 
     return ModelInstallationPage(

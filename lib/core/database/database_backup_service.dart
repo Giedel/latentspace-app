@@ -48,6 +48,20 @@ class DatabaseBackupService {
     AppDatabase database,
     File destination, {
     bool overwrite = false,
+  }) => _createBackup(
+    database.customStatement,
+    destination,
+    overwrite: overwrite,
+  );
+
+  /// Like [createBackup], for a database the app has not opened.
+  Future<void> createBackupOf(Database handle, File destination) =>
+      _createBackup((sql) async => handle.execute(sql), destination);
+
+  Future<void> _createBackup(
+    Future<void> Function(String sql) execute,
+    File destination, {
+    bool overwrite = false,
   }) async {
     final parent = destination.parent;
     if (!await parent.exists()) {
@@ -68,7 +82,7 @@ class DatabaseBackupService {
     );
     try {
       final escaped = staged.path.replaceAll("'", "''");
-      await database.customStatement("VACUUM INTO '$escaped'");
+      await execute("VACUUM INTO '$escaped'");
       await verifyBackup(staged);
       await staged.rename(destination.path);
     } on DatabaseBackupException {

@@ -6,6 +6,7 @@ import 'core/constants/app_constants.dart';
 import 'core/navigation/app_navigation_gateway.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/multiplier_text_scaler.dart';
+import 'features/backup/providers/restore_providers.dart';
 import 'features/history/pages/task_detail_page.dart';
 import 'features/history/pages/task_history_page.dart';
 import 'features/memory/pages/memory_page.dart';
@@ -29,6 +30,9 @@ class LatentSpaceApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeControllerProvider);
     final textScale = ref.watch(textScaleControllerProvider);
     final startupReady = ref.watch(startupPrerequisitesProvider).hasValue;
+    final restoreLocksApp = ref.watch(
+      restoreControllerProvider.select((state) => state.locksApp),
+    );
     final navigation = ref.watch(appNavigationGatewayProvider);
 
     // Wire the shared navigation bridge to the real shell and page entry
@@ -99,7 +103,9 @@ class LatentSpaceApp extends ConsumerWidget {
                   // destinations, so pending approvals and task state remain
                   // visible during navigation. It gets its own Overlay because
                   // it is a sibling above the root Navigator's Overlay.
-                  if (startupReady)
+                  // A pending restore takes it away, because what it changed
+                  // now would be replaced at the next start.
+                  if (startupReady && !restoreLocksApp)
                     Positioned.fill(
                       child: Overlay(
                         initialEntries: [
