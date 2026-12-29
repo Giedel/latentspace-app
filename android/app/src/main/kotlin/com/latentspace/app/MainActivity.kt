@@ -1,5 +1,7 @@
 package com.latentspace.app
 
+import android.content.pm.ApplicationInfo
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -45,6 +47,15 @@ class MainActivity : FlutterActivity() {
         modelDownloadHandler = downloadHandler
         MethodChannel(messenger, ModelDownloadChannelHandler.METHOD_CHANNEL).setMethodCallHandler(downloadHandler)
         EventChannel(messenger, ModelDownloadChannelHandler.EVENT_CHANNEL).setStreamHandler(downloadHandler)
+
+        // 3. Lets tool/device_evaluation keep the screen on. Debug builds only.
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            MethodChannel(messenger, "com.latentspace.app/keep_screen_on").setMethodCallHandler { call, result ->
+                val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                result.success(null)
+            }
+        }
     }
 
     override fun onDestroy() {

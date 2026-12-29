@@ -78,9 +78,11 @@ class UpdateReminderTool implements AgentTool, FindsTarget {
   ) async {
     final id = SchedulingToolSupport.requireId(arguments);
     final title = ToolArguments.optionalString(arguments, 'title');
+    final existing = await _scheduling.getReminder(id);
     final triggerAt = SchedulingToolSupport.optionalInstant(
       arguments,
       'trigger_at',
+      dayOf: existing?.triggerAt,
     );
     final eventId = ToolArguments.optionalString(arguments, 'event_id');
     final todoId = ToolArguments.optionalString(arguments, 'todo_id');
@@ -93,7 +95,6 @@ class UpdateReminderTool implements AgentTool, FindsTarget {
       );
     }
 
-    final existing = await _scheduling.getReminder(id);
     if (existing == null) {
       throw const ToolExecutionException(
         'Reminder not found or no longer active',

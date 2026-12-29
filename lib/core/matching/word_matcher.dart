@@ -13,6 +13,13 @@ abstract final class WordMatcher {
     ...{'titled', 'named', 'last', 'latest', 'newest', 'recent'},
   };
 
+  /// What to do with an item, such as "mark pay rent as done". Like the words
+  /// for its kind, they only help to choose between items.
+  static const _commands = {
+    ...{'mark', 'as', 'done', 'complete', 'completed', 'finished', 'delete'},
+    ...{'remove', 'cancel', 'move', 'change', 'rename', 'update'},
+  };
+
   static final _token = RegExp(
     r'\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)?|[\p{L}\p{M}]+',
     unicode: true,
@@ -33,8 +40,9 @@ abstract final class WordMatcher {
     bool Function(String word, T item)? alsoFits,
   }) {
     final given = _tokens(words).difference(_filler);
-    final required = given.difference(kindWords);
-    final kinds = given.intersection(kindWords);
+    final hints = {...kindWords, ..._commands};
+    final required = given.difference(hints);
+    final kinds = given.intersection(hints);
 
     var best = (required: 0, kinds: 0);
     var found = <T>[];

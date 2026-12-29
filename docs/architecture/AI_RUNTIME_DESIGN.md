@@ -520,6 +520,7 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   name of the matching kind is used; otherwise the entry has no category. `create_category`
   is offered only when the request mentions a category or budget.
 - A UTC mark on a time from the model is dropped, because it means the user's local time.
+  "7:00" is read as "07:00", and an empty value counts as not given.
 - A domain with one action opens for any requested action.
 - Declarations stay under 1,000 estimated tokens for any opened action, and the starting
   set leaves room for at least four earlier exchanges. Tests enforce both.
@@ -530,6 +531,10 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   the conversation and that call. The first call has a required `assistant_reply`, the
   model's own sentence about what it will do; tools never receive it. The app has a
   fallback sentence if it is empty or repeats the question.
+- If the request plainly starts with changing or deleting (`RequestWords`, English only) and
+  the model opened "add" or only looked something up, the session opens the right action
+  instead. The same goes for a request that only asks for a page. This changes nothing by
+  itself: the model still has to call the function.
 - That sentence is saved with the task's first event. Chat shows it, then the steps, then
   the outcome. The steps are read from the stored task through its assistant message, both
   live and after a restart.
@@ -554,8 +559,16 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - `create_event` and `create_reminder` run only when the user named a time of day in the
   request or the one it completes. Otherwise the app asks for it once (`TimeWords`). If the
   request names one day, a new event or reminder is moved to that day.
+- If the user wrote one clear time ("to 4 pm"), a new or moved event or reminder gets that
+  time, whatever the model sent. A moved one also keeps its length, and its day unless the
+  user named another. This check knows English and clock times only (`TimeWords.timeIn`).
+- A time without a date gets the day the user named. If the user named none, a changed event
+  or reminder keeps its own day. If the day is unclear, the model is asked for the date.
+- Two domains opened in one turn are used one after the other. If the model answers after only
+  one part, or without using a domain it opened, it is reminded once.
 - When the user asks for a note with a title and the model picks a planner tool for it, the
-  session opens the notes domain instead.
+  session saves it as a note, or opens the notes domain if the call has no text for it. The
+  answer cannot say that the note was saved when it was not.
 - `create_note` does not run when the user only asked for a text to be written. The check
   knows English wording only.
 - Opening a domain to read right after one of its ready lookups is refused once, so the
@@ -564,7 +577,9 @@ sends the message to the model with `inspectDomain` and six common read-only loo
   reminder, or note) asks the model for `item`, the user's own words, instead of an id. The
   session finds the id through the domain service before permission is asked. If nothing
   fits, several fit, or only part of the words fit, the app itself asks the user with a
-  short list and runs nothing.
+  short list and runs nothing. For "Delete it", the item is the one named in the exchange
+  before, if there is exactly one. Command words such as "mark" or "done" help to choose but
+  never make a match uncertain. Repeating the item's name as its title does not rename it.
 - Denying a permission ends the request without another model turn. The task is stored as
   completed, with the app's own text and the denied call, and chat shows "Skipped". It is
   not stored as cancelled, because that would undo earlier steps and remove the messages.

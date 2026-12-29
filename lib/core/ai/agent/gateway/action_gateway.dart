@@ -105,6 +105,12 @@ class ActionGateway {
       if (tool is FindsTarget) tool.name,
   ];
 
+  /// Opened functions that do more than look something up.
+  List<String> get openChanges => [
+    for (final tool in _open == null ? const <AgentTool>[] : _tools)
+      if (DomainAction.of(tool) != DomainAction.read) tool.name,
+  ];
+
   static bool _needsItem(DomainAction action) =>
       action == DomainAction.change || action == DomainAction.delete;
 
@@ -288,6 +294,14 @@ class ActionGateway {
     }
     final schema = tool.parameterSchema;
     var given = _withLocalTimes(call.arguments);
+    // The model fills in "" for what it has no value for.
+    final required = schema['required'];
+    given.removeWhere(
+      (key, value) =>
+          value is String &&
+          value.trim().isEmpty &&
+          !(required is List && required.contains(key)),
+    );
     String? targetWords;
     if (tool is FindsTarget) {
       targetWords = '${given[_item] ?? given['id'] ?? ''}'.trim();
@@ -326,12 +340,19 @@ class ActionGateway {
   }
 
   /// The model is given local times and asked for them, but sometimes adds the
-  /// UTC mark. "5 pm" would then be saved as another hour.
+  /// UTC mark. "5 pm" would then be saved as another hour. It also writes "7:00"
+  /// where a time needs two digits.
   static Map<String, Object?> _withLocalTimes(Map<String, Object?> arguments) =>
       {
         for (final MapEntry(:key, :value) in arguments.entries)
           key: value is String && key.endsWith('_at')
-              ? value.replaceFirst(RegExp(r'(?<=\d)(?:Z|\+00:00)$'), '')
+              ? value
+                    .trim()
+                    .replaceFirst(RegExp(r'(?<=\d)(?:Z|\+00:00)$'), '')
+                    .replaceFirstMapped(
+                      RegExp(r'(^|[T ])(\d:)'),
+                      (match) => '${match[1]}0${match[2]}',
+                    )
               : value,
       };
 

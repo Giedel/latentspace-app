@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latentspace/core/ai/runtime/engines/litert/litert_engine.dart';
@@ -50,7 +51,13 @@ void main() {
   });
 }
 
+/// Overrides the phone's screen timeout, which is shorter than a full run.
+Future<void> _keepScreenOn(bool isOn) =>
+    const MethodChannel('com.latentspace.app/keep_screen_on')
+        .invokeMethod<void>('set', isOn);
+
 Future<void> _evaluate() async {
+  await _keepScreenOn(true);
   // Only loads the model. The app's own database is never opened.
   final engine = RecordingEngine(LiteRtEngine());
   final app = ProviderContainer(
@@ -93,6 +100,7 @@ Future<void> _evaluate() async {
     debugPrint('EVALUATION ${index + 1}/${cases.length} ${test.id}');
   }
   visibility.dispose();
+  await _keepScreenOn(false);
   _status.value = 'Finished';
   debugPrint('EVALUATION DONE');
 }

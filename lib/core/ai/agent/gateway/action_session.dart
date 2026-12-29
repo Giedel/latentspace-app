@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../../runtime/budget/inference_input_budget.dart';
 import '../../runtime/budget/inference_turn_budget.dart';
@@ -8,9 +9,11 @@ import '../agent_prompt_builder.dart';
 import '../agent_response.dart';
 import '../agent_status.dart';
 import '../tools/agent_tool.dart';
+import '../tools/scheduling/scheduling_tool_support.dart';
 import 'action_directory.dart';
 import 'action_gateway.dart';
 import 'action_values.dart';
+import 'request_words.dart';
 import 'time_words.dart';
 
 /// Runs one model turn and reports its events until the turn ends.
@@ -25,11 +28,31 @@ typedef TurnRunner = Future<void> Function(
 /// agent runner owns permission, execution, and audit, and reports each outcome
 /// back through [next].
 class ActionSession {
-  ActionSession({
-    required this._directory,
-    required this._budget,
-    required this._instruction,
-    required this._history,
+  factory ActionSession({
+    required ActionDirectory directory,
+    required InferenceInputBudget budget,
+    required String instruction,
+    required List<InferenceMessage> history,
+    required InferenceUserMessage request,
+    required InferenceModelMessage opening,
+    void Function(String text)? onText,
+    DateTime Function()? clock,
+  }) => ActionSession._(
+    directory,
+    budget,
+    instruction,
+    history,
+    request: request,
+    opening: _asRequested(opening, _userWords(request, history), directory),
+    onText: onText,
+    clock: clock,
+  );
+
+  ActionSession._(
+    this._directory,
+    this._budget,
+    this._instruction,
+    this._history, {
     required InferenceUserMessage request,
     required InferenceModelMessage opening,
     this.onText,
@@ -43,6 +66,50 @@ class ActionSession {
        _messages = [request, opening],
        _pending = [...opening.toolCalls],
        _first = opening.toolCalls.first;
+
+  /// Opens what the user plainly asked for when the model opened "add" for a
+  /// change, or only looked the item up. With the wrong functions it created a
+  /// new item, or asked the user for an id. Opening a domain changes nothing.
+  static InferenceModelMessage _asRequested(
+    InferenceModelMessage opening,
+    String words,
+    ActionDirectory directory,
+  ) {
+    final [first, ...others] = opening.toolCalls;
+    final opens = first.name == ActionDirectory.inspectDomain;
+    final toPage = RequestWords.opensPage(words);
+    final domain = toPage
+        ? directory.ownerOf(_openPage)
+        : opens
+        ? directory.find(first.arguments['domain'])
+        : directory.ownerOf(first.name);
+    final action = toPage ? DomainAction.read : RequestWords.actionIn(words);
+    final chosen = opens ? first.arguments['action'] : DomainAction.read.name;
+    final isSettled =
+        !toPage &&
+        chosen != DomainAction.add.name &&
+        chosen != DomainAction.read.name;
+    if (isSettled || domain == null || !domain.actions.contains(action)) {
+      return opening;
+    }
+    return InferenceModelMessage(
+      text: opening.text,
+      toolCalls: [
+        InferenceToolCall(
+          name: ActionDirectory.inspectDomain,
+          arguments: {
+            ActionGateway.assistantReply:
+                ?first.arguments[ActionGateway.assistantReply],
+            'domain': domain.name,
+            'action': action!.name,
+          },
+        ),
+        ...others,
+      ],
+    );
+  }
+
+  static const _openPage = 'open_app_destination';
 
   /// Turns one [next] may take to open domains or correct a call.
   static const _maxTurnsPerStep = 6;
@@ -86,6 +153,17 @@ class ActionSession {
   bool _lastStepFailed = false;
   bool _wasCorrected = false;
   bool _wasToldToAct = false;
+  bool _openedPage = false;
+
+  /// A domain the model opened to change something, without a change since.
+  bool _hasUnusedDomain = false;
+
+  /// A domain it wanted to open together with another one.
+  Object? _postponed;
+  bool _wasAskedForRest = false;
+
+  /// The model tried to save a note as something else and was refused.
+  bool _noteIsMissing = false;
 
   /// Domains whose ready lookups already gave a result.
   final Set<String> _lookedUp = {};
@@ -101,10 +179,24 @@ class ActionSession {
     caseSensitive: false,
   );
 
-  static const _claimCorrection = InferenceUserMessage(
-    'That is not true: nothing was added, changed, or deleted yet. '
-    'Call inspectDomain and the right function now, or say that it was '
-    'not done.',
+  static final _claimsOpening = RegExp(
+    r"\bI(?:'ve|’ve| have| just| have just)?(?: now)? opened\b",
+    caseSensitive: false,
+  );
+
+  /// Names the functions that are open already. Told to call inspectDomain, the
+  /// model opened the same domain again and gave up.
+  InferenceUserMessage get _claimCorrection {
+    final open = _gateway.openChanges;
+    return InferenceUserMessage(
+      'That is not true: nothing was added, changed, deleted, or opened yet. '
+      'Call ${open.isEmpty ? 'inspectDomain and the right function' : open.join(' or ')} '
+      'now, or say that it was not done.',
+    );
+  }
+
+  static const _noteCorrection = InferenceUserMessage(
+    'The note was not saved yet. Call create_note now with its title and text.',
   );
 
   /// Sent when the model only announced an action, so the request does not end
@@ -115,7 +207,8 @@ class ActionSession {
   );
 
   /// Whether [answer] says something was done. For replies without any action.
-  static bool claimsChange(String answer) => _claimsChange.hasMatch(answer);
+  static bool claimsChange(String answer) =>
+      _claimsChange.hasMatch(answer) || _claimsOpening.hasMatch(answer);
 
   /// Whether [answer] is just "Sure, I will list your transactions." English
   /// only, like [_claimsChange].
@@ -236,8 +329,32 @@ class ActionSession {
           _messages.last = InferenceModelMessage(toolCalls: [..._pending]);
           continue;
         }
+        if (_noteIsMissing && !_lastStepFailed) {
+          if (!_wasCorrected) {
+            _wasCorrected = true;
+            onText?.call('');
+            _messages.add(_noteCorrection);
+            continue;
+          }
+          if (claimsChange(answer)) {
+            onText?.call('');
+            return FinalAnswerResponse(
+              answer: _changedData
+                  ? 'The note was not saved. The rest is done.'
+                  : 'The note was not saved.',
+            );
+          }
+        }
+        if (_unfinishedPart(answer) case final part?) {
+          _wasAskedForRest = true;
+          onText?.call('');
+          _messages.add(InferenceUserMessage(part));
+          continue;
+        }
         // The runner reports a failed last step itself.
-        final claims = _claimsChange.hasMatch(answer);
+        final claims =
+            _claimsChange.hasMatch(answer) ||
+            !_openedPage && _claimsOpening.hasMatch(answer);
         if (_changedData ||
             _lastStepFailed ||
             !(claims || onlyPromises(answer))) {
@@ -257,6 +374,23 @@ class ActionSession {
       _pending = [...reply.toolCalls];
     }
     throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
+  }
+
+  /// What to remind the model of when it answers after only one part of a
+  /// request such as "Add a to-do and a note". Asked once, and never when the
+  /// model has a question itself.
+  String? _unfinishedPart(String answer) {
+    if (_wasAskedForRest || _lastStepFailed || answer.contains('?')) {
+      return null;
+    }
+    if (_postponed case final domain? when _changedData || !_hasUnusedDomain) {
+      return 'You have not opened $domain yet. If the user asked for something '
+          'there too, call inspectDomain for it now. Otherwise answer again.';
+    }
+    if (!_changedData || !_hasUnusedDomain) return null;
+    return 'You opened ${_gateway.openDomain?.name} but did nothing there. If '
+        'the user asked for that too, call ${_gateway.openChanges.join(' or ')} '
+        'now. Otherwise answer again.';
   }
 
   /// The model sometimes writes the call to open a domain as text. That call
@@ -289,8 +423,21 @@ class ActionSession {
 
   /// Answers waiting calls until one needs to run. Calls run in order.
   Future<AgentModelResponse?> _nextRequested() async {
+    var hasOpened = false;
     while (_pending.isNotEmpty) {
       final call = _pending.first;
+      final opens = call.name == ActionDirectory.inspectDomain;
+      if (opens && hasOpened) {
+        // Opening it now would close the first one before it was used.
+        _postponed = call.arguments['domain'];
+        _reply({
+          'status': 'not_opened_yet',
+          'next':
+              'Do the ${_gateway.openDomain?.name} part first. Then call '
+              'inspectDomain for $_postponed.',
+        });
+        continue;
+      }
       if (_repeatsLookup(call)) {
         _reply(const {
           'status': 'already_looked_up',
@@ -302,12 +449,12 @@ class ActionSession {
       }
       switch (_gateway.handle(call)) {
         case ActionRequested(
-          :final toolName,
+          :var toolName,
           arguments: var arguments,
           :final targetWords,
           :final categoryName,
         ):
-          if (toolName == 'create_note' && _onlyWantsText) {
+          if (toolName == _createNote && _onlyWantsText) {
             _reply(const {
               'status': 'not_executed',
               'error':
@@ -322,13 +469,32 @@ class ActionSession {
             }
             arguments = _onNamedDay(arguments);
           }
-          if (_isNoteElsewhere(toolName, arguments)) {
-            final opened = _gateway.handle(_openNotes);
+          arguments = _atNamedTime(toolName, arguments);
+          final dated = _withDates(toolName, arguments);
+          if (dated == null) {
             _reply({
-              if (opened is GatewayReply) ...opened.response,
-              'error': 'Not created: the user asked for a note.',
+              'status': 'not_executed',
+              'error':
+                  'The date is missing. Write date and time, e.g. '
+                  '${_gateway.now.toIso8601String().substring(0, 10)}T16:00.',
             });
             continue;
+          }
+          arguments = dated;
+          if (_isNoteElsewhere(toolName, arguments)) {
+            final text = arguments['details'] ?? arguments['description'];
+            if (text is String && text.trim().isNotEmpty) {
+              toolName = _createNote;
+              arguments = {'title': arguments['title'], 'content': text};
+            } else {
+              _noteIsMissing = true;
+              final opened = _gateway.handle(_openNotes);
+              _reply({
+                if (opened is GatewayReply) ...opened.response,
+                'error': 'Not created: the user asked for a note.',
+              });
+              continue;
+            }
           }
           if (categoryName != null) {
             final id = await (_toolNamed(toolName) as FindsCategory)
@@ -339,7 +505,17 @@ class ActionSession {
             if (id != null) arguments = {...arguments, 'category_id': id};
           }
           if (targetWords != null) {
-            final found = await _findTarget(toolName, targetWords);
+            // Repeating what the user called it is not a wish to rename it.
+            final title = arguments['title'];
+            if (title is String && _words(title) == _words(targetWords)) {
+              arguments = {...arguments}..remove('title');
+            }
+            final found = await _findTarget(
+              toolName,
+              _saysWhich(targetWords)
+                  ? targetWords
+                  : await _namedItem() ?? targetWords,
+            );
             if (found.question case final question?) {
               return FinalAnswerResponse(answer: question);
             }
@@ -356,6 +532,11 @@ class ActionSession {
                 'inspectDomain. Otherwise answer the user.',
           });
         case GatewayReply(:final response):
+          if (opens && response['status'] == 'opened') {
+            hasOpened = true;
+            _hasUnusedDomain = _gateway.openChanges.isNotEmpty;
+            if (_gateway.openDomain?.name == _postponed) _postponed = null;
+          }
           _reply(response);
       }
     }
@@ -424,6 +605,107 @@ class ActionSession {
         ),
     };
   }
+
+  /// Uses the time the user wrote when the model sent another one. Asked to move
+  /// an event to 4 pm it sent the current time, and then reported 4 pm.
+  ///
+  /// A moved item also keeps its day unless the user named one, and its length.
+  Map<String, Object?> _atNamedTime(
+    String toolName,
+    Map<String, Object?> arguments,
+  ) {
+    final moves = _keepsDay.contains(toolName);
+    if (!moves && !_timedTools.contains(toolName)) return arguments;
+    final key = toolName.endsWith('_event') ? 'start_at' : 'trigger_at';
+    final said = _saidSoFar;
+    final time = TimeWords.timeIn(
+      _userWords(_messages.first, _history),
+      isMove: moves,
+    );
+    final given = arguments[key];
+    if (time == null || given is! String) return arguments;
+
+    final isTimeOnly = SchedulingToolSupport.isTimeOnly(given);
+    final sent = DateTime.tryParse(isTimeOnly ? '2000-01-01T$given' : given);
+    // "At 7" fits 7 in the morning and in the evening. Sent as another hour, it
+    // is taken in the half of the day the model chose.
+    final hour = time.isExact || sent == null
+        ? time.hour
+        : time.hour % 12 + (sent.hour < 12 ? 0 : 12);
+    String two(int value) => '$value'.padLeft(2, '0');
+    final clock = '${two(hour)}:${two(time.minute)}';
+
+    if (moves) {
+      final day = TimeWords.dayIn(said, _gateway.now);
+      final date = day != null
+          ? day.toIso8601String().substring(0, 10)
+          : isTimeOnly || sent == null || !TimeWords.namesDay(said)
+          ? null
+          : given.substring(0, 10);
+      return {...arguments, key: date == null ? clock : '${date}T$clock'}
+        ..remove('end_at');
+    }
+    if (isTimeOnly || sent == null) return {...arguments, key: clock};
+    final start = DateTime(sent.year, sent.month, sent.day, hour, time.minute);
+    final end = DateTime.tryParse('${arguments['end_at']}');
+    return {
+      ...arguments,
+      key: start.toIso8601String().substring(0, 16),
+      if (end != null)
+        'end_at': start
+            .add(end.difference(sent))
+            .toIso8601String()
+            .substring(0, 16),
+    };
+  }
+
+  static const _keepsDay = {'update_event', 'update_reminder'};
+
+  /// The user's words, with those of the request this one completes: "4 pm"
+  /// answers "At what time?" about a move to Friday.
+  String get _saidSoFar {
+    final said = [_messages.first, ..._history.reversed];
+    final words = <String>[];
+    for (var i = 0; i < said.length; i += 2) {
+      final message = said[i];
+      if (message is! InferenceUserMessage) break;
+      words.add(message.text.split(userMarker).last);
+      final before = i + 1 < said.length ? said[i + 1] : null;
+      final completes =
+          before is InferenceModelMessage && before.text.contains('?') ||
+          identical(message, promiseCorrection);
+      if (!completes) break;
+    }
+    return words.reversed.join(' ');
+  }
+
+  /// Completes times written without a date with the day the user named. Null
+  /// when the day is unclear. When only the time of an existing item changes,
+  /// the tool keeps that item's day.
+  Map<String, Object?>? _withDates(
+    String toolName,
+    Map<String, Object?> arguments,
+  ) {
+    bool lacksDate(MapEntry<String, Object?> entry) =>
+        entry.key.endsWith('_at') &&
+        entry.value is String &&
+        SchedulingToolSupport.isTimeOnly('${entry.value}');
+    if (!arguments.entries.any(lacksDate)) return arguments;
+    final said = _saidSoFar;
+    final day = TimeWords.dayIn(said, _gateway.now);
+    if (day == null) {
+      return _keepsDay.contains(toolName) && !TimeWords.namesDay(said)
+          ? arguments
+          : null;
+    }
+    final date = day.toIso8601String().substring(0, 10);
+    return {
+      for (final entry in arguments.entries)
+        entry.key: lacksDate(entry) ? '${date}T${entry.value}' : entry.value,
+    };
+  }
+
+  static const _createNote = 'create_note';
 
   static const _openNotes = InferenceToolCall(
     name: ActionDirectory.inspectDomain,
@@ -498,7 +780,9 @@ class ActionSession {
     if (found.items.isEmpty) {
       return (
         id: null,
-        question: 'I couldn\'t find "$words", so nothing was changed.',
+        question: _saysWhich(words)
+            ? 'I couldn\'t find "$words", so nothing was changed.'
+            : 'I\'m not sure which one you mean. What is it called?',
       );
     }
     if (found.isCertain && found.items.length == 1) {
@@ -522,9 +806,43 @@ class ActionSession {
   AgentTool _toolNamed(String name) =>
       _directory.ownerOf(name)!.tools.firstWhere((tool) => tool.name == name);
 
-  /// The one item whose whole name is in the user's request, or null.
+  /// Whether [item] names something. The model also passed on "it", or the
+  /// app's own line about the date.
+  bool _saysWhich(String item) {
+    final request = _messages.first;
+    final isFromApp =
+        request is InferenceUserMessage &&
+        request.text.contains(userMarker) &&
+        _words(item).startsWith('today is ') &&
+        _words(request.text.split(userMarker).first).contains(_words(item));
+    return !isFromApp && !RequestWords.pointsBack(item);
+  }
+
+  /// The one item whose whole name is in the user's request or, for "Delete
+  /// it", in the exchange before it. Null when there is none, or several.
   Future<String?> _namedItem() async {
-    final said = _words(_userWords(_messages.first, _history)).split(' ');
+    final request = _userWords(_messages.first, _history);
+    final named = await _itemNamedIn(request);
+    if (named != null || !_refersBack.hasMatch(request)) return named;
+    return _itemNamedIn(
+      [
+        for (final message in _history.skip(max(0, _history.length - 2)))
+          switch (message) {
+            InferenceUserMessage(:final text) => text.split(userMarker).last,
+            InferenceModelMessage(:final text) => text,
+            _ => '',
+          },
+      ].join(' '),
+    );
+  }
+
+  static final _refersBack = RegExp(
+    r'\b(?:it|this|that)\b',
+    caseSensitive: false,
+  );
+
+  Future<String?> _itemNamedIn(String text) async {
+    final said = _words(text).split(' ');
     final names = <String, String>{};
     for (final tool in _gateway.targetTools) {
       final found = await (_toolNamed(tool) as FindsTarget).findTargets(
@@ -535,7 +853,7 @@ class ActionSession {
           final isNamed =
               part.contains(RegExp(r'\p{L}', unicode: true)) &&
               _words(part).split(' ').every(said.contains);
-          if (isNamed) names[item.id] = part;
+          if (isNamed) names.putIfAbsent(item.id, () => part);
         }
       }
     }
@@ -562,9 +880,12 @@ class ActionSession {
       if (risk != ToolRisk.safe) _completedCalls.removeAll(_lookups);
       if (risk != ToolRisk.safe && risk != ToolRisk.external) {
         _changedData = true;
+        _hasUnusedDomain = false;
       }
       final key = _key(outcome.toolName, outcome.arguments);
       _completedCalls.add(key);
+      if (outcome.toolName == _openPage) _openedPage = true;
+      if (outcome.toolName == _createNote) _noteIsMissing = false;
       if (risk == ToolRisk.safe) {
         _lookups.add(key);
         if (_gateway.openDomain == null) {

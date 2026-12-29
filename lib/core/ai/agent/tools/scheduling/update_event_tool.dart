@@ -87,11 +87,17 @@ class UpdateEventTool implements AgentTool, FindsTarget {
     final title = ToolArguments.optionalString(arguments, 'title');
     final description = ToolArguments.optionalString(arguments, 'description');
     final location = ToolArguments.optionalString(arguments, 'location');
+    final existing = await _scheduling.getEvent(id);
     final startAt = SchedulingToolSupport.optionalInstant(
       arguments,
       'start_at',
+      dayOf: existing?.startAt,
     );
-    final endAt = SchedulingToolSupport.optionalInstant(arguments, 'end_at');
+    final endAt = SchedulingToolSupport.optionalInstant(
+      arguments,
+      'end_at',
+      dayOf: startAt ?? existing?.endAt,
+    );
     final recurrenceRule = ToolArguments.optionalString(
       arguments,
       'recurrence_rule',
@@ -107,7 +113,6 @@ class UpdateEventTool implements AgentTool, FindsTarget {
       );
     }
 
-    final existing = await _scheduling.getEvent(id);
     if (existing == null) {
       throw const ToolExecutionException('Event not found or no longer active');
     }
