@@ -226,7 +226,8 @@ class _CreateBackupCard extends StatelessWidget {
           Text(
             'A backup holds your notes, plans, finances, memories and chats '
             'as they are now. Backups stay inside the app, so uninstalling '
-            'LatentSpace removes them too. Save a copy to keep one elsewhere.',
+            'LatentSpace removes them too. Save a copy to keep one elsewhere. '
+            'Restoring a backup is not possible yet.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

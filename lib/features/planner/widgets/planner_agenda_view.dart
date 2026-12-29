@@ -258,8 +258,3 @@ class _AgendaMessage extends StatelessWidget {
     );
   }
 }
-
-/// A quiet placeholder while the agenda loads.
-///
-/// It is static on purpose: a repeating shimmer would never settle in tests
-/// and would keep the screen busy for no reason.

@@ -4,8 +4,9 @@ import '../../core/theme/app_tokens.dart';
 
 /// Section title with an optional trailing action.
 ///
-/// Quiet, and the same size as the day headers, so page content keeps the visual hierarchy:
-/// large editorial headlines first, then small grouped content headings.
+/// Quiet, and the same size as the day headers, so page content keeps the
+/// visual hierarchy: large editorial headlines first, then small grouped
+/// content headings.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,

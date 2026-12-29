@@ -104,8 +104,8 @@ class _ExportDialogState extends State<_ExportDialog> {
         children: [
           const Text(
             'The file holds your notes, plans, finances and memories. It is '
-            'not encrypted: anyone who can open it can read it. It cannot be '
-            'imported again; use a backup for that.',
+            'not encrypted: anyone who can open it can read it. LatentSpace '
+            'cannot read it back in.',
           ),
           const SizedBox(height: AppSpacing.md),
           SwitchListTile(
