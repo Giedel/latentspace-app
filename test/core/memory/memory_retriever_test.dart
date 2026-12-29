@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_prompt_builder.dart';
 import 'package:latentspace/core/ai/agent/agent_response.dart';
@@ -369,4 +370,50 @@ void main() {
       expect(emptyExecution, isNot(contains('Avoid duplicate memories')));
     },
   );
+
+  group('expired memories', () {
+    Future<MemoryItem> expiring(DateTime? expiresAt) async {
+      final id = 'memory-${expiresAt?.millisecondsSinceEpoch}';
+      final now = DateTime.utc(2026, 12, 20);
+      await db.memoryItemDao.insertItem(
+        MemoryItemsCompanion.insert(
+          id: id,
+          kind: 'fact',
+          value: 'Parking code is blue',
+          sourceType: 'user',
+          origin: 'user',
+          sensitivity: 'normal',
+          confidence: 1,
+          contentHash: id,
+          state: 'active',
+          expiresAt: Value(expiresAt),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      return (await db.memoryItemDao.findById(id))!;
+    }
+
+    final now = DateTime.utc(2026, 12, 24, 12);
+    for (final (name, expiresAt, isVisible) in [
+      ('without an expiry', null, true),
+      ('before the expiry', now.add(const Duration(seconds: 1)), true),
+      ('at the expiry', now, false),
+      ('after the expiry', now.subtract(const Duration(days: 1)), false),
+    ]) {
+      test('$name is ${isVisible ? 'used' : 'left out but kept'}', () async {
+        final item = await expiring(expiresAt);
+
+        final found = await retriever.retrieve(query: 'parking code');
+
+        expect(found.memories, hasLength(isVisible ? 1 : 0));
+        expect(
+          await memory.query(const MemoryQuery()),
+          hasLength(isVisible ? 1 : 0),
+        );
+        expect(await memory.getById(item.id), isVisible ? isNotNull : isNull);
+        expect((await db.memoryItemDao.findById(item.id))!.deletedAt, isNull);
+      });
+    }
+  });
 }
