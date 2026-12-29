@@ -393,7 +393,8 @@ Settings > Assistant voice (Android 9 and later).
 - **Download:** `VoiceDownloadWorker` resumes after an interruption and installs a file only when
   its SHA-256 is right. It shares `ResumableDownload` with the assistant's model.
 - **Speaking:** `NaturalVoice.kt` runs MediaPipe's text-to-speech on the device and plays the
-  sound while the rest is being made. In a conversation it plays as a call, so that the echo is
+  sound while the rest is being made. It measures how fast the phone makes speech, and waits just
+  long enough before the first sound that the speech has no gaps. In a conversation it plays as a call, so that the echo is
   removed. The model is released after a minute without use and when the app is left. If the voice
   cannot start, Android's voice reads the text.
 - **Privacy:** no text leaves the device. MediaPipe's usage reporting is excluded from the build in
