@@ -2,6 +2,7 @@ package com.latentspace.app
 
 import android.content.Context
 import android.os.StatFs
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
@@ -11,6 +12,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import kotlin.coroutines.cancellation.CancellationException
 
 internal object ModelDownloadContract {
     const val fileName = "gemma-4-E2B-it.litertlm"
@@ -40,9 +42,12 @@ class ModelDownloadWorker(
                     Data.Builder().putBoolean(ModelDownloadContract.alreadyInstalled, true).build(),
                 )
             }
-            setForeground(ModelDownloadNotification.foregroundInfo(applicationContext, 0L))
+            enterForeground()
             ModelDownloadNotification.show(applicationContext, 0L)
             downloadModel()
+        } catch (error: CancellationException) {
+            // Stopped on purpose or by the system; WorkManager decides what follows.
+            throw error
         } catch (error: SocketTimeoutException) {
             Result.retry()
         } catch (error: IOException) {
@@ -56,6 +61,23 @@ class ModelDownloadWorker(
             Result.failure(Data.Builder().putString(ModelDownloadContract.errorCode, "storage").build())
         } catch (error: Exception) {
             Result.failure(Data.Builder().putString(ModelDownloadContract.errorCode, "download").build())
+        }
+    }
+
+    /**
+     * Asks Android to keep the download running while the app is in the background.
+     *
+     * Android 12 and later refuse this when the work starts from the background. The download
+     * then continues as normal work; if the system stops it, it resumes from the partial file.
+     */
+    private suspend fun enterForeground() {
+        try {
+            setForeground(ModelDownloadNotification.foregroundInfo(applicationContext, 0L))
+        } catch (error: CancellationException) {
+            // Also an IllegalStateException, so it has to be told apart first.
+            throw error
+        } catch (error: IllegalStateException) {
+            Log.w(TAG, "Foreground start refused; downloading as background work", error)
         }
     }
 
@@ -175,6 +197,7 @@ class ModelDownloadWorker(
         Result.failure(Data.Builder().putString(ModelDownloadContract.errorCode, code).build())
 
     private companion object {
+        const val TAG = "ModelDownloadWorker"
         const val BUFFER_SIZE = 256 * 1024
         const val CONNECT_TIMEOUT_MILLIS = 30_000
         const val READ_TIMEOUT_MILLIS = 60_000

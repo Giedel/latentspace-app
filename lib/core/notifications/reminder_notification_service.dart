@@ -274,6 +274,14 @@ class ReminderNotificationService {
   /// fired. Returns how many reminders were retired. Run once at startup.
   Future<int> sweepDelivered() => _serialized(_sweepDelivered);
 
+  /// Marks reminders that alerted while the app was open as delivered.
+  ///
+  /// Does nothing until the platform is ready: before that it is unknown what
+  /// could have alerted, and a missed reminder must not be hidden.
+  Future<void> settleDelivered() => _serialized(() async {
+    if (_isSupported) await _sweepDelivered();
+  });
+
   Future<int> _sweepDelivered() async {
     // Without notification permission nothing could have been delivered, so
     // a due reminder must stay due for a later sweep. An unsupported platform

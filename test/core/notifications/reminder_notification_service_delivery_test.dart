@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/notifications/notification_gateway.dart';
 import 'package:latentspace/core/notifications/reminder_notification_service.dart';
+import 'package:latentspace/core/scheduling/upcoming_agenda.dart';
 
 import 'notification_service_test_context.dart';
 
@@ -98,6 +99,58 @@ void main() {
 
       expect(await notifications.sweepDelivered(), 1);
       expect((await database.reminderDao.findById(due.id))?.deliveredAt, now);
+    });
+  });
+
+  group('a reminder that is due', () {
+    Future<List<UpcomingItem>> missed() async {
+      await notifications.settleDelivered();
+      return scheduling.getMissedReminders();
+    }
+
+    Future<void> createDue() => createDueReminder(
+      title: 'Call mom',
+      triggerAt: now.subtract(const Duration(minutes: 5)),
+    );
+
+    test('is missed when notifications were not allowed', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      await createDue();
+
+      expect((await missed()).single.title, 'Call mom');
+    });
+
+    test('is not missed when it could alert', () async {
+      await notifications.initialize();
+      await createDue();
+
+      expect(await missed(), isEmpty);
+    });
+
+    test('stays listed until the platform is ready', () async {
+      await createDue();
+
+      expect(await missed(), hasLength(1));
+    });
+
+    test('is not listed once deleted, or when its parent is', () async {
+      gateway.permissionGranted = false;
+      await notifications.initialize();
+      await createDue();
+      await scheduling.deleteReminder((await missed()).single.sourceId);
+      final todo = await scheduling.createTodo(title: 'Pay rent');
+      await scheduling.createReminder(
+        triggerAt: futureTrigger,
+        todoId: todo.id,
+      );
+      now = futureTrigger.add(const Duration(minutes: 1));
+      final linked = (await missed()).single;
+      expect(linked.title, 'Pay rent');
+
+      // Only the parent row goes, as after a partial restore.
+      await database.todoItemDao.softDeleteTodo(todo.id, deletedAt: now);
+      expect(await missed(), isEmpty);
     });
   });
 }

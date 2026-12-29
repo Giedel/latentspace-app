@@ -38,6 +38,7 @@ class CancellationCleanupResult {
     this.removedSnapshotRows = 0,
     this.preservedSnapshotRows = 0,
     this.preservedJournalEntries = 0,
+    this.keptChanges = const [],
     this.detail,
   }) : assert(removedMessages >= 0 && removedMessages <= 2),
        assert(discardedSnapshotFiles >= 0),
@@ -65,6 +66,9 @@ class CancellationCleanupResult {
 
   /// Journal entries deliberately left for recovery.
   final int preservedJournalEntries;
+
+  /// Tool names of completed changes that cannot be undone, in call order.
+  final List<String> keptChanges;
 
   /// Fixed, content-free code explaining a non-success status.
   final String? detail;

@@ -167,6 +167,7 @@ class CancellationTestContext {
       journal: database.domainActionJournalDao,
       snapshots: database.fileSnapshotDao,
       reversal: reversal,
+      toolCalls: database.agentToolCallDao,
     );
   }
 

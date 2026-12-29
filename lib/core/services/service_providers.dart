@@ -473,6 +473,7 @@ final cancellationCleanupProvider = FutureProvider<CancellationCleanupHandle>((
       journal: ref.watch(domainActionJournalDaoProvider),
       snapshots: ref.watch(fileSnapshotDaoProvider),
       reversal: await ref.watch(taskReversalServiceProvider.future),
+      toolCalls: ref.watch(agentToolCallDaoProvider),
     ),
     snapshotStorage: workspace.snapshots.storage,
   );

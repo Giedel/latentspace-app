@@ -76,12 +76,21 @@ class SchedulingService
     DateTime? to,
     int limit = 100,
   }) {
-    return UpcomingAgenda(
-      events: _events,
-      reminders: _reminders,
-      todos: _todos,
-      time: _time,
-      clock: _clock,
-    ).build(from: from, to: to, limit: limit);
+    return _agenda.build(from: from, to: to, limit: limit);
   }
+
+  /// Returns the reminders that were due by now and never alerted.
+  ///
+  /// A reminder counts as alerted once it is marked delivered, so settle the
+  /// deliveries first with `ReminderNotificationService.settleDelivered`.
+  Future<List<UpcomingItem>> getMissedReminders({DateTime? now}) =>
+      _agenda.missedReminders(now ?? _clock());
+
+  UpcomingAgenda get _agenda => UpcomingAgenda(
+    events: _events,
+    reminders: _reminders,
+    todos: _todos,
+    time: _time,
+    clock: _clock,
+  );
 }

@@ -329,6 +329,29 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('lists a missed reminder first, except under other filters', (
+    tester,
+  ) async {
+    await seedTodo('Pay rent', dueAt: now.add(const Duration(hours: 2)));
+    await scheduling.createReminder(
+      title: 'Call mom',
+      triggerAt: now.add(const Duration(minutes: 1)),
+    );
+    now = now.add(const Duration(minutes: 30));
+    await pumpPlanner(tester);
+
+    expect(find.text('Missed'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Call mom')).dy,
+      lessThan(tester.getTopLeft(find.text('Pay rent')).dy),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('planner-filter-todos')));
+    await tester.pumpAndSettle();
+    expect(find.text('Missed'), findsNothing);
+    await disposeApp(tester);
+  });
+
   group('a reminder that cannot alert', () {
     Future<void> addReminder(
       WidgetTester tester, {
