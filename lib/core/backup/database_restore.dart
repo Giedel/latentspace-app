@@ -12,28 +12,8 @@ import '../database/app_database.dart';
 import '../database/database_backup_service.dart';
 import '../database/repositories/settings_repository.dart';
 import '../trash/trash_service.dart';
+import 'backup_check.dart';
 import 'backup_library.dart';
-
-/// Why a backup could not be prepared for a restore.
-enum RestoreProblem {
-  /// The file is missing, damaged, or not a LatentSpace database.
-  unusable,
-
-  /// A newer version of the app made it.
-  newerVersion,
-
-  /// Copying or upgrading it failed, for example because the disk is full.
-  failed,
-}
-
-class RestoreException implements Exception {
-  const RestoreException(this.problem);
-
-  final RestoreProblem problem;
-
-  @override
-  String toString() => 'RestoreException(${problem.name})';
-}
 
 /// How a restore ended at the last start.
 class RestoreResult {
@@ -170,8 +150,7 @@ Future<RestoreProblem?> _prepare(String support, String source) async {
     await candidate.deleteWithSidecars();
     if (!await File(source).exists()) return RestoreProblem.unusable;
     await File(source).copy(candidate.path);
-    await _service.verifyBackup(candidate);
-    if (_schemaProblem(candidate) case final problem?) {
+    if (await checkBackup(candidate) case final problem?) {
       await candidate.deleteWithSidecars();
       return problem;
     }
@@ -190,26 +169,6 @@ Future<RestoreProblem?> _prepare(String support, String source) async {
     return error is DatabaseBackupException
         ? RestoreProblem.unusable
         : RestoreProblem.failed;
-  }
-}
-
-RestoreProblem? _schemaProblem(File candidate) {
-  final handle = sqlite3.open(candidate.path, mode: OpenMode.readOnly);
-  try {
-    final version = handle.userVersion;
-    if (version > AppDatabase.currentSchemaVersion) {
-      return RestoreProblem.newerVersion;
-    }
-    // Drift would take version 0 for an empty file and create every table.
-    final own = handle.select(
-      "SELECT COUNT(*) AS found FROM sqlite_master WHERE type = 'table' "
-      "AND name IN ('app_settings', 'agent_tasks', 'workspaces')",
-    );
-    return version < 1 || own.first['found'] != 3
-        ? RestoreProblem.unusable
-        : null;
-  } finally {
-    handle.close();
   }
 }
 

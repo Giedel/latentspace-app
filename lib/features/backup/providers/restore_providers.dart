@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/backup/backup_library.dart';
+import '../../../core/backup/backup_check.dart';
 import '../../../core/backup/database_restore.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';

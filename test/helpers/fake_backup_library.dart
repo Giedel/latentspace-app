@@ -19,6 +19,12 @@ class FakeBackupLibrary implements BackupLibrary {
 
   int createCalls = 0;
 
+  /// The names given to [addFile].
+  final List<String> addedNames = [];
+
+  /// Whether [addFile] finds the file already here.
+  bool hasFile = false;
+
   BackupFile add(DateTime createdAt, {int sizeInBytes = 2048}) {
     final backup = BackupFile(
       file: File('/backups/${createdAt.millisecondsSinceEpoch}.sqlite'),
@@ -39,6 +45,19 @@ class FakeBackupLibrary implements BackupLibrary {
     createCalls++;
     await _wait();
     return add(DateTime.utc(2026, 12, 29, 6, 30, createCalls));
+  }
+
+  @override
+  Future<AddedBackup> addFile({
+    required String name,
+    required Stream<List<int>> content,
+  }) async {
+    addedNames.add(name);
+    await _wait();
+    return AddedBackup(
+      hasFile ? backups.first : add(DateTime.utc(2025, 3, 4, 12)),
+      wasHere: hasFile,
+    );
   }
 
   @override

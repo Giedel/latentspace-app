@@ -53,6 +53,20 @@ of them would write to a file that is being replaced. At a start nothing holds i
 The result is written to a small file, so the first screen after the start can say whether
 the restore worked.
 
+## A backup from outside the app
+
+"Add a backup from a file" copies a file the user picks into the backup folder
+(`BackupLibrary.addFile`). It is then an ordinary backup, restored by the steps above.
+
+- The copy stops at once when the file is not a SQLite database.
+- It gets the checks of a restore (`checkBackup`). A refused or interrupted copy is deleted.
+- Triggers and views that the app did not create are refused, by their full text. A trigger
+  could turn the assistant's permissions back on after the restore reset them. When a trigger
+  of the app changes, its old text stays in `AppDatabase.triggers` for older backups.
+- The date comes from the file name, else from the last change in the data, else from the
+  import, because the user decides by that date.
+- The same file is not added twice. A different file with the same time is kept beside it.
+
 ## Not covered by a backup
 
 Workspace files, file snapshots and the model are outside the database. After a restore, an
@@ -63,4 +77,5 @@ confirming that a restore replaces everything since the backup, apart from these
 
 `test/core/backup/database_restore_test.dart` covers: success; damaged file; older and newer
 schema; failed migration; full disk during the safety backup; a stop after each apply step
-followed by a second start; a leftover `-wal` file.
+followed by a second start; a leftover `-wal` file. `backup_import_test.dart` covers files from
+outside the app.

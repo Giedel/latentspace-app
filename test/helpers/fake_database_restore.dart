@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:latentspace/core/backup/backup_library.dart';
+import 'package:latentspace/core/backup/backup_check.dart';
 import 'package:latentspace/core/backup/database_restore.dart';
 
 /// Records restores without touching files.

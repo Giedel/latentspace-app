@@ -150,6 +150,40 @@ class AppDatabase extends _$AppDatabase {
   static const fileName = 'latentspace.sqlite';
   static const currentSchemaVersion = 9;
 
+  /// Every trigger the app creates. A restore refuses any other, so when one of
+  /// these changes, keep the old text here for older backups.
+  static const triggers = [_snapshotOrderTrigger, _journalOrderTrigger];
+
+  static const _snapshotOrderTrigger = '''
+      CREATE TRIGGER IF NOT EXISTS trg_file_snapshots_creation_order
+      AFTER INSERT ON file_snapshots
+      FOR EACH ROW
+      WHEN NEW.creation_order = 0
+      BEGIN
+        UPDATE file_snapshots
+        SET creation_order = (
+          SELECT COALESCE(MAX(creation_order), 0) + 1
+          FROM file_snapshots
+        )
+        WHERE id = NEW.id;
+      END
+    ''';
+
+  static const _journalOrderTrigger = '''
+      CREATE TRIGGER IF NOT EXISTS trg_domain_action_journal_creation_order
+      AFTER INSERT ON domain_action_journal
+      FOR EACH ROW
+      WHEN NEW.creation_order = 0
+      BEGIN
+        UPDATE domain_action_journal
+        SET creation_order = (
+          SELECT COALESCE(MAX(creation_order), 0) + 1
+          FROM domain_action_journal
+        )
+        WHERE id = NEW.id;
+      END
+    ''';
+
   @override
   int get schemaVersion => currentSchemaVersion;
 
@@ -234,22 +268,8 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> _createSnapshotOrderTrigger() {
-    return customStatement('''
-      CREATE TRIGGER IF NOT EXISTS trg_file_snapshots_creation_order
-      AFTER INSERT ON file_snapshots
-      FOR EACH ROW
-      WHEN NEW.creation_order = 0
-      BEGIN
-        UPDATE file_snapshots
-        SET creation_order = (
-          SELECT COALESCE(MAX(creation_order), 0) + 1
-          FROM file_snapshots
-        )
-        WHERE id = NEW.id;
-      END
-    ''');
-  }
+  Future<void> _createSnapshotOrderTrigger() =>
+      customStatement(_snapshotOrderTrigger);
 
   Future<void> _createNotesIndexes() async {
     await customStatement(
@@ -361,22 +381,8 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  Future<void> _createJournalOrderTrigger() {
-    return customStatement('''
-      CREATE TRIGGER IF NOT EXISTS trg_domain_action_journal_creation_order
-      AFTER INSERT ON domain_action_journal
-      FOR EACH ROW
-      WHEN NEW.creation_order = 0
-      BEGIN
-        UPDATE domain_action_journal
-        SET creation_order = (
-          SELECT COALESCE(MAX(creation_order), 0) + 1
-          FROM domain_action_journal
-        )
-        WHERE id = NEW.id;
-      END
-    ''');
-  }
+  Future<void> _createJournalOrderTrigger() =>
+      customStatement(_journalOrderTrigger);
 
   Future<void> _createJournalIndexes() async {
     await customStatement(

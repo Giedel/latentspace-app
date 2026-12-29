@@ -28,6 +28,7 @@ import '../cancellation/cancellation_report_reader.dart';
 import '../cancellation/cancelled_interaction_cleanup.dart';
 import '../database/database_providers.dart';
 import '../export/export_service.dart';
+import '../export/file_chooser.dart';
 import '../export/file_saver.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
@@ -171,6 +172,11 @@ final exportServiceProvider = Provider<ExportService>(
 
 /// Saves files where the user chooses, outside the app.
 final fileSaverProvider = Provider<FileSaver>((ref) => const PickerFileSaver());
+
+/// Lets the user pick a file from outside the app.
+final fileChooserProvider = Provider<FileChooser>(
+  (ref) => const PickerFileChooser(),
+);
 
 /// Deleted items of every domain, with restore and permanent deletion.
 final trashServiceProvider = Provider<TrashService>(

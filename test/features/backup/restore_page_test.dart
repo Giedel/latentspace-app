@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
+import 'package:latentspace/core/backup/backup_check.dart';
 import 'package:latentspace/core/backup/database_restore.dart';
 import 'package:latentspace/core/theme/app_theme.dart';
 import 'package:latentspace/features/backup/pages/restore_page.dart';
