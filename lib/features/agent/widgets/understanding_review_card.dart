@@ -177,7 +177,6 @@ class _UnderstandingReviewCardState extends State<UnderstandingReviewCard> {
                     vertical: AppSpacing.sm,
                   ),
                   minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: const Text('Approve'),
               ),

@@ -23,19 +23,21 @@ class SectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final showAction = actionLabel != null && onAction != null;
     return Padding(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         left: AppSpacing.xs,
         right: AppSpacing.xs,
-        bottom: AppSpacing.sm,
+        // The action's touch target already adds this space.
+        bottom: showAction ? 0 : AppSpacing.sm,
       ),
-      child: Row(
+      // Wraps, so with large text the action moves below the title.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           if (showAction)
@@ -47,7 +49,6 @@ class SectionHeader extends StatelessWidget {
                   vertical: AppSpacing.xs,
                 ),
                 minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(actionLabel!),
             ),

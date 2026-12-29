@@ -98,6 +98,7 @@ class PlannerRepeatPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String?>(
+      isExpanded: true,
       key: ValueKey('planner-repeat-$value'),
       initialValue: value,
       decoration: const InputDecoration(labelText: 'Repeat'),

@@ -20,6 +20,7 @@ import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
+import '../providers/home_clock_provider.dart';
 import '../widgets/today_focus_section.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -55,7 +56,7 @@ class HomePage extends ConsumerWidget {
       );
     }
 
-    final now = DateTime.now();
+    final now = ref.watch(homeClockProvider)();
     // Cards grow with the user's text size so two-line titles never clip.
     final cardScale = MediaQuery.textScalerOf(context)
         .scale(1.0)

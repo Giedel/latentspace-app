@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -151,6 +152,17 @@ class _TransactionRow extends StatelessWidget {
         ? '$kindLabel · Uncategorized'
         : '$kindLabel · $categoryName';
     final amountColor = isIncome ? colors.primary : colors.onSurface;
+    final amount = Text(
+      financeSignedAmount(
+        kind: transaction.kind,
+        amountMinor: transaction.amountMinor,
+        currency: transaction.currency,
+      ),
+      style: theme.textTheme.titleSmall?.copyWith(
+        color: amountColor,
+        fontWeight: FontWeight.w700,
+      ),
+    );
 
     return Material(
       color: Colors.transparent,
@@ -194,21 +206,15 @@ class _TransactionRow extends StatelessWidget {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    // An amount is never cut off, so it gets its own line.
+                    if (isLargeText(context)) amount,
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                financeSignedAmount(
-                  kind: transaction.kind,
-                  amountMinor: transaction.amountMinor,
-                  currency: transaction.currency,
-                ),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: amountColor,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              if (!isLargeText(context)) ...[
+                const SizedBox(width: AppSpacing.sm),
+                amount,
+              ],
             ],
           ),
         ),

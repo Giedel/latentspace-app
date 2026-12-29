@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
@@ -130,8 +131,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 icon: const Icon(Symbols.psychology_rounded),
               ),
               const SizedBox(width: AppSpacing.xs),
-              // Beside a detail the row is short, and search needs the room.
-              if (TwoPaneLayout.isWide(context))
+              // Beside a detail or with large text the row is short, and
+              // search needs the room.
+              if (TwoPaneLayout.isWide(context) || isLargeText(context))
                 IconButton.filledTonal(
                   key: const ValueKey('library-new-note'),
                   tooltip: 'New note',

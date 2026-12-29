@@ -218,7 +218,6 @@ class _ErrorBanner extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Dismiss',
-              visualDensity: VisualDensity.compact,
               onPressed: onDismiss,
               icon: Icon(
                 Symbols.close_rounded,
