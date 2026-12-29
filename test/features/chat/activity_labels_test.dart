@@ -146,6 +146,16 @@ void main() {
     await tester.pump();
     expect(find.text('Task finished'), findsNothing);
   });
+  test('a step never shows a function name', () {
+    for (final name in ['create_note', 'Running create_note', '', null]) {
+      expect(stepLabel('create_note', name), 'Creating a note', reason: name);
+    }
+    expect(stepLabel('create_note', 'Saving your list'), 'Saving your list');
+    // Opening an area is not a step, so the line stays as it is.
+    expect(stepLabel('inspectDomain', 'inspectDomain'), isNull);
+    expect(stepLabel('inspectDomain', 'Getting ready'), 'Getting ready');
+  });
+
   group('agentEventLabel', () {
     test('maps every persisted event type to short user-facing microcopy', () {
       expect(

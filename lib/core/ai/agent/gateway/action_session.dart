@@ -11,6 +11,7 @@ import '../tools/tool_outcome.dart';
 import 'action_directory.dart';
 import 'action_gateway.dart';
 import 'action_values.dart';
+import 'assistant_instruction.dart';
 
 /// Runs one model turn and reports its events until the turn ends.
 typedef TurnRunner = Future<void> Function(
@@ -58,8 +59,8 @@ class ActionSession {
   /// Receives everything the model has written since the first action.
   void Function(String text)? onText;
 
-  /// Receives the model's own name for what it is doing now.
-  void Function(String activity)? onActivity;
+  /// Receives each function the model calls, with its own name for the step.
+  void Function(String function, String? activity)? onActivity;
 
   /// What the user was told before the first action. Saved with the task.
   String introduction = '';
@@ -165,7 +166,7 @@ class ActionSession {
     while (_pending.isNotEmpty) {
       final call = _pending.first;
       final activity = _activityOf(call);
-      if (activity != null) onActivity?.call(activity);
+      onActivity?.call(call.name, activity);
       final opens = call.name == ActionDirectory.inspectDomain;
       if (opens && hasOpened) {
         // Opening it now would close the first one before it was used.
@@ -382,13 +383,12 @@ class ActionSession {
 
   /// Short, because the model reads it anew whenever a domain is opened.
   static const _systemInstruction =
-      'You are LatentSpace, a personal assistant inside a mobile app. Handle '
-      'the request with your functions. For another action or domain call '
+      '$assistantInstruction\n'
+      'Handle the request with your functions. For another action or domain call '
       'inspectDomain: notes are in library, money in finances, events, '
       'reminders and to-dos in planner.\n'
       '${ActionGateway.activityInstruction}\n'
-      'Work out dates and times yourself. If a needed detail is missing or '
-      'several items fit, ask one short question. Never show or ask for ids.\n'
+      'Work out dates and times yourself. Never show or ask for ids.\n'
       'The user sees only your words, not results. Compare each result with '
       'the request and correct mistakes. Say something was done only when its '
       'result says done, and say exactly what changed.\n'

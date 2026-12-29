@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ai/agent/agent_status.dart';
+import '../core/ai/agent/gateway/action_directory.dart';
 import '../core/theme/app_status_colors.dart';
 
 /// Shared, presentation-only helpers for agent status values.
@@ -155,6 +156,25 @@ String toolActivityLabel(String toolName) {
     _ => _humanizeToolName(toolName),
   };
 }
+
+/// What to call one step: the assistant's own [activity], or a plain phrase
+/// such as "Creating a note" when it gave none or wrote a function name.
+///
+/// Null when there is nothing to show, as for a function that is not a tool.
+String? stepLabel(String function, String? activity) {
+  if (activity != null &&
+      activity.isNotEmpty &&
+      !_functionName.hasMatch(activity)) {
+    return activity;
+  }
+  return function == ActionDirectory.inspectDomain
+      ? null
+      : _gerund(toolActivityLabel(function));
+}
+
+final _functionName = RegExp(
+  '[A-Za-z]_[A-Za-z]|${ActionDirectory.inspectDomain}',
+);
 
 /// Short, user-facing description of a persisted or live agent event.
 ///

@@ -9,6 +9,7 @@ import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
+import 'package:latentspace/core/ai/agent/gateway/assistant_instruction.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
@@ -284,6 +285,15 @@ void main() {
     expect(agent.requests, isEmpty);
   });
 
+  test('the instruction lets it tell the time', () async {
+    await send('What time is it?');
+    final instruction = engine.requests.single.preface.systemInstruction;
+    expect(instruction, startsWith(assistantInstruction));
+    expect(instruction, contains('asks for the time'));
+    expect(instruction, isNot(contains('never repeat')));
+    await reply(const [InferenceTextDelta('It is 5:40 PM.')]);
+  });
+
   test('nothing the app declares puts words in its mouth', () async {
     await send('Hello');
     final request = engine.requests.single;
@@ -530,7 +540,7 @@ void main() {
         now: DateTime(2026, 12, 28, 17, 40),
         page: ApplicationDestinationId.planner,
       ),
-      '[Today is Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
+      '[It is now Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
       'Current page: Planner.]',
     );
   });

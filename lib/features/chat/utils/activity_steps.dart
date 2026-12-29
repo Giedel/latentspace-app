@@ -43,7 +43,7 @@ List<ActivityStep> activitySteps(
     for (final MapEntry(key: id, value: status) in statuses.entries)
       if (callsById[id] case final call?)
         ActivityStep(
-          label: labels[id] ?? _capitalized(toolActivityLabel(call.toolName)),
+          label: stepLabel(call.toolName, labels[id])!,
           // An action the user did not allow was stopped, it did not go wrong.
           status: _wasDenied(call) ? AgentEventStatus.cancelled : status,
           detail: _detailOf(call, status),
@@ -53,9 +53,6 @@ List<ActivityStep> activitySteps(
 
 bool _wasDenied(AgentToolCall call) =>
     call.approvalState == ApprovalState.denied;
-
-String _capitalized(String text) =>
-    '${text[0].toUpperCase()}${text.substring(1)}';
 
 String? _activityIn(String? metadata) =>
     switch (_decoded(metadata)[AgentEventMetadata.activity]) {

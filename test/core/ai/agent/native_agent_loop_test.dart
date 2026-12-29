@@ -362,7 +362,7 @@ void main() {
         arguments: {'step': 'Looking through your notes'},
       ),
     );
-    session.onActivity = activities.add;
+    session.onActivity = (function, activity) => activities.add('$activity');
     final result = await running;
 
     expect(result.finalAnswer, 'You have a note already.\n\nSaved it.');

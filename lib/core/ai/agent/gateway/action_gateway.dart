@@ -60,7 +60,8 @@ class ActionGateway {
   static const activityInstruction =
       'Before you call a function, first write one short sentence to the user, '
       'in your own words and their language, about what you are going to do. '
-      'In $activity, name what you are doing in 2 to 6 words.';
+      'In $activity, describe it to the user in 2 to 6 everyday words, never '
+      'with a function name.';
 
   /// Replaces `id` for tools that can find the item from the user's words.
   static const _item = 'item';

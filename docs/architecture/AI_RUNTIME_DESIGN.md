@@ -491,8 +491,8 @@ fixed rule looks at the user's words, before or after the model does:
 - Text is the answer and streams immediately.
 - A tool call hands the request to `AgentRunner` with native steps (13.7), including
   permissions and audit. The call itself authorizes nothing.
-- The instruction and domain list come from `ApplicationKnowledgeCatalog` and never
-  change. Time, page, and memories travel with each message, so the prepared part stays
+- The instruction starts with `assistantInstruction`, worded by the project owner. The
+  domain list comes from `ApplicationKnowledgeCatalog`. Neither changes during a chat. Time, page, and memories travel with each message, so the prepared part stays
   valid. The app's line is in square brackets and spells out the weekday and month: with
   digits only the model said it did not know the date, and unmarked it repeated the line.
 - Preparation runs when the model is ready, a chat is opened, an Agent Task ends, or an
@@ -540,7 +540,8 @@ fixed rule looks at the user's words, before or after the model does:
   it, nothing is filled in. That sentence is saved with the task's first event; what it
   says between later steps becomes part of the answer.
 - Every function takes a required `step`: the model's own name for what it is doing. Tools
-  never receive it. It is saved in the metadata of the step's first event.
+  never receive it. If it holds a function name, chat shows a plain phrase such as
+  "Creating a note" instead (`stepLabel`). It is saved in the metadata of the step's first event.
 - Chat shows the first sentence, then one activity line, then the outcome. The line names the
   current step while it runs and says "Worked for ..." afterwards. It opens to one row per
   step: its name, and below it the outcome read from the stored result (`activitySteps`),
