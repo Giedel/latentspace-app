@@ -7,6 +7,7 @@ import '../../../core/finance/finance_summary.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../models/finance_month_data.dart';
 import '../providers/finance_providers.dart';
 import '../widgets/finance_budget_section.dart';
@@ -187,17 +188,10 @@ class _FinanceList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      key: const ValueKey('finances-list'),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    return _FinanceColumns(
+      listKey: const ValueKey('finances-list'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.sm,
-        AppSpacing.xl,
-        AppSpacing.xxxl,
-      ),
-      children: [
+      overview: [
         FinanceSummarySection(summary: data.summary, month: data.month),
         const SizedBox(height: AppSpacing.xl),
         FinanceBudgetSection(
@@ -205,7 +199,8 @@ class _FinanceList extends StatelessWidget {
           onAdd: onAddBudget,
           onOpen: onOpenBudget,
         ),
-        const SizedBox(height: AppSpacing.xl),
+      ],
+      activity: [
         FinanceTransactionSection(
           transactions: data.transactions,
           categories: data.categories,
@@ -215,6 +210,56 @@ class _FinanceList extends StatelessWidget {
           truncated: data.transactionsTruncated,
         ),
       ],
+    );
+  }
+}
+
+/// The overview beside the transactions on wide windows, above them otherwise.
+class _FinanceColumns extends StatelessWidget {
+  const _FinanceColumns({
+    required this.listKey,
+    required this.physics,
+    required this.overview,
+    required this.activity,
+  });
+
+  final Key listKey;
+  final ScrollPhysics physics;
+  final List<Widget> overview;
+  final List<Widget> activity;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!TwoPaneLayout.isWide(context)) {
+      return _list([
+        ...overview,
+        const SizedBox(height: AppSpacing.xl),
+        ...activity,
+      ], key: listKey);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _list(overview, key: listKey, inRow: true)),
+        Expanded(child: _list(activity, inRow: true)),
+      ],
+    );
+  }
+
+  Widget _list(List<Widget> children, {Key? key, bool inRow = false}) {
+    return ListView(
+      key: key,
+      // Two lists side by side cannot share the page's scroll controller.
+      primary: inRow ? false : null,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      physics: physics,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.sm,
+        AppSpacing.xl,
+        AppSpacing.xxxl,
+      ),
+      children: children,
     );
   }
 }
@@ -244,22 +289,17 @@ class _FinanceLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSkeleton(
       label: 'Loading finances',
-      child: ListView(
-        key: const ValueKey('finances-loading'),
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.xxxl,
-        ),
-        children: const [
+      child: const _FinanceColumns(
+        listKey: ValueKey('finances-loading'),
+        physics: NeverScrollableScrollPhysics(),
+        overview: [
           SkeletonTile(lines: 4),
           SizedBox(height: AppSpacing.xl),
           SkeletonBox(widthFactor: 0.4, height: AppSpacing.lg),
           SizedBox(height: AppSpacing.sm),
           SkeletonTile(lines: 3),
-          SizedBox(height: AppSpacing.xl),
+        ],
+        activity: [
           SkeletonBox(widthFactor: 0.4, height: AppSpacing.lg),
           SizedBox(height: AppSpacing.sm),
           SkeletonTile(leading: true),
