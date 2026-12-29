@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'budget/inference_budget_policy.dart';
 import 'budget/inference_input_budget.dart';
+import 'budget/inference_turn_budget.dart';
 import 'inference_failure.dart';
 import 'interfaces/inference_engine.dart';
+import 'interfaces/inference_turn.dart';
 
 /// Application-level owner of the shared inference runtime.
 ///
@@ -86,26 +88,60 @@ class InferenceCoordinator {
     required InferenceOperation operation,
     required String prompt,
   }) async* {
-    _ensureNotDisposed();
-    if (!_isModelLoaded) {
-      throw const InferenceFailureException(
-        InferenceFailureKind.modelUnavailable,
-      );
-    }
+    _ensureReady();
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError.value(prompt, 'prompt', 'Prompt must not be empty');
     }
 
-    final budgetFailure = inputBudget.validatePrompt(prompt);
-    if (budgetFailure != null) {
-      throw InferenceFailureException(
-        InferenceFailureKind.contextLimit,
-        cause: budgetFailure,
-      );
-    }
+    _throwIfOverBudget(inputBudget.validatePrompt(prompt));
+    yield* _runExclusive(operation, () => _engine.generate(prompt));
+  }
 
-    final request = _GenerationRequest(operation, prompt);
+  /// Streams one structured model step owned by [operation].
+  ///
+  /// Shares the queue, budget guard, and cancellation of [generate]. Tool calls
+  /// are only reported; the caller validates, authorizes, and runs them.
+  Stream<InferenceTurnEvent> generateTurn({
+    required InferenceOperation operation,
+    required InferenceTurnRequest request,
+  }) async* {
+    _ensureReady();
+    final engine = _structuredEngine;
+    _throwIfOverBudget(inputBudget.validateTurn(request));
+    yield* _runExclusive(operation, () => engine.generateTurn(request));
+  }
+
+  /// Processes [preface] ahead of the turn that will use it.
+  ///
+  /// Waits its turn like a generation. Once running it cannot be interrupted.
+  Future<void> prepareTurn({
+    required InferenceOperation operation,
+    required InferenceTurnPreface preface,
+  }) async {
+    _ensureReady();
+    final engine = _structuredEngine;
+    _throwIfOverBudget(inputBudget.validatePreface(preface));
+    await _runExclusive(
+      operation,
+      () => Stream.fromFuture(engine.prepareTurn(preface)),
+    ).drain<void>();
+  }
+
+  StructuredInferenceEngine get _structuredEngine {
+    final engine = _engine;
+    if (engine is StructuredInferenceEngine) return engine;
+    throw const InferenceEngineException(
+      code: 'UNSUPPORTED',
+      message: 'The active engine does not support structured turns',
+    );
+  }
+
+  Stream<T> _runExclusive<T>(
+    InferenceOperation operation,
+    Stream<T> Function() start,
+  ) async* {
+    final request = _GenerationRequest(operation);
     _queue.add(request);
     _pump();
 
@@ -115,10 +151,20 @@ class InferenceCoordinator {
       throw const InferenceCancelledException();
     }
 
+    final StreamIterator<T> source;
     try {
-      await for (final token in _engine.generate(request.prompt)) {
-        if (request.cancelled) throw const InferenceCancelledException();
-        yield token;
+      source = StreamIterator(start());
+    } catch (_) {
+      _release(request);
+      rethrow;
+    }
+    var next = source.moveNext();
+    try {
+      while (await Future.any([next, request.whenCancelled])) {
+        if (request.cancelled) break;
+        yield source.current;
+        if (request.cancelled) break;
+        next = source.moveNext();
       }
       if (request.cancelled) throw const InferenceCancelledException();
     } catch (error) {
@@ -127,17 +173,41 @@ class InferenceCoordinator {
       }
       rethrow;
     } finally {
+      if (request.cancelled) {
+        unawaited(_releaseWhenStopped(request, source, next));
+      } else {
+        await source.cancel();
+        _release(request);
+      }
+    }
+  }
+
+  /// Keeps the runtime reserved until a cancelled engine call responds, which
+  /// can take many seconds, while its owner is already done.
+  Future<void> _releaseWhenStopped<T>(
+    _GenerationRequest request,
+    StreamIterator<T> source,
+    Future<bool> next,
+  ) async {
+    try {
+      await next;
+      await source.cancel();
+    } catch (_) {
+      // The owner was already told that the request was cancelled.
+    } finally {
       _release(request);
     }
   }
 
   /// Cancels only the generation owned by [operation].
   ///
-  /// Returns true when an active or queued request was cancelled.
+  /// The owner's stream ends at once. The next request still waits until the
+  /// engine has stopped. Returns true when an active or queued request was
+  /// cancelled.
   Future<bool> cancel(InferenceOperation operation) async {
     final active = _active;
     if (active != null && active.operation.id == operation.id) {
-      active.cancelled = true;
+      active.cancel();
       await _engine.cancel();
       return true;
     }
@@ -162,7 +232,7 @@ class InferenceCoordinator {
     _queue.clear();
     final active = _active;
     if (active != null) {
-      active.cancelled = true;
+      active.cancel();
       try {
         await _engine.cancel();
       } catch (_) {
@@ -190,6 +260,23 @@ class InferenceCoordinator {
     if (!identical(_active, request)) return;
     _active = null;
     _pump();
+  }
+
+  void _ensureReady() {
+    _ensureNotDisposed();
+    if (!_isModelLoaded) {
+      throw const InferenceFailureException(
+        InferenceFailureKind.modelUnavailable,
+      );
+    }
+  }
+
+  void _throwIfOverBudget(InferenceBudgetFailure? failure) {
+    if (failure == null) return;
+    throw InferenceFailureException(
+      InferenceFailureKind.contextLimit,
+      cause: failure,
+    );
   }
 
   void _ensureNotDisposed() {
@@ -230,10 +317,18 @@ class InferenceCancelledException implements Exception {
 }
 
 class _GenerationRequest {
-  _GenerationRequest(this.operation, this.prompt);
+  _GenerationRequest(this.operation);
 
   final InferenceOperation operation;
-  final String prompt;
   final Completer<void> ready = Completer<void>();
+  final Completer<bool> _cancellation = Completer<bool>();
   bool cancelled = false;
+
+  /// Completes with false when an active request is cancelled.
+  Future<bool> get whenCancelled => _cancellation.future;
+
+  void cancel() {
+    cancelled = true;
+    if (!_cancellation.isCompleted) _cancellation.complete(false);
+  }
 }

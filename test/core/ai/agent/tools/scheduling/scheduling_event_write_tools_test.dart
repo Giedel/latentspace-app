@@ -67,6 +67,24 @@ void main() {
       expect(stored.startAt.isUtc, isTrue);
     });
 
+    test('rejects dates that do not exist instead of moving them', () async {
+      Future<ToolResult> create(String start, String end) =>
+          CreateEventTool(service).execute(const ToolContext(), {
+            'title': 'Trip',
+            'start_at': start,
+            'end_at': end,
+          });
+      for (final start in ['2026-02-30T09:00', '20260230T0900', '2026-13-01']) {
+        await expectLater(
+          create(start, '2026-12-31T10:00'),
+          throwsA(isA<ToolValidationException>()),
+          reason: start,
+        );
+      }
+      expect(await database.select(database.scheduleEvents).get(), isEmpty);
+      await create('2028-02-29T09:00', '2028-02-29T10:00');
+    });
+
     test('stores instants in UTC', () async {
       final local = DateTime(2026, 3, 1, 9);
       final result = await CreateEventTool(service)
@@ -188,6 +206,20 @@ void main() {
       expect(stored.startAt, event.startAt);
     });
 
+    test('a new start with the old end keeps the length', () async {
+      final start = event.startAt.add(const Duration(hours: 6));
+      await UpdateEventTool(service, notifications).execute(
+        const ToolContext(),
+        {
+          'id': event.id,
+          'start_at': start.toIso8601String(),
+          'end_at': event.endAt.toIso8601String(),
+        },
+      );
+      final stored = await service.getEvent(event.id);
+      expect(stored!.endAt, start.add(const Duration(hours: 1)));
+    });
+
     test(
       'rejects an update with no fields before calling the service',
       () async {
@@ -228,6 +260,7 @@ void main() {
           {
             'id': event.id,
             'start_at': now.add(const Duration(hours: 5)).toIso8601String(),
+            'end_at': now.add(const Duration(hours: 4)).toIso8601String(),
           },
         );
       } catch (error) {

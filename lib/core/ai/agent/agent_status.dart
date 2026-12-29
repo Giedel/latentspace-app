@@ -70,6 +70,9 @@ abstract final class AgentEventMetadata {
   static const cancellation = 'cancellation';
   static const toolOutcome = 'tool_outcome';
 
+  /// What the assistant told the user before the task started.
+  static const introduction = 'introduction';
+
   /// Cancellation was already requested when the tool Future settled.
   static const observedAtToolSettlement = 'observed_at_tool_settlement';
 
@@ -103,11 +106,16 @@ abstract final class JournalEntryStatus {
 /// Risk classification used by the permission policy.
 abstract final class ToolRisk {
   static const safe = 'safe';
+
+  /// Adds or edits something inside LatentSpace.
+  static const change = 'change';
+
+  /// Deletes something, or changes files outside LatentSpace.
   static const destructive = 'destructive';
   static const sensitive = 'sensitive';
   static const external = 'external';
 
-  static const all = <String>{safe, destructive, sensitive, external};
+  static const all = <String>{safe, change, destructive, sensitive, external};
 }
 
 /// Permission decision recorded for a tool call.
@@ -124,15 +132,15 @@ abstract final class ApprovalState {
 /// execution.
 ///
 /// The C4.1 Permission Prompt Mode replaces the legacy two-mode setting.
-/// Legacy values remain readable so older databases do not fail validation.
+/// Any other stored value, including the removed `ask_every_time`, reads as
+/// [defaultMode].
 abstract final class PermissionPromptMode {
   static const settingKey = 'permission_prompt_mode';
-  static const askEveryTime = 'ask_every_time';
   static const askDestructive = 'ask_destructive';
   static const neverAsk = 'never_ask';
   static const defaultMode = askDestructive;
 
-  static const all = <String>{askEveryTime, askDestructive, neverAsk};
+  static const all = <String>{askDestructive, neverAsk};
 }
 
 /// Legacy C2/C3 permission preference retained for migration compatibility.

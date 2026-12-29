@@ -922,18 +922,18 @@ void main() {
       'TaskPermissionMode', () async {
     // A legacy value that used to imply autonomous execution.
     await settingsRepo.setTaskPermissionMode(TaskPermissionMode.autonomous);
-    // The current setting requires a prompt even for a safe tool.
-    await settingsRepo.setPermissionPromptMode(
-      PermissionPromptMode.askEveryTime,
+    // Stored by an older version; now the same as the default.
+    await settingsRepo.setString(
+      PermissionPromptMode.settingKey,
+      'ask_every_time',
     );
-    await fileSystem.writeText('read.txt', 'hello');
 
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
-        '{"understanding":"Read read.txt","proposed_actions":["Read read.txt"]}',
+        '{"understanding":"Create new.txt","proposed_actions":["Create new.txt"]}',
       ),
       (_) => _emitText(
-        '{"type":"tool_call","tool":"read_file","arguments":{"path":"read.txt"}}',
+        '{"type":"tool_call","tool":"create_file","arguments":{"path":"new.txt","content":"ok"}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
@@ -941,7 +941,7 @@ void main() {
     final prompted = <String>[];
 
     final result = await runner.runTask(
-      userRequest: 'Read read.txt',
+      userRequest: 'Create new.txt',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
       snapshots: snapshots,
@@ -955,8 +955,8 @@ void main() {
     );
 
     expect(result.status, AgentTaskStatus.completed);
-    // ask_every_time prompts even for safe tools; legacy autonomous would not.
-    expect(prompted, ['read_file']);
+    // Legacy autonomous would not have prompted.
+    expect(prompted, ['create_file']);
   });
 
   test('ask_destructive mode auto-approves safe tools while keeping '
@@ -3173,19 +3173,20 @@ void main() {
   });
 
   test('allowForTask does not leak approvals to a subsequent task', () async {
+    final registry = createFilesystemToolRegistry()..register(_ExternalTool());
     final firstEngine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Create file 1","proposed_actions":["Create 1.txt"]}',
       ),
       (_) => _emitText(
-        '{"type":"tool_call","tool":"create_file","arguments":{"path":"1.txt","content":"one"}}',
+        '{"type":"tool_call","tool":"external_probe","arguments":{}}',
       ),
       (_) => _emitText(
-        '{"type":"tool_call","tool":"create_file","arguments":{"path":"1b.txt","content":"one-b"}}',
+        '{"type":"tool_call","tool":"external_probe","arguments":{}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Task 1 done"}'),
     ]);
-    final runner1 = buildRunner(firstEngine);
+    final runner1 = buildRunner(firstEngine, registry: registry);
     final task1Prompts = <String>[];
     final res1 = await runner1.runTask(
       userRequest: 'Task 1',
@@ -3201,18 +3202,18 @@ void main() {
       },
     );
     expect(res1.status, AgentTaskStatus.completed);
-    expect(task1Prompts, ['create_file']);
+    expect(task1Prompts, ['external_probe']);
 
     final secondEngine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Create file 2","proposed_actions":["Create 2.txt"]}',
       ),
       (_) => _emitText(
-        '{"type":"tool_call","tool":"create_file","arguments":{"path":"2.txt","content":"two"}}',
+        '{"type":"tool_call","tool":"external_probe","arguments":{}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Task 2 done"}'),
     ]);
-    final runner2 = buildRunner(secondEngine);
+    final runner2 = buildRunner(secondEngine, registry: registry);
     final task2Prompts = <String>[];
     final res2 = await runner2.runTask(
       userRequest: 'Task 2',
@@ -3228,7 +3229,7 @@ void main() {
       },
     );
     expect(res2.status, AgentTaskStatus.completed);
-    expect(task2Prompts, ['create_file']);
+    expect(task2Prompts, ['external_probe']);
   });
 
   test('denied permission prevents tool execution and leaves target file untouched', () async {
@@ -3276,9 +3277,11 @@ void main() {
     );
   });
 
-  test('allowForTask caches destructive tool approval for the task while '
-      'sensitive tools still require per-call confirmation', () async {
-    final registry = createFilesystemToolRegistry()..register(_SensitiveTool());
+  test('allowForTask covers internet access only; files and sensitive tools '
+      'are asked each time', () async {
+    final registry = createFilesystemToolRegistry()
+      ..register(_SensitiveTool())
+      ..register(_ExternalTool());
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
         '{"understanding":"Create two files and probe twice","proposed_actions":["Create 1","Create 2","Probe 1","Probe 2"]}',
@@ -3294,6 +3297,12 @@ void main() {
       ),
       (_) => _emitText(
         '{"type":"tool_call","tool":"sensitive_probe","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"external_probe","arguments":{}}',
+      ),
+      (_) => _emitText(
+        '{"type":"tool_call","tool":"external_probe","arguments":{}}',
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
@@ -3317,8 +3326,10 @@ void main() {
     expect(result.status, AgentTaskStatus.completed);
     expect(promptedTools, [
       'create_file',
+      'create_file',
       'sensitive_probe',
       'sensitive_probe',
+      'external_probe',
     ]);
     expect(await fileSystem.readText('one.txt'), '1');
     expect(await fileSystem.readText('two.txt'), '2');
@@ -3327,9 +3338,11 @@ void main() {
     final resolvedEvents = events
         .where((e) => e.eventType == AgentEventType.permissionResolved)
         .toList();
-    expect(resolvedEvents, hasLength(3));
-    expect(resolvedEvents[0].description, contains('task scope'));
-    expect(resolvedEvents[1].description, contains('single call only'));
+    expect(resolvedEvents, hasLength(5));
+    for (final event in resolvedEvents.take(4)) {
+      expect(event.description, contains('single call only'));
+    }
+    expect(resolvedEvents.last.description, contains('task scope'));
 
     final toolCalls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(

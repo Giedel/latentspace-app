@@ -22,39 +22,42 @@ void main() {
     await db.close();
   });
 
-  test('subscribe delivers conversation and messages with captured id', () async {
-    final conversation = await conversations.createConversation(
-      title: 'Initial title',
-    );
-    await conversations.saveUserMessage(conversation.id, 'Hello');
+  test(
+    'subscribe delivers conversation and messages with captured id',
+    () async {
+      final conversation = await conversations.createConversation(
+        title: 'Initial title',
+      );
+      await conversations.saveUserMessage(conversation.id, 'Hello');
 
-    final seenTitle = Completer<String?>();
-    final seenMessages = Completer<List<ConversationMessage>>();
-    String? titleConversationId;
-    String? messagesConversationId;
+      final seenTitle = Completer<String?>();
+      final seenMessages = Completer<List<ConversationMessage>>();
+      String? titleConversationId;
+      String? messagesConversationId;
 
-    manager.subscribe(
-      conversation.id,
-      onConversationUpdate: (id, value) {
-        if (!seenTitle.isCompleted) {
-          titleConversationId = id;
-          seenTitle.complete(value?.title);
-        }
-      },
-      onMessagesUpdate: (id, messages) {
-        if (!seenMessages.isCompleted && messages.isNotEmpty) {
-          messagesConversationId = id;
-          seenMessages.complete(messages);
-        }
-      },
-      onMessagesError: (_) {},
-    );
+      manager.subscribe(
+        conversation.id,
+        onConversationUpdate: (id, value) {
+          if (!seenTitle.isCompleted) {
+            titleConversationId = id;
+            seenTitle.complete(value?.title);
+          }
+        },
+        onMessagesUpdate: (id, messages) {
+          if (!seenMessages.isCompleted && messages.isNotEmpty) {
+            messagesConversationId = id;
+            seenMessages.complete(messages);
+          }
+        },
+        onMessagesError: (_) {},
+      );
 
-    expect(await seenTitle.future, 'Initial title');
-    expect(titleConversationId, conversation.id);
-    expect((await seenMessages.future).single.content, 'Hello');
-    expect(messagesConversationId, conversation.id);
-  });
+      expect(await seenTitle.future, 'Initial title');
+      expect(titleConversationId, conversation.id);
+      expect((await seenMessages.future).single.content, 'Hello');
+      expect(messagesConversationId, conversation.id);
+    },
+  );
 
   test('resubscribe cancels previous conversation subscription', () async {
     final first = await conversations.createConversation(title: 'First');
@@ -95,41 +98,43 @@ void main() {
     expect(calls, 0);
   });
 
-  test('forwards message stream errors and suppresses them after dispose',
-      () async {
-    final errorController =
-        StreamController<List<ConversationMessage>>.broadcast();
-    final fakeManager = _ErroringConversationManager(
-      db.conversationDao,
-      messagesStream: errorController.stream,
-    );
-    final errorManager = ConversationSubscriptionManager(fakeManager);
-    addTearDown(() async {
+  test(
+    'forwards message stream errors and suppresses them after dispose',
+    () async {
+      final errorController =
+          StreamController<List<ConversationMessage>>.broadcast();
+      final fakeManager = _ErroringConversationManager(
+        db.conversationDao,
+        messagesStream: errorController.stream,
+      );
+      final errorManager = ConversationSubscriptionManager(fakeManager);
+      addTearDown(() async {
+        errorManager.dispose();
+        await errorController.close();
+      });
+      final errors = <Object>[];
+
+      errorManager.subscribe(
+        'conv-1',
+        onConversationUpdate: (_, _) {},
+        onMessagesUpdate: (_, _) {},
+        onMessagesError: errors.add,
+      );
+
+      final firstError = StateError('stream failed');
+      errorController.addError(firstError);
+      await Future<void>.delayed(Duration.zero);
+      expect(errors, [firstError]);
+      expect(errorController.hasListener, isTrue);
+
       errorManager.dispose();
-      await errorController.close();
-    });
-    final errors = <Object>[];
+      expect(errorController.hasListener, isFalse);
 
-    errorManager.subscribe(
-      'conv-1',
-      onConversationUpdate: (_, _) {},
-      onMessagesUpdate: (_, _) {},
-      onMessagesError: errors.add,
-    );
-
-    final firstError = StateError('stream failed');
-    errorController.addError(firstError);
-    await Future<void>.delayed(Duration.zero);
-    expect(errors, [firstError]);
-    expect(errorController.hasListener, isTrue);
-
-    errorManager.dispose();
-    expect(errorController.hasListener, isFalse);
-
-    errorController.addError(StateError('after dispose'));
-    await Future<void>.delayed(Duration.zero);
-    expect(errors, [firstError]);
-  });
+      errorController.addError(StateError('after dispose'));
+      await Future<void>.delayed(Duration.zero);
+      expect(errors, [firstError]);
+    },
+  );
 }
 
 class _ErroringConversationManager extends ConversationManager {

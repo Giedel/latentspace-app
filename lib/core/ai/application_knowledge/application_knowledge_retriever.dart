@@ -310,7 +310,7 @@ class ApplicationKnowledgeRetriever {
       ApplicationPermissionRequirement.standardPolicy => 'standard policy',
       ApplicationPermissionRequirement.userApprovalRequired =>
         'user approval required',
-      ApplicationPermissionRequirement.explicitPerCallApproval =>
+      ApplicationPermissionRequirement.internetApprovalRequired =>
         'explicit per-call approval required',
     };
     return '${operation.toolName} ($kind, $permission)';

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../database/app_database.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/notes_dao.dart';
+import '../matching/word_matcher.dart';
 import 'note_state.dart';
 
 /// Trusted ownership data for journaling a Notes mutation.
@@ -112,6 +113,26 @@ class NotesService {
 
   Future<List<Note>> listDeletedNotes({int? limit}) {
     return _dao.getDeletedNotes(limit: limit);
+  }
+
+  /// Finds active notes by the words someone used, or by id. The title counts
+  /// first; the content only when no title fits.
+  Future<WordMatches<Note>> findNotes(String words) async {
+    final byId = await getActiveNote(words.trim());
+    if (byId != null) return (items: [byId], isCertain: true);
+    final notes = await listActiveNotes();
+    WordMatches<Note> find(String Function(Note note) textOf) =>
+        WordMatcher.find(
+          notes,
+          words,
+          textOf: textOf,
+          today: _clock(),
+          kindWords: const {'note', 'notes'},
+        );
+    final byTitle = find((note) => note.title);
+    if (byTitle.isCertain) return byTitle;
+    final byContent = find((note) => '${note.title} ${note.content}');
+    return byContent.isCertain ? byContent : byTitle;
   }
 
   Future<List<Note>> searchActiveNotes(String query, {int? limit}) {

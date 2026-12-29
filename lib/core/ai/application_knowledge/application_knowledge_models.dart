@@ -52,8 +52,8 @@ enum ApplicationPermissionRequirement {
   /// Requires user approval under the default permission mode.
   userApprovalRequired,
 
-  /// Always requires explicit per-call approval regardless of mode.
-  explicitPerCallApproval,
+  /// Asks before going online; one approval can cover the whole request.
+  internetApprovalRequired,
 }
 
 /// One verified navigation destination.

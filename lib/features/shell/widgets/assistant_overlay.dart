@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
+import '../../../shared/widgets/glint_text.dart';
 import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/widgets/understanding_review_card.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/models/chat_state.dart';
-import '../../chat/widgets/chat_activity_card.dart';
-import '../../chat/widgets/chat_message_bubble.dart';
-import '../../settings/controllers/permission_mode_controller.dart';
+import '../../chat/widgets/activity_disclosure.dart';
+import '../../chat/widgets/cancellation_report_section.dart';
+import '../../chat/widgets/conversation_message_view.dart';
 import '../controllers/assistant_overlay_controller.dart';
 import 'assistant_composer.dart';
 import 'permission_prompt_card.dart';
@@ -45,9 +46,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider);
     final chat = ref.read(chatControllerProvider.notifier);
-    final permissionMode = ref
-        .watch(permissionModeControllerProvider)
-        .maybeWhen(data: (mode) => mode, orElse: () => null);
     ref.listen(
       chatControllerProvider.select((state) => state.agent.permissionRequest),
       (previous, next) {
@@ -69,7 +67,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         if (state.agent.permissionRequest != null)
           PermissionPromptCard(
             request: state.agent.permissionRequest!,
-            permissionMode: permissionMode,
             onResolve: chat.resolvePermission,
           ),
         const AssistantComposer(),
@@ -79,24 +76,23 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
 
   Widget _buildTimeline(ChatState state, ChatController chat) {
     if (state.isLoadingConversation) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: GlintText('Loading…'));
     }
 
-    final visibleMessages = state.messages
-        .where((message) {
-          final isAgentPlaceholder =
-              state.hasActiveAgent &&
-              message.status == ConversationMessageStatus.generating &&
-              message.content.trim().isEmpty;
-          return !isAgentPlaceholder;
-        })
-        .toList(growable: false);
-
-    final showActivity = state.agent.phase != AgentSessionPhase.idle;
+    final messages = state.messages;
+    final agent = state.agent;
+    // A message shows its own steps. Without one, for example after a stopped
+    // request was cleaned up, the outcome still needs a place.
+    final showOutcome =
+        agent.phase != AgentSessionPhase.idle &&
+        !messages.any((message) => message.id == agent.messageId);
+    final waitsForReply =
+        state.preApprovalProgress != null &&
+        messages.lastOrNull?.role != ConversationRole.assistant;
     final proposal = state.agent.proposal;
 
-    if (visibleMessages.isEmpty &&
-        !showActivity &&
+    if (messages.isEmpty &&
+        !showOutcome &&
         proposal == null &&
         state.preApprovalProgress == null) {
       return _EmptyAssistant(onSuggestion: (text) => chat.sendMessage(text));
@@ -115,24 +111,39 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         AppSpacing.lg,
       ),
       children: [
-        for (final message in visibleMessages)
-          ChatMessageBubble(
-            message: message,
-            isStreaming: message.id == state.streamingMessageId,
-            streamingContent: message.id == state.streamingMessageId
-                ? state.streamingContent
-                : null,
-          ),
+        for (final message in messages)
+          ConversationMessageView(message: message, state: state),
         if (proposal != null)
           UnderstandingReviewCard(
             proposal: proposal,
             onApprove: chat.approveUnderstanding,
             onCorrect: chat.correctUnderstanding,
           ),
-        if (state.preApprovalProgress != null)
-          _PreApprovalProgressRow(progress: state.preApprovalProgress!),
-        if (showActivity)
-          ChatActivityCard(state: state.agent, onCancel: chat.cancelAgentTask),
+        if (waitsForReply)
+          GlintText(
+            state.preApprovalProgress!.label,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        if (showOutcome)
+          ActivityDisclosure(
+            label: agent.phase.isActive
+                ? liveActivityLabel(agent.phase)
+                : finishedActivityLabel(
+                    agent.taskStatus ?? agent.phase.name,
+                    agent.toolCalls,
+                  ),
+            isWorking: agent.phase.isActive,
+            events: agent.events,
+            toolCalls: agent.toolCalls,
+          ),
+        if (showOutcome && agent.errorMessage != null)
+          Text(
+            agent.errorMessage!,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error),
+          ),
+        if (agent.cancellationReport case final report?)
+          CancellationReportSection(report: report),
         const SizedBox(height: AppSpacing.sm),
       ],
     );
@@ -156,45 +167,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
         curve: AppMotion.standard,
       );
     });
-  }
-}
-
-/// Live-only progress for preparation work that has not created a task yet.
-class _PreApprovalProgressRow extends StatelessWidget {
-  const _PreApprovalProgressRow({required this.progress});
-
-  final PreApprovalProgress progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: AppSizes.iconSm,
-            height: AppSizes.iconSm,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              progress.label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -337,8 +309,7 @@ class _EmptyAssistant extends StatelessWidget {
                 Text('How can I help?', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Ask a question, or start an agent task to let me work '
-                  'with your workspace.',
+                  'Ask a question, or tell me what to do.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,

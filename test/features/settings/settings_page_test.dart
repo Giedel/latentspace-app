@@ -178,7 +178,6 @@ void main() {
     await tester.tap(triggerFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text(PermissionPreset.askEveryTime.label), findsOneWidget);
     expect(find.text(PermissionPreset.askBeforeSensitive.label), findsWidgets);
     expect(find.text(PermissionPreset.auto.label), findsOneWidget);
 
@@ -230,18 +229,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('permission-preset-trigger')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MenuItemButton), findsNWidgets(3));
-    expect(find.text(PermissionPreset.askEveryTime.label), findsOneWidget);
+    expect(find.byType(MenuItemButton), findsNWidgets(2));
     expect(
       find.text(PermissionPreset.askBeforeSensitive.label),
       findsOneWidget,
     );
     expect(find.text(PermissionPreset.auto.label), findsOneWidget);
     // Each item carries its short subtext.
-    expect(
-      find.text(PermissionPreset.askEveryTime.description),
-      findsOneWidget,
-    );
     expect(find.text(PermissionPreset.auto.description), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

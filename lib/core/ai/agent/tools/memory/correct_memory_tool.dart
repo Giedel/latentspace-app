@@ -22,7 +22,7 @@ class CorrectMemoryTool implements AgentTool {
       'a new revision while keeping its audit history.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

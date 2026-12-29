@@ -8,7 +8,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active reminder and returns a bounded summary.
-class UpdateReminderTool implements AgentTool {
+class UpdateReminderTool implements AgentTool, FindsTarget {
   UpdateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -23,7 +23,7 @@ class UpdateReminderTool implements AgentTool {
       'fields stay unchanged. Returns a bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;
@@ -64,6 +64,12 @@ class UpdateReminderTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.reminderTargets(
+        await _scheduling.findReminders(words),
+      );
 
   @override
   Future<ToolResult> execute(

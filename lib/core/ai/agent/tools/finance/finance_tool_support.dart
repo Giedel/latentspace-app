@@ -1,7 +1,10 @@
 import '../../../../database/app_database.dart'
     show FinanceBudget, FinanceCategory, FinanceTransaction;
 import '../../../../finance/finance_errors.dart';
+import '../../../../finance/finance_service.dart';
 import '../../../../finance/finance_summary.dart';
+import '../../../../finance/money.dart';
+import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
@@ -51,6 +54,17 @@ abstract final class FinanceToolSupport {
       throw ToolValidationException('$key must be a string');
     }
     return _parseDate(raw.trim(), key);
+  }
+
+  /// The end of a range as the first day after it, so the named day (or month)
+  /// is included. "Yesterday" then works with the same date on both sides.
+  static DateTime? optionalEndDate(Map<String, Object?> arguments, String key) {
+    final date = optionalDate(arguments, key);
+    if (date == null) return null;
+    final isMonth = '${arguments[key]}'.trim().length == 'yyyy-MM'.length;
+    return isMonth
+        ? DateTime.utc(date.year, date.month + 1)
+        : DateTime.utc(date.year, date.month, date.day + 1);
   }
 
   static final RegExp _datePattern = RegExp(
@@ -143,6 +157,34 @@ abstract final class FinanceToolSupport {
         'updated': true,
         'untrusted_content_notice': untrustedContentNotice,
       };
+
+  /// A transaction as a person would recognise it: "₱3.00, snack, 2026-12-27".
+  static String transactionLabel(FinanceTransaction t) => [
+    Money(minorUnits: t.amountMinor, currency: t.currency).format(locale: 'en'),
+    if (t.note.isNotEmpty) t.note,
+    dateOnly(t.occurredAt),
+  ].join(', ');
+
+  static Future<TargetMatches> findTransactions(
+    FinanceService finance,
+    String words,
+  ) async => namedTargets(
+    await finance.findTransactions(words),
+    (item) => (id: item.id, label: transactionLabel(item)),
+  );
+
+  static Future<String?> findCategoryId(
+    FinanceService finance,
+    String name, {
+    String? kind,
+  }) async {
+    final wanted = name.trim().toLowerCase();
+    return (await finance.listActiveCategories())
+        .where((item) => item.name.trim().toLowerCase() == wanted)
+        .where((item) => kind == null || item.kind == kind)
+        .firstOrNull
+        ?.id;
+  }
 
   static Map<String, Object?> transactionSummary(FinanceTransaction t) => {
     'id': t.id,

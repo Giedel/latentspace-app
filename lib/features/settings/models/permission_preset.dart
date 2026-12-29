@@ -6,12 +6,6 @@ import '../../../core/ai/agent/agent_status.dart';
 /// already-implemented `PermissionPromptMode` value, so choosing a preset never
 /// changes how tools are executed or how safety checks are applied.
 enum PermissionPreset {
-  askEveryTime(
-    label: 'Ask every time',
-    shortLabel: 'Every time',
-    mode: PermissionPromptMode.askEveryTime,
-    description: 'Always ask',
-  ),
   askBeforeSensitive(
     label: 'Ask before sensitive operations',
     shortLabel: 'Sensitive only',
@@ -50,7 +44,6 @@ enum PermissionPreset {
   /// matching `SettingsRepository.getPermissionPromptMode`.
   static PermissionPreset fromMode(String mode) {
     return switch (mode) {
-      PermissionPromptMode.askEveryTime => askEveryTime,
       PermissionPromptMode.neverAsk => auto,
       _ => askBeforeSensitive,
     };

@@ -10,6 +10,9 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
+import com.google.ai.edge.litertlm.Message
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -18,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
@@ -66,6 +70,9 @@ class InferenceChannelHandler(
 
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
+
+    /** Structured turn that [conversation] ended with, or null for a plain conversation. */
+    @Volatile private var openTurnId: Int? = null
     @Volatile private var generationJob: Job? = null
     @Volatile private var isGenerating = false
     @Volatile private var wasCancelled = false
@@ -105,6 +112,8 @@ class InferenceChannelHandler(
                 }
                 handleGenerate(prompt, result)
             }
+            "generateTurn" -> handleGenerateTurn(call.arguments, result)
+            "prepareTurn" -> handlePrepareTurn(call.arguments, result)
             "cancel" -> handleCancel(result)
             "closeEngine" -> handleCloseEngine(result)
             else -> result.notImplemented()
@@ -187,9 +196,120 @@ class InferenceChannelHandler(
     }
 
     private fun handleGenerate(prompt: String, result: MethodChannel.Result) {
+        startGeneration(
+            result = result,
+            open = {
+                if (openTurnId != null) recreateConversationSafe()
+                checkNotNull(conversation) { "No conversation available." }.sendMessageAsync(prompt)
+            },
+            onMessage = { message ->
+                val text = textOf(message)
+                if (text.isNotEmpty()) emit(text)
+            },
+            onEnd = { emit(SENTINEL_END_OF_STREAM) }
+        )
+    }
+
+    /** Runs one structured turn. Tool calls are relayed, never executed. */
+    private fun handleGenerateTurn(arguments: Any?, result: MethodChannel.Result) {
+        val turn = parseTurn(arguments, result) ?: return
+        val message = turn.message
+        if (message == null) {
+            result.error(ERR_GENERATE_FAILED, "message is required.", null)
+            return
+        }
+        startGeneration(
+            result = result,
+            turnId = turn.id,
+            open = { openTurnConversation(turn).sendMessageAsync(message) },
+            onMessage = { message ->
+                val text = textOf(message)
+                if (text.isNotEmpty()) emit(mapOf("turnId" to turn.id, "text" to text))
+                if (message.toolCalls.isNotEmpty()) {
+                    emit(
+                        mapOf(
+                            "turnId" to turn.id,
+                            "toolCalls" to StructuredTurnMapper.encodeToolCalls(message.toolCalls)
+                        )
+                    )
+                }
+            },
+            onEnd = { emit(mapOf("turnId" to turn.id, "done" to true)) }
+        )
+    }
+
+    /** Reads the instruction, tools, and history now, so the next turn only reads its message. */
+    private fun handlePrepareTurn(arguments: Any?, result: MethodChannel.Result) {
+        val turn = parseTurn(arguments, result) ?: return
         workerScope.launch {
-            val conv = conversation
-            if (conv == null || isEngineClosed.get()) {
+            if (engine == null || isEngineClosed.get()) {
+                mainHandler.post { result.error(ERR_MODEL_NOT_LOADED, "No model loaded. Call loadModel first.", null) }
+                return@launch
+            }
+            if (isGenerating) {
+                mainHandler.post { result.error(ERR_ALREADY_RUNNING, "Generation in progress. Call cancel first.", null) }
+                return@launch
+            }
+            try {
+                val startedAt = SystemClock.elapsedRealtime()
+                openTurnConversation(turn)
+                openTurnId = turn.id
+                Log.i(TAG, "event=native.turn.prepare.complete durationMs=${SystemClock.elapsedRealtime() - startedAt}")
+                mainHandler.post { result.success(null) }
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to prepare a turn: ${e.message}", e)
+                recreateConversationSafe()
+                mainHandler.post { result.error(ERR_GENERATE_FAILED, e.message ?: "Preparation failed", null) }
+            }
+        }
+    }
+
+    private fun parseTurn(arguments: Any?, result: MethodChannel.Result): StructuredTurn? = try {
+        StructuredTurnMapper.parse(arguments)
+    } catch (e: RuntimeException) {
+        result.error(ERR_GENERATE_FAILED, "Invalid structured turn: ${e.message}", null)
+        null
+    }
+
+    /**
+     * Continues the open conversation when it already holds this turn's history. Otherwise replaces
+     * it, because the engine holds one at a time.
+     */
+    @OptIn(ExperimentalApi::class)
+    private fun openTurnConversation(turn: StructuredTurn): Conversation {
+        val activeEngine = checkNotNull(engine) { "No model loaded." }
+        val current = conversation
+        val reused = current != null && turn.continues != null && turn.continues == openTurnId
+        Log.i(TAG, "event=native.turn.open reused=$reused")
+        openTurnId = null
+        if (reused && current != null) return current
+        current?.close()
+        conversation = null
+        // Global flag, read only while a conversation is created.
+        ExperimentalFlags.enableConversationConstrainedDecoding = turn.hasTools
+        return try {
+            activeEngine.createConversation(turn.config).also { conversation = it }
+        } finally {
+            ExperimentalFlags.enableConversationConstrainedDecoding = false
+        }
+    }
+
+    private fun textOf(message: Message): String =
+        message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+
+    private fun emit(event: Any) {
+        mainHandler.post { eventSink?.success(event) }
+    }
+
+    private fun startGeneration(
+        result: MethodChannel.Result,
+        turnId: Int? = null,
+        open: () -> Flow<Message>,
+        onMessage: (Message) -> Unit,
+        onEnd: () -> Unit
+    ) {
+        workerScope.launch {
+            if (conversation == null || isEngineClosed.get()) {
                 mainHandler.post { result.error(ERR_MODEL_NOT_LOADED, "No model loaded. Call loadModel first.", null) }
                 return@launch
             }
@@ -204,15 +324,21 @@ class InferenceChannelHandler(
 
             generationJob = launch {
                 var didResetConversation = false
+                var failed = false
+                var ended = false
                 try {
-                    conv.sendMessageAsync(prompt)
+                    open()
                         .catch { error ->
+                            failed = true
                             Log.e(TAG, "Error in message stream: ${error.message}", error)
-                            mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, error.message ?: "Stream error", null) }
+                            mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, error.message ?: "Stream error", turnId) }
                         }
                         .onCompletion { cause ->
                             isGenerating = false
-                            if (!isEngineClosed.get() && !didResetConversation) {
+                            if (turnId != null && cause == null && !failed && !wasCancelled) {
+                                // Kept open so the next turn can continue it.
+                                openTurnId = turnId
+                            } else if (!isEngineClosed.get() && !didResetConversation) {
                                 didResetConversation = true
                                 Log.i(
                                     TAG,
@@ -224,17 +350,11 @@ class InferenceChannelHandler(
                                 )
                                 recreateConversationSafe()
                             }
-                            mainHandler.post { eventSink?.success(SENTINEL_END_OF_STREAM) }
+                            onEnd()
+                            ended = true
                             Log.i(TAG, "Generation finished (cause=$cause).")
                         }
-                        .collect { message ->
-                            val textChunk = message.contents.contents
-                                .filterIsInstance<Content.Text>()
-                                .joinToString("") { it.text }
-                            if (textChunk.isNotEmpty()) {
-                                mainHandler.post { eventSink?.success(textChunk) }
-                            }
-                        }
+                        .collect { message -> onMessage(message) }
                 } catch (e: Throwable) {
                     isGenerating = false
                     if (!isEngineClosed.get() && !didResetConversation) {
@@ -243,7 +363,11 @@ class InferenceChannelHandler(
                         recreateConversationSafe()
                     }
                     Log.e(TAG, "Generation collect error: ${e.message}", e)
-                    mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", null) }
+                    // After the end nobody listens for this turn. Flutter would keep the error and
+                    // hand it to the next one, so a stopped turn made the next message fail.
+                    if (!ended) {
+                        mainHandler.post { eventSink?.error(ERR_GENERATE_FAILED, e.message ?: "Generation failed", turnId) }
+                    }
                 }
             }
         }
@@ -278,6 +402,7 @@ class InferenceChannelHandler(
     private fun recreateConversationSafe() {
         try { conversation?.close() } catch (e: Throwable) { Log.w(TAG, "Closing old conv: ${e.message}") }
         conversation = null
+        openTurnId = null
         val eng = engine
         if (eng != null && !isEngineClosed.get()) {
             try {
@@ -300,6 +425,7 @@ class InferenceChannelHandler(
             }
             try { conversation?.close() } catch (e: Throwable) { Log.w(TAG, "Closing conv: ${e.message}") }
             conversation = null
+            openTurnId = null
             try { engine?.close() } catch (e: Throwable) { Log.w(TAG, "Closing engine: ${e.message}") }
             engine = null
         }

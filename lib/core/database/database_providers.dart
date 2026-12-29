@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableInfo, TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../conversations/conversation_manager.dart';
@@ -31,6 +32,22 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(database.close);
   return database;
 });
+
+/// Reloads a provider when its stored data changes, whoever changed it.
+///
+/// Screens stay open in the background, so without this they would miss what
+/// the assistant adds, edits, or deletes.
+extension ReloadOnDataChange on Ref {
+  void reloadWhenChanged(
+    List<TableInfo> Function(AppDatabase database) tables,
+  ) {
+    final database = watch(appDatabaseProvider);
+    final changes = database
+        .tableUpdates(TableUpdateQuery.onAllTables(tables(database)))
+        .listen((_) => invalidateSelf());
+    onDispose(changes.cancel);
+  }
+}
 
 final workspaceDaoProvider = Provider<WorkspaceDao>(
   (ref) => ref.watch(appDatabaseProvider).workspaceDao,

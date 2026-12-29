@@ -16,11 +16,11 @@ class CreateCategoryTool implements AgentTool {
 
   @override
   String get description =>
-      'Create a finance category with a name and a kind (expense or income). '
+      'Create a finance category. '
       'Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

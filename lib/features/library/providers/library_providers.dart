@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/database_providers.dart';
 import '../../../core/notes/notes_service.dart';
 import '../../../core/services/service_providers.dart';
 
@@ -24,8 +25,9 @@ final notesSearchQueryProvider = NotifierProvider<NotesSearchQuery, String>(
 /// Active notes matching the current search query, newest update first.
 ///
 /// Reads go through [NotesService]; ordering and matching stay in the DAO.
-/// The provider is refreshed after every mutation by [NotesLibraryController].
+/// The list reloads whenever a note changes, also through the assistant.
 final activeNotesProvider = FutureProvider.autoDispose<List<Note>>((ref) {
+  ref.reloadWhenChanged((database) => [database.notes]);
   final query = ref.watch(notesSearchQueryProvider);
   final service = ref.watch(notesServiceProvider);
   if (query.trim().isEmpty) {

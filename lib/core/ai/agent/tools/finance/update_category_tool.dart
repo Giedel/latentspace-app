@@ -20,7 +20,7 @@ class UpdateCategoryTool implements AgentTool {
       'changed. Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

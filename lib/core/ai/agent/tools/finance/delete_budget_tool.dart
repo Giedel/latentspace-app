@@ -1,11 +1,12 @@
 import '../../../../finance/finance_service.dart';
+import '../../../../finance/money.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Soft-deletes an active budget.
-class DeleteBudgetTool implements AgentTool {
+class DeleteBudgetTool implements AgentTool, NamesTarget {
   DeleteBudgetTool(this._finance);
 
   final FinanceService _finance;
@@ -41,6 +42,24 @@ class DeleteBudgetTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    for (final budget in await _finance.listActiveBudgets()) {
+      if (budget.id != arguments['id']) continue;
+      final amount = Money(
+        minorUnits: budget.amountMinor,
+        currency: budget.currency,
+      ).format(locale: 'en');
+      final categories = await _finance.listActiveCategories();
+      return [
+        for (final category in categories)
+          if (category.id == budget.categoryId) category.name,
+        amount,
+      ].join(', ');
+    }
+    return null;
+  }
 
   @override
   Future<ToolResult> execute(

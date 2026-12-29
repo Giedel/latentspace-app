@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active reminder.
-class DeleteReminderTool implements AgentTool {
+class DeleteReminderTool implements AgentTool, NamesTarget, FindsTarget {
   DeleteReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -44,6 +44,22 @@ class DeleteReminderTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    final reminder = await _scheduling.getReminder('${arguments['id']}');
+    if (reminder == null) return null;
+    return [
+      ?reminder.title,
+      SchedulingToolSupport.describeLocalTime(reminder.triggerAt),
+    ].join(', ');
+  }
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.reminderTargets(
+        await _scheduling.findReminders(words),
+      );
 
   @override
   Future<ToolResult> execute(

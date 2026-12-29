@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../chat/controllers/chat_controller.dart';
-import '../../chat/widgets/agent_task_start_dialog.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -25,6 +24,10 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
+
+  /// Whether the next message may use workspace files. Off again once sent, so
+  /// access is always given for one request.
+  bool _useFiles = false;
 
   @override
   void initState() {
@@ -50,35 +53,25 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     if (text.isEmpty) return;
     final chat = ref.read(chatControllerProvider.notifier);
     if (ref.read(chatControllerProvider).isBusy) return;
+    if (_useFiles) {
+      setState(() => _useFiles = false);
+      _textController.clear();
+      unawaited(chat.startAgentTask(text, enableFilesystem: true));
+      return;
+    }
     await chat.sendMessage(text);
     if (!mounted) return;
     _textController.clear();
   }
 
-  Future<void> _startAgentTask() async {
-    final text = _textController.text.trim();
-    if (text.isEmpty) return;
-    if (ref.read(chatControllerProvider).isBusy) return;
-
-    final enableFilesystem = await showAgentTaskStartDialog(context, text);
-    if (enableFilesystem == null || !mounted) return;
-
-    _textController.clear();
-    _focusNode.unfocus();
-    unawaited(
-      ref
-          .read(chatControllerProvider.notifier)
-          .startAgentTask(text, enableFilesystem: enableFilesystem),
-    );
-  }
-
   void _stop() {
     final state = ref.read(chatControllerProvider);
     final chat = ref.read(chatControllerProvider.notifier);
-    if (state.isGenerating) {
-      unawaited(chat.cancelChat());
-    } else if (state.hasActiveAgent) {
+    // Checked first: a task started from a message also counts as generating.
+    if (state.hasActiveAgent) {
       unawaited(chat.cancelAgentTask());
+    } else if (state.isGenerating) {
+      unawaited(chat.cancelChat());
     }
   }
 
@@ -118,21 +111,27 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Tooltip(
-              message: 'Start Agent Task',
+              message: 'Use workspace files',
               child: Material(
-                color: colors.primary.withValues(alpha: 0.1),
+                color: _useFiles
+                    ? colors.primary
+                    : colors.primary.withValues(alpha: 0.1),
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: state.isBusy ? null : _startAgentTask,
+                  onTap: state.isBusy
+                      ? null
+                      : () => setState(() => _useFiles = !_useFiles),
                   child: SizedBox(
                     width: 40,
                     height: 40,
                     child: Icon(
-                      Symbols.smart_toy_rounded,
+                      Symbols.folder_open_rounded,
                       size: AppSizes.iconMd,
                       color: state.isBusy
                           ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+                          : _useFiles
+                          ? colors.onPrimary
                           : colors.primary,
                     ),
                   ),
@@ -148,13 +147,13 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                 textInputAction: TextInputAction.send,
                 textCapitalization: TextCapitalization.sentences,
                 onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: 'Message',
+                decoration: InputDecoration(
+                  hintText: _useFiles ? 'Message about your files' : 'Message',
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
+                  contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.md,
                   ),

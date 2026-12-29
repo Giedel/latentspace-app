@@ -16,7 +16,7 @@ class ListBudgetsTool implements AgentTool {
 
   @override
   String get description =>
-      'List active budgets newest first. Returns bounded summaries '
+      'List budgets newest first. Returns bounded summaries '
       '(id, category id, limit in minor units, currency) only.';
 
   @override

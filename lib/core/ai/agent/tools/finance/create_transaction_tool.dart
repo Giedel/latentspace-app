@@ -6,10 +6,12 @@ import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a finance transaction and returns a compact summary.
-class CreateTransactionTool implements AgentTool {
-  CreateTransactionTool(this._finance);
+class CreateTransactionTool implements AgentTool, FindsCategory {
+  CreateTransactionTool(this._finance, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final FinanceService _finance;
+  final DateTime Function() _clock;
 
   @override
   String get name => 'create_transaction';
@@ -19,10 +21,10 @@ class CreateTransactionTool implements AgentTool {
       'Create an income or expense transaction. Amounts are positive integer '
       'minor units (for example cents) with a three-letter currency code. '
       'An optional category id must name an active category. The occurrence '
-      'date is stored as a calendar date. Returns a compact summary.';
+      'date is a calendar date; leave it out for today, never guess it.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;
@@ -53,12 +55,16 @@ class CreateTransactionTool implements AgentTool {
         'maxLength': FinanceToolSupport.maxDateLength,
       },
     },
-    'required': ['kind', 'amount_minor', 'currency', 'occurred_at'],
+    'required': ['kind', 'amount_minor', 'currency'],
     'additionalProperties': false,
   };
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> findCategoryId(String name, {String? kind}) =>
+      FinanceToolSupport.findCategoryId(_finance, name, kind: kind);
 
   @override
   Future<ToolResult> execute(
@@ -73,7 +79,10 @@ class CreateTransactionTool implements AgentTool {
     final currency = FinanceToolSupport.requireCurrency(arguments);
     final categoryId = FinanceToolSupport.optionalId(arguments, 'category_id');
     final note = ToolArguments.optionalString(arguments, 'note');
-    final occurredAt = FinanceToolSupport.requireDate(arguments, 'occurred_at');
+    final today = _clock();
+    final occurredAt =
+        FinanceToolSupport.optionalDate(arguments, 'occurred_at') ??
+        DateTime.utc(today.year, today.month, today.day);
 
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();

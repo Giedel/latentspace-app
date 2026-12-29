@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active todo and its linked reminders.
-class DeleteTodoTool implements AgentTool {
+class DeleteTodoTool implements AgentTool, NamesTarget, FindsTarget {
   DeleteTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -45,6 +45,15 @@ class DeleteTodoTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<String?> targetName(Map<String, Object?> arguments) async {
+    return (await _scheduling.getTodo('${arguments['id']}'))?.title;
+  }
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.todoTargets(await _scheduling.findTodos(words));
 
   @override
   Future<ToolResult> execute(

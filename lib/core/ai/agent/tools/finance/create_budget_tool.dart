@@ -16,13 +16,13 @@ class CreateBudgetTool implements AgentTool {
 
   @override
   String get description =>
-      'Create the monthly budget of an active category. Only one active '
+      'Create a monthly category budget. Only one active '
       'budget exists per category. The limit is a non-negative integer in '
       'minor units with a three-letter currency code. Returns a compact '
       'summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

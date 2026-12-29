@@ -52,6 +52,8 @@ String toolRiskLabel(String risk) {
   switch (risk) {
     case ToolRisk.safe:
       return 'Safe';
+    case ToolRisk.change:
+      return 'Change';
     case ToolRisk.destructive:
       return 'Destructive';
     case ToolRisk.sensitive:
@@ -67,6 +69,8 @@ Color toolRiskColor(String risk) {
   switch (risk) {
     case ToolRisk.safe:
       return Colors.green;
+    case ToolRisk.change:
+      return Colors.teal;
     case ToolRisk.destructive:
       return Colors.orange;
     case ToolRisk.sensitive:

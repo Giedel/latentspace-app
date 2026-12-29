@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_providers.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/memory/memory_service.dart';
 import '../../../core/services/service_providers.dart';
@@ -26,9 +27,8 @@ class MemoryKindFilter extends Notifier<MemoryKind?> {
   void setKind(MemoryKind? kind) => state = kind;
 }
 
-final memoryKindFilterProvider = NotifierProvider<MemoryKindFilter, MemoryKind?>(
-  MemoryKindFilter.new,
-);
+final memoryKindFilterProvider =
+    NotifierProvider<MemoryKindFilter, MemoryKind?>(MemoryKindFilter.new);
 
 /// Non-deleted memories matching the active kind and search filters.
 ///
@@ -38,6 +38,9 @@ final memoryKindFilterProvider = NotifierProvider<MemoryKindFilter, MemoryKind?>
 final memoriesListProvider = FutureProvider.autoDispose<List<MemoryHit>>((
   ref,
 ) async {
+  ref.reloadWhenChanged(
+    (database) => [database.memoryItems, database.memoryTags],
+  );
   final service = ref.watch(memoryServiceProvider);
   final kind = ref.watch(memoryKindFilterProvider);
   final query = ref.watch(memorySearchQueryProvider).trim().toLowerCase();

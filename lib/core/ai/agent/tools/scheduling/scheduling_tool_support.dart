@@ -1,9 +1,13 @@
+import 'package:intl/intl.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../database/app_database.dart'
     show Reminder, ScheduleEvent, TodoItem;
+import '../../../../matching/word_matcher.dart';
 import '../../../../scheduling/scheduling_errors.dart';
 import '../../../../scheduling/upcoming_agenda.dart';
+import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
@@ -27,12 +31,7 @@ abstract final class SchedulingToolSupport {
   /// Instants without an offset are interpreted in the device time zone by the
   /// scheduling service, which stores every instant in UTC.
   static DateTime requireInstant(Map<String, Object?> arguments, String key) {
-    final value = ToolArguments.requireString(arguments, key).trim();
-    final parsed = DateTime.tryParse(value);
-    if (parsed == null) {
-      throw ToolValidationException('$key must be an ISO-8601 date-time');
-    }
-    return parsed;
+    return _parseInstant(ToolArguments.requireString(arguments, key), key);
   }
 
   /// Parses an optional ISO-8601 instant argument.
@@ -42,9 +41,39 @@ abstract final class SchedulingToolSupport {
     if (raw is! String) {
       throw ToolValidationException('$key must be a string');
     }
-    final parsed = DateTime.tryParse(raw.trim());
+    return _parseInstant(raw, key);
+  }
+
+  /// Parses the end of a range. A date without a time includes that whole day,
+  /// so "Monday to Sunday" does not leave out Sunday.
+  static DateTime? optionalEnd(Map<String, Object?> arguments, String key) {
+    final end = optionalInstant(arguments, key);
+    final raw = arguments[key];
+    if (end == null || raw is! String || !_dateOnly.hasMatch(raw.trim())) {
+      return end;
+    }
+    return DateTime(end.year, end.month, end.day + 1);
+  }
+
+  static final _dateOnly = RegExp(r'^\d{4}-?\d{2}-?\d{2}$');
+  static final _calendarDate = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})');
+
+  /// Rejects dates that do not exist. [DateTime.tryParse] would move them, so
+  /// February 30 would silently be saved as March 2.
+  static DateTime _parseInstant(String raw, String key) {
+    final value = raw.trim();
+    final parsed = DateTime.tryParse(value);
     if (parsed == null) {
       throw ToolValidationException('$key must be an ISO-8601 date-time');
+    }
+    final match = _calendarDate.firstMatch(value);
+    if (match != null) {
+      final month = int.parse(match.group(2)!);
+      final day = int.parse(match.group(3)!);
+      final date = DateTime.utc(int.parse(match.group(1)!), month, day);
+      if (date.month != month || date.day != day) {
+        throw ToolValidationException('$key must be a valid calendar date');
+      }
     }
     return parsed;
   }
@@ -70,7 +99,10 @@ abstract final class SchedulingToolSupport {
     };
   }
 
-  static Map<String, Object?> upcomingResult(List<UpcomingItem> items) => {
+  static Map<String, Object?> upcomingResult(
+    List<UpcomingItem> items, {
+    List<TodoItem> undatedTodos = const [],
+  }) => {
     'items': [
       for (final item in items)
         {
@@ -84,6 +116,10 @@ abstract final class SchedulingToolSupport {
         },
     ],
     'count': items.length,
+    if (undatedTodos.isNotEmpty)
+      'todos_without_a_date': [
+        for (final todo in undatedTodos) {'id': todo.id, 'title': todo.title},
+      ],
     'untrusted_content_notice': untrustedContentNotice,
   };
 
@@ -203,6 +239,31 @@ abstract final class SchedulingToolSupport {
       'untrusted_content_notice': untrustedContentNotice,
     };
   }
+
+  /// `Tue 29 Dec, 15:00`, for text shown to the user.
+  static String describeLocalTime(DateTime value) =>
+      DateFormat('EEE d MMM, HH:mm').format(value.toLocal());
+
+  static String eventLabel(ScheduleEvent event) =>
+      '${event.title}, ${describeLocalTime(event.startAt)}';
+
+  static TargetMatches eventTargets(WordMatches<ScheduleEvent> found) =>
+      namedTargets(found, (event) => (id: event.id, label: eventLabel(event)));
+
+  static TargetMatches todoTargets(WordMatches<TodoItem> found) =>
+      namedTargets(found, (todo) => (id: todo.id, label: todo.title));
+
+  static TargetMatches reminderTargets(WordMatches<Reminder> found) =>
+      namedTargets(
+        found,
+        (reminder) => (
+          id: reminder.id,
+          label: [
+            ?reminder.title,
+            describeLocalTime(reminder.triggerAt),
+          ].join(', '),
+        ),
+      );
 
   static String _iso(DateTime value) => value.toUtc().toIso8601String();
 

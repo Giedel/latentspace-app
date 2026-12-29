@@ -8,7 +8,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active todo and returns a bounded summary.
-class UpdateTodoTool implements AgentTool {
+class UpdateTodoTool implements AgentTool, FindsTarget {
   UpdateTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -24,7 +24,7 @@ class UpdateTodoTool implements AgentTool {
       'bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;
@@ -59,6 +59,10 @@ class UpdateTodoTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) async =>
+      SchedulingToolSupport.todoTargets(await _scheduling.findTodos(words));
 
   @override
   Future<ToolResult> execute(

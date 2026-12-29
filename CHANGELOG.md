@@ -1,5 +1,305 @@
 # Changelog
 
+## [1.3.0-dev.56] - Finding Expenses by Name
+
+### 1. Date
+2026-12-29
+
+### 2. What Changed
+- In `DIRECT_CHAT` builds, changing or deleting an expense or income no longer needs an id from the model. It passes the user's words, such as "zebra snack" or "3 pesos yesterday", and the app finds the entry by note, category, amount, or date.
+- If several entries fit, or only part of the words fit, the app asks which one with up to five choices. If none fits, it says so. Nothing is changed in either case.
+- A finished task shows how long it took, such as "Worked for 1m 3s", instead of "Done · 2 steps". Time spent waiting for a permission answer is not counted.
+- A reply that only promises something ("Sure, I will list your transactions.") no longer ends the request: the model is asked once to do it.
+- Replies no longer read out the id of a deleted entry or say "soft-deleted".
+- The steps line sits close to the assistant's first sentence, with a clear gap before the outcome.
+
+### 3. Why It Changed
+- On a device the model picked another expense, or asked the user for an id.
+
+### 4. Files Affected
+- Added: `transaction_matcher.dart`, `transaction_matcher_test.dart`.
+- Modified: `direct_chat_session.dart`, `finance_service.dart`, `finance_service_transactions.dart`, `agent_tool.dart`, `finance_tool_support.dart`, `update_transaction_tool.dart`, `delete_transaction_tool.dart`, `action_gateway.dart`, `action_session.dart`, `activity_disclosure.dart`, `chat_message_bubble.dart`, `conversation_message_view.dart`, `task_activity.dart`, `message_activity_provider.dart`, `AI_RUNTIME_DESIGN.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Finance, chat, permission prompt, and composer tests: 269 passed.
+- `test/core/ai/agent`: 566 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: "Delete my zebra snack expense" asked about the right expense and deleted it; the same request afterwards said it could not be found; the time and spacing showed as described.
+- Not checked on the device: the list of choices, changing an expense, the follow-up to a promise, the reply without an id, and leaving out the permission wait. Tests cover all but changing an expense by name.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The words come from the model, so it can still pass the wrong ones. The permission question names the entry; "Auto" mode does not ask.
+- The check for promises knows English wording only.
+- Written-out dates such as "December 27" are not matched; the app then asks instead of guessing.
+- Budgets, categories, notes, and planner items are still found by the model.
+
+## [1.3.0-dev.55] - Files Button on the Native Path
+
+### 1. Date
+2026-12-29
+
+### 2. What Changed
+- The robot button is now a files button. Tapping it lets the next message use workspace files, and it turns off once that message is sent. In `DIRECT_CHAT` builds these messages use native tool calls, without the plan review card.
+- Choosing "Don't allow" shows "Skipped" and "Okay, I won't do that." instead of a failure, and no longer adds an entry to "Needs attention".
+- In `DIRECT_CHAT` builds, an answer that claims a change ("I have deleted ...") is not shown when no change was made. The model gets one chance to do it; otherwise the app says nothing was changed.
+- "I spent 50 on lunch" is now understood as adding an expense.
+- `list_transactions` includes the end date and accepts a start or end date alone. The model is offered a date range only when it opens finances to read, because it limited searches to "this week" unasked.
+- When the model asks for an id instead of looking for the item to change or delete, the app runs the lookups for it.
+
+### 3. Why It Changed
+- The robot button did nothing: its dialog could not open, because the assistant sits above the app's Navigator.
+- On a device the model reported a deletion it had not made.
+
+### 4. Files Affected
+- Removed: `agent_task_start_dialog.dart`.
+- Modified: `assistant_composer.dart`, `assistant_overlay.dart`, `chat_controller.dart`, `direct_chat_session.dart`, `activity_disclosure.dart`, `conversation_message_view.dart`, `agent_runner.dart`, `action_session.dart`, `list_transactions_tool.dart`, `finance_tool_support.dart`, `AI_RUNTIME_DESIGN.md`, `C4_UNIFIED_ASSISTANT.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Chat, composer, permission prompt, screen refresh, agent widgets, history, and application knowledge tests: 214 passed.
+- `test/core/ai/agent`: 562 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: an expense "yesterday" was saved with the right date; the files button switched on; "Don't allow" showed "Skipped"; an allowed deletion ran; a note was added and its deletion asked for by name.
+- Not checked on the device: a request that really uses workspace files.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The check for claimed changes knows English wording only, and does not cover a reply given without any tool call.
+- Deleting an expense by its name is unreliable: on the device the model picked another expense, or asked for an id although it had the list. Notes worked. The permission question names the item; in "Auto" mode there is no question.
+- A message with file access takes longer to start, because the model reads its instruction again.
+- 26 tests in `test/features/shell` time out on `main` as well and were not changed.
+
+## [1.3.0-dev.54] - Inline Progress That Stays in the Chat
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Replaced the "Agent activity" card with one line without a frame, such as "Working…" or "Done · 2 steps". Tapping it shows the steps. It sits between the assistant's first sentence and the outcome.
+- The steps stay in the conversation, also after the app restarts. They are read from the task records the app already kept, so older chats show them too; no data migration is needed.
+- "Thinking…", "Working…", and the model start screens now show a light sweeping across the text instead of a spinner. It is still text when the device asks for reduced motion. "Generating…" is gone.
+- In `DIRECT_CHAT` builds the model writes the first sentence itself, as a required part of its first tool call. The app's sentence is only a fallback, also when the model repeats the question.
+- Lookups are answered with what was found, such as the note's title, instead of "Here are your notes".
+- Fixed the message after a stopped one sometimes failing: a leftover native error from the stopped turn reached the next one.
+- Fixed `list_upcoming` leaving out the last day when the end date has no time, and rejecting a range of one day.
+
+### 3. Why It Changed
+- The steps disappeared when a chat was reopened, and the card took attention away from the conversation.
+
+### 4. Files Affected
+- Added: `activity_disclosure.dart`, `conversation_message_view.dart`, `message_activity_provider.dart`, `task_activity.dart`, `cancellation_report_section.dart`, `glint_text.dart`, `conversation_message_view_test.dart`.
+- Removed: `chat_activity_card.dart`.
+- Modified: `chat_message_bubble.dart`, `assistant_overlay.dart`, `chat_controller.dart`, `model_installation_gate.dart`, `action_gateway.dart`, `action_session.dart`, `agent_runner.dart`, `agent_task_dao.dart`, `litert_engine.dart`, `InferenceChannelHandler.kt`, `list_upcoming_tool.dart`, `scheduling_tool_support.dart`, tool descriptions, `AI_RUNTIME_DESIGN.md`, and related tests.
+
+### 5. Testing
+- `flutter analyze`: no issues.
+- Chat, inference runtime, application knowledge, model installation, composer, permission prompt, screen refresh, and history tests: 262 passed.
+- `test/core/ai/agent`: 558 passed, 29 failed. The same 29 failed before this change.
+- On a Realme RMX3085 with a `DIRECT_CHAT` debug build: first sentence, "Working…", steps, and outcome for notes, schedule, and spending questions; steps still shown after an app restart; a general question answered right after a stopped one.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- In older chats the steps appear above the whole reply, because the first sentence was not saved separately then.
+- The model start screens were checked in widget tests only, not seen on the device.
+
+## [1.3.0-dev.53] - Assistant Changes Appear on Open Screens
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Library, Finances, Planner, and Memory now update by themselves when the assistant adds, edits, or deletes something.
+- The assistant can leave out an expense or income date, and the app then uses today.
+- The model is told which currency code everyday words like "pesos" mean, and that a short reply answers its own question.
+
+### 3. Why It Changed
+- Tabs stay open in the background and only reloaded after an edit made on that same screen, so items the assistant saved stayed invisible.
+- The date was required, so the model guessed one. An expense added on an RMX3085 in December 2026 was dated May 2024 and did not show in the current month.
+
+### 4. Files Affected
+- Added: `assistant_changes_refresh_test.dart`.
+- Modified: `database_providers.dart`, the library, finance, planner, and memory providers, `create_transaction_tool.dart`, `action_values.dart`, `direct_chat_session.dart`, finance tool descriptions, and related tests.
+
+### 5. Testing
+- New screen update tests → **4 / 4 passed**; they failed or could not run before the fix.
+- Library, Finances, Planner, and Memory page tests → **126 / 126 passed**. `flutter analyze` → **No issues found!**
+- `test/core/ai/agent` → **556 passed, 29 failed**; the same 29 failed before 1.3.0-dev.51. Chat, Finances, application knowledge, and screen update tests → **166 / 166 passed**.
+- RMX3085: "Add an expense of 5 pesos" was saved with today's date and appeared on the open Finances screen. Tool descriptions were shortened slightly after that check.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- Entries already saved with a wrong date are not corrected.
+- Answering the assistant's question with one short word was changed after it failed on the device, and has not been checked there again.
+
+## [1.3.0-dev.52] - Assistant Uses App Tools Directly
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- In `DIRECT_CHAT` builds (still off by default), the model now calls the app's tools natively instead of writing JSON steps. There is no understanding card, and a task is created only when something runs.
+- The reply starts with a short sentence such as "Got it! I'll check your schedule.", and the outcome follows in the same message.
+- Six common read-only lookups are ready from the start. For anything else, `inspectDomain` opens the tools for one action in one domain.
+- Permissions, audit, and Stop use the same code as before. Declining a permission ends the request. If the last step failed, the model's own text is not shown.
+- The same successful call is not run twice in a request. Lookups may run again after a change.
+- Chat history may now use half of what the instruction and tools leave free, instead of a limit that also counted them.
+
+### 3. Why It Changed
+- A read-only request took 41–48 seconds on an RMX3085 just to reach its approval card.
+
+### 4. Files Affected
+- Added: `action_session.dart`, `action_introduction.dart`, `native_agent_loop_test.dart`.
+- Modified: `agent_runner.dart`, `agent_coordinator.dart`, `action_directory.dart`, `action_gateway.dart`, `direct_chat_session.dart`, `chat_controller.dart`, `assistant_overlay.dart`, `AI_RUNTIME_DESIGN.md`, and their tests.
+
+### 5. Testing
+- Chat, runtime, and application knowledge tests → **212 / 212 passed**. `flutter analyze` → **No issues found!**
+- `test/core/ai/agent` → **554 passed, 29 failed**. The same 29 failed before 1.3.0-dev.51.
+- RMX3085, debug build: schedule question answered in about 13 seconds, general questions in 4–6 seconds. On the build before the last instruction change: creating a note took 29 seconds, and deleting it reached its permission prompt in about 30 seconds; declining and allowing both worked.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- Adding, changing, and deleting are slower than lookups, because the model must read the opened tools first.
+- A declined request is shown as "Failed" and listed under "Needs attention".
+- The composer's agent mode still uses JSON steps and the understanding card.
+- Internet requests, edits, and requests spanning two domains were not tested on a device.
+
+## [1.3.0-dev.51] - Permissions Only for Deletes, Files & Internet
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- "Ask before sensitive operations" no longer asks before adding or editing events, to-dos, reminders, notes, transactions, budgets, categories, or memories. It still asks before deleting anything, changing workspace files, and going online.
+- Added the `change` tool risk level for that work. `destructive` now means deleting, or changing files outside LatentSpace.
+- "Allow for this request" now covers internet access only, for both searching and opening pages. Deletes and file changes are asked each time.
+- Permission prompts are in plain words. Delete prompts name the item; internet prompts show the search or address. Tool names and risk labels are no longer shown.
+
+### 3. Why It Changed
+- Asking before every small change inside the app was slow and showed internal tool names. Deletes still ask because the assistant has no undo yet.
+
+### 4. Files Affected
+- Added: `permission_prompt_text.dart`.
+- Modified: `agent_status.dart`, `tool_permissions.dart`, `agent_runner.dart`, `agent_tool.dart`, the notes, planner, finance and memory write tools, `permission_prompt_card.dart`, `application_knowledge_catalog.dart`, architecture docs, and their tests.
+
+### 5. Testing
+- See the test results recorded for 1.3.0-dev.52, which was verified together with this change.
+
+### 6. Known Limitations / Follow-ups
+- Most edits overwrite the old value and cannot be undone from the assistant.
+- Older task history keeps the risk label recorded at the time.
+
+## [1.3.0-dev.50] - Two Permission Options & Immediate Stop
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Removed the "Ask every time" permission option. "Ask before sensitive operations" (default) and "Auto" remain. A stored "Ask every time" now reads as the default; no data migration is needed.
+- Stopping a task or a chat answer now ends it at once instead of waiting for the model engine. The engine finishes in the background, and the next message waits for it.
+- Repaired the model setup in two permission audit test files, which had failed before checking any permission since the model-loading change.
+
+### 3. Why It Changed
+- Asking before every harmless action cost users time.
+- LiteRT-LM cannot be interrupted while it reads a prompt. One stop on an RMX3085 took 27 seconds to show, so Stop looked broken.
+
+### 4. Files Affected
+- Modified: `inference_coordinator.dart`, `agent_runner.dart`, `agent_status.dart`, `permission_preset.dart`, `permission_prompt_card.dart`, architecture docs, and their tests.
+
+### 5. Testing
+- Focused chat, runtime, settings, permission, and agent runner tests → **303 / 303 passed**. `flutter analyze` → **No issues found!**
+- Permission audit test files → **25 tests still fail**. They failed before this change too, and expect a task whose only tool call was denied or failed to end as completed; the app now reports it as failed.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The first message sent right after stopping can still wait while the engine finishes.
+- The 25 outdated audit expectations need a separate update.
+
+## [1.3.0-dev.49] - Action Directory & Gateway
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Added `ActionDirectory`, which groups the available agent tools into domains from the existing application catalog. Direct chat now takes its domain list from it.
+- Added `ActionGateway`, which opens one domain at a time, declares that domain's real tools to the model, and checks each requested call. It never runs a tool. The agent does not use it yet.
+- Added translation between tool values and model values: decimal amounts instead of minor units, and local times instead of UTC.
+- Fixed planner tools accepting dates that do not exist. February 30 was saved as March 2; it is now rejected.
+
+### 3. Why It Changed
+- In device tests the model filled in real tool parameters far more reliably than a generic action call, and misread minor units and dates.
+
+### 4. Files Affected
+- Added: `action_directory.dart`, `action_gateway.dart`, `action_values.dart`, `action_gateway_test.dart`.
+- Modified: `direct_chat_session.dart`, `scheduling_tool_support.dart`, `AI_RUNTIME_DESIGN.md`, and their tests.
+
+### 5. Testing
+- Focused gateway tests → **12 / 12 passed**. Agent tool and application catalog tests → **399 / 399 passed**. Chat and runtime tests → **198 / 198 passed**.
+- `flutter analyze` → **No issues found!**
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The gateway has not been run with the model on a device; that follows once the agent uses it.
+
+## [1.3.0-dev.48] - Direct Chat Without The Intent Router (Off By Default)
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Added direct chat behind `--dart-define=DIRECT_CHAT=true`. The model receives the message directly and either answers, with text streaming at once, or calls `inspectDomain`, which hands the message to the existing Agent Task flow. Understanding, permission, and audit behavior is unchanged.
+- The model now sees every available tool name, grouped by domain. The intent router's capped list hides nine of them.
+- Added `prepareTurn`, which reads the fixed instruction and chat history ahead of the next message, and reuse of an open native conversation when its content matches exactly.
+- Without the flag, Chat still uses the intent router.
+- Fixed the assistant's Stop button: with or without the flag, the first tap during an Agent Task started from a message did not cancel the task.
+
+### 3. Why It Changed
+- On an RMX3085, one general question took about 68 seconds, of which about 59 were spent in the intent router.
+
+### 4. Files Affected
+- Added: `direct_chat_session.dart`, `direct_chat_test.dart`, `assistant_composer_test.dart`.
+- Modified: `assistant_composer.dart`, `chat_controller.dart`, `chat_state.dart`, `app_shell.dart`, `conversation_manager.dart`, `inference_turn.dart`, `inference_turn_budget.dart`, `inference_coordinator.dart`, `litert_engine.dart`, `litert_turn_codec.dart`, `InferenceChannelHandler.kt`, `StructuredTurnMapper.kt`, `AI_RUNTIME_DESIGN.md`, and runtime tests.
+
+### 5. Testing
+- On an RMX3085 with the flag on: the same general question finished in about 8 seconds, a follow-up in about 7 seconds with first words within 4 seconds, and a schedule request reached the Agent Task flow in 4 seconds. Preparation took 12 seconds after the model loaded.
+- Focused Chat tests → **121 / 121 passed**. Focused assistant composer tests → **2 / 2 passed**. Focused runtime tests → **77 / 77 passed**.
+- `flutter analyze` → **No issues found!**
+- `flutter build apk --debug --target-platform android-arm64 --dart-define=DIRECT_CHAT=true` → **succeeded**.
+- Not passing, with the same failures before this change: 26 shell widget tests (notification plugin not initialized in the test environment) and 5 tests in `agent_coordinator_cleanup_test.dart`.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- The Stop button fix and preparation after an Agent Task have not been checked on a device.
+- A message sent during preparation waits for it to finish.
+- Requests that use app data still run the existing Agent Task flow at its current speed. The schedule request took a further 48 seconds to show its Understanding card.
+
+## [1.3.0-dev.47] - Structured Inference Turns & LiteRT-LM 0.21.0
+
+### 1. Date
+2026-12-28
+
+### 2. What Changed
+- Upgraded LiteRT-LM Android from `0.19.1` to `0.21.0`. This also affects current Chat and Agent generation.
+- Added structured inference turns with native tool calling through `InferenceCoordinator.generateTurn`: system instruction, message history, and tool declarations in; text deltas and tool calls out. No application feature uses it yet.
+- Added an input budget for whole structured turns, with deterministic trimming of old history and older tool results.
+- `LiteRtEngine` now listens for native events before starting generation, so early tokens cannot be lost. Native stream errors now surface as `InferenceEngineException`.
+
+### 3. Why It Changed
+- Prepares the runtime for model-driven tool calling. On a device, LiteRT-LM `0.19.1` emptied free-form object arguments under constrained decoding, and the installed model asks for `0.20.0` or newer.
+
+### 4. Files Affected
+- Added: `inference_turn.dart`, `inference_turn_budget.dart`, `litert_turn_codec.dart`, `StructuredTurnMapper.kt`, and focused runtime tests.
+- Modified: `inference_coordinator.dart`, `litert_engine.dart`, `InferenceChannelHandler.kt`, `android/app/build.gradle.kts`, `docs/architecture/AI_RUNTIME_DESIGN.md`.
+
+### 5. Testing
+- Focused runtime, AgentRunner, service-provider, and ChatController tests → **184 / 184 passed** (169 before the change).
+- `flutter analyze` → **No issues found!**
+- `flutter build apk --debug --target-platform android-arm64` → **succeeded**.
+- The full test suite was not run, by project-owner decision for this work.
+
+### 6. Known Limitations / Follow-ups
+- On an RMX3085, the updated application loaded the model and answered one Chat message. Agent tasks were not tried on a device.
+- Structured turns have run on a device only in a separate test harness, not through the application's own native path.
+
 ## [1.3.0-dev.46] - Model Installation & Lifecycle
 
 ### 1. Date

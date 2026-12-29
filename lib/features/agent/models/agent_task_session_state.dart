@@ -31,6 +31,8 @@ class AgentTaskSessionState {
   const AgentTaskSessionState({
     this.phase = AgentSessionPhase.idle,
     this.userRequest,
+    this.messageId,
+    this.introduction = '',
     this.taskId,
     this.proposal,
     this.permissionRequest,
@@ -44,6 +46,12 @@ class AgentTaskSessionState {
 
   final AgentSessionPhase phase;
   final String? userRequest;
+
+  /// The assistant message this task answers in.
+  final String? messageId;
+
+  /// What the assistant said before it started.
+  final String introduction;
   final String? taskId;
   final UnderstandingProposal? proposal;
   final ToolPermissionRequest? permissionRequest;
@@ -61,6 +69,7 @@ class AgentTaskSessionState {
   AgentTaskSessionState copyWith({
     AgentSessionPhase? phase,
     String? Function()? userRequest,
+    String? messageId,
     String? Function()? taskId,
     UnderstandingProposal? Function()? proposal,
     ToolPermissionRequest? Function()? permissionRequest,
@@ -74,6 +83,8 @@ class AgentTaskSessionState {
     return AgentTaskSessionState(
       phase: phase ?? this.phase,
       userRequest: userRequest != null ? userRequest() : this.userRequest,
+      messageId: messageId ?? this.messageId,
+      introduction: introduction,
       taskId: taskId != null ? taskId() : this.taskId,
       proposal: proposal != null ? proposal() : this.proposal,
       permissionRequest: permissionRequest != null

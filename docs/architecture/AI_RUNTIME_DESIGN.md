@@ -157,9 +157,9 @@ Official references:
 - **Model Format:** `.litertlm` (FlatBuffer container bundling weights, tokenizer, metadata, and optional drafter).
 - **Android Dependency:** Standard Maven artifact pinned to a stable release:
   ```kotlin
-  implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+  implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
   ```
-  *(Pinned to `0.19.1` — the current stable release as of November 2026. Version 0.19.1 adds multimodal Gemma 4 GPU backend support and stabilizes the C API; the Kotlin Android API is backward-compatible with 0.18.0. Never use unpinned `latest.release` in production).*
+  *(Pinned to `0.21.0`. The installed Gemma 4 model asks for `0.20.0` or newer, and `0.19.1` empties free-form object arguments under constrained decoding. Never use unpinned `latest.release` in production.)*
 - **GPU Backend:** Supports **OpenCL and OpenGL ES compute shaders**, NOT Vulkan.
   - **Android Manifest Requirement:** To allow OpenCL driver loading across diverse vendor chipsets without installation failure on unsupported devices, `AndroidManifest.xml` must declare:
     ```xml
@@ -383,9 +383,9 @@ The current Android project configuration in `latentspace/android` was inspected
 - **Java Compatibility:** Java 17 toolchain.
 - **Dependency Specification:** Target Maven artifact pinned to the current stable release:
   ```kotlin
-  implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+  implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
   ```
-  *(Pinned to `0.19.1`, released November 5, 2026. Introduces multimodal Gemma 4 GPU backend support, stabilizes the C API, and is fully compatible with AGP 9.3.1 and Kotlin 2.4.20. No breaking changes to the Kotlin Android API relative to 0.18.0).*
+  *(Pinned to `0.21.0`; see section 5.1 for why.)*
 
 ---
 
@@ -402,7 +402,7 @@ The current Android project configuration in `latentspace/android` was inspected
 | `onLowMemory()` and `onTrimMemory(COMPLETE/UI_HIDDEN)` are still delivered on Android 14+ | **Confirmed Fact** | Android developer documentation |
 | Virtual RAM extension degrades inference latency | **Confirmed Fact** | Storage-backed paging introduces multi-second I/O stalls |
 | `Dart_PostCObject` copies data into the Dart VM heap | **Confirmed Fact** | Dart SDK FFI specification |
-| LiteRT-LM 0.19.1 is compatible with AGP 9.3.1 and Kotlin 2.4.20 | **Confirmed Fact** | POM inspection: depends on `kotlin-reflect:2.4.0` and `kotlinx-coroutines-android:1.11.0` |
+| LiteRT-LM 0.21.0 is compatible with AGP 9.3.1 and Kotlin 2.4.20 | **Confirmed Fact** | Debug APK build and POM inspection: depends on `kotlin-reflect:2.4.0` and `kotlinx-coroutines-android:1.11.0` |
 | Main model weights memory on 4-bit quantization | **Estimate** | ~1.8 – 2.2 GB based on 4-bit tensor math |
 | Assistant MTP model weights memory on 4-bit quantization | **Estimate** | ~200 – 350 MB based on 4-layer parameter count |
 | MTP acceptance rate on high-entropy chat vs. code generation | **Needs Testing** | Must be empirically benchmarked per device, backend, and task type — no percentages claimed |
@@ -460,6 +460,132 @@ cancels only the owner's request, rejects model load/unload while work is active
 queued, and cancels active work on disposal. Chat and `AgentRunner` share the instance
 from `inferenceCoordinatorProvider`.
 
+### 13.4 Structured turns
+
+`StructuredInferenceEngine` adds `generateTurn` for native tool calling. One request
+holds the system instruction, message history, and tool declarations; the result is a
+stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does not yet.
+
+- Cancelling ends the owner's stream at once. LiteRT-LM cannot interrupt a prompt it is
+  reading, so the runtime stays reserved, and the next request waits, until it has stopped.
+- `InferenceCoordinator.generateTurn` shares the queue, budget guard, and cancellation
+  of `generate`.
+- Requests are always complete. The native side keeps the last structured conversation
+  open and continues it only when the engine names its id, which it does only when the
+  instruction, tools, and history are identical. Otherwise it rebuilds the conversation.
+- `prepareTurn` reads the instruction, tools, and history ahead of the next message. It
+  waits in the same queue and cannot be interrupted once running.
+- Cancellation, errors, prompt-only generation, and closing the engine discard the open
+  conversation.
+- Automatic tool calling is off. The native side only relays calls; validation,
+  permission, and audit stay in Dart.
+- Constrained decoding is on only for turns that declare tools.
+- Events carry a turn id, so late events from a cancelled turn are ignored.
+
+### 13.5 Direct chat (off by default)
+
+With `--dart-define=DIRECT_CHAT=true`, Chat skips the intent router. `DirectChatSession`
+sends the message to the model with `inspectDomain` and six common read-only lookups
+(schedule, notes, transactions, budgets, spending):
+
+- Text is the answer and streams immediately.
+- A tool call hands the request to `AgentRunner` with native steps (13.7), including
+  permissions and audit. The call itself authorizes nothing.
+- The instruction and domain list come from `ApplicationKnowledgeCatalog` and never
+  change. Time, page, and memories travel with each message, so the prepared part stays
+  valid. The app's line is in square brackets and spells out the weekday and month: with
+  digits only the model said it did not know the date, and unmarked it repeated the line.
+- Preparation runs when the model is ready, a chat is opened, an Agent Task ends, or an
+  answer is cancelled or fails.
+- History is cut at once when it uses more than half of what the instruction and tools
+  leave free in the input budget.
+
+### 13.6 Action directory and gateway
+
+- `ActionDirectory` groups the available registry tools by `ApplicationKnowledgeCatalog`
+  area. Direct chat takes its domain list and `inspectDomain` declaration from it.
+- `ActionGateway` starts with the common lookups. `inspectDomain(domain, action)` replaces
+  them with the domain's lookups plus the tools for one action: `read`, `add`, `change`,
+  or `delete`. Opening another closes the first; the number per request is limited.
+- It checks each call against the tool's schema and returns either a reply for the model
+  or an `ActionRequested`. It never runs a tool, and a request is not an authorization:
+  `ToolExecutor`, permissions, and audit still apply.
+- `ActionValues` shows the model decimal amounts and local times instead of minor units
+  and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
+  includes common dates already worked out, and dated items in results name their day,
+  such as "Wednesday, tomorrow".
+- Ready lookups take no date range or limit. The model filled them in unasked and missed
+  the item. They are offered once the domain is opened to read.
+- A tool that implements `FindsCategory` takes the category's name, not an id. Only an exact
+  name of the matching kind is used; otherwise the entry has no category. `create_category`
+  is offered only when the request mentions a category or budget.
+- A UTC mark on a time from the model is dropped, because it means the user's local time.
+- A domain with one action opens for any requested action.
+- Declarations stay under 1,000 estimated tokens for any opened action, and the starting
+  set leaves room for at least four earlier exchanges. Tests enforce both.
+
+### 13.7 Native agent steps (`DIRECT_CHAT` builds)
+
+- When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
+  the conversation and that call. The first call has a required `assistant_reply`, the
+  model's own sentence about what it will do; tools never receive it. The app has a
+  fallback sentence if it is empty or repeats the question.
+- That sentence is saved with the task's first event. Chat shows it, then the steps, then
+  the outcome. The steps are read from the stored task through its assistant message, both
+  live and after a restart.
+- `AgentRunner.runTask(actions: ...)` asks the session for each next step instead of
+  prompting for JSON. Permission, `ToolExecutor`, audit, and cancellation are the same
+  code for both kinds of step.
+- There is no understanding card, and the task is created only when the model asks to run
+  a tool. A reply without any action returns an empty task id and leaves no activity.
+- A failed last step fails the task, and the model's own text is not shown, because it may
+  claim success. An identical successful change is not run twice.
+- An answer such as "I have deleted it" is not shown when no change succeeded in the
+  request. The model is corrected once; if it insists, the app says nothing was changed.
+  The check knows English wording only.
+- A reply that only announces an action is sent back once with the request to do it, in
+  direct chat and during a task. This check is English only as well.
+- If the model answers a change or deletion without having called a function for it, it is
+  told once to pass on the user's words, which continues the same conversation. If the
+  request contains an item's whole name, the app tells the model which item is meant. If it
+  still does not, or the function needs an id, the session runs the domain's `list_` tools
+  as if the model had called them. They take the same permission and audit path, but the
+  model then reads the request again, which takes much longer.
+- `create_event` and `create_reminder` run only when the user named a time of day in the
+  request or the one it completes. Otherwise the app asks for it once (`TimeWords`). If the
+  request names one day, a new event or reminder is moved to that day.
+- When the user asks for a note with a title and the model picks a planner tool for it, the
+  session opens the notes domain instead.
+- `create_note` does not run when the user only asked for a text to be written. The check
+  knows English wording only.
+- Opening a domain to read right after one of its ready lookups is refused once, so the
+  model answers from the result it already has.
+- A tool that implements `FindsTarget` (changing or deleting a transaction, event, to-do,
+  reminder, or note) asks the model for `item`, the user's own words, instead of an id. The
+  session finds the id through the domain service before permission is asked. If nothing
+  fits, several fit, or only part of the words fit, the app itself asks the user with a
+  short list and runs nothing.
+- Denying a permission ends the request without another model turn. The task is stored as
+  completed, with the app's own text and the denied call, and chat shows "Skipped". It is
+  not stored as cancelled, because that would undo earlier steps and remove the messages.
+- A common lookup keeps the instruction, tools, and history as they were, so the engine
+  continues without reading anything again, also for the next message. Opening a domain
+  changes them, so that turn is read from the start, with only the last two exchanges.
+- A successful lookup tells the model that the user sees only its answer. Without that it
+  replied "Here are your notes" and named none.
+- The composer's files button gives one message access to workspace files. That message
+  uses a separate `DirectChatSession` that declares the file tools, so the ordinary
+  conversation never does. It is read from the start, which takes longer.
+- JSON steps and the understanding card are used only without `DIRECT_CHAT`.
+
+### 13.8 Device evaluation
+
+`tool/device_evaluation` runs a fixed set of everyday requests through the real chat,
+model, and tools on a phone, with made-up data, and scores the outcome. A change nobody
+asked for counts separately from a wrong answer. See its README. Run it after changing
+instructions, declarations, or the model, because unit tests cannot show how the model
+reacts to them.
+
 ---
 
 ## 14. Inference Budgeting & Prompt Compaction (M7-T7)
@@ -501,3 +627,10 @@ successful tool observations:
 - **Large results:** Automatically clipped to a safe maximum size.
 
 **Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
+
+### 14.4 Structured Turn Budget
+
+`InferenceTurnBudget` estimates a whole structured turn, including declarations, calls,
+and results. `fitTurn` drops the oldest complete exchanges first, then the bodies of
+older tool results while keeping their status and error. It never changes the
+instruction, the declarations, the current request, or the latest message.

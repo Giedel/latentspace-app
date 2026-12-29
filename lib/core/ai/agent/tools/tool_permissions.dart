@@ -13,11 +13,11 @@ class PermissionDecision {
 
 /// Risk-based approval policy for tool execution.
 ///
-/// Risks in [autoApproveRiskLevels] run without prompting. Per-task cached
-/// approvals in [taskApprovedTools] allow repeated destructive calls without
-/// re-prompting. Risks in [explicitApprovalRiskLevels] (by default `sensitive`
-/// and `external`) always require explicit per-call user approval regardless of
-/// the other policy sets; Auto mode configures this set empty so every risk
+/// Risks in [autoApproveRiskLevels] run without prompting. Tools the user
+/// allowed for the whole request are in [taskApprovedTools]; `sensitive` tools
+/// are never covered by it. Risks in [explicitApprovalRiskLevels] (by default
+/// `sensitive` and `external`) otherwise require explicit user approval
+/// regardless of the other policy sets; Auto mode configures this set empty so every risk
 /// level runs automatically. [blockedRiskLevels] and
 /// [blockedUnapprovedRiskLevels] can hard-block risks for a given mode. A
 /// missing or `denied` state blocks execution.
@@ -43,8 +43,8 @@ class ToolPermissionPolicy {
   final Set<String> scopedAutoApproveRiskLevels;
   final Set<String> taskApprovedTools;
 
-  /// Risks that always require an explicit per-call user approval, regardless
-  /// of the auto-approve sets. Defaults to `sensitive` and `external`.
+  /// Risks that require an explicit user approval, regardless of the
+  /// auto-approve sets. Defaults to `sensitive` and `external`.
   final Set<String> explicitApprovalRiskLevels;
 
   /// Risks that can never run under the current permission mode without a
@@ -74,6 +74,14 @@ class ToolPermissionPolicy {
         reason: '$risk tools require a user decision that this mode blocks',
       );
     }
+    if (toolName != null &&
+        risk != ToolRisk.sensitive &&
+        taskApprovedTools.contains(toolName)) {
+      return const PermissionDecision(
+        state: ApprovalState.approved,
+        reason: 'Tool approved for this task',
+      );
+    }
     if (explicitApprovalRiskLevels.contains(risk)) {
       if (requestedState == ApprovalState.approved) {
         return const PermissionDecision(
@@ -90,12 +98,6 @@ class ToolPermissionPolicy {
       return const PermissionDecision(
         state: ApprovalState.notRequired,
         reason: 'Risk level is auto-approved',
-      );
-    }
-    if (toolName != null && taskApprovedTools.contains(toolName)) {
-      return const PermissionDecision(
-        state: ApprovalState.approved,
-        reason: 'Tool approved for this task',
       );
     }
     if (toolName != null &&

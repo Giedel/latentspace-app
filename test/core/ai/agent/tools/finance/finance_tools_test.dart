@@ -44,7 +44,11 @@ void main() {
       );
     }
     for (final name in _writeToolNames) {
-      expect(byName[name]!.risk, ToolRisk.destructive, reason: name);
+      expect(
+        byName[name]!.risk,
+        name.startsWith('delete_') ? ToolRisk.destructive : ToolRisk.change,
+        reason: name,
+      );
       expect(
         byName[name]!.reversibility,
         isNot(ToolReversibility.noSideEffects),

@@ -18,7 +18,7 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval of that understanding before acting. Understanding approval grants no tool permissions. Tool permissions follow the persisted Permission Prompt Mode: Ask-every-time prompts before every tool action, Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive, and external tools, and Auto runs all four risk levels without prompts. Validation, tool availability, explicit denial, hard blocks, cancellation, audit records, and safety rules apply in every mode. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval of that understanding before acting. Understanding approval grants no tool permissions. Tool permissions follow the persisted Permission Prompt Mode: Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive, and external tools, and Auto runs every risk level without prompts. Validation, tool availability, explicit denial, hard blocks, cancellation, audit records, and safety rules apply in every mode. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
 4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. The unified text Chat surface is implemented; the agent tables described in §2 remain the execution records behind it.
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
@@ -50,10 +50,10 @@ document keeps implemented functionality separate from approved future direction
   optional; filesystem tools are excluded from the registry when no filesystem is
   supplied.
 - Risk-based tool permissions through the persisted Permission Prompt Mode
-  (`ask_every_time`, `ask_destructive` default, `never_ask`) (Phase C2/C4.1).
-  Understanding approval grants no tools. Ask-every-time prompts for every call,
-  Ask-for-risky runs safe tools automatically and prompts for the other risk levels,
-  and Auto runs all four risk levels without prompts.
+  (`ask_destructive` default, `never_ask`) (Phase C2/C4.1).
+  Understanding approval grants no tools.
+  Ask-for-risky runs `safe` and `change` tools automatically and prompts for the other risk levels,
+  and Auto runs every risk level without prompts.
 - General agent tool foundation (M1): tool capability/availability/environment
   filtering, an optional filesystem and snapshot service in `ToolContext`, structured
   outcomes for ordinary tool failures, and an app-scoped `createAgentToolRegistry`
@@ -762,10 +762,9 @@ audit routes.
 - AI-proposed actions require understanding approval; tool execution is separately
   governed by the permission policy. Understanding approval grants no tool permissions.
 - The persisted Permission Prompt Mode selects the tool permission policy for each task.
-- Ask-every-time prompts before every tool action and caches no task-level approval.
-- Ask-for-risky runs safe tools automatically and prompts for destructive, sensitive, and
-  external tools. `Allow for task` is available for destructive tools only.
-- Auto (`never_ask`) runs all four risk levels without prompts; it does not block a tool
+- Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive, and
+  external tools. Only internet access can be allowed for a whole request.
+- Auto (`never_ask`) runs every risk level without prompts; it does not block a tool
   just because of its risk level.
 - Explicit denial always blocks the action, and configured hard blocks still apply in
   every mode.
@@ -775,23 +774,20 @@ audit routes.
 
 ### 13.2 Permission Prompt Mode (Implemented)
 
-Settings exposes a three-option **Permission preset** backed by the persisted
+Settings exposes a two-option **Permission preset** backed by the persisted
 Permission Prompt Mode:
 
-1. **Ask Every Time**
-   - Ask the user before every tool action, including safe actions.
-   - Each action requires its own approval; no task-level approval is cached.
+1. **Ask Before Sensitive Operations** (default)
+   - Work inside LatentSpace runs automatically: `safe` tools read, `change` tools add
+     or edit.
+   - Ask before `destructive` tools: deleting anything, or changing files in a
+     workspace. Each call is asked, and a delete prompt names the item.
+   - Ask before `external` tools go online. `Allow for this request` covers internet
+     access until the task ends.
+   - `sensitive` tools require approval on every call.
 
-2. **Ask Only for Destructive Actions** (default)
-   - Safe tools run automatically.
-   - Ask before destructive tools, such as deleting or overwriting user data.
-     `Allow for task` is available for destructive tools.
-   - `sensitive` and `external` tools require approval on every call.
-
-3. **Never Ask / Auto**
-   - Do not show action permission prompts.
-   - All four risk levels (`safe`, `destructive`, `sensitive`, `external`) run
-     automatically.
+2. **Auto** (`never_ask`)
+   - Do not show action permission prompts; every risk level runs automatically.
    - Do not block a tool only because of its risk level.
    - Validation, tool availability, explicit denial, configured hard blocks,
      cancellation, audit records, and error handling still apply.
@@ -831,12 +827,11 @@ navigate the application. The `open_app_destination` tool allows the agent to:
 Terminological consistency is enforced through shared microcopy, ensuring that
 the agent and the UI use the same names for concepts (e.g., "Notes" vs "Files",
 "Assistant" vs "Bot").
-**Allow for task**, and **Deny**. `Allow for task` is offered only for destructive tools in
-Ask-for-risky mode; it is hidden in Ask-every-time, and `sensitive` or `external` tools
-never offer it. A task-level permission must not become a permanent or workspace-wide
+**Allow for this request**, and **Don't allow**. `Allow for this request` is offered
+only for internet access. A task-level permission must not become a permanent or workspace-wide
 permission.
 
-All three settings must respect these rules:
+Both settings must respect these rules:
 
 - The agent cannot change its own permission settings.
 - The agent cannot grant itself permission.
@@ -850,11 +845,10 @@ All three settings must respect these rules:
 - The model must not decide its own action risk classification. Use trusted tool metadata
   and policy.
 
-**Implemented mapping (verified 2026-12-17):** the user-facing presets are "Ask every
-time", "Ask before sensitive operations" (default), and "Auto", persisted as
-`ask_every_time`, `ask_destructive`, and `never_ask`. `ask_every_time` auto-approves
-nothing and caches nothing; `ask_destructive` auto-approves safe tools and honors
-`Allow for task` for destructive tools; `never_ask` auto-approves all four risk levels and
+**Implemented mapping (verified 2026-12-17):** the user-facing presets are "Ask before
+sensitive operations" (default) and "Auto", persisted as `ask_destructive` and
+`never_ask`. The former `ask_every_time` value reads as the default. `ask_destructive` auto-approves `safe` and
+`change` tools and lets one approval cover internet access for a request; `never_ask` auto-approves every risk level and
 shows no prompts. Every mode keeps argument validation, tool availability filtering,
 explicit denial, hard blocks, cancellation, audit records, and structured error handling.
 

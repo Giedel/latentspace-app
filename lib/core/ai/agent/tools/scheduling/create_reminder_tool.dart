@@ -23,7 +23,7 @@ class CreateReminderTool implements AgentTool {
       'bounded summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility =>

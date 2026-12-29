@@ -7,7 +7,7 @@ import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Updates an active finance transaction and returns a compact summary.
-class UpdateTransactionTool implements AgentTool {
+class UpdateTransactionTool implements AgentTool, FindsTarget, FindsCategory {
   UpdateTransactionTool(this._finance);
 
   final FinanceService _finance;
@@ -22,7 +22,7 @@ class UpdateTransactionTool implements AgentTool {
       'give a category id, but never both. Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;
@@ -65,6 +65,14 @@ class UpdateTransactionTool implements AgentTool {
 
   @override
   ToolAvailability get availability => const ToolAvailability();
+
+  @override
+  Future<TargetMatches> findTargets(String words) =>
+      FinanceToolSupport.findTransactions(_finance, words);
+
+  @override
+  Future<String?> findCategoryId(String name, {String? kind}) =>
+      FinanceToolSupport.findCategoryId(_finance, name, kind: kind);
 
   @override
   Future<ToolResult> execute(

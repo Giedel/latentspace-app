@@ -7,6 +7,7 @@ import '../../../core/ai/runtime/model_lifecycle/model_artifact_config.dart';
 import '../../../core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/glint_text.dart';
 import '../../shell/pages/app_shell.dart';
 
 class ModelInstallationGate extends ConsumerStatefulWidget {
@@ -155,11 +156,7 @@ class _ModelStartupCheckingPage extends StatelessWidget {
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: AppSpacing.lg),
-            Text('Starting LatentSpace'),
-          ],
+          children: [GlintText('Starting LatentSpace…')],
         ),
       ),
     );
@@ -226,7 +223,16 @@ class ModelInstallationPage extends StatelessWidget {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                  if (hasError || phase == ModelLifecyclePhase.ready)
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    )
+                  else
+                    GlintText(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Gemma 4 E2B IT',
@@ -251,9 +257,6 @@ class ModelInstallationPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ] else if (!hasError) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    const LinearProgressIndicator(),
                   ],
                   if (hasError) ...[
                     const SizedBox(height: AppSpacing.xl),

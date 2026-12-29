@@ -57,6 +57,20 @@ mixin _EventOperations on _SchedulingCore {
     return _events.getActiveEvents(limit: limit);
   }
 
+  /// Finds active events by the words someone used, or by id.
+  Future<WordMatches<ScheduleEvent>> findEvents(String words) async {
+    final byId = await getEvent(words.trim());
+    if (byId != null) return (items: [byId], isCertain: true);
+    return WordMatcher.find(
+      await _events.getActiveEvents(),
+      words,
+      textOf: (event) => '${event.title} ${event.location ?? ''}',
+      dayOf: (event) => event.startAt.toLocal(),
+      today: _clock().toLocal(),
+      kindWords: const {'event', 'appointment', 'meeting', 'schedule'},
+    );
+  }
+
   /// Updates the active event and returns the stored row.
   ///
   /// A null argument leaves that field unchanged, so this version cannot clear
@@ -74,7 +88,9 @@ mixin _EventOperations on _SchedulingCore {
     final event = await _requireActiveEvent(id);
     final resolvedTitle = title == null ? null : _validateTitle(title);
     final start = startAt?.toUtc() ?? event.startAt;
-    final end = endAt?.toUtc() ?? event.endAt;
+    // An event that only gets a new start keeps its length.
+    final end =
+        endAt?.toUtc() ?? start.add(event.endAt.difference(event.startAt));
     if (end.isBefore(start)) {
       throw const SchedulingValidationException(
         'Event end must not be before its start',
@@ -94,7 +110,9 @@ mixin _EventOperations on _SchedulingCore {
           : Value(description),
       location: location == null ? const Value.absent() : Value(location),
       startAt: startAt == null ? const Value.absent() : Value(start),
-      endAt: endAt == null ? const Value.absent() : Value(end),
+      endAt: startAt == null && endAt == null
+          ? const Value.absent()
+          : Value(end),
       recurrenceRule: recurrenceRule == null
           ? const Value.absent()
           : Value(recurrenceRule),

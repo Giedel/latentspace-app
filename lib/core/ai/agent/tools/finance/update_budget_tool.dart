@@ -21,7 +21,7 @@ class UpdateBudgetTool implements AgentTool {
       'currency; omitted fields stay unchanged. Returns a compact summary.';
 
   @override
-  String get risk => ToolRisk.destructive;
+  String get risk => ToolRisk.change;
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

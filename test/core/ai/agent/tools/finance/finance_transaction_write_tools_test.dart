@@ -51,6 +51,19 @@ void main() {
       expect(stored.occurredAt, DateTime.utc(2026, 1, 10));
     });
 
+    test('uses today when the date is left out', () async {
+      final result =
+          await CreateTransactionTool(
+            service,
+            clock: () => DateTime(2026, 12, 28, 23, 30),
+          ).execute(const ToolContext(), {
+            'kind': 'expense',
+            'amount_minor': 1250,
+            'currency': 'PHP',
+          });
+      expect(result.toJson()['occurred_on'], '2026-12-28');
+    });
+
     test('maps service validation failures to plain tool errors', () async {
       await expectLater(
         CreateTransactionTool(service).execute(const ToolContext(), {

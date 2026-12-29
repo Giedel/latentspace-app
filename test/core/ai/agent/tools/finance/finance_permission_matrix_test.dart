@@ -87,10 +87,10 @@ void main() {
     };
   }
 
-  test('the matrix covers every destructive finance tool', () async {
+  test('the matrix covers every finance write tool', () async {
     final cases = await seed();
     final writeNames = createFinanceTools(service)
-        .where((tool) => tool.risk == ToolRisk.destructive)
+        .where((tool) => tool.risk != ToolRisk.safe)
         .map((tool) => tool.name)
         .toSet();
 

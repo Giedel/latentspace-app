@@ -4,6 +4,8 @@ import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 
+import '../../../shared/widgets/glint_text.dart';
+
 import 'package:material_symbols_icons/symbols.dart';
 
 /// One persisted Chat message. Streaming text is passed separately because it
@@ -17,12 +19,23 @@ class ChatMessageBubble extends StatelessWidget {
     super.key,
     required this.message,
     this.streamingContent,
-    this.isStreaming = false,
+    this.progressLabel,
+    this.introduction = '',
+    this.activity,
   });
 
   final ConversationMessage message;
   final String? streamingContent;
-  final bool isStreaming;
+
+  /// Shown with a glint while there is no text yet, such as "Thinking…".
+  final String? progressLabel;
+
+  /// The part of the text said before [activity] started.
+  final String introduction;
+
+  /// The steps behind this message, shown between the first sentence and the
+  /// outcome.
+  final Widget? activity;
 
   bool get _isUser => message.role == ConversationRole.user;
 
@@ -31,7 +44,6 @@ class ChatMessageBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final content = streamingContent ?? message.content;
-    final emptyStreaming = isStreaming && content.trim().isEmpty;
     final statusLabel = switch (message.status) {
       ConversationMessageStatus.cancelled => 'Cancelled',
       ConversationMessageStatus.failed => 'Failed',
@@ -39,18 +51,24 @@ class ChatMessageBubble extends StatelessWidget {
     };
 
     if (_isUser) {
-      return _UserMessage(
-        content: content,
-        statusLabel: statusLabel,
-        emptyStreaming: emptyStreaming,
-      );
+      return _UserMessage(content: content, statusLabel: statusLabel);
     }
 
+    final split = activity != null && content.startsWith(introduction)
+        ? introduction.length
+        : 0;
     return _AssistantMessage(
-      content: content,
-      statusLabel: statusLabel,
-      emptyStreaming: emptyStreaming,
-      isStreaming: isStreaming,
+      // Kept on screen while the finished text is still being saved.
+      introduction: activity != null && content.trim().isEmpty
+          ? introduction
+          : content.substring(0, split).trim(),
+      activity: activity,
+      content: content.substring(split).trim(),
+      // The activity already says how it ended.
+      statusLabel: activity == null ? statusLabel : null,
+      progressLabel: activity == null && content.trim().isEmpty
+          ? progressLabel
+          : null,
       theme: theme,
       colors: colors,
     );
@@ -58,15 +76,10 @@ class ChatMessageBubble extends StatelessWidget {
 }
 
 class _UserMessage extends StatelessWidget {
-  const _UserMessage({
-    required this.content,
-    required this.statusLabel,
-    required this.emptyStreaming,
-  });
+  const _UserMessage({required this.content, required this.statusLabel});
 
   final String content;
   final String? statusLabel;
-  final bool emptyStreaming;
 
   @override
   Widget build(BuildContext context) {
@@ -103,21 +116,13 @@ class _UserMessage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (emptyStreaming)
-                Text(
-                  'Thinking…',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimary,
-                  ),
-                )
-              else
-                SelectableText(
-                  content,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimary,
-                    height: 1.45,
-                  ),
+              SelectableText(
+                content,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onPrimary,
+                  height: 1.45,
                 ),
+              ),
               if (statusLabel != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
@@ -137,20 +142,30 @@ class _UserMessage extends StatelessWidget {
 
 class _AssistantMessage extends StatelessWidget {
   const _AssistantMessage({
+    required this.introduction,
+    required this.activity,
     required this.content,
     required this.statusLabel,
-    required this.emptyStreaming,
-    required this.isStreaming,
+    required this.progressLabel,
     required this.theme,
     required this.colors,
   });
 
+  final String introduction;
+  final Widget? activity;
   final String content;
   final String? statusLabel;
-  final bool emptyStreaming;
-  final bool isStreaming;
+  final String? progressLabel;
   final ThemeData theme;
   final ColorScheme colors;
+
+  Widget _text(String text) => SelectableText(
+    text,
+    style: theme.textTheme.bodyMedium?.copyWith(
+      color: colors.onSurface,
+      height: 1.5,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -195,45 +210,14 @@ class _AssistantMessage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                if (emptyStreaming)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.primary.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        'Thinking…',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  SelectableText(
-                    content,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurface,
-                      height: 1.5,
-                    ),
-                  ),
-                if (isStreaming && !emptyStreaming) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Generating…',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.primary.withValues(alpha: 0.8),
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
+                if (introduction.isNotEmpty) _text(introduction),
+                ?activity,
+                if (progressLabel case final label?)
+                  GlintText(label, style: theme.textTheme.bodyMedium),
+                // The steps belong to the sentence above, not to the outcome.
+                if (activity != null && content.isNotEmpty)
+                  const SizedBox(height: AppSpacing.lg),
+                if (content.isNotEmpty) _text(content),
                 if (statusLabel != null) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(

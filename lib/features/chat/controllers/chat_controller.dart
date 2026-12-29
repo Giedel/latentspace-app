@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/inference_failure.dart';
+import '../../../core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
@@ -27,6 +29,8 @@ import '../services/assistant_intent_router.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../services/chat_prompt_builder.dart';
 import '../services/conversation_subscription_manager.dart';
+import '../services/action_introduction.dart';
+import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
 
 /// Owns unified Chat state: normal local-model messages and Agent Task runs.
@@ -52,10 +56,23 @@ class ChatController extends Notifier<ChatState> {
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
 
+  /// Null while messages still go through the intent router.
+  DirectChatSession? get _directChat => ref.read(directChatEnabledProvider)
+      ? ref.read(directChatSessionProvider)
+      : null;
+
   @override
   ChatState build() {
     _subscriptionManager = ConversationSubscriptionManager(_manager);
     ref.onDispose(_dispose);
+    if (ref.read(directChatEnabledProvider)) {
+      ref.listen(modelLifecycleStateProvider, (_, next) {
+        if (next.value?.phase == ModelLifecyclePhase.ready) {
+          // Deferred because this can fire before the first state exists.
+          scheduleMicrotask(_prepareDirectChat);
+        }
+      }, fireImmediately: true);
+    }
     return const ChatState();
   }
 
@@ -71,6 +88,7 @@ class ChatController extends Notifier<ChatState> {
       isLoadingConversation: true,
     );
     _subscribeToConversation(conversationId);
+    unawaited(_prepareDirectChat());
     return true;
   }
 
@@ -81,6 +99,7 @@ class ChatController extends Notifier<ChatState> {
     }
     _resetConversation();
     state = const ChatState();
+    unawaited(_prepareDirectChat());
     return true;
   }
 
@@ -97,7 +116,9 @@ class ChatController extends Notifier<ChatState> {
     return startNewConversation();
   }
 
-  Future<void> sendMessage(String text) async {
+  /// With [enableFilesystem], the user allowed this one message to use
+  /// workspace files. Only direct chat supports that here.
+  Future<void> sendMessage(String text, {bool enableFilesystem = false}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isBusy) return;
 
@@ -147,6 +168,34 @@ class ChatController extends Notifier<ChatState> {
       );
       final relevantMemories = await _retrieveMemoriesSafely(trimmed);
       if (!_isCurrentSend(sendSerial)) return;
+      var directChat = _directChat;
+      if (directChat != null) {
+        if (enableFilesystem) {
+          directChat.reset();
+          await directChat.cancelPreparation();
+          if (!_isCurrentSend(sendSerial)) return;
+          directChat = ref.read(fileChatSessionProvider)..reset();
+        }
+        final directBuffer = buffer = StreamingMessageBuffer(
+          manager: _manager,
+          messageId: assistantMessage.id,
+        );
+        if (!directChat.isStarted) {
+          directChat.start(DirectChatSession.historyFrom(context));
+        }
+        unawaited(
+          _answerDirectly(
+            directChat,
+            directBuffer,
+            sendSerial,
+            message: trimmed,
+            interaction: resolvedInteraction,
+            memories: relevantMemories,
+            enableFilesystem: enableFilesystem,
+          ),
+        );
+        return;
+      }
       state = state.copyWith(
         preApprovalProgress: () =>
             PreApprovalProgress.checkingAvailableFeatures,
@@ -370,6 +419,120 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Streams the model's answer, or hands the message to an Agent Task when
+  /// the model asks for app data.
+  Future<void> _answerDirectly(
+    DirectChatSession session,
+    StreamingMessageBuffer buffer,
+    int sendSerial, {
+    required String message,
+    required ({String conversationId, String userMessageId}) interaction,
+    required List<MemoryHit> memories,
+    required bool enableFilesystem,
+  }) async {
+    final operation = InferenceOperation(
+      id:
+          'chat:${interaction.conversationId}:'
+          '${DateTime.now().microsecondsSinceEpoch}',
+      kind: InferenceOperationKind.chat,
+    );
+    _chatOperation = operation;
+    _assistantBuffer = buffer;
+    state = state.copyWith(
+      // The last request's activity does not belong to this answer.
+      agent: const AgentTaskSessionState(),
+      streamingMessageId: () => buffer.messageId,
+      streamingContent: () => '',
+      errorMessage: () => null,
+      preApprovalProgress: () => PreApprovalProgress.thinking,
+    );
+    try {
+      final actions = await session.answer(
+        operation: operation,
+        message: message,
+        context: DirectChatSession.describeContext(
+          now: DateTime.now(),
+          page: ref.read(appNavigationGatewayProvider).currentView.destination,
+          memories: memories,
+        ),
+        onText: (text) {
+          if (!_isCurrentSend(sendSerial)) return;
+          buffer.append(text);
+          state = state.copyWith(
+            streamingContent: () => buffer.content,
+            preApprovalProgress: () => null,
+          );
+        },
+      );
+      if (!_isCurrentSend(sendSerial)) return;
+      if (actions == null) {
+        await _finalizeChatStream(buffer, sendSerial);
+        if (enableFilesystem) unawaited(_prepareDirectChat());
+        return;
+      }
+      await buffer.release();
+      if (!_isCurrentSend(sendSerial)) return;
+      _assistantBuffer = null;
+      _chatOperation = null;
+      final written = buffer.content.trim();
+      await startAgentTask(
+        message,
+        existingInteraction: interaction,
+        existingAssistantMessageId: buffer.messageId,
+        actions: actions,
+        enableFilesystem: enableFilesystem,
+        introduction: written.isNotEmpty
+            ? written
+            : actions.assistantReply ?? introduceActions(actions),
+      );
+    } catch (error, stackTrace) {
+      await _finalizeChatStream(
+        buffer,
+        sendSerial,
+        inferenceError: error,
+        errorStackTrace: stackTrace,
+      );
+      unawaited(_prepareDirectChat());
+    }
+  }
+
+  /// Lets the model read its instruction and this chat before the next message.
+  ///
+  /// Only saves time, so a failure is logged and the next message still works.
+  Future<void> _prepareDirectChat() async {
+    if (_disposed) return;
+    final session = _directChat;
+    if (session == null ||
+        !ref.read(inferenceCoordinatorProvider).isModelLoaded) {
+      return;
+    }
+    final sendSerial = _sendSerial;
+    final conversationId = state.conversationId;
+    try {
+      if (!session.isStarted) {
+        final messages = conversationId == null
+            ? const <ConversationMessage>[]
+            : await _manager.getContextMessages(conversationId);
+        if (_disposed ||
+            sendSerial != _sendSerial ||
+            conversationId != state.conversationId) {
+          return;
+        }
+        session.start(DirectChatSession.historyFrom(messages));
+      }
+      await session.prepare();
+    } on InferenceCancelledException {
+      // Replaced by a newer preparation.
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not prepare the chat model ahead of time.',
+        name: 'ChatController',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   Future<void> _finalizeChatStream(
     StreamingMessageBuffer buffer,
     int sendSerial, {
@@ -552,7 +715,12 @@ class ChatController extends Notifier<ChatState> {
     ({String conversationId, String userMessageId})? existingInteraction,
     String? existingAssistantMessageId,
     List<MemoryHit>? memorySnapshot,
+    ActionSession? actions,
+    String introduction = '',
   }) async {
+    if (_directChat != null && actions == null) {
+      return sendMessage(text, enableFilesystem: enableFilesystem);
+    }
     final trimmed = text.trim();
     if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
       return;
@@ -564,6 +732,7 @@ class ChatController extends Notifier<ChatState> {
     final conversationId = resolvedInteraction.conversationId;
 
     final run = ++_runSerial;
+    _directChat?.reset();
     // Reset the previous run before starting this one so its subscriptions and
     // pending prompts never leak into the new run.
     _resetAgentState();
@@ -576,8 +745,19 @@ class ChatController extends Notifier<ChatState> {
       agent: AgentTaskSessionState(
         phase: AgentSessionPhase.submitting,
         userRequest: trimmed,
+        messageId: existingAssistantMessageId,
+        introduction: introduction,
       ),
     );
+    actions?.introduction = introduction;
+    actions?.onText = (text) {
+      if (_disposed || run != _runSerial) return;
+      state = state.copyWith(
+        streamingMessageId: () => existingAssistantMessageId,
+        streamingContent: () => _joinReply(introduction, text),
+      );
+    };
+    actions?.onText?.call('');
 
     String? assistantMessageId;
     try {
@@ -585,6 +765,7 @@ class ChatController extends Notifier<ChatState> {
           existingAssistantMessageId ??
           (await _manager.startAssistantMessage(conversationId)).id;
       assistantMessageId = messageId;
+      state = state.copyWith(agent: state.agent.copyWith(messageId: messageId));
       final contextMessages = await _manager.getContextMessages(conversationId);
       final conversationContext = _formatConversationContext(
         contextMessages,
@@ -599,13 +780,19 @@ class ChatController extends Notifier<ChatState> {
             assistantMessageId: messageId,
             conversationContext: conversationContext,
             memorySnapshot: memorySnapshot,
+            actions: actions,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onUnderstandingConfirmation: _handleUnderstanding,
             onPermissionDecision: _handlePermissionDecision,
           );
       if (_disposed || run != _runSerial) return;
-      await _finishAgentRun(result, run: run, assistantMessageId: messageId);
+      await _finishAgentRun(
+        result,
+        run: run,
+        assistantMessageId: messageId,
+        introduction: introduction,
+      );
     } on AgentTaskStartCancelledException {
       if (assistantMessageId != null) {
         await _finishAgentRun(
@@ -647,6 +834,17 @@ class ChatController extends Notifier<ChatState> {
         );
       }
     }
+    // A lookup leaves the conversation as it was, so the next message can
+    // continue it at once.
+    final continuation = actions?.continuation;
+    if (!_disposed &&
+        run == _runSerial &&
+        !enableFilesystem &&
+        continuation != null &&
+        state.agent.phase == AgentSessionPhase.completed) {
+      _directChat?.start(continuation);
+    }
+    unawaited(_prepareDirectChat());
   }
 
   List<MemoryHit> _freezeMemorySnapshot(List<MemoryHit> memories) =>
@@ -659,6 +857,12 @@ class ChatController extends Notifier<ChatState> {
           ),
         ),
       );
+
+  /// What the assistant said it would do, followed by the outcome.
+  static String _joinReply(String introduction, String text) => [
+    if (introduction.isNotEmpty) introduction,
+    if (text.trim().isNotEmpty) text.trim(),
+  ].join('\n\n');
 
   Future<void> cancelAgentTask() async {
     if (!state.hasActiveAgent) return;
@@ -920,6 +1124,7 @@ class ChatController extends Notifier<ChatState> {
     AgentRunResult result, {
     required int run,
     required String assistantMessageId,
+    String introduction = '',
   }) async {
     if (_disposed || run != _runSerial) return;
 
@@ -936,22 +1141,29 @@ class ChatController extends Notifier<ChatState> {
       AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
       _ => AgentSessionPhase.failed,
     };
+    // Nothing ran, so there is no activity to show.
+    final answeredWithoutTask =
+        phase == AgentSessionPhase.completed && result.taskId.isEmpty;
     state = state.copyWith(
       isGenerating: false,
       isStartingAgent: false,
-      agent: state.agent.copyWith(
-        phase: phase,
-        taskId: () => result.taskId.isEmpty ? null : result.taskId,
-        taskStatus: () => result.status,
-        finalAnswer: () => result.finalAnswer,
-        errorMessage: () => phase == AgentSessionPhase.failed
-            ? (result.errorDetails ??
-                  'Task ended with status "${result.status}".')
-            : null,
-        proposal: () => null,
-        permissionRequest: () => null,
-        cancellationReport: () => report,
-      ),
+      streamingMessageId: () => null,
+      streamingContent: () => null,
+      agent: answeredWithoutTask
+          ? const AgentTaskSessionState()
+          : state.agent.copyWith(
+              phase: phase,
+              taskId: () => result.taskId.isEmpty ? null : result.taskId,
+              taskStatus: () => result.status,
+              finalAnswer: () => result.finalAnswer,
+              errorMessage: () => phase == AgentSessionPhase.failed
+                  ? (result.errorDetails ??
+                        'Task ended with status "${result.status}".')
+                  : null,
+              proposal: () => null,
+              permissionRequest: () => null,
+              cancellationReport: () => report,
+            ),
     );
     _resolvePendingPromptsAsCancelled();
     _resetAgentSubscriptions();
@@ -968,9 +1180,12 @@ class ChatController extends Notifier<ChatState> {
     if (phase == AgentSessionPhase.completed) {
       await _manager.completeAssistantMessage(
         assistantMessageId,
-        content: (content == null || content.isEmpty)
-            ? 'Agent task completed.'
-            : content,
+        content: _joinReply(
+          introduction,
+          (content == null || content.isEmpty)
+              ? 'Agent task completed.'
+              : content,
+        ),
       );
     } else if (phase == AgentSessionPhase.cancelled) {
       final reportText = report?.messageText;
@@ -985,9 +1200,12 @@ class ChatController extends Notifier<ChatState> {
     } else {
       await _manager.failAssistantMessage(
         assistantMessageId,
-        content: (content == null || content.isEmpty)
-            ? state.agent.errorMessage ?? 'Agent task failed.'
-            : content,
+        content: _joinReply(
+          introduction,
+          (content == null || content.isEmpty)
+              ? state.agent.errorMessage ?? 'Agent task failed.'
+              : content,
+        ),
       );
     }
   }
@@ -1023,6 +1241,7 @@ class ChatController extends Notifier<ChatState> {
 
   void _resetConversation() {
     _sendSerial++;
+    _directChat?.reset();
     _generationSubscription?.cancel();
     _generationSubscription = null;
     _chatOperation = null;

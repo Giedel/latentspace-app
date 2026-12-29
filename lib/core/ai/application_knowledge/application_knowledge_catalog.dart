@@ -125,7 +125,7 @@ abstract final class ApplicationKnowledgeCatalog {
         _read('read_todo', 'Read a to-do item by id.'),
         _write('create_event', 'Create a calendar event.'),
         _write('update_event', 'Update an existing calendar event.'),
-        _write(
+        _askFirst(
           'delete_event',
           'Soft-delete a calendar event and disable linked reminders.',
         ),
@@ -134,13 +134,13 @@ abstract final class ApplicationKnowledgeCatalog {
           'Create a reminder linked to at most one event or to-do.',
         ),
         _write('update_reminder', 'Update an existing reminder.'),
-        _write('delete_reminder', 'Delete a reminder.'),
+        _askFirst('delete_reminder', 'Delete a reminder.'),
         _write(
           'create_todo',
           'Create a to-do item without a due date or with one.',
         ),
         _write('update_todo', 'Update an existing to-do item.'),
-        _write(
+        _askFirst(
           'delete_todo',
           'Soft-delete a to-do item and disable linked reminders.',
         ),
@@ -165,7 +165,7 @@ abstract final class ApplicationKnowledgeCatalog {
         _read('read_note', 'Read one note by id.'),
         _write('create_note', 'Create a note.'),
         _write('update_note', 'Update an existing note.'),
-        _write('delete_note', 'Soft-delete a note.'),
+        _askFirst('delete_note', 'Soft-delete a note.'),
       ],
     ),
     _area(
@@ -202,7 +202,7 @@ abstract final class ApplicationKnowledgeCatalog {
         _read('summarize_spending', 'Summarize spending for a month.'),
         _write('create_category', 'Create a finance category.'),
         _write('update_category', 'Rename an active finance category.'),
-        _write(
+        _askFirst(
           'delete_category',
           'Soft-delete a category and its active budget.',
         ),
@@ -211,10 +211,10 @@ abstract final class ApplicationKnowledgeCatalog {
           'Create a transaction, optionally under an active category.',
         ),
         _write('update_transaction', 'Update an existing transaction.'),
-        _write('delete_transaction', 'Soft-delete a transaction.'),
+        _askFirst('delete_transaction', 'Soft-delete a transaction.'),
         _write('create_budget', 'Create an active budget for a category.'),
         _write('update_budget', 'Update an existing budget.'),
-        _write('delete_budget', 'Delete an active budget.'),
+        _askFirst('delete_budget', 'Delete an active budget.'),
       ],
     ),
     _area(
@@ -240,7 +240,7 @@ abstract final class ApplicationKnowledgeCatalog {
           'correct_memory',
           'Correct an existing memory and create a revision.',
         ),
-        _write('delete_memory', 'Soft-delete a memory.'),
+        _askFirst('delete_memory', 'Soft-delete a memory.'),
       ],
     ),
     _area(
@@ -291,7 +291,7 @@ abstract final class ApplicationKnowledgeCatalog {
       ],
       limitations: const [
         'There is no dedicated Research page or saved-research browser.',
-        'Each web request requires explicit per-call approval and uses bounded results.',
+        'Going online asks the user first and uses bounded results.',
       ],
       operations: [
         _external('web_search', 'Search the public web for a query.'),
@@ -318,17 +318,17 @@ abstract final class ApplicationKnowledgeCatalog {
       operations: [
         _read('read_file', 'Read a file inside the workspace sandbox.'),
         _read('search_files', 'Search files inside the workspace sandbox.'),
-        _write(
+        _askFirst(
           'create_file',
           'Create a file inside the workspace sandbox.',
           reversible: true,
         ),
-        _write(
+        _askFirst(
           'edit_file',
           'Edit a file inside the workspace sandbox.',
           reversible: true,
         ),
-        _write(
+        _askFirst(
           'organize_files',
           'Move or organize files inside the workspace sandbox.',
           reversible: true,
@@ -446,7 +446,21 @@ abstract final class ApplicationKnowledgeCatalog {
     );
   }
 
-  static ApplicationOperation _write(
+  /// Adds or edits something inside LatentSpace.
+  static ApplicationOperation _write(String toolName, String description) {
+    return ApplicationOperation(
+      id: toolName,
+      toolName: toolName,
+      description: description,
+      capabilityKinds: const {
+        ApplicationCapabilityKind.availableWriteOperation,
+      },
+      permissionRequirement: ApplicationPermissionRequirement.standardPolicy,
+    );
+  }
+
+  /// Deletes something, or changes files outside LatentSpace.
+  static ApplicationOperation _askFirst(
     String toolName,
     String description, {
     bool reversible = false,
@@ -489,8 +503,8 @@ abstract final class ApplicationKnowledgeCatalog {
         ApplicationCapabilityKind.permissionRequiredOperation,
       },
       permissionRequirement:
-          ApplicationPermissionRequirement.explicitPerCallApproval,
-      permissionNote: 'Always requires explicit per-call approval.',
+          ApplicationPermissionRequirement.internetApprovalRequired,
+      permissionNote: 'Asks the user before going online; one approval can cover the request.',
     );
   }
 }
