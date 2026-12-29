@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/backup/backup_library.dart';
+import 'package:latentspace/core/backup/backup_check.dart';
 import 'package:latentspace/core/backup/database_restore.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
