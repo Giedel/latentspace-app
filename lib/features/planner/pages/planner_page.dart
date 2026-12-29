@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
@@ -26,6 +28,11 @@ class PlannerPage extends ConsumerStatefulWidget {
 
 class _PlannerPageState extends ConsumerState<PlannerPage> {
   late final AppLifecycleListener _lifecycle;
+  final DetailPaneController _pane = DetailPaneController();
+
+  /// The form beside the agenda on wide windows, and the entry it edits.
+  Widget? _form;
+  String? _openKey;
 
   @override
   void initState() {
@@ -36,6 +43,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _pane.dispose();
     super.dispose();
   }
 
@@ -53,17 +61,39 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     }
   }
 
-  Future<void> _openCreate() {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const PlannerItemSheet(),
+  Future<void> _openCreate() => _openForm();
+
+  /// Shows the form in the pane, or in a sheet when there is no room for one.
+  Future<void> _openForm({PlannerDraft? draft, String? entryKey}) async {
+    if (!TwoPaneLayout.isWide(context)) {
+      return showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => PlannerItemSheet(draft: draft),
+      );
+    }
+    if (!await _pane.canLeave() || !mounted) return;
+    _show(
+      Scaffold(
+        key: UniqueKey(),
+        body: SafeArea(child: PlannerItemSheet(draft: draft)),
+      ),
+      entryKey: entryKey,
     );
   }
 
+  void _show(Widget? form, {String? entryKey}) {
+    _pane.reset();
+    setState(() {
+      _form = form;
+      _openKey = entryKey;
+    });
+  }
+
   Future<void> _openEdit(PlannerEntry entry) async {
+    if (entry.key == _openKey) return;
     final PlannerDraft? draft;
     try {
       draft = await ref.read(plannerControllerProvider).loadDraft(entry);
@@ -84,13 +114,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       ref.invalidate(plannerAgendaProvider);
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => PlannerItemSheet(draft: draft),
-    );
+    await _openForm(draft: draft, entryKey: entry.key);
   }
 
   /// Whether [entry] belongs to a repeating event series.
@@ -155,6 +179,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     try {
       await ref.read(plannerControllerProvider).delete(entry);
       unawaited(AppHaptics.deleted());
+      if (mounted) _closeIfOpen(entry);
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
@@ -162,6 +187,11 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
         ),
       );
     }
+  }
+
+  /// Closes the form of an entry that has just left the agenda.
+  void _closeIfOpen(PlannerEntry entry) {
+    if (entry.key == _openKey) _show(null);
   }
 
   Future<void> _complete(PlannerEntry entry) async {
@@ -173,6 +203,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       await controller.completeTodo(entry.sourceId);
       unawaited(AppHaptics.success());
       if (!mounted) return;
+      _closeIfOpen(entry);
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
@@ -219,7 +250,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     final theme = Theme.of(context);
     final filter = ref.watch(plannerFilterProvider);
 
-    return Column(
+    final agenda = Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -280,10 +311,23 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
               onOpen: _openEdit,
               onDelete: _delete,
               onComplete: _complete,
+              selectedKey: _openKey,
             ),
           ),
         ),
       ],
+    );
+
+    return TwoPaneLayout(
+      controller: _pane,
+      list: agenda,
+      detail: _form,
+      onCloseDetail: () => _show(null),
+      placeholder: const EmptyState(
+        icon: Symbols.event_note_rounded,
+        title: 'Select an item',
+        message: 'It opens here, beside your agenda.',
+      ),
     );
   }
 }

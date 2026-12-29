@@ -12,10 +12,16 @@ import 'package:material_symbols_icons/symbols.dart';
 
 /// Compact summary row for a finished task.
 class TaskHistoryTile extends StatelessWidget {
-  const TaskHistoryTile({super.key, required this.task, required this.onTap});
+  const TaskHistoryTile({
+    super.key,
+    required this.task,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final AgentTask task;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +36,7 @@ class TaskHistoryTile extends StatelessWidget {
     return AppSurface(
       tone: AppSurfaceTone.plain,
       border: true,
+      selected: selected,
       radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: onTap,

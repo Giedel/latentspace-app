@@ -1,4 +1,3 @@
-import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,79 +10,115 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/load_error.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../providers/history_providers.dart';
 import '../widgets/task_history_tile.dart';
 import 'task_detail_page.dart';
 
 /// Lists finished agent tasks and opens their persisted detail view.
-class TaskHistoryPage extends ConsumerWidget {
+class TaskHistoryPage extends ConsumerStatefulWidget {
   const TaskHistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(terminalTasksProvider);
+  ConsumerState<TaskHistoryPage> createState() => _TaskHistoryPageState();
+}
 
+class _TaskHistoryPageState extends ConsumerState<TaskHistoryPage> {
+  final DetailPaneController _pane = DetailPaneController();
+  String? _openTaskId;
+
+  @override
+  void dispose() {
+    _pane.dispose();
+    super.dispose();
+  }
+
+  void _show(String? taskId) {
+    ref.read(appNavigationGatewayProvider).setHistoryTask(taskId);
+    setState(() => _openTaskId = taskId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final openTaskId = _openTaskId;
     return Scaffold(
       appBar: AppBar(title: const Text('Task History')),
-      body: tasks.when(
-        skipLoadingOnRefresh: true,
-        skipLoadingOnReload: true,
-        loading: () =>
-            const SkeletonList(leading: true, label: 'Loading tasks'),
-        error: (_, _) => LoadError(
-          title: 'Task history is unavailable',
-          message:
-              'Something went wrong while loading your finished tasks. '
-              'Nothing was changed.',
-          onRetry: () => ref.invalidate(terminalTasksProvider),
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: const EmptyState(
-                  icon: Symbols.history_rounded,
-                  title: 'No finished tasks yet',
-                  message: 'Completed agent work will appear here.',
-                ),
-              ),
-            );
-          }
-          return ListView.builder(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.sm,
-              AppSpacing.xl,
-              AppSpacing.xxxl,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.maxTwoPaneWidth),
+          child: TwoPaneLayout(
+            controller: _pane,
+            list: _list(context),
+            detail: openTaskId == null
+                ? null
+                : TaskDetailPage(key: ValueKey(openTaskId), taskId: openTaskId),
+            onCloseDetail: () => _show(null),
+            placeholder: const EmptyState(
+              icon: Symbols.checklist_rounded,
+              title: 'Select a task',
+              message: 'Its steps and result open here, beside your list.',
             ),
-            itemCount: items.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return AppReveal(child: _HistoryIntro(count: items.length));
-              }
-              final task = items[index - 1];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: TaskHistoryTile(
-                  task: task,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      AppPageRoute<void>(
-                        destination: ApplicationDestinationId.taskDetail,
-                        taskId: task.id,
-                        builder: (context) => TaskDetailPage(taskId: task.id),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          );
-        },
+          ),
+        ),
       ),
     );
+  }
+
+  Widget _list(BuildContext context) {
+    final isWide = TwoPaneLayout.isWide(context);
+    return ref
+        .watch(terminalTasksProvider)
+        .when(
+          skipLoadingOnRefresh: true,
+          skipLoadingOnReload: true,
+          loading: () =>
+              const SkeletonList(leading: true, label: 'Loading tasks'),
+          error: (_, _) => LoadError(
+            title: 'Task history is unavailable',
+            message:
+                'Something went wrong while loading your finished tasks. '
+                'Nothing was changed.',
+            onRetry: () => ref.invalidate(terminalTasksProvider),
+          ),
+          data: (items) {
+            if (items.isEmpty) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: const EmptyState(
+                    icon: Symbols.history_rounded,
+                    title: 'No finished tasks yet',
+                    message: 'Completed agent work will appear here.',
+                  ),
+                ),
+              );
+            }
+            return ListView.builder(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.sm,
+                AppSpacing.xl,
+                AppSpacing.xxxl,
+              ),
+              itemCount: items.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return AppReveal(child: _HistoryIntro(count: items.length));
+                }
+                final task = items[index - 1];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: TaskHistoryTile(
+                    task: task,
+                    selected: isWide && task.id == _openTaskId,
+                    onTap: () => _show(task.id),
+                  ),
+                );
+              },
+            );
+          },
+        );
   }
 }
 

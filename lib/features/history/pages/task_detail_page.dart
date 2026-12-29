@@ -15,6 +15,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/load_error.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_chip.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../../agent/widgets/task_progress_timeline.dart';
 import '../providers/history_providers.dart';
 import '../widgets/recovery_card.dart';
@@ -32,7 +33,10 @@ class TaskDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final taskAsync = ref.watch(taskByIdProvider(taskId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Task Details')),
+      appBar: AppBar(
+        leading: DetailPane.leadingOf(context),
+        title: const Text('Task Details'),
+      ),
       body: taskAsync.when(
         skipLoadingOnRefresh: true,
         skipLoadingOnReload: true,

@@ -82,6 +82,24 @@ class AppNavigationGateway {
     _currentView = ApplicationViewContext(destination: destination);
   }
 
+  /// Records which task Task History shows in its detail pane, or null when
+  /// the pane is empty. Ignored while another page is on top.
+  void setHistoryTask(String? taskId) {
+    final destination = _currentView.destination;
+    if (destination != ApplicationDestinationId.taskHistory &&
+        destination != ApplicationDestinationId.taskDetail) {
+      return;
+    }
+    _currentView = taskId == null
+        ? const ApplicationViewContext(
+            destination: ApplicationDestinationId.taskHistory,
+          )
+        : ApplicationViewContext(
+            destination: ApplicationDestinationId.taskDetail,
+            taskId: taskId,
+          );
+  }
+
   /// Opens one validated destination using the existing navigation stack.
   Future<AppNavigationResult> openDestination(
     ApplicationDestinationId destination, {

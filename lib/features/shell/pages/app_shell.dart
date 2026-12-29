@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/two_pane_layout.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/services/direct_chat_session.dart';
 import '../../finances/pages/finances_page.dart';
@@ -71,11 +72,17 @@ class AppShell extends ConsumerWidget {
 
     final content = IndexedStack(
       index: current.embeddedIndex,
-      children: const [
-        HomePage(),
-        PlannerPage(),
-        LibraryPage(),
-        FinancesPage(),
+      children: [
+        for (final (index, page) in const [
+          _SingleColumn(child: HomePage()),
+          PlannerPage(),
+          LibraryPage(),
+          FinancesPage(),
+        ].indexed)
+          PaneVisibility(
+            isVisible: index == current.embeddedIndex,
+            child: page,
+          ),
       ],
     );
 
@@ -108,7 +115,7 @@ class AppShell extends ConsumerWidget {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
-                        maxWidth: AppSizes.maxContentWidth,
+                        maxWidth: AppSizes.maxTwoPaneWidth,
                       ),
                       child: content,
                     ),
@@ -152,6 +159,21 @@ class AppShell extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Keeps a page without panes at a comfortable reading width.
+class _SingleColumn extends StatelessWidget {
+  const _SingleColumn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+      child: child,
+    ),
+  );
 }
 
 class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {

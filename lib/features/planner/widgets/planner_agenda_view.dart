@@ -20,12 +20,16 @@ class PlannerAgendaView extends ConsumerWidget {
     required this.onOpen,
     required this.onDelete,
     required this.onComplete,
+    this.selectedKey,
   });
 
   final VoidCallback onCreate;
   final ValueChanged<PlannerEntry> onOpen;
   final ValueChanged<PlannerEntry> onDelete;
   final ValueChanged<PlannerEntry> onComplete;
+
+  /// Key of the entry that is open beside the agenda, if any.
+  final String? selectedKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,6 +57,7 @@ class PlannerAgendaView extends ConsumerWidget {
         onOpen: onOpen,
         onDelete: onDelete,
         onComplete: onComplete,
+        selectedKey: selectedKey,
       ),
     );
   }
@@ -65,6 +70,7 @@ class _PlannerList extends ConsumerWidget {
     required this.onOpen,
     required this.onDelete,
     required this.onComplete,
+    this.selectedKey,
   });
 
   final PlannerAgendaData data;
@@ -72,6 +78,9 @@ class _PlannerList extends ConsumerWidget {
   final ValueChanged<PlannerEntry> onOpen;
   final ValueChanged<PlannerEntry> onDelete;
   final ValueChanged<PlannerEntry> onComplete;
+
+  /// Key of the entry that is open beside the agenda, if any.
+  final String? selectedKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -140,6 +149,7 @@ class _PlannerList extends ConsumerWidget {
           key: ValueKey('planner-item-${entry.key}'),
           entry: entry,
           showDay: showDay,
+          selected: entry.key == selectedKey,
           onTap: () => onOpen(entry),
           onDelete: () => onDelete(entry),
           onComplete: entry.kind == UpcomingKind.todo

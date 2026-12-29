@@ -34,6 +34,7 @@ class AppSurface extends StatefulWidget {
     this.onTap,
     this.semanticLabel,
     this.border = false,
+    this.selected = false,
     this.elevated = false,
     this.gradient,
   });
@@ -46,6 +47,9 @@ class AppSurface extends StatefulWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
   final bool border;
+
+  /// Marks the item whose detail is open beside the list.
+  final bool selected;
   final bool elevated;
   final Gradient? gradient;
 
@@ -73,7 +77,12 @@ class _AppSurfaceState extends State<AppSurface> {
   /// surface's identity.
   Color? _surfaceColor(ColorScheme colors) {
     if (widget.gradient != null) return null;
-    final base = _background(colors);
+    final base = widget.selected
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.09),
+            _background(colors),
+          )
+        : _background(colors);
     if (!_interactive || !_hovered) return base;
     return Color.alphaBlend(colors.primary.withValues(alpha: 0.035), base);
   }
@@ -85,6 +94,9 @@ class _AppSurfaceState extends State<AppSurface> {
         color: colors.primary.withValues(alpha: 0.55),
         width: 1.5,
       );
+    }
+    if (widget.selected) {
+      return Border.all(color: colors.primary.withValues(alpha: 0.4));
     }
     if (!widget.border) return null;
     return Border.all(
