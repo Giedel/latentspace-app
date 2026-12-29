@@ -40,7 +40,6 @@ class SpeechChannelHandler(
         const val ERR_UNAVAILABLE = "UNAVAILABLE"
         const val ERR_FAILED = "FAILED"
         const val ERR_CANCELLED = "CANCELLED"
-        private const val LAST_PART = "last"
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -52,6 +51,10 @@ class SpeechChannelHandler(
     private var isSpeechReady = false
     private val waitingForSpeech = mutableListOf<(Boolean) -> Unit>()
     private var speaking: MethodChannel.Result? = null
+
+    /** Id of the last part of the current text, so that events of an earlier text are ignored. */
+    private var lastPart = ""
+    private var textCount = 0
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -132,7 +135,7 @@ class SpeechChannelHandler(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity).apply {
-            setRecognitionListener(Listener())
+            setRecognitionListener(Listener(this))
             startListening(intent)
         }
     }
@@ -150,13 +153,16 @@ class SpeechChannelHandler(
     private fun textOf(results: Bundle?): String =
         results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
-    private inner class Listener : RecognitionListener {
+    /** Events of a recognizer that was replaced or released are ignored. */
+    private inner class Listener(private val source: SpeechRecognizer) : RecognitionListener {
         override fun onPartialResults(partialResults: Bundle?) {
+            if (source !== recognizer) return
             val text = textOf(partialResults)
-            if (listening != null && text.isNotBlank()) channel.invokeMethod("heard", text)
+            if (text.isNotBlank()) channel.invokeMethod("heard", text)
         }
 
         override fun onResults(results: Bundle?) {
+            if (source !== recognizer) return
             val text = textOf(results)
             endListening {
                 if (text.isBlank()) it.error(ERR_NOTHING_HEARD, null, null) else it.success(text)
@@ -164,6 +170,7 @@ class SpeechChannelHandler(
         }
 
         override fun onError(error: Int) {
+            if (source !== recognizer) return
             val code = when (error) {
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> ERR_PERMISSION
                 SpeechRecognizer.ERROR_NO_MATCH,
@@ -235,12 +242,14 @@ class SpeechChannelHandler(
             return@withSpeech
         }
         speaking = result
+        val prefix = "text${++textCount}"
+        lastPart = "$prefix-${parts.lastIndex}"
         parts.forEachIndexed { index, part ->
             val queued = engine.speak(
                 part,
                 if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
                 null,
-                if (index == parts.lastIndex) LAST_PART else "part$index",
+                "$prefix-$index",
             )
             if (queued != TextToSpeech.SUCCESS) {
                 endSpeaking { it.error(ERR_FAILED, null, null) }
@@ -269,21 +278,33 @@ class SpeechChannelHandler(
         override fun onStart(utteranceId: String?) = Unit
 
         override fun onDone(utteranceId: String?) {
-            if (utteranceId != LAST_PART) return
-            // Ignored when a newer text has replaced this one.
-            val finished = speaking
             mainHandler.post {
-                if (speaking === finished) endSpeaking { it.success(null) }
+                if (utteranceId == lastPart) endSpeaking { it.success(null) }
             }
         }
 
+        /** Something else took over the voice. */
+        override fun onStop(utteranceId: String?, interrupted: Boolean) = end(utteranceId) {
+            it.success(null)
+        }
+
         @Deprecated("Replaced by the overload with an error code", ReplaceWith(""))
-        override fun onError(utteranceId: String?) = fail()
+        override fun onError(utteranceId: String?) = fail(utteranceId)
 
-        override fun onError(utteranceId: String?, errorCode: Int) = fail()
+        override fun onError(utteranceId: String?, errorCode: Int) = fail(utteranceId)
 
-        private fun fail() {
-            mainHandler.post { endSpeaking { it.error(ERR_FAILED, null, null) } }
+        private fun fail(utteranceId: String?) = end(utteranceId) {
+            it.error(ERR_FAILED, null, null)
+        }
+
+        /** Ends the current text when [utteranceId] is any part of it. */
+        private fun end(utteranceId: String?, answer: (MethodChannel.Result) -> Unit) {
+            mainHandler.post {
+                if (utteranceId?.substringBefore('-') != lastPart.substringBefore('-')) return@post
+                if (speaking == null) return@post
+                endSpeaking(answer)
+                speech?.stop()
+            }
         }
     }
 }
