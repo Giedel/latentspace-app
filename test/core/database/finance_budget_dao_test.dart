@@ -240,4 +240,25 @@ void main() {
       expect(rows, 0);
     });
   });
+
+  test('lists deleted budgets by most recent deletion', () async {
+    await insertBudget(id: 'active');
+    await insertBudget(
+      id: 'early',
+      deletedAt: base.add(const Duration(days: 1)),
+    );
+    await insertBudget(
+      id: 'late',
+      deletedAt: base.add(const Duration(days: 3)),
+    );
+    await insertBudget(
+      id: 'middle',
+      deletedAt: base.add(const Duration(days: 2)),
+    );
+
+    final deleted = await dao.getDeletedBudgets();
+
+    expect(deleted.map((row) => row.id), ['late', 'middle', 'early']);
+    expect((await dao.getDeletedBudgets(limit: 1)).single.id, 'late');
+  });
 }

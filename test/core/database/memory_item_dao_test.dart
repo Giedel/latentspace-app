@@ -449,4 +449,42 @@ void main() {
       expect(await dao.permanentlyDeleteItem('memory-1'), 0);
     });
   });
+
+  group('getDeletedItems', () {
+    setUp(() async {
+      await insertWorkspace('mine');
+      await insertWorkspace('other');
+      DateTime day(int value) => base.add(Duration(days: value));
+      for (final row in [
+        item(id: 'active', contentHash: 'a'),
+        item(id: 'global', contentHash: 'b', deletedAt: day(1)),
+        item(
+          id: 'mine',
+          contentHash: 'c',
+          workspaceId: 'mine',
+          deletedAt: day(2),
+        ),
+        item(
+          id: 'other',
+          contentHash: 'd',
+          workspaceId: 'other',
+          deletedAt: day(3),
+        ),
+      ]) {
+        await dao.insertItem(row);
+      }
+    });
+
+    test('returns global and own items by most recent deletion', () async {
+      final items = await dao.getDeletedItems(workspaceId: 'mine');
+
+      expect(items.map((row) => row.id), ['mine', 'global']);
+    });
+
+    test('never shows workspace items without a workspace', () async {
+      final items = await dao.getDeletedItems();
+
+      expect(items.map((row) => row.id), ['global']);
+    });
+  });
 }

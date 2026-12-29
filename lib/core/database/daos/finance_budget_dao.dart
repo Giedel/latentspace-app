@@ -51,6 +51,18 @@ class FinanceBudgetDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// Soft-deleted rows, most recently deleted first.
+  Future<List<FinanceBudget>> getDeletedBudgets({int? limit}) {
+    final query = select(financeBudgets)
+      ..where((t) => t.deletedAt.isNotNull())
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.deletedAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    if (limit != null) query.limit(limit);
+    return query.get();
+  }
+
   /// Marks an active budget deleted. Returns 0 when it is missing or already
   /// deleted.
   Future<int> softDeleteBudget(String id, {required DateTime deletedAt}) {

@@ -167,4 +167,28 @@ void main() {
       expect(category.updatedAt.isAtSameMomentAs(base), isTrue);
     });
   });
+
+  test('lists deleted categories by most recent deletion', () async {
+    await insertCategory(id: 'active', name: 'Name 0');
+    await insertCategory(
+      id: 'early',
+      name: 'Name 1',
+      deletedAt: base.add(const Duration(days: 1)),
+    );
+    await insertCategory(
+      id: 'late',
+      name: 'Name 2',
+      deletedAt: base.add(const Duration(days: 3)),
+    );
+    await insertCategory(
+      id: 'middle',
+      name: 'Name 3',
+      deletedAt: base.add(const Duration(days: 2)),
+    );
+
+    final deleted = await dao.getDeletedCategories();
+
+    expect(deleted.map((row) => row.id), ['late', 'middle', 'early']);
+    expect((await dao.getDeletedCategories(limit: 1)).single.id, 'late');
+  });
 }
