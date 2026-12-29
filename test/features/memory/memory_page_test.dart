@@ -48,10 +48,7 @@ void main() {
         value: value,
         kind: kind,
         sensitivity: sensitivity,
-        source: MemorySource(
-          type: MemorySourceType.user,
-          label: sourceLabel,
-        ),
+        source: MemorySource(type: MemorySourceType.user, label: sourceLabel),
       ),
     );
     return result.item;

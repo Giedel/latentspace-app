@@ -121,16 +121,17 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
 
   /// Whether [taskId] still has entries that must not be deleted.
   Future<bool> hasBlockingEntries(String taskId) async {
-    final row = await (selectOnly(domainActionJournal)
-          ..addColumns([domainActionJournal.id])
-          ..where(
-            domainActionJournal.taskId.equals(taskId) &
-                domainActionJournal.status.isIn(
-                  JournalEntryStatus.blocking.toList(),
-                ),
-          )
-          ..limit(1))
-        .getSingleOrNull();
+    final row =
+        await (selectOnly(domainActionJournal)
+              ..addColumns([domainActionJournal.id])
+              ..where(
+                domainActionJournal.taskId.equals(taskId) &
+                    domainActionJournal.status.isIn(
+                      JournalEntryStatus.blocking.toList(),
+                    ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     return row != null;
   }
 
@@ -170,10 +171,11 @@ class DomainActionJournalDao extends DatabaseAccessor<AppDatabase>
   /// pending or unresolved entry can never be removed, even by an exact id.
   Future<int> deleteEntry(String id) {
     return (delete(domainActionJournal)..where(
-      (t) =>
-          t.id.equals(id) &
-          t.resolvedAt.isNotNull() &
-          t.status.isNotIn([JournalEntryStatus.pending]),
-    )).go();
+          (t) =>
+              t.id.equals(id) &
+              t.resolvedAt.isNotNull() &
+              t.status.isNotIn([JournalEntryStatus.pending]),
+        ))
+        .go();
   }
 }

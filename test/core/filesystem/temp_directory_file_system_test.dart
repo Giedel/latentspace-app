@@ -40,10 +40,7 @@ void main() {
 
     test('rejects a root that does not match the expected path', () async {
       await expectLater(
-        TempDirectoryFileSystem.open(
-          root,
-          expectedCanonicalRoot: outside.path,
-        ),
+        TempDirectoryFileSystem.open(root, expectedCanonicalRoot: outside.path),
         throwsA(isA<SandboxFileSystemException>()),
       );
     });
@@ -63,8 +60,7 @@ void main() {
     });
 
     test('rejects a file at the root before creating anything', () async {
-      final file = File(p.join(root.path, 'root-file'))
-        ..writeAsStringSync('x');
+      final file = File(p.join(root.path, 'root-file'))..writeAsStringSync('x');
 
       await expectLater(
         TempDirectoryFileSystem.open(Directory(file.path)),

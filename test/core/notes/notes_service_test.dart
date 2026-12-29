@@ -387,9 +387,8 @@ void main() {
 
     setUp(() async {
       journalNow = DateTime.utc(2026, 1, 1, 12);
-      final workspace = await WorkspaceRepository(
-        database.workspaceDao,
-      ).add(name: 'Workspace', rootUri: 'content://tree/workspace');
+      final workspace = await WorkspaceRepository(database.workspaceDao)
+          .add(name: 'Workspace', rootUri: 'content://tree/workspace');
       final task = await AgentTaskRepository(database.agentTaskDao)
           .create(userRequest: 'Journal test', workspaceId: workspace.id);
       taskId = task.id;
@@ -412,9 +411,7 @@ void main() {
         journal: context(),
       );
 
-      final entries = await database.domainActionJournalDao.getForTask(
-        taskId,
-      );
+      final entries = await database.domainActionJournalDao.getForTask(taskId);
       expect(entries, hasLength(1));
       final entry = entries.single;
       expect(entry.taskId, taskId);
@@ -444,10 +441,7 @@ void main() {
         throwsStateError,
       );
 
-      expect(
-        await database.domainActionJournalDao.getForTask(taskId),
-        isEmpty,
-      );
+      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
       expect(await database.notesDao.getActiveNotes(), isEmpty);
     });
 
@@ -476,9 +470,7 @@ void main() {
       );
 
       expect(updated.content, 'After');
-      final entries = await database.domainActionJournalDao.getForTask(
-        taskId,
-      );
+      final entries = await database.domainActionJournalDao.getForTask(taskId);
       expect(entries, hasLength(1));
       final entry = entries.single;
       expect(entry.action, 'update');
@@ -499,14 +491,15 @@ void main() {
 
     test('a failed update leaves no journal entry', () async {
       await expectLater(
-        journalService.updateNote('missing', content: 'After', journal: context()),
+        journalService.updateNote(
+          'missing',
+          content: 'After',
+          journal: context(),
+        ),
         throwsStateError,
       );
 
-      expect(
-        await database.domainActionJournalDao.getForTask(taskId),
-        isEmpty,
-      );
+      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
     });
 
     test('a journal failure rolls back the update', () async {
@@ -533,9 +526,7 @@ void main() {
       final stored = await database.notesDao.findById(note.id);
       expect(stored?.deletedAt, isNotNull);
 
-      final entries = await database.domainActionJournalDao.getForTask(
-        taskId,
-      );
+      final entries = await database.domainActionJournalDao.getForTask(taskId);
       expect(entries, hasLength(1));
       final entry = entries.single;
       expect(entry.action, 'delete');
@@ -558,10 +549,7 @@ void main() {
         throwsStateError,
       );
 
-      expect(
-        await database.domainActionJournalDao.getForTask(taskId),
-        isEmpty,
-      );
+      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
     });
 
     test('a journal failure rolls back the soft delete', () async {
@@ -602,88 +590,103 @@ void main() {
       expect(updated.content, 'Changed');
 
       await preciseService.softDeleteNote(note.id);
-      expect(
-        (await database.notesDao.findById(note.id))?.deletedAt,
-        isNotNull,
-      );
+      expect((await database.notesDao.findById(note.id))?.deletedAt, isNotNull);
     });
 
-    test('an unexpected created value rolls back without a journal entry', () async {
-      final service = NotesService(
-        _TamperingNotesDao(
-          database,
-          tamper: (note) => Note(
-            id: note.id,
-            title: note.title,
-            content: 'tampered',
-            createdAt: note.createdAt,
-            updatedAt: note.updatedAt,
+    test(
+      'an unexpected created value rolls back without a journal entry',
+      () async {
+        final service = NotesService(
+          _TamperingNotesDao(
+            database,
+            tamper: (note) => Note(
+              id: note.id,
+              title: note.title,
+              content: 'tampered',
+              createdAt: note.createdAt,
+              updatedAt: note.updatedAt,
+            ),
           ),
-        ),
-        journal: database.domainActionJournalDao,
-        clock: () => journalNow,
-      );
+          journal: database.domainActionJournalDao,
+          clock: () => journalNow,
+        );
 
-      await expectLater(
-        service.createNote(content: 'Body', journal: context()),
-        throwsStateError,
-      );
+        await expectLater(
+          service.createNote(content: 'Body', journal: context()),
+          throwsStateError,
+        );
 
-      expect(await database.notesDao.getActiveNotes(), isEmpty);
-      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
-    });
+        expect(await database.notesDao.getActiveNotes(), isEmpty);
+        expect(
+          await database.domainActionJournalDao.getForTask(taskId),
+          isEmpty,
+        );
+      },
+    );
 
-    test('an unexpected updated value rolls back without a journal entry', () async {
-      final note = await seeder.createNote(content: 'Before');
-      final service = NotesService(
-        _TamperingNotesDao(
-          database,
-          tamper: (current) => Note(
-            id: current.id,
-            title: 'tampered',
-            content: current.content,
-            createdAt: current.createdAt,
-            updatedAt: current.updatedAt,
+    test(
+      'an unexpected updated value rolls back without a journal entry',
+      () async {
+        final note = await seeder.createNote(content: 'Before');
+        final service = NotesService(
+          _TamperingNotesDao(
+            database,
+            tamper: (current) => Note(
+              id: current.id,
+              title: 'tampered',
+              content: current.content,
+              createdAt: current.createdAt,
+              updatedAt: current.updatedAt,
+            ),
           ),
-        ),
-        journal: database.domainActionJournalDao,
-        clock: () => journalNow,
-      );
+          journal: database.domainActionJournalDao,
+          clock: () => journalNow,
+        );
 
-      await expectLater(
-        service.updateNote(note.id, content: 'After', journal: context()),
-        throwsStateError,
-      );
+        await expectLater(
+          service.updateNote(note.id, content: 'After', journal: context()),
+          throwsStateError,
+        );
 
-      expect((await database.notesDao.findById(note.id))?.content, 'Before');
-      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
-    });
+        expect((await database.notesDao.findById(note.id))?.content, 'Before');
+        expect(
+          await database.domainActionJournalDao.getForTask(taskId),
+          isEmpty,
+        );
+      },
+    );
 
-    test('an unexpected deleted value rolls back without a journal entry', () async {
-      final note = await seeder.createNote(content: 'Keep');
-      final service = NotesService(
-        _TamperingNotesDao(
-          database,
-          tamper: (current) => Note(
-            id: current.id,
-            title: current.title,
-            content: current.content,
-            createdAt: current.createdAt,
-            updatedAt: current.updatedAt,
+    test(
+      'an unexpected deleted value rolls back without a journal entry',
+      () async {
+        final note = await seeder.createNote(content: 'Keep');
+        final service = NotesService(
+          _TamperingNotesDao(
+            database,
+            tamper: (current) => Note(
+              id: current.id,
+              title: current.title,
+              content: current.content,
+              createdAt: current.createdAt,
+              updatedAt: current.updatedAt,
+            ),
           ),
-        ),
-        journal: database.domainActionJournalDao,
-        clock: () => journalNow,
-      );
+          journal: database.domainActionJournalDao,
+          clock: () => journalNow,
+        );
 
-      await expectLater(
-        service.softDeleteNote(note.id, journal: context()),
-        throwsStateError,
-      );
+        await expectLater(
+          service.softDeleteNote(note.id, journal: context()),
+          throwsStateError,
+        );
 
-      expect((await database.notesDao.findById(note.id))?.deletedAt, isNull);
-      expect(await database.domainActionJournalDao.getForTask(taskId), isEmpty);
-    });
+        expect((await database.notesDao.findById(note.id))?.deletedAt, isNull);
+        expect(
+          await database.domainActionJournalDao.getForTask(taskId),
+          isEmpty,
+        );
+      },
+    );
   });
 
   group('journaled reversal', () {

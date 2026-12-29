@@ -567,27 +567,29 @@ void main() {
   });
 
   group('recoverTaskActions', () {
-    test('retries a preserved failed entry and deletes it when reversed',
-        () async {
-      final journal = database.domainActionJournalDao;
-      await journal.insertEntry(
-        journalEntry(
-          id: 'entry-1',
-          taskId: taskId,
-          status: JournalEntryStatus.failed,
-          attempts: 1,
-        ),
-      );
-      final handler = RecordingReversalHandler('notes');
+    test(
+      'retries a preserved failed entry and deletes it when reversed',
+      () async {
+        final journal = database.domainActionJournalDao;
+        await journal.insertEntry(
+          journalEntry(
+            id: 'entry-1',
+            taskId: taskId,
+            status: JournalEntryStatus.failed,
+            attempts: 1,
+          ),
+        );
+        final handler = RecordingReversalHandler('notes');
 
-      final summary = await serviceWith([handler])
-          .recoverTaskActions(taskId: taskId);
+        final summary = await serviceWith([handler])
+            .recoverTaskActions(taskId: taskId);
 
-      expect(handler.reversedEntries.map((entry) => entry.id), ['entry-1']);
-      expect(await journal.findById('entry-1'), isNull);
-      expect(summary.reversed, 1);
-      expect(summary.unresolved, 0);
-    });
+        expect(handler.reversedEntries.map((entry) => entry.id), ['entry-1']);
+        expect(await journal.findById('entry-1'), isNull);
+        expect(summary.reversed, 1);
+        expect(summary.unresolved, 0);
+      },
+    );
 
     test('retries an interrupted reversing entry', () async {
       final journal = database.domainActionJournalDao;
@@ -632,39 +634,41 @@ void main() {
       expect(summary.reversed, 0);
     });
 
-    test('keeps a failed entry with a new report when the retry fails',
-        () async {
-      final journal = database.domainActionJournalDao;
-      await journal.insertEntry(
-        journalEntry(
-          id: 'entry-1',
-          taskId: taskId,
-          status: JournalEntryStatus.failed,
-          attempts: 1,
-        ),
-      );
-      final handler = RecordingReversalHandler(
-        'notes',
-        result: const ReversalResult.failed(
-          reasonCode: 'state_conflict',
-          safeMessage: 'The note changed after the task.',
-        ),
-      );
+    test(
+      'keeps a failed entry with a new report when the retry fails',
+      () async {
+        final journal = database.domainActionJournalDao;
+        await journal.insertEntry(
+          journalEntry(
+            id: 'entry-1',
+            taskId: taskId,
+            status: JournalEntryStatus.failed,
+            attempts: 1,
+          ),
+        );
+        final handler = RecordingReversalHandler(
+          'notes',
+          result: const ReversalResult.failed(
+            reasonCode: 'state_conflict',
+            safeMessage: 'The note changed after the task.',
+          ),
+        );
 
-      final summary = await serviceWith([handler])
-          .recoverTaskActions(taskId: taskId);
+        final summary = await serviceWith([handler])
+            .recoverTaskActions(taskId: taskId);
 
-      final kept = await journal.findById('entry-1');
-      expect(kept, isNotNull);
-      expect(kept!.status, JournalEntryStatus.failed);
-      expect(kept.attempts, 2);
-      expect(summary.failed, 1);
-      final reports = await database.reversalFailureReportDao.getForTask(
-        taskId,
-      );
-      expect(reports, hasLength(1));
-      expect(reports.single.reasonCode, 'state_conflict');
-    });
+        final kept = await journal.findById('entry-1');
+        expect(kept, isNotNull);
+        expect(kept!.status, JournalEntryStatus.failed);
+        expect(kept.attempts, 2);
+        expect(summary.failed, 1);
+        final reports = await database.reversalFailureReportDao.getForTask(
+          taskId,
+        );
+        expect(reports, hasLength(1));
+        expect(reports.single.reasonCode, 'state_conflict');
+      },
+    );
 
     test('a losing recovery claim never calls a handler', () async {
       final journal = database.domainActionJournalDao;

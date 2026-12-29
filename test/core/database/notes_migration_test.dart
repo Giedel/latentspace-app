@@ -58,15 +58,17 @@ void main() {
     test('round-trips a note and preserves its timestamps', () async {
       final created = DateTime(2026, 1, 2, 3, 4, 5);
       final updated = DateTime(2026, 1, 3, 4, 5, 6);
-      await database.into(database.notes).insert(
-        NotesCompanion.insert(
-          id: 'note-1',
-          title: 'Shopping list',
-          content: 'Milk\neggs',
-          createdAt: created,
-          updatedAt: updated,
-        ),
-      );
+      await database
+          .into(database.notes)
+          .insert(
+            NotesCompanion.insert(
+              id: 'note-1',
+              title: 'Shopping list',
+              content: 'Milk\neggs',
+              createdAt: created,
+              updatedAt: updated,
+            ),
+          );
 
       final note = await (database.select(
         database.notes,
@@ -80,21 +82,21 @@ void main() {
     });
 
     test('keeps deleted_at nullable for soft deletion', () async {
-      await database.into(database.notes).insert(
-        NotesCompanion.insert(
-          id: 'note-1',
-          title: 'Temporary',
-          content: 'Body',
-          createdAt: DateTime(2026, 1, 2),
-          updatedAt: DateTime(2026, 1, 2),
-        ),
-      );
+      await database
+          .into(database.notes)
+          .insert(
+            NotesCompanion.insert(
+              id: 'note-1',
+              title: 'Temporary',
+              content: 'Body',
+              createdAt: DateTime(2026, 1, 2),
+              updatedAt: DateTime(2026, 1, 2),
+            ),
+          );
       final deletedAt = DateTime(2026, 1, 4);
-      await (database.update(
-        database.notes,
-      )..where((t) => t.id.equals('note-1'))).write(
-        NotesCompanion(deletedAt: Value(deletedAt)),
-      );
+      await (database.update(database.notes)
+            ..where((t) => t.id.equals('note-1')))
+          .write(NotesCompanion(deletedAt: Value(deletedAt)));
 
       final note = await (database.select(
         database.notes,
@@ -155,10 +157,8 @@ void main() {
       final versionFive = openDatabase();
       final workspace = await WorkspaceRepository(versionFive.workspaceDao)
           .add(name: 'Workspace', rootUri: 'content://tree/workspace');
-      final task = await AgentTaskRepository(versionFive.agentTaskDao).create(
-        userRequest: 'Preserve me',
-        workspaceId: workspace.id,
-      );
+      final task = await AgentTaskRepository(versionFive.agentTaskDao)
+          .create(userRequest: 'Preserve me', workspaceId: workspace.id);
 
       // Rebuild the version 4 shape: the notes table and v6 additions did not
       // exist yet.

@@ -582,10 +582,7 @@ void main() {
       final restored = (await database.notesDao.findById(note.id))!;
       expect(restored.title, 'Before');
       expect(restored.content, 'Old');
-      expect(
-        await database.domainActionJournalDao.findById(entry.id),
-        isNull,
-      );
+      expect(await database.domainActionJournalDao.findById(entry.id), isNull);
     });
 
     test('recovers an interrupted reversing update', () async {
@@ -606,10 +603,7 @@ void main() {
 
       expect(summary.reversed, 1);
       expect((await database.notesDao.findById(note.id))?.content, 'Before');
-      expect(
-        await database.domainActionJournalDao.findById(entry.id),
-        isNull,
-      );
+      expect(await database.domainActionJournalDao.findById(entry.id), isNull);
     });
   });
 }

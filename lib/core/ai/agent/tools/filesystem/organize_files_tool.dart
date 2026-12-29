@@ -102,8 +102,7 @@ class OrganizeFilesTool implements AgentTool {
               actions: actions,
               record: record,
               failureDetails: 'The directory creation did not complete',
-              mutation: () =>
-                  fileSystem.createDirectory(path, recursive: true),
+              mutation: () => fileSystem.createDirectory(path, recursive: true),
             );
             await verifyJournaledChange(
               actions: actions,

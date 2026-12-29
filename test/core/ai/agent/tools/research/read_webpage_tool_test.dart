@@ -158,10 +158,7 @@ void main() {
 
     test('caps the requested and final URLs', () async {
       final longUrl = Uri.parse('https://example.com/${'a' * 4000}');
-      service.record = sampleRecord(
-        requestedUrl: longUrl,
-        finalUrl: longUrl,
-      );
+      service.record = sampleRecord(requestedUrl: longUrl, finalUrl: longUrl);
 
       final result = await run({'url': 'https://example.com/page'});
 

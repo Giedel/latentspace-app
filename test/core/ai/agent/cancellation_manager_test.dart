@@ -47,28 +47,34 @@ void main() {
       expect(result, 42);
     });
 
-    test('raceWithCancel rethrows operation error when operation fails', () async {
-      final manager = CancellationManager()..begin();
+    test(
+      'raceWithCancel rethrows operation error when operation fails',
+      () async {
+        final manager = CancellationManager()..begin();
 
-      await expectLater(
-        manager.raceWithCancel<int>(Future.error(StateError('boom'))),
-        throwsA(isA<StateError>()),
-      );
-    });
+        await expectLater(
+          manager.raceWithCancel<int>(Future.error(StateError('boom'))),
+          throwsA(isA<StateError>()),
+        );
+      },
+    );
 
-    test('raceWithCancel throws immediately if cancel was called first', () async {
-      final manager = CancellationManager()..begin();
-      final neverCompletes = Completer<int>().future;
+    test(
+      'raceWithCancel throws immediately if cancel was called first',
+      () async {
+        final manager = CancellationManager()..begin();
+        final neverCompletes = Completer<int>().future;
 
-      manager.cancel();
+        manager.cancel();
 
-      await expectLater(
-        manager.raceWithCancel(neverCompletes).timeout(
-          const Duration(milliseconds: 200),
-        ),
-        throwsA(isA<TaskCancelledSignal>()),
-      );
-    });
+        await expectLater(
+          manager
+              .raceWithCancel(neverCompletes)
+              .timeout(const Duration(milliseconds: 200)),
+          throwsA(isA<TaskCancelledSignal>()),
+        );
+      },
+    );
 
     test('raceWithCancel observes losing future error after cancel wins', () async {
       final manager = CancellationManager()..begin();

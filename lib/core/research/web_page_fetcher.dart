@@ -168,9 +168,9 @@ class WebPageFetcher {
       addresses = [literal];
     } else {
       try {
-        addresses = await hostResolver.resolve(host).timeout(
-          _remaining(stopwatch),
-        );
+        addresses = await hostResolver
+            .resolve(host)
+            .timeout(_remaining(stopwatch));
       } on FetchException {
         rethrow;
       } on TimeoutException {
@@ -180,8 +180,7 @@ class WebPageFetcher {
       }
     }
 
-    if (addresses.isEmpty ||
-        addresses.any(addressPolicy.isBlocked)) {
+    if (addresses.isEmpty || addresses.any(addressPolicy.isBlocked)) {
       throw const FetchException(FetchFailureKind.blockedAddress);
     }
   }
@@ -307,8 +306,7 @@ class WebPageFetcher {
     String? charset;
     for (final part in parts.skip(1)) {
       final pieces = part.split('=');
-      if (pieces.length == 2 &&
-          pieces[0].trim().toLowerCase() == 'charset') {
+      if (pieces.length == 2 && pieces[0].trim().toLowerCase() == 'charset') {
         charset = pieces[1].trim().replaceAll('"', '');
       }
     }

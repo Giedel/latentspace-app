@@ -146,8 +146,7 @@ class AddressPolicy {
     return true;
   }
 
-  static bool _is6to4(List<int> bytes) =>
-      bytes[0] == 0x20 && bytes[1] == 0x02;
+  static bool _is6to4(List<int> bytes) => bytes[0] == 0x20 && bytes[1] == 0x02;
 
   /// Ranges that are not globally routable unicast IPv4.
   static final List<(int, int)> _nonPublicIpv4Ranges = [

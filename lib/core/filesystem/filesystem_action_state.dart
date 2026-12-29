@@ -175,7 +175,11 @@ class FilesystemPriorManifest {
   });
 
   static FilesystemPriorManifest decode(String source) {
-    final json = _decodeObject(source, const {'version', 'workspaceId', 'paths'});
+    final json = _decodeObject(source, const {
+      'version',
+      'workspaceId',
+      'paths',
+    });
     final workspaceId = _requireWorkspaceId(json['workspaceId']);
     final rawPaths = _requirePaths(json['paths']);
     final seen = <String>{};
@@ -209,7 +213,11 @@ class FilesystemExpectedManifest {
   });
 
   static FilesystemExpectedManifest decode(String source) {
-    final json = _decodeObject(source, const {'version', 'workspaceId', 'paths'});
+    final json = _decodeObject(source, const {
+      'version',
+      'workspaceId',
+      'paths',
+    });
     final workspaceId = _requireWorkspaceId(json['workspaceId']);
     final rawPaths = _requirePaths(json['paths']);
     final seen = <String>{};

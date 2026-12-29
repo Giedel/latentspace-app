@@ -236,9 +236,7 @@ void main() {
     expect(find.textContaining('required'), findsNothing);
   });
 
-  testWidgets('offers no controls while nothing is preserved', (
-    tester,
-  ) async {
+  testWidgets('offers no controls while nothing is preserved', (tester) async {
     await tester.pumpWidget(
       wrap(
         AsyncValue.data(

@@ -107,9 +107,8 @@ abstract final class ResearchToolSupport {
   /// Delimiter text is removed case-insensitively, so no spelling of the
   /// marker survives inside the wrapper.
   static String wrapUntrustedContent(String content) {
-    final cleaned = sanitizeUntrustedText(
-      content,
-    ).replaceAll(_untrustedContentMarkers, '');
+    final cleaned = sanitizeUntrustedText(content)
+        .replaceAll(_untrustedContentMarkers, '');
     return '$untrustedContentBegin\n$cleaned\n$untrustedContentEnd';
   }
 

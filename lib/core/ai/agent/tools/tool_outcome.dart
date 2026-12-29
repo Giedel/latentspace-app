@@ -88,9 +88,8 @@ class ToolExecutionOutcome {
   ///
   /// Success keeps today's flat data shape. Failure keeps the existing
   /// `error` string and adds the stable `error_code`.
-  Map<String, Object?> toModelObservation() => isError
-      ? {'error': modelMessage, 'error_code': errorCode}
-      : data;
+  Map<String, Object?> toModelObservation() =>
+      isError ? {'error': modelMessage, 'error_code': errorCode} : data;
 
   /// Structured audit payload.
   ///

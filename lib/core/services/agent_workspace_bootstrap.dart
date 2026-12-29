@@ -116,7 +116,8 @@ class AgentWorkspaceBootstrap {
     );
     final rootPath = fileSystem.canonicalRoot;
 
-    final workspace = await _ensureWorkspaceRow(rootPath);    final snapshots = FileSnapshotService(
+    final workspace = await _ensureWorkspaceRow(rootPath);
+    final snapshots = FileSnapshotService(
       fileSystem: fileSystem,
       storage: storage,
       dao: snapshotDao,

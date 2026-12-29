@@ -25,8 +25,7 @@ void main() {
     }
   });
 
-  test('upgrades a genuine schema v1 SQLite database sequentially to v9',
-      () async {
+  test('upgrades a genuine schema v1 SQLite database sequentially to v9', () async {
     // Construct an authentic v1 database directly with sqlite3 (NOT a
     // downgraded v9 database).
     final raw = sqlite3.open(dbFile.path);
@@ -126,19 +125,25 @@ void main() {
 
     // Open with AppDatabase so Drift runs every migration step v1 -> v9.
     final db = AppDatabase(NativeDatabase(dbFile));
-    final versionRow =
-        await db.customSelect('PRAGMA user_version').getSingle();
+    final versionRow = await db.customSelect('PRAGMA user_version').getSingle();
     expect(versionRow.read<int>('user_version'), 9);
 
-    final integrityRow =
-        await db.customSelect('PRAGMA integrity_check').getSingle();
+    final integrityRow = await db
+        .customSelect('PRAGMA integrity_check')
+        .getSingle();
     expect(integrityRow.data.values.first, 'ok');
 
     // Original v1 data survived intact.
     expect((await db.workspaceDao.findById('ws-v1'))?.name, 'Legacy WS');
-    expect((await db.agentTaskDao.findById('task-v1'))?.userRequest, 'Old request');
+    expect(
+      (await db.agentTaskDao.findById('task-v1'))?.userRequest,
+      'Old request',
+    );
     expect((await db.settingsDao.getValue('theme_mode')), 'dark');
-    expect((await db.fileSnapshotDao.getForTask('task-v1')).single.id, 'snap-v1');
+    expect(
+      (await db.fileSnapshotDao.getForTask('task-v1')).single.id,
+      'snap-v1',
+    );
 
     // New v5-v9 tables accept and persist data cleanly.
     final note = await NotesService(db.notesDao)
@@ -172,7 +177,9 @@ void main() {
     final reopened = AppDatabase(NativeDatabase(dbFile));
     addTearDown(reopened.close);
     expect(
-      (await NotesService(reopened.notesDao).listActiveNotes()).map((n) => n.id),
+      (await NotesService(
+        reopened.notesDao,
+      ).listActiveNotes()).map((n) => n.id),
       [note.id],
     );
     expect((await reopened.todoItemDao.getActiveTodos()).single.id, 'todo-v9');

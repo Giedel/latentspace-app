@@ -80,27 +80,21 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
   /// Marks an active note deleted. Returns 0 when the note is missing or
   /// already deleted.
   Future<int> softDeleteNote(String id, {required DateTime deletedAt}) {
-    return (update(notes)
-          ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
-        .write(
-          NotesCompanion(
-            deletedAt: Value(deletedAt),
-            updatedAt: Value(deletedAt),
-          ),
-        );
+    return (update(
+      notes,
+    )..where((t) => t.id.equals(id) & t.deletedAt.isNull())).write(
+      NotesCompanion(deletedAt: Value(deletedAt), updatedAt: Value(deletedAt)),
+    );
   }
 
   /// Clears the soft-delete marker. Returns 0 when the note is missing or
   /// already active.
   Future<int> restoreNote(String id, {required DateTime updatedAt}) {
-    return (update(notes)
-          ..where((t) => t.id.equals(id) & t.deletedAt.isNotNull()))
-        .write(
-          NotesCompanion(
-            deletedAt: const Value(null),
-            updatedAt: Value(updatedAt),
-          ),
-        );
+    return (update(
+      notes,
+    )..where((t) => t.id.equals(id) & t.deletedAt.isNotNull())).write(
+      NotesCompanion(deletedAt: const Value(null), updatedAt: Value(updatedAt)),
+    );
   }
 
   /// Permanently removes one note. Callers own retention decisions.

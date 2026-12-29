@@ -136,10 +136,7 @@ void main() {
       final result = await run({'query': 'dart'});
 
       final entry = (result.data['results'] as List).single as Map;
-      expect(
-        (entry['url'] as String).length,
-        ResearchToolSupport.maxUrlLength,
-      );
+      expect((entry['url'] as String).length, ResearchToolSupport.maxUrlLength);
       expect(entry['title'], 'Title');
       expect(entry['snippet'], 'Snippet');
       final source = (result.data['sources'] as List).single as Map;

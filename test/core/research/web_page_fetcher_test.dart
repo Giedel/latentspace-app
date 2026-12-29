@@ -25,7 +25,9 @@ void main() {
     );
   }
 
-  FakeHostResolver publicResolver([Map<String, List<String>> extra = const {}]) {
+  FakeHostResolver publicResolver([
+    Map<String, List<String>> extra = const {},
+  ]) {
     return FakeHostResolver({
       'example.com': [publicAddress],
       'other.example': [otherPublicAddress],
@@ -98,25 +100,31 @@ void main() {
   });
 
   group('redirects', () {
-    test('follows a relative and an absolute redirect within the limit', () async {
-      final client = FakeResearchHttpClient((uri, headers) async {
-        return switch (uri.path) {
-          '/start' => redirectResponse('/middle'),
-          '/middle' => redirectResponse('https://example.com/end'),
-          _ => textResponse('done'),
-        };
-      });
-      final fetcher = buildFetcher(client, publicResolver());
+    test(
+      'follows a relative and an absolute redirect within the limit',
+      () async {
+        final client = FakeResearchHttpClient((uri, headers) async {
+          return switch (uri.path) {
+            '/start' => redirectResponse('/middle'),
+            '/middle' => redirectResponse('https://example.com/end'),
+            _ => textResponse('done'),
+          };
+        });
+        final fetcher = buildFetcher(client, publicResolver());
 
-      final page = await fetcher.fetch(Uri.parse('https://example.com/start'));
+        final page = await fetcher.fetch(
+          Uri.parse('https://example.com/start'),
+        );
 
-      expect(page.finalUri, Uri.parse('https://example.com/end'));
-      expect(page.text, 'done');
-      expect(
-        client.requests.map((request) => request.uri.path),
-        ['/start', '/middle', '/end'],
-      );
-    });
+        expect(page.finalUri, Uri.parse('https://example.com/end'));
+        expect(page.text, 'done');
+        expect(client.requests.map((request) => request.uri.path), [
+          '/start',
+          '/middle',
+          '/end',
+        ]);
+      },
+    );
 
     test('fails after more than five redirects', () async {
       var hops = 0;
@@ -152,7 +160,8 @@ void main() {
 
     test('blocks a redirect to a private address', () async {
       final client = FakeResearchHttpClient(
-        (uri, headers) async => redirectResponse('http://internal.example/secret'),
+        (uri, headers) async =>
+            redirectResponse('http://internal.example/secret'),
       );
       final resolver = publicResolver({
         'internal.example': ['10.0.0.5'],
@@ -310,35 +319,42 @@ void main() {
       expect(client.requests, isEmpty);
     });
 
-    test('blocks loopback, link-local, multicast and unspecified addresses', () async {
-      const blocked = [
-        '127.0.0.1',
-        '::1',
-        '169.254.1.1',
-        'fe80::1',
-        '224.0.0.1',
-        'ff02::1',
-        '0.0.0.0',
-        '::',
-        '::ffff:10.0.0.1',
-      ];
+    test(
+      'blocks loopback, link-local, multicast and unspecified addresses',
+      () async {
+        const blocked = [
+          '127.0.0.1',
+          '::1',
+          '169.254.1.1',
+          'fe80::1',
+          '224.0.0.1',
+          'ff02::1',
+          '0.0.0.0',
+          '::',
+          '::ffff:10.0.0.1',
+        ];
 
-      for (final address in blocked) {
-        final client = FakeResearchHttpClient(
-          (uri, headers) async => textResponse('nope'),
-        );
-        final resolver = FakeHostResolver({
-          'target.example': [address],
-        });
-        final fetcher = buildFetcher(client, resolver);
+        for (final address in blocked) {
+          final client = FakeResearchHttpClient(
+            (uri, headers) async => textResponse('nope'),
+          );
+          final resolver = FakeHostResolver({
+            'target.example': [address],
+          });
+          final fetcher = buildFetcher(client, resolver);
 
-        await expectFailure(
-          fetcher.fetch(Uri.parse('https://target.example/')),
-          FetchFailureKind.blockedAddress,
-        );
-        expect(client.requests, isEmpty, reason: '$address must not be fetched');
-      }
-    });
+          await expectFailure(
+            fetcher.fetch(Uri.parse('https://target.example/')),
+            FetchFailureKind.blockedAddress,
+          );
+          expect(
+            client.requests,
+            isEmpty,
+            reason: '$address must not be fetched',
+          );
+        }
+      },
+    );
 
     test('blocks a host when any resolved address is blocked', () async {
       final client = FakeResearchHttpClient(
@@ -433,22 +449,25 @@ void main() {
       expect(client.requests[1].header('authorization'), 'Bearer secret');
     });
 
-    test('keeps sensitive headers when only the default port is written', () async {
-      final client = FakeResearchHttpClient((uri, headers) async {
-        if (uri.path == '/start') {
-          return redirectResponse('https://example.com/next');
-        }
-        return textResponse('ok');
-      });
-      final fetcher = buildFetcher(client, publicResolver());
+    test(
+      'keeps sensitive headers when only the default port is written',
+      () async {
+        final client = FakeResearchHttpClient((uri, headers) async {
+          if (uri.path == '/start') {
+            return redirectResponse('https://example.com/next');
+          }
+          return textResponse('ok');
+        });
+        final fetcher = buildFetcher(client, publicResolver());
 
-      await fetcher.fetch(
-        Uri.parse('https://example.com:443/start'),
-        headers: {'authorization': 'Bearer secret'},
-      );
+        await fetcher.fetch(
+          Uri.parse('https://example.com:443/start'),
+          headers: {'authorization': 'Bearer secret'},
+        );
 
-      expect(client.requests[1].header('authorization'), 'Bearer secret');
-    });
+        expect(client.requests[1].header('authorization'), 'Bearer secret');
+      },
+    );
 
     test('strips sensitive headers on an https to http downgrade', () async {
       final client = FakeResearchHttpClient((uri, headers) async {
@@ -584,10 +603,7 @@ void main() {
       final client = FakeResearchHttpClient(
         (uri, headers) async => bytesResponse(
           utf8.encode('0123456789ABCDEF'),
-          headers: {
-            'content-type': 'text/html',
-            'content-length': '16',
-          },
+          headers: {'content-type': 'text/html', 'content-length': '16'},
         ),
       );
       final fetcher = buildFetcher(
@@ -667,8 +683,7 @@ void main() {
     test('reports HTTP 404 and 500 as HTTP error statuses', () async {
       for (final statusCode in [404, 500]) {
         final client = FakeResearchHttpClient(
-          (uri, headers) async =>
-              textResponse('error', statusCode: statusCode),
+          (uri, headers) async => textResponse('error', statusCode: statusCode),
         );
         final fetcher = buildFetcher(client, publicResolver());
 

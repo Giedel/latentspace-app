@@ -125,9 +125,8 @@ void main() {
         endAt: start.add(const Duration(hours: 1)),
       );
       final day = start.toIso8601String().substring(0, 10);
-      final result = await ListUpcomingTool(
-        service,
-      ).execute(const ToolContext(), {'from': day, 'to': day});
+      final result = await ListUpcomingTool(service)
+          .execute(const ToolContext(), {'from': day, 'to': day});
       expect(result.toJson()['items'], hasLength(1));
     });
 

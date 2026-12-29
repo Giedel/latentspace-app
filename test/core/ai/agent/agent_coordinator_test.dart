@@ -67,9 +67,8 @@ void main() {
 
     test('logs nothing for a clean closeout', () async {
       await AgentCoordinator.runCloseout(
-        (_) async => const TaskCloseoutResult(
-          outcome: TaskCloseoutOutcome.closed,
-        ),
+        (_) async =>
+            const TaskCloseoutResult(outcome: TaskCloseoutOutcome.closed),
         'task-3',
       );
 

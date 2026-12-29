@@ -17,11 +17,8 @@ import 'agent_tasks_table.dart';
 class DomainActionJournal extends Table {
   TextColumn get id => text()();
 
-  TextColumn get taskId => text().references(
-    AgentTasks,
-    #id,
-    onDelete: KeyAction.restrict,
-  )();
+  TextColumn get taskId =>
+      text().references(AgentTasks, #id, onDelete: KeyAction.restrict)();
 
   TextColumn get toolCallId => text().nullable()();
 

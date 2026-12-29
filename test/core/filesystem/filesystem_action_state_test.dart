@@ -87,10 +87,14 @@ void main() {
     );
 
     test('round-trip', () {
-      expect(FilesystemPriorManifest.decode(prior().encode()).encode(),
-          prior().encode());
-      expect(FilesystemExpectedManifest.decode(expected().encode()).encode(),
-          expected().encode());
+      expect(
+        FilesystemPriorManifest.decode(prior().encode()).encode(),
+        prior().encode(),
+      );
+      expect(
+        FilesystemExpectedManifest.decode(expected().encode()).encode(),
+        expected().encode(),
+      );
     });
 
     test('rejects invalid prior manifests', () {
@@ -263,10 +267,7 @@ void main() {
       expect(file.sizeBytes, 5);
 
       await fileSystem.createDirectory('folder');
-      expect(
-        (await probe.read('folder')).kind,
-        FilesystemEntryKind.directory,
-      );
+      expect((await probe.read('folder')).kind, FilesystemEntryKind.directory);
 
       await fileSystem.createSymlink('link.txt', 'a.txt');
       final link = await probe.read('link.txt');

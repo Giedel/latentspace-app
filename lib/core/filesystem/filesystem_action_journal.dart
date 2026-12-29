@@ -101,9 +101,7 @@ class FilesystemActionJournal {
             'Cannot record a write through a symbolic link',
           );
         }
-        priorEntries.add(
-          await _captureEntry(taskId, toolCallId, normalized),
-        );
+        priorEntries.add(await _captureEntry(taskId, toolCallId, normalized));
       } else {
         priorEntries.add(_missing(normalized));
       }
@@ -228,9 +226,7 @@ class FilesystemActionJournal {
         );
       }
       if (!overwrite) {
-        throw const FilesystemActionException(
-          'Destination already exists',
-        );
+        throw const FilesystemActionException('Destination already exists');
       }
     }
 
@@ -267,9 +263,7 @@ class FilesystemActionJournal {
 
     final expected = <String, FilesystemEntryState>{
       for (final parent in parents)
-        parent: const FilesystemEntryState(
-          kind: FilesystemEntryKind.directory,
-        ),
+        parent: const FilesystemEntryState(kind: FilesystemEntryKind.directory),
     };
     for (final entry in sourceEntries) {
       expected[entry.path] = const FilesystemEntryState.missing();
@@ -622,9 +616,7 @@ class FilesystemActionJournal {
       );
       return _PriorEntry(
         path: path,
-        state: const FilesystemEntryState(
-          kind: FilesystemEntryKind.directory,
-        ),
+        state: const FilesystemEntryState(kind: FilesystemEntryKind.directory),
         snapshotId: snapshot.id,
       );
     }

@@ -75,9 +75,9 @@ void main() {
     });
   }
 
-  Future<void> markCompleted() => AgentTaskRepository(
-    context.database.agentTaskDao,
-  ).markCompleted(context.taskId);
+  Future<void> markCompleted() =>
+      AgentTaskRepository(context.database.agentTaskDao)
+          .markCompleted(context.taskId);
 
   Future<DomainActionJournalEntry> seedNotesEntry({
     String status = JournalEntryStatus.pending,
@@ -100,26 +100,30 @@ void main() {
     return (await context.database.domainActionJournalDao.findById(id))!;
   }
 
-  test('closes a completed task by removing its entries and snapshots',
-      () async {
-    await seedOverwrite();
-    await markCompleted();
+  test(
+    'closes a completed task by removing its entries and snapshots',
+    () async {
+      await seedOverwrite();
+      await markCompleted();
 
-    final result = await closeout.closeCompletedTask(context.taskId);
+      final result = await closeout.closeCompletedTask(context.taskId);
 
-    expect(result.outcome, TaskCloseoutOutcome.closed);
-    expect(result.deletedEntries, 1);
-    expect(result.deletedSnapshots, 1);
-    expect(
-      await context.database.domainActionJournalDao.getForTask(context.taskId),
-      isEmpty,
-    );
-    expect(
-      await context.database.fileSnapshotDao.getForTask(context.taskId),
-      isEmpty,
-    );
-    expect(await context.snapshotDirectory.list().toList(), isEmpty);
-  });
+      expect(result.outcome, TaskCloseoutOutcome.closed);
+      expect(result.deletedEntries, 1);
+      expect(result.deletedSnapshots, 1);
+      expect(
+        await context.database.domainActionJournalDao.getForTask(
+          context.taskId,
+        ),
+        isEmpty,
+      );
+      expect(
+        await context.database.fileSnapshotDao.getForTask(context.taskId),
+        isEmpty,
+      );
+      expect(await context.snapshotDirectory.list().toList(), isEmpty);
+    },
+  );
 
   test('closes a completed task with no entries', () async {
     await markCompleted();
@@ -148,9 +152,8 @@ void main() {
 
   test('never closes a cancelled task', () async {
     await seedOverwrite();
-    await AgentTaskRepository(
-      context.database.agentTaskDao,
-    ).markCancelled(context.taskId);
+    await AgentTaskRepository(context.database.agentTaskDao)
+        .markCancelled(context.taskId);
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
@@ -163,10 +166,8 @@ void main() {
 
   test('never closes a failed task', () async {
     await seedOverwrite();
-    await AgentTaskRepository(context.database.agentTaskDao).markFailed(
-      context.taskId,
-      errorDetails: 'failed',
-    );
+    await AgentTaskRepository(context.database.agentTaskDao)
+        .markFailed(context.taskId, errorDetails: 'failed');
 
     final result = await closeout.closeCompletedTask(context.taskId);
 
@@ -179,10 +180,9 @@ void main() {
 
   test('preserves failed entries and their snapshots', () async {
     await seedOverwrite();
-    final entry =
-        (await context.database.domainActionJournalDao.getForTask(
-          context.taskId,
-        )).single;
+    final entry = (await context.database.domainActionJournalDao.getForTask(
+      context.taskId,
+    )).single;
     await context.database.domainActionJournalDao.updateStatus(
       entry.id,
       status: 'failed',
@@ -204,10 +204,9 @@ void main() {
 
   test('preserves reversing entries', () async {
     await seedOverwrite();
-    final entry =
-        (await context.database.domainActionJournalDao.getForTask(
-          context.taskId,
-        )).single;
+    final entry = (await context.database.domainActionJournalDao.getForTask(
+      context.taskId,
+    )).single;
     await context.database.domainActionJournalDao.updateStatus(
       entry.id,
       status: 'reversing',
@@ -273,9 +272,8 @@ void main() {
 
   test('never touches another task entries or snapshots', () async {
     await seedOverwrite();
-    final otherTask = await AgentTaskRepository(
-      context.database.agentTaskDao,
-    ).create(userRequest: 'Other', workspaceId: context.workspaceId);
+    final otherTask = await AgentTaskRepository(context.database.agentTaskDao)
+        .create(userRequest: 'Other', workspaceId: context.workspaceId);
     await context.fileSystem.writeText('other.txt', 'other');
     await context.filesystemActions.recordWrite(
       taskId: otherTask.id,
@@ -319,9 +317,7 @@ void main() {
 
   test('preserves failed Notes entries and everything else', () async {
     await seedOverwrite();
-    final notesEntry = await seedNotesEntry(
-      status: JournalEntryStatus.failed,
-    );
+    final notesEntry = await seedNotesEntry(status: JournalEntryStatus.failed);
     await markCompleted();
 
     final result = await closeout.closeCompletedTask(context.taskId);

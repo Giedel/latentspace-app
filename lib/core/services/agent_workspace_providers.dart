@@ -37,10 +37,7 @@ final snapshotStorageRootProvider = FutureProvider<SnapshotStorageRoot>((
     final expectedBase = p.normalize(
       p.join(resolvedParent, p.basename(base.path)),
     );
-    final baseType = await FileSystemEntity.type(
-      base.path,
-      followLinks: false,
-    );
+    final baseType = await FileSystemEntity.type(base.path, followLinks: false);
     if (baseType == FileSystemEntityType.link ||
         (baseType != FileSystemEntityType.notFound &&
             baseType != FileSystemEntityType.directory)) {

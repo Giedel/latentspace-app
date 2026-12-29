@@ -24,11 +24,10 @@ class RecordedRequest {
   }
 }
 
-typedef FakeHttpHandler =
-    Future<ResearchHttpResponse> Function(
-      Uri uri,
-      Map<String, String> headers,
-    );
+typedef FakeHttpHandler = Future<ResearchHttpResponse> Function(
+  Uri uri,
+  Map<String, String> headers,
+);
 
 /// In-memory [ResearchHttpClient]; no socket is ever opened.
 class FakeResearchHttpClient implements ResearchHttpClient {
@@ -117,10 +116,7 @@ ResearchHttpResponse bytesResponse(
   );
 }
 
-ResearchHttpResponse redirectResponse(
-  String location, {
-  int statusCode = 302,
-}) {
+ResearchHttpResponse redirectResponse(String location, {int statusCode = 302}) {
   return ResearchHttpResponse(
     statusCode: statusCode,
     headers: {'location': location},

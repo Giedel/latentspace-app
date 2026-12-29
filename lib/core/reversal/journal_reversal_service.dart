@@ -202,7 +202,9 @@ class JournalReversalService implements ReversalService, TaskRecoveryService {
         taskId: taskId,
         conversationId: conversationId,
         outcome: JournalEntryStatus.skipped,
-        reasonCode: handler == null ? 'handler_unavailable' : 'unsupported_action',
+        reasonCode: handler == null
+            ? 'handler_unavailable'
+            : 'unsupported_action',
         safeMessage: 'No reversal handler could undo this action.',
       );
       return resolved ? _EntryOutcome.skipped : _EntryOutcome.unresolved;
