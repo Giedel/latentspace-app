@@ -105,6 +105,12 @@ class ActionGateway {
       if (tool is FindsTarget) tool.name,
   ];
 
+  /// Opened functions that do more than look something up.
+  List<String> get openChanges => [
+    for (final tool in _open == null ? const <AgentTool>[] : _tools)
+      if (DomainAction.of(tool) != DomainAction.read) tool.name,
+  ];
+
   static bool _needsItem(DomainAction action) =>
       action == DomainAction.change || action == DomainAction.delete;
 

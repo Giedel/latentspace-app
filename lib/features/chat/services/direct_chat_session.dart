@@ -261,7 +261,8 @@ class DirectChatSession {
     'To add, change, or delete app data, open a page, search the web, or read '
         'anything else, call inspectDomain first, never a lookup. '
         'Examples: "Remind me at 8" opens planner, add. "I spent 50 on '
-        'lunch" opens finances, add. "Search the web" opens research, read.',
+        'lunch" opens finances, add. "Rename a note" opens library, change. '
+        '"Search the web" opens research, read.',
     'Talking about an action is not a request to do it.',
     'assistant_reply is your own short sentence to the user, in their '
         'language. Never say it is done.',
