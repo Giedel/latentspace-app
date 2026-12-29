@@ -13,7 +13,9 @@ import '../../../shared/widgets/section_header.dart';
 import '../../export/widgets/export_card.dart';
 import '../../trash/pages/trash_page.dart';
 import '../providers/backup_providers.dart';
+import '../providers/restore_providers.dart';
 import '../widgets/backup_tile.dart';
+import 'restore_page.dart';
 
 /// Lets the user back up everything the app stores, and manage the backups.
 class YourDataPage extends ConsumerWidget {
@@ -91,6 +93,9 @@ class YourDataPage extends ConsumerWidget {
                                   ) => active.name == backup.name,
                                   _ => false,
                                 },
+                                onRestore: action.isBusy
+                                    ? null
+                                    : () => _openRestore(context, ref, backup),
                                 onSaveCopy: action.isBusy
                                     ? null
                                     : () => controller.saveCopy(backup),
@@ -110,6 +115,13 @@ class YourDataPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  void _openRestore(BuildContext context, WidgetRef ref, BackupFile backup) {
+    ref.read(restoreControllerProvider.notifier).reset();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RestorePage(backup: backup)),
     );
   }
 
@@ -227,7 +239,7 @@ class _CreateBackupCard extends StatelessWidget {
             'A backup holds your notes, plans, finances, memories and chats '
             'as they are now. Backups stay inside the app, so uninstalling '
             'LatentSpace removes them too. Save a copy to keep one elsewhere. '
-            'Restoring a backup is not possible yet.',
+            'You can restore any backup listed below.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -7,14 +7,18 @@ import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 
 /// Local date and time of [backup], in the user's clock format.
-String backupTimeLabel(BuildContext context, BackupFile backup) {
-  final local = backup.createdAt.toLocal();
+String backupTimeLabel(BuildContext context, BackupFile backup) =>
+    backupTimeText(context, backup.createdAt);
+
+/// Local date and time of [time], in the user's clock format.
+String backupTimeText(BuildContext context, DateTime time) {
+  final local = time.toLocal();
   final localizations = MaterialLocalizations.of(context);
-  final time = localizations.formatTimeOfDay(
+  final clock = localizations.formatTimeOfDay(
     TimeOfDay.fromDateTime(local),
     alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
   );
-  return '${localizations.formatMediumDate(local)}, $time';
+  return '${localizations.formatShortDate(local)}, $clock';
 }
 
 /// Size in the largest unit that keeps the number readable.
@@ -25,12 +29,13 @@ String backupSizeLabel(int bytes) {
   return '${(bytes / megabyte).toStringAsFixed(1)} MB';
 }
 
-/// One stored backup with its time, size and delete action.
+/// One stored backup with its time, size and actions.
 class BackupTile extends StatelessWidget {
   const BackupTile({
     super.key,
     required this.backup,
     required this.isBusy,
+    required this.onRestore,
     required this.onSaveCopy,
     required this.onDelete,
   });
@@ -39,6 +44,7 @@ class BackupTile extends StatelessWidget {
 
   /// Whether an action on this backup is running.
   final bool isBusy;
+  final VoidCallback? onRestore;
   final VoidCallback? onSaveCopy;
   final VoidCallback? onDelete;
 
@@ -52,48 +58,67 @@ class BackupTile extends StatelessWidget {
         AppSpacing.sm,
         AppSpacing.md,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AppIconBadge(icon: Symbols.inventory_2_rounded),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  backupTimeLabel(context, backup),
-                  style: theme.textTheme.titleSmall,
+          Row(
+            children: [
+              const AppIconBadge(icon: Symbols.inventory_2_rounded),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      backupTimeLabel(context, backup),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      backupSizeLabel(backup.sizeInBytes),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  backupSizeLabel(backup.sizeInBytes),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+              ),
+              if (isBusy)
+                const SizedBox.square(
+                  dimension: AppSizes.minTapTarget,
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
-          if (isBusy)
-            const SizedBox.square(
-              dimension: AppSizes.minTapTarget,
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.lg),
-                child: CircularProgressIndicator(strokeWidth: 2),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: ValueKey('backup-restore-${backup.name}'),
+                    onPressed: onRestore,
+                    icon: const Icon(Symbols.settings_backup_restore_rounded),
+                    label: const Text('Restore'),
+                  ),
+                ),
               ),
-            )
-          else ...[
-            IconButton(
-              tooltip: 'Save a copy',
-              onPressed: onSaveCopy,
-              icon: const Icon(Symbols.save_alt_rounded),
-            ),
-            IconButton(
-              tooltip: 'Delete backup',
-              onPressed: onDelete,
-              icon: const Icon(Symbols.delete_rounded),
-            ),
-          ],
+              IconButton(
+                tooltip: 'Save a copy',
+                onPressed: onSaveCopy,
+                icon: const Icon(Symbols.save_alt_rounded),
+              ),
+              IconButton(
+                tooltip: 'Delete backup',
+                onPressed: onDelete,
+                icon: const Icon(Symbols.delete_rounded),
+              ),
+            ],
+          ),
         ],
       ),
     );

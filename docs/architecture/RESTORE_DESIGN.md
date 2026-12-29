@@ -61,5 +61,6 @@ confirming that a restore replaces everything since the backup, apart from these
 
 ## Tests
 
-`test/core/backup/database_restore_test.dart` covers: success; damaged file; older and newer schema; failed migration; full disk during the safety
-backup; a stop after each apply step followed by a second start; a leftover `-wal` file.
+`test/core/backup/database_restore_test.dart` covers: success; damaged file; older and newer
+schema; failed migration; full disk during the safety backup; a stop after each apply step
+followed by a second start; a leftover `-wal` file.
