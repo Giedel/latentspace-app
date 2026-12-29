@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
@@ -277,5 +278,79 @@ void main() {
     );
 
     await _closeApp(tester);
+  });
+
+  group('Back', () {
+    Future<void> goBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    AssistantOverlayState panel() =>
+        _appContainer.read(assistantOverlayControllerProvider);
+
+    testWidgets('closes the assistant and stays on Home', (tester) async {
+      _useSurface(tester, const Size(420, 900));
+      await _pumpApp(tester);
+      await tester.tap(find.byType(AssistantTrigger));
+      await tester.pumpAndSettle();
+
+      await goBack(tester);
+
+      expect(panel(), AssistantOverlayState.closed);
+      expect(_selectedTab(tester), 0);
+      await _closeApp(tester);
+    });
+
+    testWidgets('closes the assistant before the page behind it', (
+      tester,
+    ) async {
+      _useSurface(tester, const Size(420, 900));
+      await _pumpApp(tester);
+      await tester.tap(find.byIcon(Symbols.account_circle_rounded));
+      await tester.pumpAndSettle();
+      _appContainer.read(assistantOverlayControllerProvider.notifier).open();
+      await tester.pumpAndSettle();
+
+      await goBack(tester);
+      expect(panel(), AssistantOverlayState.closed);
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      await goBack(tester);
+      expect(find.byType(SettingsPage), findsNothing);
+      await _closeApp(tester);
+    });
+
+    testWidgets('is requested from Android while the assistant is open', (
+      tester,
+    ) async {
+      final requests = <bool>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+            requests.add(call.arguments as bool);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _useSurface(tester, const Size(420, 900));
+      await _pumpApp(tester);
+
+      await tester.tap(find.byType(AssistantTrigger));
+      await tester.pumpAndSettle();
+      expect(requests.last, isTrue);
+
+      await goBack(tester);
+      expect(requests.last, isFalse);
+      await _closeApp(tester);
+    });
   });
 }

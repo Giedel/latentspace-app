@@ -16,6 +16,7 @@ import 'features/settings/pages/settings_page.dart';
 import 'features/shell/controllers/shell_navigation_controller.dart';
 import 'features/shell/models/shell_destination.dart';
 import 'features/shell/pages/app_shell.dart';
+import 'features/shell/widgets/assistant_back_handler.dart';
 import 'features/shell/widgets/draggable_chat_sheet.dart';
 import 'core/services/service_providers.dart';
 
@@ -72,46 +73,52 @@ class LatentSpaceApp extends ConsumerWidget {
       },
     );
 
-    return MaterialApp(
-      title: AppConstants.appTitle,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
-      navigatorKey: navigation.navigatorKey,
-      navigatorObservers: [navigation.observer],
-      builder: (context, child) {
-        final media = MediaQuery.of(context);
-        final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: applyUserTextScale(media.textScaler, textScale),
-          ),
-          child: Directionality(
-            textDirection: direction,
-            child: Stack(
-              children: [
-                child ?? const SizedBox.shrink(),
-                // The assistant stays above every page, including pushed
-                // destinations, so pending approvals and task state remain
-                // visible during navigation. It gets its own Overlay because
-                // it is a sibling above the root Navigator's Overlay.
-                if (startupReady)
-                  Positioned.fill(
-                    child: Overlay(
-                      initialEntries: [
-                        OverlayEntry(
-                          builder: (_) => const DraggableAssistantSheet(),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+    return AssistantBackHandler(
+      child: MaterialApp(
+        title: AppConstants.appTitle,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        navigatorKey: navigation.navigatorKey,
+        navigatorObservers: [navigation.observer],
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          final direction =
+              Directionality.maybeOf(context) ?? TextDirection.ltr;
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: applyUserTextScale(media.textScaler, textScale),
             ),
-          ),
-        );
-      },
-      home: const ModelInstallationGate(),
+            child: Directionality(
+              textDirection: direction,
+              child: Stack(
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  // The assistant stays above every page, including pushed
+                  // destinations, so pending approvals and task state remain
+                  // visible during navigation. It gets its own Overlay because
+                  // it is a sibling above the root Navigator's Overlay.
+                  if (startupReady)
+                    Positioned.fill(
+                      child: Overlay(
+                        initialEntries: [
+                          OverlayEntry(
+                            builder: (_) => const DraggableAssistantSheet(),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+        onNavigationNotification: ref
+            .read(assistantBackControllerProvider)
+            .onNavigationNotification,
+        home: const ModelInstallationGate(),
+      ),
     );
   }
 }
