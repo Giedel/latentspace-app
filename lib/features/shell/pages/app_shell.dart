@@ -79,7 +79,8 @@ class AppShell extends ConsumerWidget {
       ],
     );
 
-    return Scaffold(
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: _ShellAppBar(
         title: current.appBarTitle,
         isHome: current == ShellDestination.home,
@@ -90,35 +91,32 @@ class AppShell extends ConsumerWidget {
           ),
         ],
       ),
-      body: DecoratedBox(
-        decoration: _backgroundDecoration(context),
-        child: isWide
-            ? Row(
-                children: [
-                  AppNavigationRail(
-                    current: current,
-                    onSelected: onSelected,
-                    onAssistant: toggleAssistant,
-                  ),
-                  const VerticalDivider(
-                    width: AppSizes.hairline,
-                    indent: AppSpacing.xl,
-                    endIndent: AppSpacing.xl,
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppSizes.maxContentWidth,
-                        ),
-                        child: content,
+      body: isWide
+          ? Row(
+              children: [
+                AppNavigationRail(
+                  current: current,
+                  onSelected: onSelected,
+                  onAssistant: toggleAssistant,
+                ),
+                const VerticalDivider(
+                  width: AppSizes.hairline,
+                  indent: AppSpacing.xl,
+                  endIndent: AppSpacing.xl,
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppSizes.maxContentWidth,
                       ),
+                      child: content,
                     ),
                   ),
-                ],
-              )
-            : content,
-      ),
+                ),
+              ],
+            )
+          : content,
       bottomNavigationBar: isWide
           ? null
           : FloatingNavigationBar(
@@ -126,6 +124,15 @@ class AppShell extends ConsumerWidget {
               onSelected: onSelected,
               onAssistant: toggleAssistant,
             ),
+    );
+
+    // Painted behind the whole shell, so the app bar has no visible edge.
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: DecoratedBox(
+        decoration: _backgroundDecoration(context),
+        child: scaffold,
+      ),
     );
   }
 
@@ -165,8 +172,11 @@ class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return AppBar(
+      backgroundColor: Colors.transparent,
       title: AnimatedSwitcher(
-        duration: AppMotion.base,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppMotion.base,
         switchInCurve: AppMotion.standard,
         switchOutCurve: AppMotion.exit,
         transitionBuilder: (child, animation) {
@@ -240,8 +250,8 @@ class _AccountAction extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: SizedBox(
-            width: 44,
-            height: 44,
+            width: AppSizes.minTapTarget,
+            height: AppSizes.minTapTarget,
             child: Icon(
               Symbols.account_circle_rounded,
               color: colors.onSurfaceVariant,

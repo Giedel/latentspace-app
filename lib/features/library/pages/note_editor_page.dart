@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/notes/notes_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../providers/library_providers.dart';
 import '../utils/note_display.dart';
@@ -27,8 +31,15 @@ class NoteEditorPage extends ConsumerWidget {
 
     final note = ref.watch(noteByIdProvider(id));
     return note.when(
-      loading: () =>
-          const _EditorFrame(child: Center(child: CircularProgressIndicator())),
+      loading: () => const _EditorFrame(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: AppSkeleton(
+            label: 'Loading note',
+            child: SkeletonLines(count: 3),
+          ),
+        ),
+      ),
       error: (_, _) => _EditorFrame(
         child: EmptyState(
           icon: Symbols.error_rounded,
@@ -219,6 +230,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
 
     try {
       await ref.read(notesLibraryControllerProvider).deleteNote(note.id);
+      unawaited(AppHaptics.deleted());
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (_) {

@@ -54,7 +54,7 @@ class PlannerItemTile extends StatelessWidget {
       border: true,
       radius: AppRadius.lg,
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.sm,
         AppSpacing.xs,
         AppSpacing.sm,
@@ -66,8 +66,15 @@ class PlannerItemTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _Leading(entry: entry, onComplete: onComplete),
-          const SizedBox(width: AppSpacing.md),
+          // The checkbox keeps its full touch target but lines up with the
+          // 40 px marks of the other rows.
+          SizedBox(
+            width: AppSizes.minTapTarget,
+            child: Center(
+              child: _Leading(entry: entry, onComplete: onComplete),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

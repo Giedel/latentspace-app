@@ -4,7 +4,7 @@ import '../../core/theme/app_tokens.dart';
 
 /// Section title with an optional trailing action.
 ///
-/// Styled as a quiet overline so page content keeps the visual hierarchy:
+/// Quiet, and the same size as the day headers, so page content keeps the visual hierarchy:
 /// large editorial headlines first, then small grouped content headings.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
@@ -30,14 +30,11 @@ class SectionHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: theme.textTheme.titleSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),

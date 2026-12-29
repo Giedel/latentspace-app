@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
+import '../../../shared/friendly_time.dart';
 
 /// Renders the persisted, real activity events for a task.
 ///
@@ -65,7 +67,7 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = eventStatusColor(event.status);
+    final color = eventStatusColor(AppStatusColors.of(context), event.status);
 
     return IntrinsicHeight(
       child: Row(
@@ -121,11 +123,9 @@ class _TimelineRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    formatDateTime(event.completedAt ?? event.startedAt),
+                    fullTimestamp(event.completedAt ?? event.startedAt),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      letterSpacing: 0.1,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],

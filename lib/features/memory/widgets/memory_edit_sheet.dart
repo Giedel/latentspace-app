@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../../core/memory/memory_errors.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/memory/memory_policy.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
 import '../providers/memory_providers.dart';
 import 'memory_tile.dart';
 
@@ -97,6 +100,7 @@ class _MemoryEditSheetState extends ConsumerState<MemoryEditSheet> {
       await ref
           .read(memoryUiControllerProvider)
           .deleteMemory(widget.hit.item.id);
+      unawaited(AppHaptics.deleted());
       if (mounted) Navigator.of(context).pop(true);
     } on MemoryException catch (error) {
       if (mounted) {

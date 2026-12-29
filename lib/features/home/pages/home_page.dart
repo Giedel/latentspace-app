@@ -4,13 +4,13 @@ import '../../../core/navigation/app_navigation_gateway.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/agent_status_display.dart';
+import '../../../shared/friendly_time.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -33,7 +33,6 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final recentTasks = ref.watch(terminalTasksProvider);
     final recentConversations = ref.watch(conversationListProvider);
 
@@ -121,7 +120,10 @@ class HomePage extends ConsumerWidget {
               ),
             );
           },
-          loading: () => const _LoadingBlock(),
+          loading: () => const AppSkeleton(
+            label: 'Loading recent chats',
+            child: SkeletonTile(),
+          ),
           error: (_, _) => AppSurface(
             child: EmptyState(
               icon: Symbols.cloud_off_rounded,
@@ -171,38 +173,16 @@ class HomePage extends ConsumerWidget {
               ],
             );
           },
-          loading: () => const _LoadingBlock(),
+          loading: () => const AppSkeleton(
+            label: 'Loading recent tasks',
+            child: SkeletonTile(leading: true),
+          ),
           error: (_, _) => AppSurface(
             child: EmptyState(
               icon: Symbols.cloud_off_rounded,
               title: AppStrings.recentTasksUnavailable,
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 5,
-              height: 5,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              AppConstants.appTagline,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.65,
-                ),
-                letterSpacing: 0.4,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
         ),
       ],
     );
@@ -313,11 +293,9 @@ class _ConversationCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    _relativeDate(conversation.updatedAt),
+                    friendlyTimestamp(conversation.updatedAt),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colors.onSurfaceVariant,
-                      letterSpacing: 0.3,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -339,17 +317,6 @@ class _ConversationCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static String _relativeDate(DateTime value) {
-    final local = value.toLocal();
-    final now = DateTime.now();
-    final sameDay =
-        local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day;
-    if (sameDay) return 'Today · ${formatDateTime(local).substring(11, 16)}';
-    return formatDateTime(local).substring(0, 10);
   }
 }
 
@@ -403,18 +370,6 @@ class _QuietEmptyRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _LoadingBlock extends StatelessWidget {
-  const _LoadingBlock();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(AppSpacing.xl),
-      child: Center(child: CircularProgressIndicator()),
     );
   }
 }

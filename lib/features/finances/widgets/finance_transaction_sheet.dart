@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/finance/finance_service.dart';
 import '../../../core/finance/money.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
 import '../models/finance_drafts.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
@@ -156,6 +159,7 @@ class _FinanceTransactionSheetState
               occurredAt: _date,
             ),
           );
+      unawaited(AppHaptics.success());
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (error) {
@@ -204,6 +208,7 @@ class _FinanceTransactionSheetState
 
     try {
       await ref.read(financeControllerProvider).deleteTransaction(existing.id);
+      unawaited(AppHaptics.deleted());
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (error) {

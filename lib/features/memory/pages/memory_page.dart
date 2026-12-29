@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/memory/memory_models.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../providers/memory_providers.dart';
 import '../widgets/memory_edit_sheet.dart';
@@ -117,7 +118,8 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
             child: memories.when(
               skipLoadingOnRefresh: true,
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () =>
+                  const SkeletonList(lines: 3, label: 'Loading memories'),
               error: (_, _) => Center(
                 child: SingleChildScrollView(
                   child: EmptyState(

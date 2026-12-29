@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/finance/finance_service.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../providers/finance_providers.dart';
@@ -137,6 +140,7 @@ class _FinanceCategoriesSheetState
 
     try {
       await ref.read(financeControllerProvider).deleteCategory(category.id);
+      unawaited(AppHaptics.deleted());
     } catch (error) {
       if (!mounted) return;
       setState(() {

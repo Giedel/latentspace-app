@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/backup/backup_library.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
@@ -44,9 +45,9 @@ class YourDataPage extends ConsumerWidget {
               backups.when(
                 skipLoadingOnRefresh: true,
                 skipLoadingOnReload: true,
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator()),
+                loading: () => const AppSkeleton(
+                  label: 'Loading backups',
+                  child: SkeletonTile(leading: true),
                 ),
                 error: (_, _) => EmptyState(
                   icon: Symbols.error_rounded,

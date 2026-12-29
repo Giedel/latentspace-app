@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../backup/pages/your_data_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../controllers/permission_mode_controller.dart';
@@ -177,12 +178,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           loading: () => const Padding(
             padding: EdgeInsets.all(AppSpacing.md),
-            child: Center(child: CircularProgressIndicator()),
+            child: AppSkeleton(
+              label: 'Loading permissions',
+              child: SkeletonLines(count: 3),
+            ),
           ),
-          error: (error, _) => SettingsRow(
+          error: (_, _) => SettingsRow(
             icon: Symbols.gpp_bad_rounded,
-            title: AppStrings.permissionsSection,
-            subtitle: '$error',
+            title: 'Permissions could not be loaded',
+            subtitle: 'Nothing was changed. Tap to try again.',
+            onTap: () => ref.invalidate(permissionModeControllerProvider),
           ),
         ),
       ),

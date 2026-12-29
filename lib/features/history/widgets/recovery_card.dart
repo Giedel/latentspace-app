@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/reversal/recovery_assessment.dart';
 import '../../../core/reversal/reversal_service.dart';
 import '../../../core/services/service_providers.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../providers/history_providers.dart';
@@ -187,7 +188,7 @@ class _RecoveryDetails extends StatelessWidget {
       RecoveryState.interrupted => (
         'Recovery was interrupted',
         Symbols.pause_circle_outline_rounded,
-        Colors.orange,
+        AppStatusColors.of(context).warning,
       ),
       RecoveryState.pending => (
         'Recovery is pending',

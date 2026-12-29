@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../agent/models/cancellation_report.dart';
 
@@ -15,7 +16,7 @@ class CancellationReportSection extends StatelessWidget {
     final theme = Theme.of(context);
     final color = switch (report.tone) {
       CancellationReportTone.info => theme.colorScheme.onSurfaceVariant,
-      CancellationReportTone.warning => Colors.orange,
+      CancellationReportTone.warning => AppStatusColors.of(context).warning,
       CancellationReportTone.problem => theme.colorScheme.error,
     };
     final icon = switch (report.tone) {

@@ -85,7 +85,8 @@ class _BudgetTile extends StatelessWidget {
 
     return AppSurface(
       key: ValueKey('finance-budget-${progress.budgetId}'),
-      tone: AppSurfaceTone.raised,
+      tone: AppSurfaceTone.plain,
+      border: true,
       radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.md),
       onTap: onTap,
