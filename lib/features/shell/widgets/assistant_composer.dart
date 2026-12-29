@@ -8,6 +8,7 @@ import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/app_rounded_icon.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/controllers/read_aloud_controller.dart';
@@ -257,14 +258,19 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
                   )
                 else
                   MenuAnchor(
+                    alignmentOffset: const Offset(0, AppSpacing.sm),
                     menuChildren: [
                       MenuItemButton(
-                        leadingIcon: const Icon(Symbols.description_rounded),
+                        leadingIcon: const _MenuIcon(
+                          Symbols.description_rounded,
+                        ),
                         onPressed: () => unawaited(_attach()),
                         child: const Text('Attach a text file'),
                       ),
                       MenuItemButton(
-                        leadingIcon: const Icon(Symbols.folder_open_rounded),
+                        leadingIcon: const _MenuIcon(
+                          Symbols.folder_open_rounded,
+                        ),
                         onPressed: () => setState(() => _useFiles = true),
                         child: const Text('Use workspace files'),
                       ),
@@ -379,6 +385,20 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
       onPressed: onPressed,
     );
   }
+}
+
+class _MenuIcon extends StatelessWidget {
+  const _MenuIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => AppRoundedIcon(
+    icon,
+    filled: true,
+    size: AppSizes.iconMd,
+    color: Theme.of(context).colorScheme.primary,
+  );
 }
 
 /// Something that goes with the next message, and can be taken away again.
