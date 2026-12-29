@@ -460,4 +460,25 @@ void main() {
       expect(transaction!.amountMinor, 1000);
     });
   });
+
+  test('lists deleted transactions by most recent deletion', () async {
+    await insertTransaction(id: 'active');
+    await insertTransaction(
+      id: 'early',
+      deletedAt: base.add(const Duration(days: 1)),
+    );
+    await insertTransaction(
+      id: 'late',
+      deletedAt: base.add(const Duration(days: 3)),
+    );
+    await insertTransaction(
+      id: 'middle',
+      deletedAt: base.add(const Duration(days: 2)),
+    );
+
+    final deleted = await dao.getDeletedTransactions();
+
+    expect(deleted.map((row) => row.id), ['late', 'middle', 'early']);
+    expect((await dao.getDeletedTransactions(limit: 1)).single.id, 'late');
+  });
 }

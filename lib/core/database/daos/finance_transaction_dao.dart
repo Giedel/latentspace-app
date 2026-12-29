@@ -130,6 +130,18 @@ class FinanceTransactionDao extends DatabaseAccessor<AppDatabase>
         t.occurredAt.isSmallerThanValue(toUtcEpochMillis(to));
   }
 
+  /// Soft-deleted rows, most recently deleted first.
+  Future<List<FinanceTransaction>> getDeletedTransactions({int? limit}) {
+    final query = select(financeTransactions)
+      ..where((t) => t.deletedAt.isNotNull())
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.deletedAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    if (limit != null) query.limit(limit);
+    return query.get();
+  }
+
   /// Marks an active transaction deleted. Returns 0 when it is missing or
   /// already deleted.
   Future<int> softDeleteTransaction(String id, {required DateTime deletedAt}) {

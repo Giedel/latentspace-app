@@ -208,6 +208,31 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
         ),
       );
 
+  /// Soft-deleted items, most recently deleted first.
+  ///
+  /// Returns global items plus those of [workspaceId]. Another workspace's
+  /// items are never included.
+  Future<List<MemoryItem>> getDeletedItems({
+    String? workspaceId,
+    int limit = defaultLimit,
+    int offset = 0,
+  }) {
+    _validatePage(limit, offset);
+    return (select(memoryItems)
+          ..where((t) {
+            final visible = workspaceId == null
+                ? t.workspaceId.isNull()
+                : t.workspaceId.isNull() | t.workspaceId.equals(workspaceId);
+            return t.deletedAt.isNotNull() & visible;
+          })
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.deletedAt),
+            (t) => OrderingTerm.asc(t.id),
+          ])
+          ..limit(limit, offset: offset))
+        .get();
+  }
+
   /// Clears the soft-delete marker. Returns 0 when the item is missing or
   /// already active.
   Future<int> restoreItem(String id, {required DateTime updatedAt}) =>

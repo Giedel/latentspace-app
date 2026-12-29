@@ -45,6 +45,18 @@ class FinanceCategoryDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  /// Soft-deleted rows, most recently deleted first.
+  Future<List<FinanceCategory>> getDeletedCategories({int? limit}) {
+    final query = select(financeCategories)
+      ..where((t) => t.deletedAt.isNotNull())
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.deletedAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    if (limit != null) query.limit(limit);
+    return query.get();
+  }
+
   /// Marks an active category deleted. Returns 0 when it is missing or already
   /// deleted.
   Future<int> softDeleteCategory(String id, {required DateTime deletedAt}) {
