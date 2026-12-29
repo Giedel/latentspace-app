@@ -32,6 +32,9 @@ class BackupLibrary {
     this._now = DateTime.now,
   });
 
+  /// The folder of backups, beside the database.
+  static const folderName = 'backups';
+
   /// Names hold a UTC time, so they stay in order across time zones.
   static final RegExp _namePattern = RegExp(
     r'^latentspace-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(\d{3})Z\.sqlite$',
@@ -47,12 +50,12 @@ class BackupLibrary {
   Future<BackupFile> create(AppDatabase database) async {
     final createdAt = _now().toUtc();
     final folder = await _folder();
-    final file = File(p.join(folder.path, _nameFor(createdAt)));
+    final file = File(p.join(folder.path, nameFor(createdAt)));
     try {
       await _service.createBackup(database, file);
       return BackupFile(
         file: file,
-        createdAt: _parseTime(p.basename(file.path))!,
+        createdAt: timeOf(p.basename(file.path))!,
         sizeInBytes: await file.length(),
       );
     } on FileSystemException {
@@ -70,7 +73,7 @@ class BackupLibrary {
     final backups = <BackupFile>[];
     await for (final entry in folder.list(followLinks: false)) {
       if (entry is! File) continue;
-      final createdAt = _parseTime(p.basename(entry.path));
+      final createdAt = timeOf(p.basename(entry.path));
       if (createdAt == null) continue;
       backups.add(
         BackupFile(
@@ -90,21 +93,23 @@ class BackupLibrary {
   /// Deletes [backup]. One that is already gone counts as deleted.
   Future<void> delete(BackupFile backup) async {
     final folder = await _folder();
-    if (_parseTime(backup.name) == null ||
+    if (timeOf(backup.name) == null ||
         !p.equals(backup.file.parent.path, folder.path)) {
       throw ArgumentError.value(backup.name, 'backup', 'Not in this library');
     }
     if (await backup.file.exists()) await backup.file.delete();
   }
 
-  static String _nameFor(DateTime utc) {
+  /// The file name of a backup made at [utc].
+  static String nameFor(DateTime utc) {
     String pad(int value, [int width = 2]) => '$value'.padLeft(width, '0');
     return 'latentspace-${pad(utc.year, 4)}${pad(utc.month)}${pad(utc.day)}-'
         '${pad(utc.hour)}${pad(utc.minute)}${pad(utc.second)}'
         '${pad(utc.millisecond, 3)}Z.sqlite';
   }
 
-  static DateTime? _parseTime(String name) {
+  /// The UTC time in the backup name [name], or null for any other file.
+  static DateTime? timeOf(String name) {
     final match = _namePattern.firstMatch(name);
     if (match == null) return null;
     int part(int index) => int.parse(match.group(index)!);
@@ -118,6 +123,6 @@ class BackupLibrary {
       part(7),
     );
     // DateTime rolls 31 February over into March; such a name is not ours.
-    return _nameFor(time) == name ? time : null;
+    return nameFor(time) == name ? time : null;
   }
 }

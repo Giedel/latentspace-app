@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show TableInfo, TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../backup/database_restore.dart';
 import '../conversations/conversation_manager.dart';
 import 'app_database.dart';
 import 'daos/agent_event_dao.dart';
@@ -24,11 +25,15 @@ import 'repositories/model_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/workspace_repository.dart';
 
+/// Opens the on-device database, after a pending restore was applied.
+AppDatabase openAppDatabase() =>
+    AppDatabase.open(beforeOpen: DatabaseRestore.applyPending);
+
 /// Owns the single [AppDatabase] instance and closes it with the provider.
 ///
 /// Tests override this provider with an in-memory database.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final database = AppDatabase.open();
+  final database = openAppDatabase();
   ref.onDispose(database.close);
   return database;
 });
