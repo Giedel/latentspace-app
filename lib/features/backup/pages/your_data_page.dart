@@ -26,7 +26,10 @@ class YourDataPage extends ConsumerWidget {
     final backups = ref.watch(backupListProvider);
     final action = ref.watch(backupControllerProvider);
     final controller = ref.read(backupControllerProvider.notifier);
-    ref.listen(backupControllerProvider, (_, next) => _report(context, next));
+    ref.listen(
+      backupControllerProvider,
+      (_, next) => _report(context, ref, next),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.yourDataTitle)),
@@ -44,6 +47,8 @@ class YourDataPage extends ConsumerWidget {
               _CreateBackupCard(
                 isCreating: action is BackupCreating,
                 onCreate: action.isBusy ? null : controller.create,
+                isAdding: action is BackupAdding,
+                onAdd: action.isBusy ? null : controller.addFromFile,
               ),
               const SizedBox(height: AppSpacing.md),
               const ExportCard(),
@@ -74,7 +79,8 @@ class YourDataPage extends ConsumerWidget {
                         icon: Symbols.inventory_2_rounded,
                         title: 'No backups yet',
                         message:
-                            'Backups you create appear here, newest first.',
+                            'Backups you create or add from a file appear '
+                            'here, newest first.',
                       )
                     : Column(
                         children: [
@@ -119,8 +125,20 @@ class YourDataPage extends ConsumerWidget {
   }
 
   void _openRestore(BuildContext context, WidgetRef ref, BackupFile backup) {
-    ref.read(restoreControllerProvider.notifier).reset();
-    Navigator.of(context).push(
+    _showRestore(
+      Navigator.of(context),
+      ref.read(restoreControllerProvider.notifier),
+      backup,
+    );
+  }
+
+  void _showRestore(
+    NavigatorState navigator,
+    RestoreController controller,
+    BackupFile backup,
+  ) {
+    controller.reset();
+    navigator.push(
       MaterialPageRoute<void>(builder: (_) => RestorePage(backup: backup)),
     );
   }
@@ -154,12 +172,25 @@ class YourDataPage extends ConsumerWidget {
     if (confirmed ?? false) await controller.delete(backup);
   }
 
-  void _report(BuildContext context, BackupActionState state) {
+  void _report(BuildContext context, WidgetRef ref, BackupActionState state) {
     final message = switch (state) {
       BackupCreated() => 'Backup created',
+      BackupAdded(:final added) =>
+        added.wasHere
+            ? 'This backup is already in the app'
+            : 'Backup from ${backupTimeLabel(context, added.backup)} added',
       BackupDeleted() => 'Backup deleted',
       BackupFailed(failure: BackupFailure.create) =>
         'The backup could not be created. Your data was not changed.',
+      BackupFailed(failure: BackupFailure.add) =>
+        'The file could not be added. Check that there is free space, then try '
+            'again. Your data was not changed.',
+      BackupFailed(failure: BackupFailure.addUnusable) =>
+        'This file is damaged or not a LatentSpace backup. Your data was not '
+            'changed.',
+      BackupFailed(failure: BackupFailure.addNewerVersion) =>
+        'A newer version of LatentSpace made this backup. Update the app '
+            'first. Your data was not changed.',
       BackupCopied() => 'Copy saved',
       BackupFailed(failure: BackupFailure.copy) =>
         'The copy could not be saved. The backup is still here.',
@@ -168,9 +199,23 @@ class YourDataPage extends ConsumerWidget {
       _ => null,
     };
     if (message == null) return;
+    // Read now, because the message can outlive this page.
+    final navigator = Navigator.of(context);
+    final restore = ref.read(restoreControllerProvider.notifier);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: state is BackupAdded
+              ? SnackBarAction(
+                  label: 'Restore',
+                  onPressed: () =>
+                      _showRestore(navigator, restore, state.added.backup),
+                )
+              : null,
+        ),
+      );
   }
 }
 
@@ -218,10 +263,17 @@ class _TrashCard extends StatelessWidget {
 }
 
 class _CreateBackupCard extends StatelessWidget {
-  const _CreateBackupCard({required this.isCreating, required this.onCreate});
+  const _CreateBackupCard({
+    required this.isCreating,
+    required this.onCreate,
+    required this.isAdding,
+    required this.onAdd,
+  });
 
   final bool isCreating;
   final VoidCallback? onCreate;
+  final bool isAdding;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -238,26 +290,52 @@ class _CreateBackupCard extends StatelessWidget {
           Text(
             'A backup holds your notes, plans, finances, memories and chats '
             'as they are now. Backups stay inside the app, so uninstalling '
-            'LatentSpace removes them too. Save a copy to keep one elsewhere. '
-            'You can restore any backup listed below.',
+            'LatentSpace removes them too. Save a copy to keep one elsewhere, '
+            'and add it here again when you need it.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            key: const ValueKey('backup-create'),
-            onPressed: onCreate,
-            icon: isCreating
-                ? const SizedBox.square(
-                    dimension: AppSizes.iconSm,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Symbols.add_rounded, size: AppSizes.iconMd),
-            label: Text(isCreating ? 'Creating backup…' : 'Create backup'),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('backup-create'),
+                onPressed: onCreate,
+                icon: isCreating
+                    ? const _ButtonProgress()
+                    : const Icon(Symbols.add_rounded, size: AppSizes.iconMd),
+                label: Text(isCreating ? 'Creating backup…' : 'Create backup'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('backup-add-file'),
+                onPressed: onAdd,
+                icon: isAdding
+                    ? const _ButtonProgress()
+                    : const Icon(
+                        Symbols.upload_file_rounded,
+                        size: AppSizes.iconMd,
+                      ),
+                label: Text(
+                  isAdding ? 'Adding backup…' : 'Add a backup from a file',
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+class _ButtonProgress extends StatelessWidget {
+  const _ButtonProgress();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: AppSizes.iconSm,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
 }

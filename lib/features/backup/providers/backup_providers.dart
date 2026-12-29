@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/backup/backup_check.dart';
 import '../../../core/backup/backup_library.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/services/service_providers.dart';
@@ -14,7 +15,7 @@ final backupLibraryProvider = Provider<BackupLibrary>(
   (ref) => BackupLibrary(
     folder: () async {
       final support = await getApplicationSupportDirectory();
-      return Directory(p.join(support.path, 'backups'));
+      return Directory(p.join(support.path, BackupLibrary.folderName));
     },
   ),
 );
@@ -29,7 +30,10 @@ sealed class BackupActionState {
   const BackupActionState();
 
   bool get isBusy =>
-      this is BackupCreating || this is BackupDeleting || this is BackupCopying;
+      this is BackupCreating ||
+      this is BackupAdding ||
+      this is BackupDeleting ||
+      this is BackupCopying;
 }
 
 class BackupIdle extends BackupActionState {
@@ -38,6 +42,11 @@ class BackupIdle extends BackupActionState {
 
 class BackupCreating extends BackupActionState {
   const BackupCreating();
+}
+
+/// The user picks a file, or it is being checked and copied.
+class BackupAdding extends BackupActionState {
+  const BackupAdding();
 }
 
 class BackupDeleting extends BackupActionState {
@@ -63,13 +72,30 @@ class BackupCreated extends BackupActionState {
   final BackupFile backup;
 }
 
+class BackupAdded extends BackupActionState {
+  const BackupAdded(this.added);
+
+  final AddedBackup added;
+}
+
 class BackupDeleted extends BackupActionState {
   const BackupDeleted(this.backup);
 
   final BackupFile backup;
 }
 
-enum BackupFailure { create, delete, copy }
+enum BackupFailure {
+  create,
+  delete,
+  copy,
+  add,
+
+  /// The picked file is damaged or not a backup.
+  addUnusable,
+
+  /// A newer version of the app made the picked file.
+  addNewerVersion,
+}
 
 class BackupFailed extends BackupActionState {
   const BackupFailed(this.failure);
@@ -77,7 +103,7 @@ class BackupFailed extends BackupActionState {
   final BackupFailure failure;
 }
 
-/// Creates and deletes backups, one action at a time.
+/// Creates, adds and deletes backups, one action at a time.
 final backupControllerProvider =
     NotifierProvider<BackupController, BackupActionState>(BackupController.new);
 
@@ -91,6 +117,17 @@ class BackupController extends Notifier<BackupActionState> {
     (library) async =>
         BackupCreated(await library.create(ref.read(appDatabaseProvider))),
   );
+
+  /// Adds a backup from a file that the user picks.
+  Future<void> addFromFile() =>
+      _run(const BackupAdding(), BackupFailure.add, (library) async {
+        final added = await ref
+            .read(fileChooserProvider)
+            .choose(
+              (file) => library.addFile(name: file.name, content: file.content),
+            );
+        return added == null ? const BackupIdle() : BackupAdded(added);
+      });
 
   Future<void> delete(BackupFile backup) =>
       _run(BackupDeleting(backup), BackupFailure.delete, (library) async {
@@ -123,6 +160,12 @@ class BackupController extends Notifier<BackupActionState> {
     BackupActionState result;
     try {
       result = await action(ref.read(backupLibraryProvider));
+    } on RestoreException catch (error) {
+      result = BackupFailed(switch (error.problem) {
+        RestoreProblem.unusable => BackupFailure.addUnusable,
+        RestoreProblem.newerVersion => BackupFailure.addNewerVersion,
+        RestoreProblem.failed => failure,
+      });
     } catch (error, stackTrace) {
       debugPrint('Backup ${failure.name} failed: $error\n$stackTrace');
       result = BackupFailed(failure);
