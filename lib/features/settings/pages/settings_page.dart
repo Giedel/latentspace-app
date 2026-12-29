@@ -160,7 +160,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       _SettingEntry(
         area: _SettingsArea.data,
-        keywords: 'your data backup backups save copy storage',
+        keywords:
+            'your data backup backups save copy storage trash deleted restore',
         child: SettingsRow(
           icon: Symbols.database_rounded,
           title: AppStrings.yourDataTitle,

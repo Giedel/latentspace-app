@@ -32,6 +32,7 @@ class _ModelInstallationGateState extends ConsumerState<ModelInstallationGate> {
     // the first frame or model startup.
     unawaited(ref.read(notificationStartupProvider.future));
     unawaited(ref.read(memoryMaintenanceProvider.future));
+    unawaited(ref.read(trashMaintenanceProvider.future));
   }
 
   @override
