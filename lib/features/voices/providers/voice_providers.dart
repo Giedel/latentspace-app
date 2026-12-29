@@ -6,7 +6,6 @@ import '../../../core/services/service_providers.dart';
 import '../../../core/speech/speech_service.dart';
 import '../../../core/speech/voice_pack.dart';
 import '../../../core/speech/voice_pack_service.dart';
-import '../../chat/controllers/read_aloud_controller.dart';
 
 /// Whether this device can use the natural voices.
 final canUseNaturalVoicesProvider = FutureProvider<bool>(
@@ -32,8 +31,6 @@ class AssistantVoiceController extends AsyncNotifier<VoiceChoice?> {
       await ref
           .read(settingsRepositoryProvider)
           .setString(assistantVoiceKey, choice == null ? '' : voiceKey(choice));
-      // Android may have no voice of its own.
-      ref.invalidate(canReadAloudProvider);
     } catch (_) {
       state = previous;
       rethrow;

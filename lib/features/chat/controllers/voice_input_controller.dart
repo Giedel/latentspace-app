@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/service_providers.dart';
 import '../../../core/speech/speech_service.dart';
-import 'read_aloud_controller.dart';
 
 /// Whether a message can be spoken on this device.
 final canSpeakMessageProvider = FutureProvider<bool>(
@@ -48,8 +47,6 @@ class VoiceInputController extends Notifier<VoiceInputState> {
   Future<String?> listen() async {
     if (state.isListening) return null;
     state = const VoiceInputState(isListening: true);
-    // Otherwise the microphone hears the answer being read.
-    await ref.read(readAloudControllerProvider.notifier).stop();
     try {
       final text = await _speech.listen(
         onHeard: (text) {

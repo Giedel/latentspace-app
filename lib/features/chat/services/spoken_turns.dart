@@ -93,3 +93,16 @@ class SentenceCutter {
     ];
   }
 }
+
+/// Removes the Markdown signs that a voice would read out.
+String plainForSpeech(String text) => text
+    .replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\([^)]*\)'),
+      (match) => match.group(1)!,
+    )
+    .replaceAll(
+      RegExp(r'^[ \t]*(?:(?:#{1,6}|[-*•>])[ \t]+|```\w*)', multiLine: true),
+      '',
+    )
+    .replaceAll(RegExp(r'\*\*|__|`'), '')
+    .trim();

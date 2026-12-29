@@ -71,4 +71,12 @@ void main() {
       ]);
     });
   });
+
+  test('leaves out Markdown signs', () {
+    expect(
+      plainForSpeech('# Plan\n- **Milk**\n- `eggs`\nSee [this](https://a.b).'),
+      'Plan\nMilk\neggs\nSee this.',
+    );
+    expect(plainForSpeech('5 * 3 and snake_case'), '5 * 3 and snake_case');
+  });
 }

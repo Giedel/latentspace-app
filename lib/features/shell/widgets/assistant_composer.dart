@@ -11,7 +11,6 @@ import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/app_rounded_icon.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../chat/controllers/chat_controller.dart';
-import '../../chat/controllers/read_aloud_controller.dart';
 import '../../chat/controllers/voice_input_controller.dart';
 import '../../settings/controllers/voice_command_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
@@ -138,11 +137,10 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     if (ref.read(voiceCommandControllerProvider).value ?? false) await _send();
   }
 
-  /// Nothing may listen or speak behind a closed panel.
+  /// Nothing may listen behind a closed panel.
   void _onPanelChanged(AssistantOverlayState? _, AssistantOverlayState panel) {
     if (panel.isOpen) return;
     unawaited(ref.read(voiceInputControllerProvider.notifier).cancel());
-    unawaited(ref.read(readAloudControllerProvider.notifier).stop());
   }
 
   void _stop() {

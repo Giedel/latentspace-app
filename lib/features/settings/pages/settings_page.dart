@@ -179,7 +179,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (canUseNaturalVoices)
         _SettingEntry(
           area: _SettingsArea.tools,
-          keywords: 'assistant voice speak speech read aloud natural download',
+          keywords: 'assistant voice speak speech conversation natural download',
           child: SettingsRow(
             icon: Symbols.graphic_eq_rounded,
             title: AppStrings.assistantVoiceTitle,

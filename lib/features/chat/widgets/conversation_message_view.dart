@@ -8,7 +8,6 @@ import '../models/chat_state.dart';
 import '../providers/message_activity_provider.dart';
 import 'activity_disclosure.dart';
 import 'chat_message_bubble.dart';
-import 'read_aloud_button.dart';
 
 /// One message of the conversation together with the steps behind it.
 class ConversationMessageView extends ConsumerWidget {
@@ -55,11 +54,6 @@ class ConversationMessageView extends ConsumerWidget {
               events: saved?.events ?? const [],
               toolCalls: saved?.toolCalls ?? const [],
             )
-          : null,
-      footer:
-          message.status == ConversationMessageStatus.completed &&
-              message.content.trim().isNotEmpty
-          ? ReadAloudButton(messageId: message.id, text: message.content)
           : null,
     );
   }

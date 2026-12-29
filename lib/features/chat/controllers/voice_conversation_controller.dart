@@ -10,7 +10,6 @@ import '../../../core/speech/speech_service.dart';
 import '../models/chat_state.dart';
 import '../services/spoken_turns.dart';
 import 'chat_controller.dart';
-import 'read_aloud_controller.dart';
 import 'voice_input_controller.dart';
 
 enum VoiceConversationPhase { connecting, listening, thinking, speaking, ended }
@@ -124,7 +123,6 @@ class VoiceConversationController extends Notifier<VoiceConversationState> {
     final turn = ++_turn;
     final speech = _speech;
     await ref.read(voiceInputControllerProvider.notifier).cancel();
-    await ref.read(readAloudControllerProvider.notifier).stop();
     final isPossible = await speech.canListen() && await speech.canSpeak();
     if (!ref.mounted || turn != _turn) return;
     if (!isPossible) {
