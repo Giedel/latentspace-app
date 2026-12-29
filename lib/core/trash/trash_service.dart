@@ -59,7 +59,7 @@ class TrashService {
   Future<TrashContents> load() => _load(limit: maxPerKind);
 
   Future<TrashContents> _load({required int? limit}) async {
-    final startedAt = await _retentionStart();
+    final startedAt = await retentionStart();
     final items = <TrashItem>[];
     final unavailable = <TrashKind>{};
     for (final kind in TrashKind.values) {
@@ -71,7 +71,7 @@ class TrashService {
               id: id,
               title: title,
               deletedAt: deletedAt,
-              erasedAt: _erasedAt(kind, deletedAt, startedAt),
+              erasedAt: _erasedAt(deletedAt, startedAt),
             ),
           );
         }
@@ -338,14 +338,13 @@ class TrashService {
     }
   }
 
-  DateTime _erasedAt(TrashKind kind, DateTime deletedAt, DateTime startedAt) {
-    final from = kind != TrashKind.memory && deletedAt.isBefore(startedAt)
-        ? startedAt
-        : deletedAt;
+  DateTime _erasedAt(DateTime deletedAt, DateTime startedAt) {
+    final from = deletedAt.isBefore(startedAt) ? startedAt : deletedAt;
     return from.add(retention);
   }
 
-  Future<DateTime> _retentionStart() async {
+  /// When the retention period first applied; stored on the first call.
+  Future<DateTime> retentionStart() async {
     final stored = await _settings.getString(retentionStartKey);
     final parsed = stored == null ? null : DateTime.tryParse(stored);
     if (parsed != null) return parsed;
