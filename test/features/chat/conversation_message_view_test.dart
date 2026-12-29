@@ -37,6 +37,10 @@ void main() {
   Future<void> saveTask({
     String status = AgentTaskStatus.completed,
     String approval = ApprovalState.notRequired,
+    String tool = 'list_upcoming',
+    String risk = ToolRisk.safe,
+    String result = '{"count":2}',
+    String step = AgentEventStatus.success,
   }) async {
     await db.agentTaskDao.insertTask(
       AgentTasksCompanion.insert(
@@ -52,9 +56,10 @@ void main() {
       AgentToolCallsCompanion.insert(
         id: 'call',
         taskId: 'task',
-        toolName: 'list_upcoming',
+        toolName: tool,
         argumentsJson: '{}',
-        riskLevel: const Value(ToolRisk.safe),
+        resultJson: Value(result),
+        riskLevel: Value(risk),
         approvalState: Value(approval),
         startedAt: now,
       ),
@@ -65,6 +70,13 @@ void main() {
         AgentEventType.taskStarted,
         null,
         '{"introduction":"Let me look."}',
+        0,
+      ),
+      (
+        5,
+        AgentEventType.toolStarted,
+        'call',
+        '{"activity":"Looking at your week"}',
         0,
       ),
       // Half a minute of waiting for the user does not count as work.
@@ -79,7 +91,11 @@ void main() {
           sequence: index,
           eventType: type,
           description: '',
-          status: const Value(AgentEventStatus.success),
+          status: Value(
+            type == AgentEventType.toolFinished
+                ? step
+                : AgentEventStatus.success,
+          ),
           toolCallId: Value(toolCall),
           metadataJson: Value(metadata),
           startedAt: now.add(Duration(seconds: seconds)),
@@ -131,10 +147,13 @@ void main() {
     final gapBefore = top(line) - bottom(find.text('Let me look.'));
     expect(gapBefore, lessThan(top(outcome) - bottom(line)));
 
-    expect(find.text('Finished checking upcoming items'), findsNothing);
+    expect(find.text('Looking at your week'), findsNothing);
     await tester.tap(line);
     await tester.pump();
-    expect(find.text('Finished checking upcoming items'), findsOneWidget);
+    // One row for the step: its name, and what really came out of it.
+    expect(find.text('Looking at your week'), findsOneWidget);
+    expect(find.text('2 found'), findsOneWidget);
+    expect(find.textContaining('Finished'), findsNothing);
     await close(tester);
   });
 
@@ -145,8 +164,72 @@ void main() {
     await show(tester, message("Let me look.\n\nOkay, I won't do that."));
     await tester.tap(find.text('Skipped'));
     await tester.pump();
-    expect(find.text('Stopped checking upcoming items'), findsOneWidget);
+    expect(find.text('You did not allow this'), findsOneWidget);
     expect(find.textContaining('ailed'), findsNothing);
+    await close(tester);
+  });
+
+  for (final (tool, result, step, detail) in [
+    (
+      'create_event',
+      '{"title":"Dentist","start_at":"${DateTime(2027, 1, 1, 16).toUtc().toIso8601String()}","created":true}',
+      AgentEventStatus.success,
+      'Added Dentist, Fri 1 Jan, 16:00',
+    ),
+    (
+      'delete_transaction',
+      '{"kind":"expense","amount_minor":25000,"currency":"PHP","occurred_on":"2026-12-28","deleted":true}',
+      AgentEventStatus.success,
+      'Deleted ₱250.00, 2026-12-28',
+    ),
+    (
+      'create_event',
+      '{"status":"error","error_code":"invalid_arguments"}',
+      AgentEventStatus.failed,
+      'Did not work: the details were wrong',
+    ),
+  ]) {
+    testWidgets('a step shows its result, not a claim: $detail', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => saveTask(
+          tool: tool,
+          risk: ToolRisk.change,
+          result: result,
+          step: step,
+        ),
+      );
+      await show(tester, message('Let me look.\n\nI have done it.'));
+      await tester.tap(find.text('Worked for 1m 3s'));
+      await tester.pump();
+      expect(find.text('Looking at your week'), findsOneWidget);
+      expect(find.text(detail), findsOneWidget);
+      await close(tester);
+    });
+  }
+
+  testWidgets('a running request shows the current step in its own words', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      message('', generating: true),
+      const ChatState(
+        streamingMessageId: 'reply',
+        streamingContent: '',
+        agent: AgentTaskSessionState(
+          phase: AgentSessionPhase.running,
+          messageId: 'reply',
+          activity: 'Looking at your week.',
+        ),
+      ),
+    );
+    expect(
+      find.widgetWithText(GlintText, 'Looking at your week…'),
+      findsOneWidget,
+    );
+    expect(find.text('Working…'), findsNothing);
     await close(tester);
   });
 

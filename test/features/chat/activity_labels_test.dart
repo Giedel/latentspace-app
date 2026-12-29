@@ -120,7 +120,7 @@ void main() {
     expect(find.textContaining('\\'), findsNothing);
   });
 
-  testWidgets('existing event labels remain unchanged', (tester) async {
+  testWidgets('without an action there is nothing to open', (tester) async {
     final event = AgentEvent(
       id: 'event-1',
       taskId: 'task-1',
@@ -141,11 +141,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Task finished'), findsNothing);
+    expect(find.byType(Icon), findsNothing);
     await tester.tap(find.text('Done'));
     await tester.pump();
-
-    expect(find.text('Task finished'), findsOneWidget);
+    expect(find.text('Task finished'), findsNothing);
   });
   group('agentEventLabel', () {
     test('maps every persisted event type to short user-facing microcopy', () {

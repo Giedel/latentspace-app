@@ -484,8 +484,9 @@ stream of text deltas and tool calls. Chat (13.5) and the agent (13.7) use it.
 
 ### 13.5 Direct chat
 
-Every message goes straight to the model. `DirectChatSession` sends it with `inspectDomain` and six common read-only lookups
-(schedule, notes, transactions, budgets, spending):
+Every message goes straight to the model. `DirectChatSession` sends it with `inspectDomain`
+and six common read-only lookups (schedule, notes, transactions, budgets, spending). No
+fixed rule looks at the user's words, before or after the model does:
 
 - Text is the answer and streams immediately.
 - A tool call hands the request to `AgentRunner` with native steps (13.7), including
@@ -516,75 +517,53 @@ Every message goes straight to the model. `DirectChatSession` sends it with `ins
 - Ready lookups take no date range or limit. The model filled them in unasked and missed
   the item. They are offered once the domain is opened to read.
 - A tool that implements `FindsCategory` takes the category's name, not an id. Only an exact
-  name of the matching kind is used; otherwise the entry has no category. `create_category`
-  is offered only when the request mentions a category or budget.
-- A UTC mark on a time from the model is dropped, because it means the user's local time.
+  name of the matching kind is used; otherwise the entry has no category, and the result
+  says so.
+- A time with a time zone is refused with the reason, because it would be saved as another
+  hour than the model was told to write. So is a time without a date for a new item.
   "7:00" is read as "07:00", and an empty value counts as not given.
 - A domain with one action opens for any requested action.
-- Declarations stay under 1,000 estimated tokens for any opened action, and the starting
+- Declarations stay under 1,000 estimated tokens for any opened action, plus 20 for each
+  function's step name, and the starting
   set leaves room for at least four earlier exchanges. Tests enforce both.
 
 ### 13.7 Native agent steps
 
 - When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
-  the conversation and that call. The first call has a required `assistant_reply`, the
-  model's own sentence about what it will do; tools never receive it. The app has a
-  fallback sentence if it is empty or repeats the question.
-- If the request plainly starts with changing or deleting (`RequestWords`, English only) and
-  the model opened "add" or only looked something up, the session opens the right action
-  instead. The same goes for a request that only asks for a page. This changes nothing by
-  itself: the model still has to call the function.
-- That sentence is saved with the task's first event. Chat shows it, then the steps, then
-  the outcome. The steps are read from the stored task through its assistant message, both
-  live and after a restart.
+  the conversation and that call.
+- The session passes on what the model asks for. A call that cannot run is refused with the
+  reason; it is never changed into another one. The model works out dates and times itself
+  from the current time it is given, and each result says what was really saved.
+- The app sends no hidden corrections, and never replaces or completes the model's words. A
+  sentence such as "I'll list your events" without a call is simply its answer.
+- The instruction asks for one sentence to the user before a function. If the model skips
+  it, nothing is filled in. That sentence is saved with the task's first event; what it
+  says between later steps becomes part of the answer.
+- Every function takes a required `step`: the model's own name for what it is doing. Tools
+  never receive it. It is saved in the metadata of the step's first event.
+- Chat shows the first sentence, then one activity line, then the outcome. The line names the
+  current step while it runs and says "Worked for ..." afterwards. It opens to one row per
+  step: its name, and below it the outcome read from the stored result (`activitySteps`),
+  such as "Added Dentist, Fri 1 Jan, 16:00". Names can be wrong; outcomes cannot come from
+  the model. Both are read from the stored task, live and after a restart.
 - `AgentRunner.runTask(actions: ...)` asks the session for each next step, and applies
   permission, `ToolExecutor`, audit, and cancellation to it.
-- The task is created only when the model asks to run a tool. A reply without any action returns an empty task id and leaves no activity.
-- A failed last step fails the task, and the model's own text is not shown, because it may
-  claim success. An identical successful change is not run twice.
-- An answer such as "I have deleted it" is not shown when no change succeeded in the
-  request. The model is corrected once; if it insists, the app says nothing was changed.
-  The check knows English wording only.
-- A reply that only announces an action is sent back once with the request to do it, in
-  direct chat and during a task. This check is English only as well.
-- If the model answers a change or deletion without having called a function for it, it is
-  told once to pass on the user's words, which continues the same conversation. If the
-  request contains an item's whole name, the app tells the model which item is meant. If it
-  still does not, or the function needs an id, the session runs the domain's `list_` tools
-  as if the model had called them. They take the same permission and audit path, but the
-  model then reads the request again, which takes much longer.
-- `create_event` and `create_reminder` run only when the user named a time of day in the
-  request or the one it completes. Otherwise the app asks for it once (`TimeWords`). If the
-  request names one day, a new event or reminder is moved to that day.
-- If the user wrote one clear time ("to 4 pm"), a new or moved event or reminder gets that
-  time, whatever the model sent. A moved one also keeps its length, and its day unless the
-  user named another. This check knows English and clock times only (`TimeWords.timeIn`).
-- A time without a date gets the day the user named. If the user named none, a changed event
-  or reminder keeps its own day. If the day is unclear, the model is asked for the date.
-- Two domains opened in one turn are used one after the other. If the model answers after only
-  one part, or without using a domain it opened, it is reminded once.
-- When the user asks for a note with a title and the model picks a planner tool for it, the
-  session saves it as a note, or opens the notes domain if the call has no text for it. The
-  answer cannot say that the note was saved when it was not.
-- `create_note` does not run when the user only asked for a text to be written. The check
-  knows English wording only.
-- Opening a domain to read right after one of its ready lookups is refused once, so the
-  model answers from the result it already has.
+- The task is created only when the model asks to run a tool. A reply without any action
+  returns an empty task id and leaves no activity.
+- After a failed step the model reads the error and answers itself. The step stays failed in
+  the audit and in its row, even if the model claims success and the task completes.
+- A denied permission is told to the model, which then answers. The same action is not asked
+  again in that request, and after a denial nothing else goes online either. Chat shows
+  "Skipped". The task is not stored as cancelled, because that would undo earlier steps.
+- An identical successful call is not run twice; the model is told so.
 - A tool that implements `FindsTarget` (changing or deleting a transaction, event, to-do,
-  reminder, or note) asks the model for `item`, the user's own words, instead of an id. The
-  session finds the id through the domain service before permission is asked. If nothing
-  fits, several fit, or only part of the words fit, the app itself asks the user with a
-  short list and runs nothing. For "Delete it", the item is the one named in the exchange
-  before, if there is exactly one. Command words such as "mark" or "done" help to choose but
-  never make a match uncertain. Repeating the item's name as its title does not rename it.
-- Denying a permission ends the request without another model turn. The task is stored as
-  completed, with the app's own text and the denied call, and chat shows "Skipped". It is
-  not stored as cancelled, because that would undo earlier steps and remove the messages.
+  reminder, or note) takes `item`: its name, or an id from an earlier result. It runs only
+  when exactly one item fits. Otherwise nothing runs, and the model gets the items that come
+  close so that it can pick one or ask.
+- One domain is open at a time. If the model opens two in one turn, the second is refused.
 - A common lookup keeps the instruction, tools, and history as they were, so the engine
   continues without reading anything again, also for the next message. Opening a domain
   changes them, so that turn is read from the start, with only the last two exchanges.
-- A successful lookup tells the model that the user sees only its answer. Without that it
-  replied "Here are your notes" and named none.
 - The composer's files button gives one message access to workspace files. That message
   uses a separate `DirectChatSession` that declares the file tools, so the ordinary
   conversation never does. It is read from the start, which takes longer.

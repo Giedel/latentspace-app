@@ -256,7 +256,8 @@ they should not be the default user-facing descriptions.
 
 **Current mapping (implemented):** progress events are persisted with structured types
 and descriptions. `ChatActivityCard` renders the live Agent Task inside Chat and
-translates raw tool identifiers into user-facing activity labels; the task detail view
+shows the assistant's own name for each step, or a label for the tool when it gave none,
+with the saved outcome below it; the task detail view
 keeps the full timeline, risk, and approval data for audit. The activity states are
 represented by the agent task status and session phase (waiting, in progress, waiting for
 permission, completed, failed, cancelled).
@@ -411,7 +412,7 @@ feature.
 | Agent Coordinator | Implemented | `AgentCoordinator` over `AgentRunner`. |
 | Shared Inference Coordinator | Implemented | `InferenceCoordinator`; see `AI_RUNTIME_DESIGN.md` §13. |
 | Conversation tables and `conversation_id` | Implemented | Migration 3 → 4 applied. |
-| Human-readable activity in Chat | Implemented | `ChatActivityCard` translates tool identifiers. |
+| Human-readable activity in Chat | Implemented | `ActivityDisclosure` with `activitySteps`. |
 | Continue generation | Not implemented | Stop exists; continue behavior is undefined. |
 | Systemwide soft delete and retention | Partial | `deleted_at` columns and conversation restore exist; retention undecided. |
 | Attachments, voice input/output, voice commands, AI memory, cloud inference | Future / excluded | Not in first C4.1 Chat release. |

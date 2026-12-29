@@ -43,7 +43,7 @@ class ConversationMessageView extends ConsumerWidget {
       activity: isLive || saved != null
           ? ActivityDisclosure(
               label: isLive
-                  ? liveActivityLabel(agent.phase)
+                  ? liveActivityLabel(agent.phase, agent.activity)
                   : finishedActivityLabel(
                       saved!.status,
                       saved.toolCalls,

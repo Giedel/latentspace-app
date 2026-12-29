@@ -87,6 +87,12 @@ class ChatAgentTask {
       );
     };
     actions.onText?.call('');
+    actions.onActivity = (activity) {
+      if (_disposed || run != _runSerial) return;
+      _state = _state.copyWith(
+        agent: _state.agent.copyWith(activity: activity),
+      );
+    };
 
     try {
       final result = await _ref

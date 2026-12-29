@@ -447,7 +447,7 @@ Future<void> _expectBlocked(
 }) async {
   final harness = scenario.harness;
   expect(scenario.result.status, AgentTaskStatus.completed);
-  expect(scenario.result.finalAnswer, "Okay, I won't do that.");
+  expect(scenario.result.finalAnswer, 'Done');
   expect(harness.service.calls, 0);
   expect(harness.permissionRequests, hasLength(prompted ? 1 : 0));
 
@@ -494,8 +494,8 @@ Future<void> _expectBlocked(
     AgentEventStatus.failed,
   );
 
-  // The denial ends the task, so the model is not asked again.
-  expect(harness.engine.prompts, hasLength(1));
+  // The model learns that it was denied, and answers itself.
+  expect(harness.engine.prompts, hasLength(2));
   expectNoRawDetails(
     [
       call.resultJson ?? '',
@@ -592,13 +592,9 @@ Future<void> _expectInvalidArguments(
   required Map<String, Object?> arguments,
 }) async {
   final harness = scenario.harness;
-  expect(scenario.result.status, AgentTaskStatus.failed);
-  // The model says "Done", which must never reach the user.
-  expect(scenario.result.finalAnswer, isNull);
-  expect(
-    scenario.result.errorDetails,
-    'The last step did not work, so this is not finished.',
-  );
+  // Its words are kept; the step itself stays marked as failed.
+  expect(scenario.result.status, AgentTaskStatus.completed);
+  expect(scenario.result.finalAnswer, 'Done');
   expect(harness.service.calls, 0);
   expect(harness.tool.sawFileSystem, isNull);
   expect(harness.permissionRequests, isEmpty);
@@ -630,7 +626,7 @@ Future<void> _expectInvalidArguments(
     AgentEventType.taskStarted,
     AgentEventType.toolStarted,
     AgentEventType.toolFinished,
-    AgentEventType.taskFailed,
+    AgentEventType.taskCompleted,
   ]);
   expectSequencesMonotonic(events);
   expect(
@@ -664,7 +660,7 @@ Future<void> _expectInvalidArguments(
 
   expect(
     (await harness.task(scenario.result.taskId))?.status,
-    AgentTaskStatus.failed,
+    AgentTaskStatus.completed,
   );
 }
 
@@ -678,13 +674,9 @@ Future<void> _expectExecutionFailure(
   required List<String> secrets,
 }) async {
   final harness = scenario.harness;
-  expect(scenario.result.status, AgentTaskStatus.failed);
-  // The model says "Done", which must never reach the user.
-  expect(scenario.result.finalAnswer, isNull);
-  expect(
-    scenario.result.errorDetails,
-    'The last step did not work, so this is not finished.',
-  );
+  // Its words are kept; the step itself stays marked as failed.
+  expect(scenario.result.status, AgentTaskStatus.completed);
+  expect(scenario.result.finalAnswer, 'Done');
   expect(harness.service.calls, serviceCalls);
   expect(harness.tool.sawFileSystem, isFalse);
   expect(harness.permissionRequests, isEmpty);
@@ -713,7 +705,7 @@ Future<void> _expectExecutionFailure(
     AgentEventType.taskStarted,
     AgentEventType.toolStarted,
     AgentEventType.toolFinished,
-    AgentEventType.taskFailed,
+    AgentEventType.taskCompleted,
   ]);
   expectSequencesMonotonic(events);
   expect(
@@ -730,7 +722,7 @@ Future<void> _expectExecutionFailure(
   );
 
   final task = await harness.task(scenario.result.taskId);
-  expect(task?.status, AgentTaskStatus.failed);
+  expect(task?.status, AgentTaskStatus.completed);
   expectNoRawDetails(harness.engine.prompts.last, secrets);
   expectNoRawDetails(
     [
@@ -1373,8 +1365,8 @@ void main() {
 
       final result = await harness.run();
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(result.finalAnswer, isNull);
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, 'Done');
       expect(harness.service.calls, 0);
       expect(harness.tool.sawFileSystem, isNull);
       expect(harness.permissionRequests, isEmpty);
@@ -1405,7 +1397,7 @@ void main() {
         AgentEventType.taskStarted,
         AgentEventType.toolStarted,
         AgentEventType.toolFinished,
-        AgentEventType.taskFailed,
+        AgentEventType.taskCompleted,
       ]);
       expectSequencesMonotonic(events);
       expect(
@@ -1429,7 +1421,7 @@ void main() {
       ]);
       expect(
         (await harness.task(result.taskId))?.status,
-        AgentTaskStatus.failed,
+        AgentTaskStatus.completed,
       );
     });
 
@@ -1446,7 +1438,7 @@ void main() {
 
       final result = await harness.run();
 
-      expect(result.status, AgentTaskStatus.failed);
+      expect(result.status, AgentTaskStatus.completed);
       expect(harness.service.calls, 0);
       expect(harness.permissionRequests, isEmpty);
       final call = (await harness.toolCalls(result.taskId)).single;
@@ -1596,7 +1588,7 @@ void main() {
       );
 
       expect(result.status, AgentTaskStatus.completed);
-      expect(result.finalAnswer, "Okay, I won't do that.");
+      expect(result.finalAnswer, 'Done');
       expect(await harness.database.notesDao.getActiveNotes(), hasLength(1));
       final call = (await harness.toolCalls(result.taskId)).single;
       expect(call.toolName, 'delete_note');
@@ -1605,7 +1597,7 @@ void main() {
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.permissionDenied);
       expect(call.errorDetails, 'Permission was denied for "delete_note".');
-      expect(harness.engine.prompts, hasLength(1));
+      expect(harness.engine.prompts, hasLength(2));
     });
 
     test('never-ask runs the write tool without prompting', () async {
@@ -1643,7 +1635,7 @@ void main() {
           },
         );
 
-        expect(result.status, AgentTaskStatus.failed);
+        expect(result.status, AgentTaskStatus.completed);
         expect(harness.permissionRequests, isEmpty);
         expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
         final call = (await harness.toolCalls(result.taskId)).single;
@@ -1675,7 +1667,7 @@ void main() {
 
       final result = await harness.run();
 
-      expect(result.status, AgentTaskStatus.failed);
+      expect(result.status, AgentTaskStatus.completed);
       final call = (await harness.toolCalls(result.taskId)).single;
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.executionFailed);
