@@ -13,8 +13,14 @@ import '../../helpers/golden_app.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
-  for (final brightness in Brightness.values) {
-    testWidgets('assistant voice, ${brightness.name}', (tester) async {
+  for (final (brightness, isSlow) in [
+    for (final brightness in Brightness.values) ...[
+      (brightness, false),
+      (brightness, true),
+    ],
+  ]) {
+    final name = '${isSlow ? 'slow_' : ''}${brightness.name}';
+    testWidgets('assistant voice, $name', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       final [phonon, pocket] = voicePacks;
@@ -33,7 +39,9 @@ void main() {
           overrides: [
             appDatabaseProvider.overrideWithValue(database),
             voicePackServiceProvider.overrideWithValue(packs),
-            speechServiceProvider.overrideWithValue(FakeSpeechService()),
+            speechServiceProvider.overrideWithValue(
+              FakeSpeechService()..isFastEnough = !isSlow,
+            ),
           ],
           child: const SizedBox.expand(child: AssistantVoicePage()),
         ),
@@ -45,7 +53,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(AssistantVoicePage),
-        matchesGoldenFile('images/assistant_voice_${brightness.name}.png'),
+        matchesGoldenFile('images/assistant_voice_$name.png'),
       );
       await tester.pumpWidget(const SizedBox.shrink());
     });

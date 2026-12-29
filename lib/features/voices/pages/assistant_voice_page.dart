@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/load_error.dart';
 import '../providers/voice_providers.dart';
 import '../widgets/voice_pack_card.dart';
+import '../widgets/voice_speed_note.dart';
 
 /// Lets the user hear, download and choose the voice of the assistant.
 class AssistantVoicePage extends ConsumerWidget {
@@ -111,6 +112,7 @@ class AssistantVoicePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (chosen != null) VoiceSpeedNote(name: chosen.voice.name),
         AppSurface(
           onTap: () => _choose(context, ref, null),
           selected: chosen == null,

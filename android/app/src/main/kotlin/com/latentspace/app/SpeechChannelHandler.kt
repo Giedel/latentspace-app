@@ -93,7 +93,13 @@ class SpeechChannelHandler(
                 result.success(null)
             }
             "canSpeak" -> if (chosenVoice(call) != null) result.success(true) else withSpeech(result::success)
-            "speak" -> speak(call.argument<String>("text").orEmpty(), chosenVoice(call), result)
+            "speak" -> speak(
+                call.argument<String>("text").orEmpty(),
+                chosenVoice(call),
+                call.argument<Boolean>("evenIfSlow") ?: false,
+                result,
+            )
+            "keepsUp" -> keepsUp(chosenVoice(call), result)
             "canUseNaturalVoices" -> result.success(canUseNaturalVoices())
             "playSample" -> playSample(call.argument<String>("asset").orEmpty(), result)
             "stopSpeaking" -> {
@@ -381,11 +387,44 @@ class SpeechChannelHandler(
         return ChosenVoice(file, call.argument<String>("voiceId") ?: return null)
     }
 
-    private fun speak(text: String, voice: ChosenVoice?, result: MethodChannel.Result) {
+    /** Measured once for each voice file, which takes a few seconds on a slow phone. */
+    private fun keepsUp(voice: ChosenVoice?, result: MethodChannel.Result) {
         if (voice == null || !canUseNaturalVoices()) {
-            speakWithAndroid(text, result)
+            result.error(ERR_UNAVAILABLE, null, null)
             return
         }
+        VoicePace.keepsUp(voice.file)?.let {
+            result.success(it)
+            return
+        }
+        naturalVoice().measure(voice.file, voice.id) { pace ->
+            if (pace == null) {
+                result.error(ERR_FAILED, null, null)
+            } else {
+                result.success(VoicePace.save(voice.file, pace))
+            }
+        }
+    }
+
+    /** A slow [voice] is used only when the user wants that, or when Android has none. */
+    private fun speak(text: String, voice: ChosenVoice?, evenIfSlow: Boolean, result: MethodChannel.Result) {
+        if (voice == null || !canUseNaturalVoices()) {
+            speakWithAndroid(text, result)
+        } else if (evenIfSlow || VoicePace.keepsUp(voice.file) != false) {
+            speakNaturally(text, voice, result)
+        } else {
+            withSpeech { canSpeak ->
+                if (canSpeak) speakWithAndroid(text, result) else speakNaturally(text, voice, result)
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun naturalVoice() =
+        naturalVoice ?: NaturalVoice(activity.applicationContext).also { naturalVoice = it }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun speakNaturally(text: String, voice: ChosenVoice, result: MethodChannel.Result) {
         stopSpeaking()
         if (text.isBlank()) {
             result.success(null)
@@ -398,8 +437,7 @@ class SpeechChannelHandler(
         } else {
             AudioAttributes.USAGE_VOICE_COMMUNICATION
         }
-        val natural = naturalVoice ?: NaturalVoice(activity.applicationContext).also { naturalVoice = it }
-        natural.speak(voice.file, voice.id, text, usage) { outcome ->
+        naturalVoice().speak(voice.file, voice.id, text, usage) { outcome ->
             if (speaking !== result) return@speak
             when (outcome) {
                 NaturalVoice.Outcome.FINISHED -> endSpeaking { it.success(null) }

@@ -11,6 +11,10 @@ class FakeSpeechService implements SpeechService {
   final bool speaks;
   bool hasNaturalVoices = false;
 
+  /// The answer of [keepsUp], or an error when null.
+  bool? isFastEnough = true;
+  int speedChecks = 0;
+
   /// What was read aloud, and 'stop' each time it was stopped.
   final spoken = <String>[];
 
@@ -106,6 +110,12 @@ class FakeSpeechService implements SpeechService {
 
   @override
   Future<bool> canUseNaturalVoices() async => hasNaturalVoices;
+
+  @override
+  Future<bool> keepsUp(VoiceChoice choice) async {
+    speedChecks++;
+    return isFastEnough ?? (throw const SpeechException(SpeechProblem.failed));
+  }
 
   @override
   Future<void> playSample(NaturalVoice voice) => speak(voice.sample);

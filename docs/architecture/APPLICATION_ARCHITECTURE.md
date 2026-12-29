@@ -398,6 +398,11 @@ Settings > Assistant voice (Android 9 and later).
   the fastest cores of the device. It plays as a call, so that the echo is removed. The model is
   released after a minute without use and when the app is left. If the voice cannot start,
   Android's voice reads the text.
+- **Slow devices:** `keepsUp` measures a voice once on each device, without a sound, and
+  `VoicePace` keeps the result beside the voice file. If one second of speech takes more than 0.6
+  seconds, conversations use Android's voice, because the assistant's writing slows speech down
+  further. The page and Settings say so, and the user can choose the voice anyway. A slow voice
+  still speaks when Android has no offline voice.
 - **Privacy:** no text leaves the device. MediaPipe's usage reporting is excluded from the build in
   `android/app/build.gradle.kts`; keep it that way when the library is updated.
 - `PlatformSpeechService` reads the choice before each text, so callers do not know about voices.

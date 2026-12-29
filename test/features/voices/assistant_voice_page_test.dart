@@ -179,6 +179,69 @@ void main() {
     expect(container.read(activeVoiceProvider), isNull);
   });
 
+  group('the speed of the chosen voice', () {
+    setUp(() async {
+      packs.set(phonon, installed);
+      await container
+          .read(settingsRepositoryProvider)
+          .setString(assistantVoiceKey, '${phonon.file}/freya');
+    });
+
+    testWidgets('is not mentioned when it is fast enough', (tester) async {
+      await pump(tester);
+      expect(speech.speedChecks, 1);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.textContaining('slow'), findsNothing);
+    });
+
+    testWidgets('is not checked for the voice of the phone', (tester) async {
+      await container
+          .read(settingsRepositoryProvider)
+          .setString(assistantVoiceKey, '');
+      await pump(tester);
+      expect(speech.speedChecks, 0);
+    });
+
+    testWidgets('a slow voice can be used anyway', (tester) async {
+      speech.isFastEnough = false;
+      await pump(tester);
+      expect(find.text('Freya is slow on this device'), findsOneWidget);
+      expect(
+        find.textContaining('Conversations use your phone’s voice'),
+        findsOneWidget,
+      );
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('Expect a pause before each sentence.'), findsOneWidget);
+      expect(
+        await container
+            .read(settingsRepositoryProvider)
+            .getBool(usesSlowVoiceKey),
+        isTrue,
+      );
+    });
+
+    testWidgets('can be checked again after a failure', (tester) async {
+      speech.isFastEnough = null;
+      await pump(tester);
+      expect(find.text('The speed could not be checked'), findsOneWidget);
+      expect(speech.speedChecks, 1);
+
+      speech.isFastEnough = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Freya is slow on this device'), findsOneWidget);
+    });
+
+    testWidgets('fits with large text', (tester) async {
+      speech.isFastEnough = false;
+      await pump(tester, textScale: 2);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   for (final width in [420.0, 700.0, 1100.0]) {
     testWidgets('fits ${width.toInt()} pixels with large text', (tester) async {
       packs.set(phonon, installed);

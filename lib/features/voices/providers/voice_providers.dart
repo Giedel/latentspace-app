@@ -53,6 +53,38 @@ final activeVoiceProvider = Provider<VoiceChoice?>((ref) {
       : null;
 });
 
+/// Whether the used voice is fast enough for a conversation. Null for Android's
+/// voice. Measuring is not repeated by itself after a failure.
+final voiceKeepsUpProvider = FutureProvider<bool?>((ref) async {
+  final choice = ref.watch(activeVoiceProvider);
+  if (choice == null) return null;
+  return ref.watch(speechServiceProvider).keepsUp(choice);
+}, retry: (_, _) => null);
+
+/// Whether a voice is used although it is slow on this device. Off by default.
+class SlowVoiceController extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async =>
+      await ref.read(settingsRepositoryProvider).getBool(usesSlowVoiceKey) ??
+      false;
+
+  Future<void> setEnabled(bool isEnabled) async {
+    final previous = state;
+    state = AsyncData(isEnabled);
+    try {
+      await ref
+          .read(settingsRepositoryProvider)
+          .setBool(usesSlowVoiceKey, isEnabled);
+    } catch (_) {
+      state = previous;
+      rethrow;
+    }
+  }
+}
+
+final slowVoiceControllerProvider =
+    AsyncNotifierProvider<SlowVoiceController, bool>(SlowVoiceController.new);
+
 /// Plays one recording at a time. The state is its [NaturalVoice.sample].
 class VoiceSampleController extends Notifier<String?> {
   SpeechService get _speech => ref.read(speechServiceProvider);

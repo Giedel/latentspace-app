@@ -166,7 +166,7 @@ class VoiceDownloadChannelHandler(context: Context) :
     private fun remove(file: String) {
         workManager.cancelUniqueWork(workName(file)).result.get()
         val directory = VoiceFiles.directory(appContext)
-        for (name in listOf(file, "$file.part")) {
+        for (name in listOf(file, "$file.part", VoicePace.nameFor(file))) {
             val target = File(directory, name)
             if (target.exists() && !target.delete()) throw IOException("The voice was not deleted")
         }

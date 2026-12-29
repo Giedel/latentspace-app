@@ -187,11 +187,17 @@ final speechServiceProvider = Provider<SpeechService>(
     chosenVoice: () async => voiceForKey(
       await ref.read(settingsRepositoryProvider).getString(assistantVoiceKey),
     ),
+    usesSlowVoice: () async =>
+        await ref.read(settingsRepositoryProvider).getBool(usesSlowVoiceKey) ??
+        false,
   ),
 );
 
 /// The setting with the voice of the assistant, see [voiceForKey].
 const assistantVoiceKey = 'assistant_voice';
+
+/// Whether a chosen voice speaks even where [SpeechService.keepsUp] is false.
+const usesSlowVoiceKey = 'assistant_voice_even_if_slow';
 
 /// Downloads and removes the natural voices.
 final voicePackServiceProvider = Provider<VoicePackService>(

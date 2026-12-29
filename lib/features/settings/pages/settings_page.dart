@@ -148,6 +148,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final canUseNaturalVoices =
         ref.watch(canUseNaturalVoicesProvider).value ?? false;
     final voice = canUseNaturalVoices ? ref.watch(activeVoiceProvider) : null;
+    final isVoiceTooSlow =
+        voice != null &&
+        ref.watch(voiceKeepsUpProvider).value == false &&
+        !(ref.watch(slowVoiceControllerProvider).value ?? false);
 
     return [
       _SettingEntry(
@@ -179,11 +183,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (canUseNaturalVoices)
         _SettingEntry(
           area: _SettingsArea.tools,
-          keywords: 'assistant voice speak speech conversation natural download',
+          keywords:
+              'assistant voice speak speech conversation natural download',
           child: SettingsRow(
             icon: Symbols.graphic_eq_rounded,
             title: AppStrings.assistantVoiceTitle,
-            subtitle: voice?.voice.name ?? 'Your phone’s voice',
+            subtitle: switch (voice?.voice.name) {
+              null => 'Your phone’s voice',
+              final name when isVoiceTooSlow =>
+                'Your phone’s voice, because $name is slow here',
+              final name => name,
+            },
             onTap: _openVoices,
           ),
         ),

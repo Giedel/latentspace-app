@@ -126,6 +126,39 @@ void main() {
       });
     });
 
+    test('says when a slow voice is wanted anyway', () async {
+      final calls = <MethodCall>[];
+      answer((call) async {
+        calls.add(call);
+        return null;
+      });
+      await PlatformSpeechService(
+        chosenVoice: () async => choice,
+        usesSlowVoice: () async => true,
+      ).speak('Hello');
+      expect(calls.single.arguments, containsPair('evenIfSlow', true));
+    });
+
+    test('reports whether the voice keeps up', () async {
+      final calls = <MethodCall>[];
+      answer((call) async {
+        calls.add(call);
+        return false;
+      });
+      expect(await PlatformSpeechService().keepsUp(choice), isFalse);
+      expect(calls.single.method, 'keepsUp');
+      expect(calls.single.arguments, {
+        'voiceFile': pack.file,
+        'voiceId': pack.voices.last.id,
+      });
+
+      answer((_) => throw PlatformException(code: 'FAILED'));
+      await expectLater(
+        PlatformSpeechService().keepsUp(choice),
+        throwsA(isA<SpeechException>()),
+      );
+    });
+
     test('stays silent when stopped before the voice is known', () async {
       final calls = <String>[];
       answer((call) async {

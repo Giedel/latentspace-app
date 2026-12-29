@@ -73,6 +73,11 @@ abstract interface class SpeechService {
   /// Whether a [VoicePack] can run on this device.
   Future<bool> canUseNaturalVoices();
 
+  /// Whether [choice] is fast enough here for a conversation. It is measured
+  /// once on each device, which takes a few seconds. Throws a
+  /// [SpeechException].
+  Future<bool> keepsUp(VoiceChoice choice);
+
   /// Plays the recording of [voice]. Returns once it ended or was stopped.
   Future<void> playSample(NaturalVoice voice);
 }
@@ -81,8 +86,9 @@ abstract interface class SpeechService {
 /// cannot listen or speak.
 class PlatformSpeechService implements SpeechService {
   /// [chosenVoice] is asked before each text. Null means Android's voice, which
-  /// is also used while the chosen one is not installed.
-  PlatformSpeechService({this._chosenVoice}) {
+  /// is also used while the chosen one is not installed, or is too slow here
+  /// unless [usesSlowVoice].
+  PlatformSpeechService({this._chosenVoice, this._usesSlowVoice}) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'heard':
@@ -109,6 +115,7 @@ class PlatformSpeechService implements SpeechService {
   static const _channel = MethodChannel('com.latentspace/speech');
 
   final Future<VoiceChoice?> Function()? _chosenVoice;
+  final Future<bool> Function()? _usesSlowVoice;
 
   void Function(String text)? _onHeard;
   void Function(bool isInterruptible)? _onInterruptible;
@@ -192,6 +199,11 @@ class PlatformSpeechService implements SpeechService {
   Future<bool> canUseNaturalVoices() => _can('canUseNaturalVoices');
 
   @override
+  Future<bool> keepsUp(VoiceChoice choice) async =>
+      await _call<bool>('keepsUp', _argumentsOf(choice)) ??
+      (throw const SpeechException(SpeechProblem.failed));
+
+  @override
   Future<void> playSample(NaturalVoice voice) {
     _speakRequest++;
     return _call<void>('playSample', {'asset': voice.sample});
@@ -199,11 +211,19 @@ class PlatformSpeechService implements SpeechService {
 
   int _speakRequest = 0;
 
-  Future<Map<String, String>> _voice() async {
+  static Map<String, Object> _argumentsOf(VoiceChoice choice) => {
+    'voiceFile': choice.pack.file,
+    'voiceId': choice.voice.id,
+  };
+
+  Future<Map<String, Object>> _voice() async {
     try {
       final choice = await _chosenVoice?.call();
       if (choice == null) return const {};
-      return {'voiceFile': choice.pack.file, 'voiceId': choice.voice.id};
+      return {
+        ..._argumentsOf(choice),
+        if (await _usesSlowVoice?.call() ?? false) 'evenIfSlow': true,
+      };
     } catch (error) {
       debugPrint('The chosen voice could not be read: $error');
       return const {};

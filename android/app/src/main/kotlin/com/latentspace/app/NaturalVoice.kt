@@ -80,6 +80,47 @@ class NaturalVoice(private val context: Context) {
         }
     }
 
+    /**
+     * How long one second of speech takes to make, in seconds. Null when the voice failed. Nothing
+     * is played.
+     */
+    fun measure(file: File, voiceId: String, onEnd: (Float?) -> Unit) {
+        mainHandler.removeCallbacks(releaseWhenIdle)
+        worker.execute {
+            val pace = try {
+                val engine = load(file)
+                // The first text also prepares the engine. Later, other work can only make it
+                // look slower than it is.
+                List(MEASUREMENTS) { measureOnce(engine, voiceId) }.min()
+            } catch (error: Exception) {
+                Log.w(TAG, "The voice could not be measured", error)
+                null
+            } catch (error: LinkageError) {
+                Log.w(TAG, "The voice cannot run on this device", error)
+                null
+            }
+            Log.i(TAG, "$voiceId: one second of speech takes $pace s")
+            mainHandler.post {
+                if (current == null) mainHandler.postDelayed(releaseWhenIdle, IDLE_MILLIS)
+                onEnd(pace)
+            }
+        }
+    }
+
+    private fun measureOnce(engine: TextToSpeech, voiceId: String): Float {
+        val started = SystemClock.elapsedRealtime()
+        var millis = 0f
+        engine.openStream(MEASURED_TEXT, SynthesisOptions(voiceId = voiceId), finishInput = true).use {
+            while (true) {
+                val chunk = it.readNext() ?: break
+                if (chunk.samples.isNotEmpty()) millis += chunk.samples.size * 1000f / chunk.sampleRateHz
+                if (chunk.isFinal) break
+            }
+        }
+        check(millis > 0) { "The voice made no sound" }
+        return (SystemClock.elapsedRealtime() - started) / millis
+    }
+
     /** Silent at once. The answer of the stopped text is dropped. */
     fun stop() {
         current?.stop()
@@ -292,6 +333,9 @@ class NaturalVoice(private val context: Context) {
         const val TAG = "NaturalVoice"
         const val IDLE_MILLIS = 60_000L
         const val BUFFER_MILLIS = 10_000
+
+        const val MEASUREMENTS = 2
+        const val MEASURED_TEXT = "The light bends, and comes back to your eyes."
 
         /** Enough to measure the speed. */
         const val SMALLEST_HEAD_START_MILLIS = 700
