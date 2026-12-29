@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../backup/pages/your_data_page.dart';
 import '../../history/pages/task_history_page.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
@@ -56,6 +57,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         builder: (_) => const TaskHistoryPage(),
       ),
     );
+  }
+
+  void _openYourData() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const YourDataPage()));
   }
 
   void _openAbout() {
@@ -152,6 +158,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       _SettingEntry(
+        area: _SettingsArea.data,
+        keywords: 'your data backup backups save copy storage',
+        child: SettingsRow(
+          icon: Symbols.database_rounded,
+          title: AppStrings.yourDataTitle,
+          subtitle: AppStrings.yourDataSubtitle,
+          onTap: _openYourData,
+        ),
+      ),
+      _SettingEntry(
         area: _SettingsArea.permissions,
         keywords: 'permission preset tools ask every time sensitive auto',
         child: permissionMode.when(
@@ -188,6 +204,7 @@ enum _SettingsArea {
   appearance(AppStrings.appearanceSection),
   tools(AppStrings.toolsSection),
   permissions(AppStrings.permissionsSection),
+  data(AppStrings.dataSection),
   about(AppStrings.aboutSection);
 
   const _SettingsArea(this.title);

@@ -43,6 +43,9 @@ abstract final class AppStrings {
   static const String toolsSection = 'Tools';
   static const String permissionsSection = 'Permissions';
   static const String permissionPresetLabel = 'Permission preset';
+  static const String dataSection = 'Data';
+  static const String yourDataTitle = 'Your data';
+  static const String yourDataSubtitle = 'Back up what you keep here';
   static const String aboutSection = 'About';
   static const String aboutRowTitle = 'About LatentSpace';
   static const String settingsSearchHint = 'Search settings';

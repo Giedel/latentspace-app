@@ -1,0 +1,91 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/backup/backup_library.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_icon_badge.dart';
+import '../../../shared/widgets/app_surface.dart';
+
+/// Local date and time of [backup], in the user's clock format.
+String backupTimeLabel(BuildContext context, BackupFile backup) {
+  final local = backup.createdAt.toLocal();
+  final localizations = MaterialLocalizations.of(context);
+  final time = localizations.formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '${localizations.formatMediumDate(local)}, $time';
+}
+
+/// Size in the largest unit that keeps the number readable.
+String backupSizeLabel(int bytes) {
+  const kilobyte = 1000;
+  const megabyte = kilobyte * 1000;
+  if (bytes < megabyte) return '${(bytes / kilobyte).ceil()} KB';
+  return '${(bytes / megabyte).toStringAsFixed(1)} MB';
+}
+
+/// One stored backup with its time, size and delete action.
+class BackupTile extends StatelessWidget {
+  const BackupTile({
+    super.key,
+    required this.backup,
+    required this.isDeleting,
+    required this.onDelete,
+  });
+
+  final BackupFile backup;
+  final bool isDeleting;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppSurface(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          const AppIconBadge(icon: Symbols.inventory_2_rounded),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  backupTimeLabel(context, backup),
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  backupSizeLabel(backup.sizeInBytes),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isDeleting)
+            const SizedBox.square(
+              dimension: AppSizes.minTapTarget,
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Delete backup',
+              onPressed: onDelete,
+              icon: const Icon(Symbols.delete_rounded),
+            ),
+        ],
+      ),
+    );
+  }
+}
