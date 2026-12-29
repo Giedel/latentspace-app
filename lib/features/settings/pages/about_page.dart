@@ -1,9 +1,9 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/app_reveal.dart';
 
 /// Dedicated About page, opened from the About row in Settings.
@@ -33,22 +33,10 @@ class AboutPage extends StatelessWidget {
           AppReveal(
             child: Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [colors.primary, colors.tertiary],
-                    ),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                  ),
-                  child: const Icon(
-                    Symbols.auto_awesome_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
+                AssistantBadge(
+                  size: 52,
+                  iconSize: 24,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(

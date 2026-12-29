@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/services/direct_chat_session.dart';
@@ -218,29 +219,17 @@ class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isHome) ...[
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [colors.primary, colors.tertiary],
+              AssistantBadge(
+                size: 18,
+                iconSize: 11,
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Symbols.auto_awesome_rounded,
-                  size: 11,
-                  color: Colors.white,
-                ),
+                ],
               ),
               const SizedBox(width: AppSpacing.sm),
             ],

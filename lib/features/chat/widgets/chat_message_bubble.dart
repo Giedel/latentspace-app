@@ -4,9 +4,8 @@ import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 
+import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/glint_text.dart';
-
-import 'package:material_symbols_icons/symbols.dart';
 
 /// One persisted Chat message. Streaming text is passed separately because it
 /// is not written to the database on every token.
@@ -178,22 +177,12 @@ class _AssistantMessage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [colors.primary, colors.tertiary],
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: AssistantBadge(
+              size: 26,
+              iconSize: 13,
               borderRadius: BorderRadius.circular(AppRadius.xs),
-            ),
-            child: const Icon(
-              Symbols.auto_awesome_rounded,
-              size: 13,
-              color: Colors.white,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
