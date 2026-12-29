@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/widgets/app_surface.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
@@ -32,7 +32,8 @@ class PlannerAgendaView extends ConsumerWidget {
     final agenda = ref.watch(plannerAgendaProvider);
 
     return agenda.when(
-      loading: () => const _AgendaSkeleton(),
+      loading: () =>
+          const SkeletonList(leading: true, label: 'Loading planner'),
       error: (_, _) => _AgendaMessage(
         child: EmptyState(
           icon: Symbols.error_rounded,
@@ -242,74 +243,3 @@ class _AgendaMessage extends StatelessWidget {
 ///
 /// It is static on purpose: a repeating shimmer would never settle in tests
 /// and would keep the screen busy for no reason.
-class _AgendaSkeleton extends StatelessWidget {
-  const _AgendaSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    Widget bar(double widthFactor, double height) {
-      return FractionallySizedBox(
-        alignment: Alignment.centerLeft,
-        widthFactor: widthFactor,
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(AppRadius.xs),
-          ),
-        ),
-      );
-    }
-
-    return ExcludeSemantics(
-      child: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.xxxl,
-        ),
-        children: [
-          for (var index = 0; index < 4; index++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: AppSurface(
-                tone: AppSurfaceTone.plain,
-                border: true,
-                radius: AppRadius.lg,
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHighest.withValues(
-                          alpha: 0.6,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          bar(0.55, 12),
-                          const SizedBox(height: AppSpacing.sm),
-                          bar(0.3, 10),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}

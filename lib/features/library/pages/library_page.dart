@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../memory/pages/memory_page.dart';
 import '../providers/library_providers.dart';
@@ -114,7 +115,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           child: notes.when(
             skipLoadingOnRefresh: true,
             skipLoadingOnReload: true,
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const SkeletonList(lines: 3, label: 'Loading notes'),
             error: (_, _) => Center(
               child: SingleChildScrollView(
                 child: EmptyState(

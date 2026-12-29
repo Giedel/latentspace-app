@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
@@ -151,6 +154,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(plannerControllerProvider).delete(entry);
+      unawaited(AppHaptics.deleted());
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
@@ -167,6 +171,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     final controller = ref.read(plannerControllerProvider);
     try {
       await controller.completeTodo(entry.sourceId);
+      unawaited(AppHaptics.success());
       if (!mounted) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
@@ -177,6 +182,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
             onPressed: () async {
               try {
                 await controller.reopenTodo(entry.sourceId);
+                unawaited(AppHaptics.success());
                 if (!mounted) return;
                 messenger.showSnackBar(
                   SnackBar(
@@ -242,23 +248,27 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
             ],
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: Row(
-            children: [
-              for (final option in PlannerFilter.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: ChoiceChip(
-                    key: ValueKey('planner-filter-${option.name}'),
-                    label: Text(option.label),
-                    selected: filter == option,
-                    onSelected: (_) =>
-                        ref.read(plannerFilterProvider.notifier).select(option),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Row(
+              children: [
+                for (final option in PlannerFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: ChoiceChip(
+                      key: ValueKey('planner-filter-${option.name}'),
+                      label: Text(option.label),
+                      selected: filter == option,
+                      onSelected: (_) => ref
+                          .read(plannerFilterProvider.notifier)
+                          .select(option),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),

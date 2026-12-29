@@ -46,6 +46,9 @@ abstract final class AppMotion {
   static const Duration slow = Duration(milliseconds: 380);
   static const Duration sheet = Duration(milliseconds: 320);
 
+  /// Half of one breath of a loading placeholder.
+  static const Duration pulse = Duration(milliseconds: 900);
+
   static const Curve standard = Curves.easeOutCubic;
   static const Curve emphasized = Curves.easeOutQuart;
   static const Curve entrance = Curves.easeOutCubic;

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/finance/finance_summary.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../models/finance_month_data.dart';
 import '../providers/finance_providers.dart';
@@ -235,48 +236,35 @@ class _FinanceMessage extends StatelessWidget {
   }
 }
 
-/// A quiet, static placeholder while the month loads.
+/// A placeholder shaped like the summary, budgets and transactions.
 class _FinanceLoading extends StatelessWidget {
   const _FinanceLoading();
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    Widget bar(double widthFactor, double height) {
-      return FractionallySizedBox(
-        alignment: Alignment.centerLeft,
-        widthFactor: widthFactor,
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+    return AppSkeleton(
+      label: 'Loading finances',
+      child: ListView(
+        key: const ValueKey('finances-loading'),
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.xl,
+          AppSpacing.xxxl,
         ),
-      );
-    }
-
-    return ListView(
-      key: const ValueKey('finances-loading'),
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
-        AppSpacing.xxxl,
+        children: const [
+          SkeletonTile(lines: 4),
+          SizedBox(height: AppSpacing.xl),
+          SkeletonBox(widthFactor: 0.4, height: AppSpacing.lg),
+          SizedBox(height: AppSpacing.sm),
+          SkeletonTile(lines: 3),
+          SizedBox(height: AppSpacing.xl),
+          SkeletonBox(widthFactor: 0.4, height: AppSpacing.lg),
+          SizedBox(height: AppSpacing.sm),
+          SkeletonTile(leading: true),
+        ],
       ),
-      children: [
-        bar(1, 132),
-        const SizedBox(height: AppSpacing.xl),
-        bar(0.4, 16),
-        const SizedBox(height: AppSpacing.sm),
-        bar(1, 84),
-        const SizedBox(height: AppSpacing.xl),
-        bar(0.4, 16),
-        const SizedBox(height: AppSpacing.sm),
-        bar(1, 64),
-      ],
     );
   }
 }

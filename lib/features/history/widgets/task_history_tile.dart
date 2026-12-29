@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
+import '../../../shared/friendly_time.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/status_chip.dart';
 
@@ -20,7 +22,10 @@ class TaskHistoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final timestamp = task.completedAt ?? task.createdAt;
-    final statusColor = taskStatusColor(task.status);
+    final statusColor = taskStatusColor(
+      AppStatusColors.of(context),
+      task.status,
+    );
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
@@ -68,13 +73,11 @@ class TaskHistoryTile extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        formatDateTime(timestamp),
+                        friendlyTimestamp(timestamp),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colors.onSurfaceVariant,
-                          letterSpacing: 0.1,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),

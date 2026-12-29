@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_status_colors.dart';
 import 'app_tokens.dart';
 
 /// Central theme definitions for LatentSpace.
@@ -34,7 +35,9 @@ abstract final class AppTheme {
             surfaceContainerHigh: const Color(0xFFF1EEF6),
             surfaceContainerHighest: const Color(0xFFECE8F2),
           )
-        : base;
+        // Cards sit above the page in both themes. The generated dark scheme
+        // makes the lowest container darker than the page, like a hole.
+        : base.copyWith(surfaceContainerLowest: base.surfaceContainerLow);
     final isLight = brightness == Brightness.light;
     final textTheme = _textTheme(brightness);
 
@@ -44,6 +47,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      extensions: [isLight ? AppStatusColors.light : AppStatusColors.dark],
       textTheme: textTheme,
       scaffoldBackgroundColor: colorScheme.surface,
       canvasColor: colorScheme.surface,
@@ -364,14 +368,14 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
       ),
-      bodyLarge: base.bodyLarge?.copyWith(height: 1.5),
-      bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
-      bodySmall: base.bodySmall?.copyWith(height: 1.4),
+      bodyLarge: base.bodyLarge?.copyWith(height: 1.5, letterSpacing: 0),
+      bodyMedium: base.bodyMedium?.copyWith(height: 1.45, letterSpacing: 0),
+      bodySmall: base.bodySmall?.copyWith(height: 1.4, letterSpacing: 0.1),
       labelLarge: base.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       labelMedium: base.labelMedium?.copyWith(fontWeight: FontWeight.w500),
       labelSmall: base.labelSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.8,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.1,
       ),
     );
   }

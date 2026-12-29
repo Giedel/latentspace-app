@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/load_error.dart';
 import '../providers/history_providers.dart';
 import '../widgets/task_history_tile.dart';
 import 'task_detail_page.dart';
@@ -24,12 +26,16 @@ class TaskHistoryPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Task History')),
       body: tasks.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Text('Could not load history: $error'),
-          ),
+        skipLoadingOnRefresh: true,
+        skipLoadingOnReload: true,
+        loading: () =>
+            const SkeletonList(leading: true, label: 'Loading tasks'),
+        error: (_, _) => LoadError(
+          title: 'Task history is unavailable',
+          message:
+              'Something went wrong while loading your finished tasks. '
+              'Nothing was changed.',
+          onRetry: () => ref.invalidate(terminalTasksProvider),
         ),
         data: (items) {
           if (items.isEmpty) {

@@ -93,7 +93,9 @@ class FinanceTransactionSection extends StatelessWidget {
           for (final group in groups.entries) ...[
             _DayHeader(label: financeDayLabel(group.key, now: now)),
             AppSurface(
-              tone: AppSurfaceTone.tonal,
+              tone: AppSurfaceTone.plain,
+              border: true,
+              radius: AppRadius.lg,
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
@@ -225,15 +227,14 @@ class _DayHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
         AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.xs,
         AppSpacing.sm,
       ),
       child: Text(
         label,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
+        style: theme.textTheme.labelMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),

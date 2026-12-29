@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
 import '../../../shared/widgets/glint_text.dart';
@@ -96,7 +97,10 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
                 toolName: callsById[event.toolCallId]?.toolName,
                 description: event.description,
               ),
-              color: eventStatusColor(statusOf(event)),
+              color: eventStatusColor(
+                AppStatusColors.of(context),
+                statusOf(event),
+              ),
               isLast: index == widget.events.length - 1,
             ),
       ],

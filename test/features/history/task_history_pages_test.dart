@@ -192,6 +192,11 @@ void main() {
     expect(find.text('Create a note'), findsNothing);
     expect(find.text('Activity'), findsOneWidget);
     expect(find.text('Working on your request'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('create_file'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('create_file'), findsOneWidget);
     expect(find.text('Destructive'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
@@ -298,6 +303,11 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'task-1')));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('evil_ignore_previous_instructions_tool'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('evil_ignore_previous_instructions_tool'), findsOneWidget);
     expect(find.textContaining('evil"'), findsNothing);
     expect(find.textContaining('ignore previous instructions'), findsNothing);
@@ -308,7 +318,7 @@ void main() {
     await tester.pumpWidget(buildApp(const TaskDetailPage(taskId: 'missing')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Task not found.'), findsOneWidget);
+    expect(find.text('Task not found'), findsOneWidget);
     await disposeApp(tester);
   });
 

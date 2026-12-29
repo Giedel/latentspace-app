@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/friendly_time.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../history/pages/task_detail_page.dart';
 import '../providers/today_focus_provider.dart';
 
@@ -24,7 +26,10 @@ class TodayFocusSection extends ConsumerWidget {
     final focus = ref.watch(todayFocusProvider);
 
     return focus.when(
-      loading: () => const _FocusLoading(),
+      loading: () => const AppSkeleton(
+        label: "Loading today's focus",
+        child: SkeletonTile(leading: true),
+      ),
       error: (error, _) => const _FocusMessage(
         icon: Symbols.cloud_off_rounded,
         title: AppStrings.todaysFocusUnavailable,
@@ -105,12 +110,11 @@ class _FocusRow extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
-                      '${item.kind.label} · ${_timestampLabel(item.timestamp)}',
+                      '${item.kind.label} · ${friendlyTimestamp(item.timestamp)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colors.onSurfaceVariant,
-                        letterSpacing: 0.1,
                       ),
                     ),
                   ],
@@ -127,43 +131,6 @@ class _FocusRow extends StatelessWidget {
       ),
     );
   }
-
-  static String _timestampLabel(DateTime value) {
-    final local = value.toLocal();
-    final now = DateTime.now();
-    final time = _time(local);
-    final day = switch (DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(DateTime(local.year, local.month, local.day)).inDays) {
-      0 => 'Today',
-      1 => 'Yesterday',
-      _ => '${_months[local.month - 1]} ${local.day}',
-    };
-    return '$day · $time';
-  }
-
-  static String _time(DateTime value) {
-    final hour = value.hour.toString().padLeft(2, '0');
-    final minute = value.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 }
 
 class _FocusMessage extends StatelessWidget {
@@ -214,24 +181,6 @@ class _FocusMessage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FocusLoading extends StatelessWidget {
-  const _FocusLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-      child: Center(
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
       ),
     );
   }

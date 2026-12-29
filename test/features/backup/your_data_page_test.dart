@@ -8,6 +8,7 @@ import 'package:latentspace/core/theme/app_theme.dart';
 import 'package:latentspace/features/backup/pages/your_data_page.dart';
 import 'package:latentspace/features/backup/providers/backup_providers.dart';
 import 'package:latentspace/features/backup/widgets/backup_tile.dart';
+import 'package:latentspace/shared/widgets/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_backup_library.dart';
@@ -54,7 +55,7 @@ void main() {
 
   testWidgets('shows progress while backups load', (tester) async {
     await pumpPage(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppSkeleton), findsOneWidget);
     await tester.pumpAndSettle();
   });
 

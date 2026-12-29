@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ai/agent/agent_status.dart';
+import '../core/theme/app_status_colors.dart';
 
 /// Shared, presentation-only helpers for agent status values.
 ///
@@ -27,25 +28,15 @@ String taskStatusLabel(String status) {
   }
 }
 
-Color taskStatusColor(String status) {
-  switch (status) {
-    case AgentTaskStatus.completed:
-      return Colors.green;
-    case AgentTaskStatus.running:
-      return Colors.blue;
-    case AgentTaskStatus.waitingPermission:
-      return Colors.orange;
-    case AgentTaskStatus.queued:
-      return Colors.blueGrey;
-    case AgentTaskStatus.failed:
-      return Colors.red;
-    case AgentTaskStatus.interrupted:
-      return Colors.deepOrange;
-    case AgentTaskStatus.cancelled:
-      return Colors.grey;
-    default:
-      return Colors.grey;
-  }
+Color taskStatusColor(AppStatusColors colors, String status) {
+  return switch (status) {
+    AgentTaskStatus.completed => colors.success,
+    AgentTaskStatus.running => colors.info,
+    AgentTaskStatus.waitingPermission ||
+    AgentTaskStatus.interrupted => colors.warning,
+    AgentTaskStatus.failed => colors.danger,
+    _ => colors.neutral,
+  };
 }
 
 String toolRiskLabel(String risk) {
@@ -65,21 +56,14 @@ String toolRiskLabel(String risk) {
   }
 }
 
-Color toolRiskColor(String risk) {
-  switch (risk) {
-    case ToolRisk.safe:
-      return Colors.green;
-    case ToolRisk.change:
-      return Colors.teal;
-    case ToolRisk.destructive:
-      return Colors.orange;
-    case ToolRisk.sensitive:
-      return Colors.deepPurple;
-    case ToolRisk.external:
-      return Colors.indigo;
-    default:
-      return Colors.grey;
-  }
+Color toolRiskColor(AppStatusColors colors, String risk) {
+  return switch (risk) {
+    ToolRisk.safe => colors.success,
+    ToolRisk.change || ToolRisk.external => colors.info,
+    ToolRisk.sensitive => colors.warning,
+    ToolRisk.destructive => colors.danger,
+    _ => colors.neutral,
+  };
 }
 
 String approvalStateLabel(String state) {
@@ -97,34 +81,22 @@ String approvalStateLabel(String state) {
   }
 }
 
-Color approvalStateColor(String state) {
-  switch (state) {
-    case ApprovalState.approved:
-      return Colors.green;
-    case ApprovalState.pending:
-      return Colors.orange;
-    case ApprovalState.denied:
-      return Colors.red;
-    case ApprovalState.notRequired:
-      return Colors.blueGrey;
-    default:
-      return Colors.grey;
-  }
+Color approvalStateColor(AppStatusColors colors, String state) {
+  return switch (state) {
+    ApprovalState.approved => colors.success,
+    ApprovalState.pending => colors.warning,
+    ApprovalState.denied => colors.danger,
+    _ => colors.neutral,
+  };
 }
 
-Color eventStatusColor(String status) {
-  switch (status) {
-    case AgentEventStatus.success:
-      return Colors.green;
-    case AgentEventStatus.running:
-      return Colors.blue;
-    case AgentEventStatus.failed:
-      return Colors.red;
-    case AgentEventStatus.cancelled:
-      return Colors.grey;
-    default:
-      return Colors.grey;
-  }
+Color eventStatusColor(AppStatusColors colors, String status) {
+  return switch (status) {
+    AgentEventStatus.success => colors.success,
+    AgentEventStatus.running => colors.info,
+    AgentEventStatus.failed => colors.danger,
+    _ => colors.neutral,
+  };
 }
 
 /// Short, user-facing activity label for an agent tool.
@@ -247,12 +219,4 @@ String _cleanedEventDescription(String? description) {
   if (cleaned.isEmpty) return 'Activity updated';
   if (cleaned.length <= 200) return cleaned;
   return '${cleaned.substring(0, 199)}…';
-}
-
-/// Local `YYYY-MM-DD HH:mm:ss` timestamp; avoids adding a date dependency.
-String formatDateTime(DateTime value) {
-  final local = value.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${local.year}-${two(local.month)}-${two(local.day)} '
-      '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
 }

@@ -4,10 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai/agent/tools/tool_outcome.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/agent_status_display.dart';
+import '../../../shared/friendly_time.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
+import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/load_error.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../agent/widgets/task_progress_timeline.dart';
@@ -29,11 +34,29 @@ class TaskDetailPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Task Details')),
       body: taskAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Could not load task: $error')),
+        skipLoadingOnRefresh: true,
+        skipLoadingOnReload: true,
+        loading: () => const SkeletonList(
+          count: 3,
+          lines: 3,
+          label: 'Loading task details',
+        ),
+        error: (_, _) => LoadError(
+          title: 'This task is unavailable',
+          message:
+              'Something went wrong while loading the task. Nothing was '
+              'changed.',
+          onRetry: () => ref.invalidate(taskByIdProvider(taskId)),
+        ),
         data: (task) {
           if (task == null) {
-            return const Center(child: Text('Task not found.'));
+            return const Center(
+              child: EmptyState(
+                icon: Symbols.search_off_rounded,
+                title: 'Task not found',
+                message: 'It may have been removed from your history.',
+              ),
+            );
           }
           return _TaskDetails(task: task);
         },
@@ -84,7 +107,7 @@ class _TaskDetails extends ConsumerWidget {
                   child: Text(
                     task.errorDetails!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onErrorContainer,
+                      color: colors.onSurface,
                     ),
                   ),
                 ),
@@ -112,13 +135,16 @@ class _TaskDetails extends ConsumerWidget {
           border: true,
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: events.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: CircularProgressIndicator(),
-              ),
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
+            loading: () => const AppSkeleton(
+              label: 'Loading activity',
+              child: SkeletonLines(count: 3),
             ),
-            error: (error, _) => Text('Could not load activity: $error'),
+            error: (_, _) => _SectionError(
+              message: 'The activity could not be loaded. Nothing was changed.',
+              onRetry: () => ref.invalidate(taskEventsProvider(task.id)),
+            ),
             data: (items) => TaskProgressTimeline(
               events: items,
               toolCalls: toolCalls.asData?.value ?? const [],
@@ -132,13 +158,17 @@ class _TaskDetails extends ConsumerWidget {
           border: true,
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: toolCalls.when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: CircularProgressIndicator(),
-              ),
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
+            loading: () => const AppSkeleton(
+              label: 'Loading tool calls',
+              child: SkeletonLines(count: 3),
             ),
-            error: (error, _) => Text('Could not load tool calls: $error'),
+            error: (_, _) => _SectionError(
+              message:
+                  'The tool calls could not be loaded. Nothing was changed.',
+              onRetry: () => ref.invalidate(taskToolCallsProvider(task.id)),
+            ),
             data: (calls) {
               if (calls.isEmpty) {
                 return Text(
@@ -170,6 +200,26 @@ class _TaskDetails extends ConsumerWidget {
   }
 }
 
+/// A failed section inside the task details; the rest stays usable.
+class _SectionError extends StatelessWidget {
+  const _SectionError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(child: Text(message, style: theme.textTheme.bodyMedium)),
+        const SizedBox(width: AppSpacing.sm),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    );
+  }
+}
+
 class _TaskHeader extends StatelessWidget {
   const _TaskHeader({required this.task});
 
@@ -194,7 +244,7 @@ class _TaskHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           StatusChip(
             label: taskStatusLabel(task.status),
-            color: taskStatusColor(task.status),
+            color: taskStatusColor(AppStatusColors.of(context), task.status),
           ),
           const SizedBox(height: AppSpacing.xl),
           Wrap(
@@ -202,19 +252,16 @@ class _TaskHeader extends StatelessWidget {
             runSpacing: AppSpacing.lg,
             children: [
               _MetaItem(label: 'Workspace', value: task.workspaceLabel ?? '—'),
-              _MetaItem(
-                label: 'Created',
-                value: formatDateTime(task.createdAt),
-              ),
+              _MetaItem(label: 'Created', value: fullTimestamp(task.createdAt)),
               if (task.startedAt != null)
                 _MetaItem(
                   label: 'Started',
-                  value: formatDateTime(task.startedAt!),
+                  value: fullTimestamp(task.startedAt!),
                 ),
               if (task.completedAt != null)
                 _MetaItem(
                   label: 'Finished',
-                  value: formatDateTime(task.completedAt!),
+                  value: fullTimestamp(task.completedAt!),
                 ),
               _MetaItem(label: 'Attempts', value: task.attemptCount.toString()),
             ],
@@ -236,8 +283,6 @@ class _TaskHeader extends StatelessWidget {
                   'Raw prompts and tool arguments are never shown here.',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
-                    letterSpacing: 0.1,
-                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -306,21 +351,25 @@ class _ToolCallRow extends StatelessWidget {
           children: [
             StatusChip(
               label: toolRiskLabel(toolCall.riskLevel),
-              color: toolRiskColor(toolCall.riskLevel),
+              color: toolRiskColor(
+                AppStatusColors.of(context),
+                toolCall.riskLevel,
+              ),
             ),
             StatusChip(
               label: approvalStateLabel(toolCall.approvalState),
-              color: approvalStateColor(toolCall.approvalState),
+              color: approvalStateColor(
+                AppStatusColors.of(context),
+                toolCall.approvalState,
+              ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Started ${formatDateTime(toolCall.startedAt)} · $duration',
+          'Started ${fullTimestamp(toolCall.startedAt)} · $duration',
           style: theme.textTheme.labelSmall?.copyWith(
             color: colors.onSurfaceVariant,
-            letterSpacing: 0.1,
-            fontWeight: FontWeight.w500,
           ),
         ),
         if (toolCall.errorDetails != null)
