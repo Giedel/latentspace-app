@@ -3,8 +3,8 @@
 **Document:** `docs/roadmap/PROJECT_MILESTONES.md`
 **Purpose:** Main development roadmap and progress tracker
 **Status:** Active
-**Last updated:** 2026-12-22
-**Last verified against:** `origin/main` at `8a21edd` on 2026-12-22
+**Last updated:** 2026-12-29
+**Last verified against:** `origin/main` at `eb65228` on 2026-12-29
 
 ---
 
@@ -83,6 +83,18 @@ Statuses must reflect verified repository work, not assumptions.
 | M6 | Shared Memory | Complete |
 | M7 | Integration, Reliability and Release Readiness | Complete |
 | M7-T7 | Application Awareness & Inference Budgeting | Complete |
+| M8 | Reliable Assistant | In Progress |
+| M9 | Alpha Readiness | Not Started |
+| M10 | Beta Readiness | Not Started |
+| M11 | Version 1.0 | Not Started |
+| M12 | Attachments and Voice | Deferred |
+| M13 | Search by Meaning | Deferred |
+| M14 | Cloud Sync, Accounts and Encrypted Backup | Deferred |
+| M15 | More Platforms | Deferred |
+
+M0 to M7 built the foundation. M8 to M11 lead to version 1.0. M12 to M15 are deferred because
+the project owner decided on 2026-12-29 that version 1.0 is Android only and works offline. See
+[`PRODUCT_VISION.md`](../PRODUCT_VISION.md).
 
 ### Verified status notes (2026-12-27)
 
@@ -619,6 +631,116 @@ This milestone checks the complete system rather than adding another major domai
 
 ---
 
+## M8 — Reliable Assistant
+
+**Goal:** Make the faster assistant, which calls tools directly, good enough to be the only one.
+
+### Scope
+
+1. Meet the targets below with `tool/device_evaluation` on the minimum test phone.
+2. Turn direct chat on by default.
+3. Remove the intent router, the old step format and the `DIRECT_CHAT` setting.
+
+### Targets (approved by the project owner on 2026-12-29)
+
+| Measure | Target |
+|---|---|
+| Requests with the right result | At least 85% |
+| Changes or deletions nobody asked for | None |
+| First words, typical request | Within 5 seconds |
+| Finished, typical request | Within 30 seconds |
+| Stop | Within 1 second |
+
+### Completion requirements
+
+- [x] Direct chat with native tool calls is merged behind a setting (PR #132).
+- [ ] Two full evaluation runs in a row meet the targets, or the project owner accepts a missed
+      one with the reason recorded.
+- [ ] Direct chat is the default and the old path is removed.
+
+**Depends on:** M1 through M7.
+
+---
+
+## M9 — Alpha Readiness
+
+**Goal:** Let a few people the project owner knows use the app with real data.
+
+### Scope
+
+1. Sign release builds with a proper key. Changing the key later would force testers to
+   reinstall and lose their data.
+2. Create backups and export data from the app.
+3. Check every screen by hand on a phone.
+
+### Completion requirements
+
+- [ ] A signed release build installs, starts and updates without losing data.
+- [ ] A tester can create a backup and export their data.
+- [ ] Every screen has been checked on a phone, and problems that lose data or block use are
+      fixed.
+- [ ] Testers know the limitations and how to report a problem.
+
+**Depends on:** M8.
+
+---
+
+## M10 — Beta Readiness
+
+**Goal:** Let people the project owner does not know use the app.
+
+### Scope
+
+1. Restore a backup.
+2. Trash for deleted items, and a decision on how long they are kept.
+3. A decision on encrypting stored data, carried out as decided.
+4. A privacy policy.
+5. A clear first start, including the model download and phones that cannot run it.
+6. A way to report problems that sends nothing without the user's consent.
+
+### Completion requirements
+
+- [ ] Backup, restore and trash are tested, including damaged and older backups.
+- [ ] The retention and encryption decisions are recorded and implemented.
+- [ ] The app has been checked on several phone models, and the minimum phone is documented.
+- [ ] Tests that fail on `main` are fixed, or removed with a recorded reason.
+- [ ] Problems found in alpha that lose data or block use are fixed.
+
+**Depends on:** M9.
+
+---
+
+## M11 — Version 1.0
+
+**Goal:** Release the first complete version for Android.
+
+### Scope
+
+1. Fix what beta testers find.
+2. Finish polish and accessibility: loading, error and empty states, large text, wide screens.
+3. Complete the user documentation and release notes.
+
+### Completion requirements
+
+- [ ] The definition of version 1.0 in `PRODUCT_VISION.md` is met.
+- [ ] The M8 targets still hold for the release build.
+- [ ] No known problem loses data or performs an action nobody asked for.
+
+**Depends on:** M10.
+
+---
+
+## M12 to M15 — After Version 1.0
+
+Scope and requirements are written when a milestone starts. Their order may change.
+
+- **M12 — Attachments and Voice:** attachments in chat; voice input, output and commands.
+- **M13 — Search by Meaning:** needs a study of models that run on a phone beside Gemma.
+- **M14 — Cloud Sync, Accounts and Encrypted Backup:** always optional. No provider is selected.
+- **M15 — More Platforms:** the model currently runs through Android only.
+
+---
+
 # 5. Development Workflow — Required for Every Milestone
 
 LatentSpace development must follow a repeatable workflow.
@@ -741,23 +863,21 @@ Do not rely on conversation history as the only record of an architectural decis
 
 # 8. Current Priority and Next Action
 
-The immediate priority is M3 (Scheduling and Reminders), which follows the completed M7-T1 reliability work and M2.
+The current milestone is **M8 (Reliable Assistant)**: improve requests that change existing
+items, repeat the device evaluation, then make direct chat the default.
 
-M1 is Complete. M2 is Complete: M2-T1 (Notes database schema) is merged as PR #32 (merge commit `02ec1e4`), M2-T2 (Notes DAO) is merged as PR #33 (merge commit `bcb9b63`), M2-T3 (Notes domain service) is merged as PR #35 (merge commit `1bb3697`), M2-T4a (Notes providers and safe read tools) is merged as PR #37 (implementation commit `da90284`, merge commit `5350982`), M2-T4b (destructive Notes tools) is merged as PR #39 (implementation commit `26426b9`, merge commit `3ad5330`), and M2-T5 (Library UI for Notes) is merged as PR #72 (implementation commit `b02c99f`, merge commit `8a21edd`). The next milestone is M3.
+Follow the milestones in order. Work from M9 and M10 that does not depend on the assistant,
+such as backup, export and trash, may start earlier.
 
-M7-T1 ran before M2-T5 as a Project Lead priority and is complete. T1–T15 are merged: cancellation reaches tools cooperatively, new work is guarded, non-interruptible tool outcomes are recorded truthfully, the database foundation for reversal and cleanup exists, Notes mutations journal atomically, every production tool declares its reversibility, the journal reversal service is implemented with failed entries preserved for recovery, Notes actions are reversed safely with exact state restoration, filesystem actions are journaled before every mutation and reversed safely with verified, ownership-checked cleanup, cancelled interactions are cleaned up with message ownership validation, per-snapshot ownership proof, verified snapshot deletion, and skipped-reversal protection, and cancelled agent runs now invoke that cleanup through the provider-composed services, with the honest outcome attached to the run result and cleanup failures contained. T12 is complete: cancelled runs report their cleanup outcome honestly in Chat from the verified result, with safe allowlisted reasons and resolved-report filtering. T13 is complete: History task details show a recovery assessment with journal status counts, allowlisted safe failure messages, and pinned snapshot-root checks. T14 is complete: successful-task cleanup now covers every journal domain. T15 is complete: preserved entries can be retried explicitly with an atomic claim and verified reporting.
-
-1. Continue M3: M3-T1 (scheduling data foundation) is merged (PR #74, merge commit `9d6b4f5`), the time engine and recurrence expansion (M3-T2a) is merged (PR #76, merge commit `9300566`), the scheduling domain service (M3-T2b) is merged (PR #78, merge commit `842465b`), and the scheduling agent tools (M3-T3) are merged (PR #82, merge commit `b4af82f`); next are the planner UI and local notifications.
-2. Continue M3 in roadmap order: the basic UI, then local notifications.
-3. Start M4 only after M3 is accepted.
-
-Known M7 limitation to revisit: pending journal entries left by a crashed (interrupted) task are assessed but not recovered automatically or explicitly; they belong to the cancelled-task cleanup path.
-
-Do not skip ahead to later capabilities unless a documented dependency or user decision requires it.
+Known limitation from M7: pending journal entries left by a crashed task are shown but not
+recovered automatically or explicitly.
 
 ---
 
 # 9. Definition of Project Completion
+
+The first complete product is version 1.0, reached with M11 and defined in
+[`PRODUCT_VISION.md`](../PRODUCT_VISION.md). The full vision also includes M12 to M15.
 
 LatentSpace can be considered to have reached its initial complete vision when:
 
@@ -782,6 +902,7 @@ Roadmap history is preserved. Add new entries at the top; do not rewrite earlier
 
 | Date | Change |
 |---|---|
+| 2026-12-29 | Version 1.0 defined by the project owner as Android only and offline. Added M8 to M11 (reliable assistant, alpha, beta, version 1.0) and deferred M12 to M15 (attachments and voice, search by meaning, cloud, more platforms). Replaced the outdated "Current Priority" text, which still named M3 as next. |
 | 2026-12-25 | M7-T5 Release Readiness and M7 closeout complete: `flutter pub get` resolved dependencies; `flutter analyze` 0 issues; `flutter test --reporter=compact` 2,215/2,215 passed; `flutter build apk --debug` produced and `apkanalyzer` verified `com.latentspace.app` version `1.2.0` code `19`. No Android device or emulator was available, so live-device launch and hardware interaction remain explicitly unverified. README and roadmap release status updated; M7 is Complete. |
 | 2026-12-25 | Unified natural-language request routing (Project-Owner-approved) complete: PR #123 merged as `cdd1541` (implementation commit `6af5038`; deterministic `AssistantRequestRouter`, `ChatController` single-input routing through existing `AgentCoordinator`/`AgentRunner`/`ToolExecutor`/`ToolPermissionPolicy` with `enableFilesystem: false`, bounded prior `conversationContext` in `AgentPromptBuilder`, clarification-preserving chat fallback, `C4_UNIFIED_ASSISTANT.md` update; 6 new tests; 2,215 tests pass; `flutter analyze` 0 issues; Architecture, Security & Permissions, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.44`). M7 remains In Progress; M7-T5 is next. |
 | 2026-12-25 | M7-T4 complete: PR #121 merged as `2df2f0f` (implementation commit `f7b8332`; `TaskRecoveryAssessment.hasUncertainActions` with `RecoveryCard` uncertain-outcome warning, per-task failure isolation in `RecoveryService.recoverInterruptedTasks`, `DatabaseBackupService` with `databaseClosed` guard, double integrity check, WAL/SHM sidecar handling and rollback, plus crash-recovery, backup/restore, and genuine SQLite v1 → v9 migration tests; 6 new tests; 2,209 tests pass; `flutter analyze` 0 issues; Architecture, Security & Data-Safety, and QA reviews APPROVE; `CHANGELOG.md` updated as `1.3.0-dev.43`). M7 remains In Progress; M7-T5 is next. |
