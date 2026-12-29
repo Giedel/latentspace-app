@@ -83,9 +83,12 @@ class CreateReminderTool implements AgentTool {
         todoId: todoId,
       ),
     );
-    await SchedulingToolSupport.notify(
+    final alert = await SchedulingToolSupport.notify(
       () => _notifications.handleReminderChanged(reminder.id),
     );
-    return ToolResult(SchedulingToolSupport.createdReminderResult(reminder));
+    return ToolResult({
+      ...SchedulingToolSupport.createdReminderResult(reminder),
+      ...SchedulingToolSupport.alertNotice(alert),
+    });
   }
 }

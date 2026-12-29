@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/scheduling/scheduling_errors.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -141,9 +142,20 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     );
 
     try {
-      await ref.read(plannerControllerProvider).save(draft);
+      final alert = await ref.read(plannerControllerProvider).save(draft);
       if (!mounted) return;
+      final notice = plannerAlertNotice(alert);
+      if (notice != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notice)));
+      }
       Navigator.of(context).pop();
+    } on PastReminderException {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'That time has already passed. Choose a later one.';
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {

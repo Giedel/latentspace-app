@@ -31,6 +31,7 @@ class _ModelInstallationGateState extends ConsumerState<ModelInstallationGate> {
     // Notification setup is independent of shell readiness and never blocks
     // the first frame or model startup.
     unawaited(ref.read(notificationStartupProvider.future));
+    unawaited(ref.read(memoryMaintenanceProvider.future));
   }
 
   @override

@@ -145,16 +145,16 @@ class PlannerController {
       _ref.read(reminderNotificationServiceProvider);
 
   /// Creates or updates the item described by [draft].
-  Future<void> save(PlannerDraft draft) async {
-    if (draft.isEditing) {
-      await _update(draft);
-    } else {
-      await _create(draft);
-    }
+  ///
+  /// For a reminder, returns whether it will alert, or null when that could
+  /// not be found out.
+  Future<ReminderAlert?> save(PlannerDraft draft) async {
+    final alert = draft.isEditing ? await _update(draft) : await _create(draft);
     _refresh();
+    return alert;
   }
 
-  Future<void> _create(PlannerDraft draft) async {
+  Future<ReminderAlert?> _create(PlannerDraft draft) async {
     switch (draft.kind) {
       case UpcomingKind.event:
         final start = draft.at!;
@@ -169,7 +169,7 @@ class PlannerController {
           title: draft.title,
           triggerAt: draft.at!,
         );
-        await _notify(
+        return _notify(
           () => _notifications.handleReminderChanged(
             reminder.id,
             userInitiated: true,
@@ -178,9 +178,10 @@ class PlannerController {
       case UpcomingKind.todo:
         await _service.createTodo(title: draft.title, dueAt: draft.at);
     }
+    return null;
   }
 
-  Future<void> _update(PlannerDraft draft) async {
+  Future<ReminderAlert?> _update(PlannerDraft draft) async {
     final id = draft.id!;
     switch (draft.kind) {
       case UpcomingKind.event:
@@ -198,7 +199,7 @@ class PlannerController {
           title: draft.title,
           triggerAt: draft.at,
         );
-        await _notify(
+        return _notify(
           () => _notifications.handleReminderChanged(id, userInitiated: true),
         );
       case UpcomingKind.todo:
@@ -211,6 +212,7 @@ class PlannerController {
         // Linked reminders may show the parent title, so re-derive them.
         await _notify(_notifications.reconcile);
     }
+    return null;
   }
 
   Future<void> completeTodo(String id) async {
@@ -293,11 +295,12 @@ class PlannerController {
   /// The Planner mutation is already committed when this runs, so a platform
   /// failure must not surface as an error or undo the UI outcome. The next
   /// reconcile (startup or resume) repairs any missed notification.
-  Future<void> _notify(Future<void> Function() update) async {
+  Future<T?> _notify<T>(Future<T> Function() update) async {
     try {
-      await update();
+      return await update();
     } catch (error, stackTrace) {
       debugPrint('Reminder notification update failed: $error\n$stackTrace');
+      return null;
     }
   }
 

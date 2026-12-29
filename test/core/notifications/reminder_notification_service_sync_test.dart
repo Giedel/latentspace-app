@@ -136,7 +136,7 @@ void main() {
 
     test('does not notify for a reminder whose trigger has passed', () async {
       await notifications.initialize();
-      final reminder = await scheduling.createReminder(
+      final reminder = await createDueReminder(
         title: 'Missed',
         triggerAt: now.subtract(const Duration(minutes: 1)),
       );
@@ -208,6 +208,31 @@ void main() {
       await notifications.handleReminderChanged(reminder.id);
 
       expect(gateway.scheduled, isEmpty);
+    });
+  });
+
+  group('handleReminderChanged reports', () {
+    Future<ReminderAlert> change({bool delete = false}) async {
+      await notifications.initialize();
+      final reminder = await scheduling.createReminder(
+        title: 'Call mom',
+        triggerAt: futureTrigger,
+      );
+      if (delete) await scheduling.deleteReminder(reminder.id);
+      return notifications.handleReminderChanged(reminder.id);
+    }
+
+    test('a scheduled alert', () async {
+      expect(await change(), ReminderAlert.scheduled);
+    });
+
+    test('an alert blocked by the missing permission', () async {
+      gateway.permissionGranted = false;
+      expect(await change(), ReminderAlert.blocked);
+    });
+
+    test('no alert for a deleted reminder', () async {
+      expect(await change(delete: true), ReminderAlert.notNeeded);
     });
   });
 }

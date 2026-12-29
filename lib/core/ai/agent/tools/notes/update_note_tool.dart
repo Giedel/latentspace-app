@@ -76,6 +76,7 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
     }
 
     return NotesToolSupport.guard(() async {
+      if (content != null) await _requireFullyReadable(id);
       context.throwIfCancelled();
       final note = await _notes.updateNote(
         id,
@@ -85,5 +86,19 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
       );
       return ToolResult(NotesToolSupport.updatedResult(note));
     });
+  }
+
+  /// Refuses to replace text the model cannot have read in full.
+  ///
+  /// [ReadNoteTool] cuts long notes, so replacing the content of one would
+  /// silently drop everything after the cut.
+  Future<void> _requireFullyReadable(String id) async {
+    final note = await _notes.getActiveNote(id);
+    if (note == null || !NotesToolSupport.isTruncated(note)) return;
+    throw const ToolValidationException(
+      'This note is too long to be read in full, so replacing its content '
+      'would lose text. Its title can still be changed. To change the text, '
+      'the user has to edit the note in the Library.',
+    );
   }
 }

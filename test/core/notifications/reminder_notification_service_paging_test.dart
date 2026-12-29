@@ -81,6 +81,17 @@ void main() {
     );
   });
 
+  /// Creates a reminder that was still to come when it was made and is due now.
+  Future<void> createDueReminder({
+    required String title,
+    required DateTime triggerAt,
+  }) async {
+    final current = now;
+    now = triggerAt.subtract(const Duration(days: 1));
+    await scheduling.createReminder(title: title, triggerAt: triggerAt);
+    now = current;
+  }
+
   tearDown(() async {
     await database.close();
   });
@@ -89,7 +100,7 @@ void main() {
     test('reads due reminders in bounded pages and retires them all', () async {
       await notifications.initialize();
       for (var minute = 0; minute < 150; minute++) {
-        await scheduling.createReminder(
+        await createDueReminder(
           title: 'Due $minute',
           triggerAt: now.subtract(Duration(minutes: minute + 1)),
         );
@@ -118,10 +129,7 @@ void main() {
       await bounded.initialize();
       // These trigger exactly now, so they are rejected but still fill pages.
       for (var index = 0; index < 20; index++) {
-        await scheduling.createReminder(
-          title: 'Expired $index',
-          triggerAt: now,
-        );
+        await createDueReminder(title: 'Expired $index', triggerAt: now);
       }
       await scheduling.createReminder(
         title: 'Valid first',

@@ -141,6 +141,19 @@ final notificationStartupProvider = FutureProvider<void>((ref) async {
   }
 });
 
+/// Erases memories whose 30 days after deletion or expiry are over.
+///
+/// Runs once per start, after the app is ready to use. The pass is a single
+/// transaction, so a failure changes nothing; the next start tries again.
+final memoryMaintenanceProvider = FutureProvider<void>((ref) async {
+  try {
+    await ref.watch(startupPrerequisitesProvider.future);
+    await ref.read(memoryServiceProvider).runMaintenance();
+  } catch (error) {
+    debugPrint('Memory maintenance failed: $error');
+  }
+});
+
 class StartupRecoveryException implements Exception {
   const StartupRecoveryException(this.failedCount);
 

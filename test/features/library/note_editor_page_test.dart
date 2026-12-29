@@ -290,4 +290,77 @@ void main() {
 
     await _disposeApp(tester);
   });
+
+  group('closing the editor', () {
+    final content = find.byKey(const ValueKey('note-content-field'));
+    final discard = find.byKey(const ValueKey('note-discard-confirm'));
+    final keep = find.byKey(const ValueKey('note-discard-cancel'));
+
+    Future<void> systemBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> arrow(WidgetTester tester) async {
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, goBack) in [
+      ('system Back', systemBack),
+      ('the app bar arrow', arrow),
+    ]) {
+      testWidgets('with $name asks before dropping changes', (tester) async {
+        _useSurface(tester);
+        await pumpEditor(tester);
+        await tester.enterText(content, 'Unsaved thought');
+        await tester.pump();
+
+        await goBack(tester);
+        await tester.tap(keep);
+        await tester.pumpAndSettle();
+        expect(find.text('Unsaved thought'), findsOneWidget);
+
+        await goBack(tester);
+        await tester.tap(discard);
+        await tester.pumpAndSettle();
+        expect(find.byType(NoteEditorPage), findsNothing);
+        expect(await notes.listActiveNotes(), isEmpty);
+        await _disposeApp(tester);
+      });
+
+      testWidgets('with $name closes at once without changes', (tester) async {
+        _useSurface(tester);
+        final note = await seedNote('Kept', 'Text');
+        await pumpEditor(tester, noteId: note.id);
+
+        await goBack(tester);
+
+        expect(discard, findsNothing);
+        expect(find.byType(NoteEditorPage), findsNothing);
+        await _disposeApp(tester);
+      });
+    }
+
+    testWidgets('saves an untitled note with a very long first line', (
+      tester,
+    ) async {
+      _useSurface(tester);
+      final note = await seedNote('Kept', 'Text');
+      await pumpEditor(tester, noteId: note.id);
+      await tester.enterText(
+        find.byKey(const ValueKey('note-title-field')),
+        '',
+      );
+      await tester.enterText(content, 'b' * 300);
+
+      await tester.tap(find.byKey(const ValueKey('note-save')));
+      await tester.pumpAndSettle();
+
+      final stored = await notes.getActiveNote(note.id);
+      expect(stored!.title, 'b' * NotesService.maxTitleLength);
+      expect(stored.content, 'b' * 300);
+      await _disposeApp(tester);
+    });
+  });
 }

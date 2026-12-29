@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../app_database.dart';
+import '../converters/utc_epoch_millis_converter.dart';
 import '../tables/memory_items_table.dart';
 
 part 'memory_item_dao.g.dart';
@@ -61,6 +62,7 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
     String? workspaceId,
     bool globalOnly = false,
     bool includeDeleted = false,
+    DateTime? notExpiredAt,
     int limit = defaultLimit,
     int offset = 0,
   }) {
@@ -80,6 +82,7 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
           workspaceId: workspaceId,
           globalOnly: globalOnly,
           includeDeleted: includeDeleted,
+          notExpiredAt: notExpiredAt,
         ),
       )
       ..orderBy(_newestFirst)
@@ -97,9 +100,16 @@ class MemoryItemDao extends DatabaseAccessor<AppDatabase>
     required String? workspaceId,
     required bool globalOnly,
     required bool includeDeleted,
+    required DateTime? notExpiredAt,
   }) {
     Expression<bool> expression = const Constant(true);
     if (!includeDeleted) expression = expression & t.deletedAt.isNull();
+    if (notExpiredAt != null) {
+      expression =
+          expression &
+          (t.expiresAt.isNull() |
+              t.expiresAt.isBiggerThanValue(toUtcEpochMillis(notExpiredAt)));
+    }
     if (state != null) expression = expression & t.state.equals(state);
     if (sensitivity != null) {
       expression = expression & t.sensitivity.equals(sensitivity);

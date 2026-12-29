@@ -11,6 +11,8 @@ import 'package:latentspace/features/planner/widgets/planner_item_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+import '../../core/ai/agent/tools/scheduling/notification_test_support.dart';
+import '../../core/notifications/fake_notification_gateway.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -306,7 +308,10 @@ void main() {
   });
 
   testWidgets('creates a reminder from the add sheet', (tester) async {
-    await pumpPlanner(tester);
+    await pumpPlanner(
+      tester,
+      overrides: [schedulingServiceProvider.overrideWithValue(scheduling)],
+    );
     await openAddSheet(tester);
 
     await tester.tap(find.byKey(const ValueKey('planner-type-reminder')));
@@ -322,6 +327,70 @@ void main() {
     expect(stored.single.title, 'Call mom');
 
     await disposeApp(tester);
+  });
+
+  group('a reminder that cannot alert', () {
+    Future<void> addReminder(
+      WidgetTester tester, {
+      List<Override> overrides = const [],
+    }) async {
+      await pumpPlanner(
+        tester,
+        overrides: [
+          schedulingServiceProvider.overrideWithValue(scheduling),
+          ...overrides,
+        ],
+      );
+      await openAddSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('planner-type-reminder')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('planner-title-field')),
+        'Call mom',
+      );
+    }
+
+    testWidgets('is refused with a reason when its time has passed', (
+      tester,
+    ) async {
+      await addReminder(tester);
+      now = now.add(const Duration(days: 1));
+
+      await saveSheet(tester);
+
+      expect(
+        find.text('That time has already passed. Choose a later one.'),
+        findsOneWidget,
+      );
+      expect(await database.reminderDao.getPendingReminders(), isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('is saved with a warning when notifications are off', (
+      tester,
+    ) async {
+      final notifications = createTestNotificationService(
+        database,
+        clock: () => now,
+        gateway: FakeNotificationGateway(
+          permissionGranted: false,
+          grantOnRequest: false,
+        ),
+      );
+      await notifications.initialize();
+      await addReminder(
+        tester,
+        overrides: [
+          reminderNotificationServiceProvider.overrideWithValue(notifications),
+        ],
+      );
+
+      await saveSheet(tester);
+
+      expect(find.textContaining('it will not alert you'), findsOneWidget);
+      expect(await database.reminderDao.getPendingReminders(), hasLength(1));
+      await disposeApp(tester);
+    });
   });
 
   testWidgets('shows a safe message when a save fails', (tester) async {

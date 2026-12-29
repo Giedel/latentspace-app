@@ -26,7 +26,7 @@ class _ThrowingNotificationService extends ReminderNotificationService {
       );
 
   @override
-  Future<void> handleReminderChanged(
+  Future<ReminderAlert> handleReminderChanged(
     String reminderId, {
     bool userInitiated = false,
   }) async {

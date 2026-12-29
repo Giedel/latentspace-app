@@ -16,6 +16,9 @@ void main() {
   late SchedulingService service;
   late DateTime now;
 
+  /// A reminder time that is still to come.
+  final trigger = DateTime.utc(2026, 1, 1, 18);
+
   setUpAll(() {
     tzdata.initializeTimeZones();
   });
@@ -230,7 +233,7 @@ void main() {
     test('reads an active reminder with its parent links', () async {
       final todo = await service.createTodo(title: 'Parent');
       final reminder = await service.createReminder(
-        triggerAt: now,
+        triggerAt: trigger,
         todoId: todo.id,
       );
 
@@ -239,7 +242,7 @@ void main() {
       final output = result.toJson();
 
       expect(output['id'], reminder.id);
-      expect(output['trigger_at'], now.toIso8601String());
+      expect(output['trigger_at'], trigger.toIso8601String());
       expect(output['todo_id'], todo.id);
       expect(output['event_id'], isNull);
       expect(output['untrusted_content_notice'], isNotEmpty);

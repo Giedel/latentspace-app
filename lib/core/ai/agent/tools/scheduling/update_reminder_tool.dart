@@ -111,9 +111,12 @@ class UpdateReminderTool implements AgentTool, FindsTarget {
         todoId: todoId,
       ),
     );
-    await SchedulingToolSupport.notify(
+    final alert = await SchedulingToolSupport.notify(
       () => _notifications.handleReminderChanged(reminder.id),
     );
-    return ToolResult(SchedulingToolSupport.updatedReminderResult(reminder));
+    return ToolResult({
+      ...SchedulingToolSupport.updatedReminderResult(reminder),
+      ...SchedulingToolSupport.alertNotice(alert),
+    });
   }
 }

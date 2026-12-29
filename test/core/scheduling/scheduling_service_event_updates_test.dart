@@ -41,7 +41,7 @@ void main() {
       expect(updated.startAt, base.add(const Duration(hours: 2)));
       expect(updated.endAt, base.add(const Duration(hours: 3)));
       expect(updated.recurrenceRule, 'FREQ=DAILY');
-      expect(updated.createdAt, DateTime.utc(2026, 1, 1, 12));
+      expect(updated.createdAt, DateTime.utc(2025, 12, 31, 12));
       expect(updated.updatedAt, now);
     });
 

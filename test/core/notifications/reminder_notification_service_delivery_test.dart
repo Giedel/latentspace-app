@@ -13,7 +13,7 @@ void main() {
   group('sweepDelivered', () {
     test('retires due reminders and keeps future ones pending', () async {
       await notifications.initialize();
-      final due = await scheduling.createReminder(
+      final due = await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );
@@ -36,7 +36,7 @@ void main() {
 
     test('is idempotent', () async {
       await notifications.initialize();
-      await scheduling.createReminder(
+      await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );
@@ -47,7 +47,7 @@ void main() {
 
     test('keeps a due reminder whose alarm is still pending', () async {
       await notifications.initialize();
-      final due = await scheduling.createReminder(
+      final due = await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );
@@ -72,7 +72,7 @@ void main() {
     test('keeps due reminders when permission is not granted', () async {
       gateway.permissionGranted = false;
       await notifications.initialize();
-      final due = await scheduling.createReminder(
+      final due = await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );
@@ -91,7 +91,7 @@ void main() {
     test('retires due reminders on a platform without notifications', () async {
       gateway.capability = NotificationCapability.unsupported;
       await notifications.initialize();
-      final due = await scheduling.createReminder(
+      final due = await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );

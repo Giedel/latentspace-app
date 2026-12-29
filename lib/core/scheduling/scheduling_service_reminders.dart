@@ -5,7 +5,8 @@ mixin _ReminderOperations on _SchedulingCore {
   /// Creates a validated reminder and returns the stored row.
   ///
   /// The reminder needs a title or exactly one active parent (event xor todo).
-  /// [triggerAt] is stored as a UTC instant.
+  /// [triggerAt] is stored as a UTC instant. Throws [PastReminderException]
+  /// when it is not in the future.
   Future<Reminder> createReminder({
     String? title,
     required DateTime triggerAt,
@@ -20,6 +21,7 @@ mixin _ReminderOperations on _SchedulingCore {
     );
 
     final now = _clock();
+    if (!triggerAt.isAfter(now)) throw const PastReminderException();
     final id = _uuid.v4();
     await _reminders.insertReminder(
       RemindersCompanion.insert(
@@ -59,7 +61,9 @@ mixin _ReminderOperations on _SchedulingCore {
   /// Updates the active reminder and returns the stored row.
   ///
   /// A null argument leaves that field unchanged. The merged parent links must
-  /// still be a valid event xor todo target.
+  /// still be a valid event xor todo target. Throws [PastReminderException]
+  /// when [triggerAt] moves the reminder to a time that is not in the future;
+  /// an old reminder can keep its time while other fields change.
   Future<Reminder> updateReminder(
     String id, {
     String? title,
@@ -69,6 +73,12 @@ mixin _ReminderOperations on _SchedulingCore {
   }) async {
     final reminder = await _requireActiveReminder(id);
     final resolvedTitle = title == null ? null : _normalizeOptionalTitle(title);
+    final now = _clock();
+    if (triggerAt != null &&
+        !triggerAt.isAtSameMomentAs(reminder.triggerAt) &&
+        !triggerAt.isAfter(now)) {
+      throw const PastReminderException();
+    }
     if (eventId != null && todoId != null) {
       throw const SchedulingValidationException(
         'A reminder links to an event or a todo, not both',
@@ -99,7 +109,7 @@ mixin _ReminderOperations on _SchedulingCore {
           : Value(triggerAt.toUtc()),
       eventId: eventId == null ? const Value.absent() : Value(eventId),
       todoId: todoId == null ? const Value.absent() : Value(todoId),
-      updatedAt: _clock(),
+      updatedAt: now,
     );
     if (rows != 1) {
       throw SchedulingValidationException('Reminder $id could not be updated');

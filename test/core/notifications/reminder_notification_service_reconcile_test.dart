@@ -83,7 +83,7 @@ void main() {
 
     test('keeps the pending alarm of a due reminder', () async {
       await notifications.initialize();
-      final due = await scheduling.createReminder(
+      final due = await createDueReminder(
         title: 'Due',
         triggerAt: now.subtract(const Duration(minutes: 5)),
       );
@@ -134,10 +134,7 @@ void main() {
       // Five reminders trigger exactly now, so they are not schedulable and
       // fill the first window; the two valid ones come after them.
       for (var minute = 0; minute < 5; minute++) {
-        await scheduling.createReminder(
-          title: 'Expired $minute',
-          triggerAt: now,
-        );
+        await createDueReminder(title: 'Expired $minute', triggerAt: now);
       }
       await scheduling.createReminder(
         title: 'Valid first',
@@ -244,7 +241,7 @@ void main() {
         'schedule', () async {
       gateway.permissionGranted = false;
       await notifications.initialize();
-      final reminder = await scheduling.createReminder(
+      final reminder = await createDueReminder(
         title: 'Missed',
         triggerAt: now.subtract(const Duration(minutes: 1)),
       );

@@ -12,3 +12,10 @@ class SchedulingValidationException implements Exception {
   @override
   String toString() => message;
 }
+
+/// Raised when a reminder is set to a time that has already passed, because
+/// it could never alert.
+class PastReminderException extends SchedulingValidationException {
+  const PastReminderException()
+    : super('A reminder needs a time in the future');
+}

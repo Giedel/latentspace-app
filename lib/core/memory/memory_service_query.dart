@@ -10,13 +10,15 @@ part of 'memory_service.dart';
 /// W4) must apply sensitivity/permission gating before returning results to a
 /// user or model.
 mixin _QueryOperations on _MemoryCore {
-  /// One memory with its tags and links, or null when it is missing (or
-  /// soft-deleted and [includeDeleted] is false).
+  /// One memory with its tags and links, or null when it is missing. Unless
+  /// [includeDeleted] is true, a deleted or expired memory counts as missing.
   Future<MemoryHit?> getById(String id, {bool includeDeleted = false}) async {
     try {
       final item = await _items.findById(id);
       if (item == null) return null;
-      if (!includeDeleted && item.deletedAt != null) return null;
+      if (!includeDeleted && (item.deletedAt != null || _isExpired(item))) {
+        return null;
+      }
       return await _hitFor(item);
     } on MemoryException {
       rethrow;
@@ -25,7 +27,13 @@ mixin _QueryOperations on _MemoryCore {
     }
   }
 
-  /// A bounded page of memories matching [request], newest first.
+  bool _isExpired(MemoryItem item) {
+    final expiresAt = item.expiresAt;
+    return expiresAt != null && !expiresAt.isAfter(_clock());
+  }
+
+  /// A bounded page of memories matching [request], newest first. Expired
+  /// memories are left out unless the request includes deleted ones.
   Future<List<MemoryHit>> query(MemoryQuery request) async {
     _policy.validatePage(request.limit, request.offset);
     final workspaceId = _policy.validateWorkspaceId(request.workspaceId);
@@ -46,6 +54,7 @@ mixin _QueryOperations on _MemoryCore {
         workspaceId: workspaceId,
         globalOnly: request.globalOnly,
         includeDeleted: request.includeDeleted,
+        notExpiredAt: request.includeDeleted ? null : _clock(),
         limit: request.limit,
         offset: request.offset,
       );
