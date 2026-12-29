@@ -167,7 +167,7 @@ void main() {
 
       await fileSystem.createDirectory('dir');
       await fileSystem.writeText('dir/child.txt', 'x');
-      expect(
+      await expectLater(
         () => fileSystem.delete('dir'),
         throwsA(isA<FileSystemException>()),
       );
