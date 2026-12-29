@@ -88,6 +88,33 @@ void main() {
       }
     });
 
+    test('accepts one code block around the object, and nothing else', () {
+      for (final fenced in [
+        '```json\n$validIntentJson\n```',
+        '```\n$validIntentJson\n```\n',
+      ]) {
+        final intent = AssistantIntentParser.parse(
+          fenced,
+          availableCapabilities: availableCapabilities,
+        );
+        expect(intent.executionAuthorized, isTrue);
+      }
+      for (final invalid in [
+        'Sure:\n```json\n$validIntentJson\n```',
+        '```json\n$validIntentJson\n```\nDone!',
+        '```json\n$validIntentJson\n```\n```json\n$validIntentJson\n```',
+      ]) {
+        expect(
+          () => AssistantIntentParser.parse(
+            invalid,
+            availableCapabilities: availableCapabilities,
+          ),
+          throwsFormatException,
+          reason: invalid,
+        );
+      }
+    });
+
     test('safe fallback never authorizes execution', () {
       final intent = AssistantIntentRouter.safeFallback();
 

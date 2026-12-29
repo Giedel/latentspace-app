@@ -341,8 +341,9 @@ The tool layer is general rather than filesystem-specific:
 - `ToolExecutor` validates arguments before policy evaluation and execution. Ordinary
   tool failures produce a `ToolExecutionOutcome` with a stable `ToolErrorCode`
   (`unknown_tool`, `invalid_arguments`, `permission_denied`, `execution_failed`), a safe
-  model message, a user message, and an internal `ToolDiagnostic`. Audit JSON persists
-  only the status, code, safe message, and capped exception type.
+  model message, a user message, and an internal `ToolDiagnostic`. For rejected arguments
+  the model also gets the validator's reason, so it can correct the call. Audit JSON
+  persists only the status, code, safe message, and capped exception type.
 
 ---
 

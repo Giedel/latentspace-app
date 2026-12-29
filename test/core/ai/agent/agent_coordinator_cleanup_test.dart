@@ -286,8 +286,9 @@ void main() {
   test('does not load cleanup for a completed run', () async {
     var cleanupCalls = 0;
     final engine = _ScriptedInferenceEngine([
+      (_) => _emitText('{"understanding":"Look","proposed_actions":["Look"]}'),
       (_) =>
-          _emitText('{"understanding":"Answer","proposed_actions":["Answer"]}'),
+          _emitText('{"type":"tool_call","tool":"list_notes","arguments":{}}'),
       (_) => _emitText('{"type":"final_answer","answer":"Done"}'),
     ]);
     final runner = buildRunner(engine);

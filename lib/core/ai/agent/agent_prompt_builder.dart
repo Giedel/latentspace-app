@@ -9,6 +9,8 @@ import '../runtime/budget/inference_input_budget.dart';
 import '../runtime/inference_failure.dart';
 import 'agent_response.dart';
 import 'agent_tool_prompt_formatter.dart';
+import 'gateway/action_values.dart';
+import 'tools/tool_output_shortener.dart';
 import 'tools/agent_tool.dart';
 
 /// Record of one completed or failed tool invocation passed back to the model
@@ -56,6 +58,10 @@ class AgentPromptBuilder {
 
   static const _toolFormatter = AgentToolPromptFormatter();
 
+  /// A result this long, such as a web page or note, needs the room that the
+  /// tool descriptions would take.
+  static const _longResultChars = 1000;
+
   static const _memoryDuplicateGuidance =
       'Avoid duplicate memories: update an existing memory instead of '
       'creating a duplicate, and do not save temporary details.';
@@ -71,6 +77,7 @@ class AgentPromptBuilder {
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
+    DateTime? now,
   }) {
     final knowledge =
         applicationKnowledge ??
@@ -119,6 +126,11 @@ class AgentPromptBuilder {
         content:
             'Respond ONLY with a JSON object matching:\n'
             '{"understanding": "<summary>", "proposed_actions": ["<step 1>", ...]}',
+        isProtected: true,
+      ),
+      InferencePromptSection(
+        kind: InferencePromptSectionKind.other,
+        content: 'Today is ${ActionValues.describeNow(now ?? DateTime.now())}.',
         isProtected: true,
       ),
       InferencePromptSection(
@@ -173,6 +185,7 @@ class AgentPromptBuilder {
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
+    DateTime? now,
   }) {
     return _requirePrompt(
       buildUnderstandingPromptWithBudget(
@@ -186,6 +199,7 @@ class AgentPromptBuilder {
         budget: budget,
         applicationKnowledge: applicationKnowledge,
         currentView: currentView,
+        now: now,
       ),
     );
   }
@@ -202,6 +216,7 @@ class AgentPromptBuilder {
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
+    DateTime? now,
   }) {
     final knowledge =
         applicationKnowledge ??
@@ -230,6 +245,9 @@ class AgentPromptBuilder {
         'failed/denied/cancelled tool outcome.',
       )
       ..write(_environmentGuidance(environment));
+    final hasLongResult =
+        observations.isNotEmpty &&
+        jsonEncode(observations.last.output).length > _longResultChars;
 
     final sections = <InferencePromptSection>[
       InferencePromptSection(
@@ -247,8 +265,15 @@ class AgentPromptBuilder {
       ),
       InferencePromptSection(
         kind: InferencePromptSectionKind.toolInstructions,
-        content: _toolFormatter.detailedExecution(tools),
+        content: hasLongResult
+            ? _toolFormatter.brief(tools)
+            : _toolFormatter.detailedExecution(tools),
         compactContent: _toolFormatter.compact(tools),
+        isProtected: true,
+      ),
+      InferencePromptSection(
+        kind: InferencePromptSectionKind.other,
+        content: ActionValues.describeDates(now ?? DateTime.now()),
         isProtected: true,
       ),
       InferencePromptSection(
@@ -285,6 +310,10 @@ class AgentPromptBuilder {
             kind: InferencePromptSectionKind.observations,
             content: line,
             compactContent: _compactObservationLine(i, item),
+            // Older results only help to remember what was done.
+            fitContent: isLatest
+                ? (maxChars) => _fittedObservationLine(i, item, maxChars)
+                : null,
             priority: isLatest ? 1000 : (item.isError ? 900 : 50 + i),
           ),
         );
@@ -316,6 +345,7 @@ class AgentPromptBuilder {
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
+    DateTime? now,
   }) {
     return _requirePrompt(
       buildExecutionPromptWithBudget(
@@ -330,6 +360,7 @@ class AgentPromptBuilder {
         budget: budget,
         applicationKnowledge: applicationKnowledge,
         currentView: currentView,
+        now: now,
       ),
     );
   }
@@ -406,16 +437,24 @@ class AgentPromptBuilder {
     return 'Step ${index + 1}: ${jsonEncode({'tool': item.toolName, 'arguments': item.arguments, 'is_error': item.isError, 'output': item.output})}';
   }
 
-  String _compactObservationLine(int index, AgentStepObservation item) {
-    return 'Step ${index + 1}: ${jsonEncode({'tool': item.toolName, 'is_error': item.isError, 'output': _compactOutput(item.output)})}';
+  String _compactObservationLine(int index, AgentStepObservation item) =>
+      _shortObservationLine(index, item, 300);
+
+  String _fittedObservationLine(
+    int index,
+    AgentStepObservation item,
+    int maxChars,
+  ) {
+    final frame = _shortObservationLine(index, item, 0).length;
+    return _shortObservationLine(index, item, maxChars - frame);
   }
 
-  Object? _compactOutput(Map<String, Object?> output) {
-    const maxChars = 300;
-    final encoded = jsonEncode(output);
-    if (encoded.length <= maxChars) return output;
-    return '${encoded.substring(0, maxChars - 1)}…';
-  }
+  String _shortObservationLine(
+    int index,
+    AgentStepObservation item,
+    int maxOutputChars,
+  ) =>
+      'Step ${index + 1}: ${jsonEncode({'tool': item.toolName, 'is_error': item.isError, 'output': shortenToolOutput(item.output, maxOutputChars)})}';
 
   /// Environment-specific guidance shared by the understanding and execution
   /// prompts.

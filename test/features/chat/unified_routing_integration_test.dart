@@ -459,8 +459,8 @@ void main() {
       final capabilities = jsonDecode(serialized) as List<dynamic>;
 
       expect(serialized.length, lessThanOrEqualTo(4096));
-      expect(capabilities.length, lessThanOrEqualTo(32));
-      expect(capabilities, isNotEmpty);
+      // A tool that is left out could never be used.
+      expect(capabilities, hasLength(40));
       for (final item in capabilities.cast<List<dynamic>>()) {
         expect((item[2] as String).length, lessThanOrEqualTo(90));
         expect(item[1], isNotEmpty);

@@ -59,6 +59,16 @@ class AgentToolPromptFormatter {
     return buffer.toString();
   }
 
+  /// Names and required arguments only, to leave room for a long tool result.
+  ///
+  /// The names say what a tool does, and a rejected call explains what is
+  /// missing.
+  String brief(List<AgentTool> tools) => [
+    'Available tools, with required arguments:',
+    for (final tool in tools)
+      '- ${tool.name}(${_requiredArguments(tool.parameterSchema).join(',')})',
+  ].join('\n');
+
   String _compactDescription(String description) {
     final collapsed = description.replaceAll(RegExp(r'\s+'), ' ').trim();
     final sentenceEnd = collapsed.indexOf('. ');
@@ -82,12 +92,7 @@ class AgentToolPromptFormatter {
               entry.key.toString(): entry.value,
           }
         : const <String, Object?>{};
-    final rawRequired = schema['required'];
-    final required = <String>[
-      if (rawRequired is List)
-        for (final key in rawRequired)
-          if (key is String) key,
-    ];
+    final required = _requiredArguments(schema);
     final requiredSet = required.toSet();
     final requiredParts = <String>[
       for (final key in required) '$key:${_typeLabel(properties[key])}',
@@ -101,6 +106,15 @@ class AgentToolPromptFormatter {
       if (optional.isNotEmpty) 'opt(${optional.join(',')})',
     ];
     return parts.join(' ');
+  }
+
+  List<String> _requiredArguments(Map<String, Object?> schema) {
+    final required = schema['required'];
+    return [
+      if (required is List)
+        for (final key in required)
+          if (key is String) key,
+    ];
   }
 
   String _typeLabel(Object? schema) {

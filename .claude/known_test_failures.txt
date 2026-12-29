@@ -1,28 +1,3 @@
 # Tests that already failed when the automation was set up.
 # The quality gate tolerates only these. Remove a line once its test passes;
 # never add a line to get a change through.
-test/core/ai/agent/agent_coordinator_cleanup_test.dart :: does not load cleanup for a completed run
-test/core/ai/agent/cross_capability_integration_test.dart :: combines memory retrieval, notes read, and todo creation safely
-test/core/ai/agent/cross_capability_integration_test.dart :: denied write executes zero side effects and model failure never completes
-test/core/ai/agent/cross_capability_integration_test.dart :: enforces workspace and sensitivity isolation across real memory tools
-test/core/ai/agent/cross_capability_integration_test.dart :: records error honestly after todo creation without losing prior action
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: Notes write tools invalid arguments are rejected without a permission prompt
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: Notes write tools never-ask runs the write tool without prompting
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: Notes write tools unexpected service errors stay out of the model and audit
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: ask_destructive ask_destructive denial blocks destructive domain tools
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: ask_destructive ask_destructive denial blocks external domain tools
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: ask_destructive ask_destructive denial blocks sensitive domain tools
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool availability Auto mode still rejects an unavailable domain tool
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool availability an unavailable domain tool is not offered and fails as unknown
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool execution failures Auto mode still audits a service failure safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool execution failures a known ToolException keeps its structured failure
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool execution failures an unexpected tool exception never leaks its details
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool execution failures service failure is audited safely and the task recovers
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: domain tool execution failures tool failure is audited safely before the service runs
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments ask_destructive rejects missing required argument safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments ask_destructive rejects unexpected argument safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments ask_destructive rejects wrong argument type safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments never_ask rejects missing required argument safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments never_ask rejects unexpected argument safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: invalid domain arguments never_ask rejects wrong argument type safely
-test/core/ai/agent/domain_tool_permission_audit_test.dart :: permission control paths denying a domain permission decision returns a safe observation

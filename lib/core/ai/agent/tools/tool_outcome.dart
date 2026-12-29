@@ -52,18 +52,21 @@ class ToolExecutionOutcome {
     : errorCode = null,
       modelMessage = null,
       userMessage = null,
+      modelDetail = null,
       diagnostic = null;
 
   const ToolExecutionOutcome.failure({
     required String errorCode,
     required String modelMessage,
     required String userMessage,
+    String? modelDetail,
     ToolDiagnostic? diagnostic,
     Map<String, Object?> data = const {},
   }) : this._failure(
          errorCode: errorCode,
          modelMessage: modelMessage,
          userMessage: userMessage,
+         modelDetail: modelDetail,
          diagnostic: diagnostic,
          data: data,
        );
@@ -72,6 +75,7 @@ class ToolExecutionOutcome {
     required this.errorCode,
     required this.modelMessage,
     required this.userMessage,
+    this.modelDetail,
     this.diagnostic,
     this.data = const {},
   });
@@ -80,6 +84,10 @@ class ToolExecutionOutcome {
   final String? errorCode;
   final String? modelMessage;
   final String? userMessage;
+
+  /// What was wrong with the arguments, so the model can correct them. Never
+  /// shown to the user or written to the audit.
+  final String? modelDetail;
   final ToolDiagnostic? diagnostic;
 
   bool get isError => errorCode != null;
@@ -87,9 +95,15 @@ class ToolExecutionOutcome {
   /// Safe observation passed back to the model.
   ///
   /// Success keeps today's flat data shape. Failure keeps the existing
-  /// `error` string and adds the stable `error_code`.
-  Map<String, Object?> toModelObservation() =>
-      isError ? {'error': modelMessage, 'error_code': errorCode} : data;
+  /// `error` string and adds the stable `error_code`, with `details` when the
+  /// arguments were rejected.
+  Map<String, Object?> toModelObservation() => isError
+      ? {
+          'error': modelMessage,
+          'error_code': errorCode,
+          'details': ?modelDetail,
+        }
+      : data;
 
   /// Structured audit payload.
   ///
@@ -121,6 +135,9 @@ String _cap(String value, int maxLength) {
   return '${normalized.substring(0, maxLength - 3)}...';
 }
 
+/// Longest explanation of rejected arguments given to the model.
+const _maxModelDetailLength = 300;
+
 /// Longest tool name quoted in a model-facing message.
 const _maxToolNameLength = 64;
 
@@ -144,7 +161,9 @@ String sanitizeToolNameForMessage(String value) {
 ///
 /// The original exception text is kept only in [ToolExecutionOutcome.diagnostic]
 /// for internal logging. Model and user messages are fixed per category and
-/// never interpolate the exception message.
+/// never interpolate the exception message. The one exception is a rejected
+/// argument: its message names only the argument and the rule it broke, so the
+/// model gets it as [ToolExecutionOutcome.modelDetail].
 ToolExecutionOutcome toolOutcomeFromException(
   Object error, {
   required String toolName,
@@ -172,6 +191,7 @@ ToolExecutionOutcome toolOutcomeFromException(
       modelMessage:
           'Invalid arguments for "$safeName". Check the tool schema and retry.',
       userMessage: '"$safeName" could not run because its input was invalid.',
+      modelDetail: _cap(error.message, _maxModelDetailLength),
       diagnostic: diagnostic,
     );
   }

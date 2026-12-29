@@ -318,7 +318,11 @@ void expectObservation(
   if (output != null) expect(observed, output);
   if (errorCode != null) {
     expect(observed['error_code'], errorCode);
-    expect(observed.keys.toSet(), {'error', 'error_code'});
+    expect(observed.keys.toSet(), {
+      'error',
+      'error_code',
+      if (errorCode == ToolErrorCode.invalidArguments) 'details',
+    });
   }
 }
 
@@ -377,7 +381,10 @@ Future<_DomainScenario> _runDomainTool({
   for (final arguments in calls) {
     harness.engine.enqueueToolCall(_domainToolName, arguments: arguments);
   }
-  harness.engine.enqueueFinalAnswer();
+  // After a failed step the first answer is questioned, so there are two.
+  harness.engine
+    ..enqueueFinalAnswer()
+    ..enqueueFinalAnswer();
   final result = await harness.run(
     onPermissionRequest: onPermissionDecision == null
         ? (_) async => approve
@@ -453,6 +460,7 @@ Future<void> _expectBlocked(
 }) async {
   final harness = scenario.harness;
   expect(scenario.result.status, AgentTaskStatus.completed);
+  expect(scenario.result.finalAnswer, "Okay, I won't do that.");
   expect(harness.service.calls, 0);
   expect(harness.permissionRequests, hasLength(prompted ? 1 : 0));
 
@@ -499,14 +507,16 @@ Future<void> _expectBlocked(
     AgentEventStatus.failed,
   );
 
-  expectObservation(
-    lastObservationFromPrompt(harness.engine.prompts.last),
-    isError: true,
-    errorCode: ToolErrorCode.permissionDenied,
+  // The denial ends the task, so the model is not asked again.
+  expect(harness.engine.prompts, hasLength(2));
+  expectNoRawDetails(
+    [
+      call.resultJson ?? '',
+      call.errorDetails ?? '',
+      ...events.map((event) => event.description),
+    ].join('\n'),
+    ['User denied the operation'],
   );
-  expectNoRawDetails(harness.engine.prompts.last, [
-    'User denied the operation',
-  ]);
   expect(
     (await harness.task(scenario.result.taskId))?.status,
     AgentTaskStatus.completed,
@@ -595,8 +605,13 @@ Future<void> _expectInvalidArguments(
   required Map<String, Object?> arguments,
 }) async {
   final harness = scenario.harness;
-  expect(scenario.result.status, AgentTaskStatus.completed);
-  expect(scenario.result.finalAnswer, 'Done');
+  expect(scenario.result.status, AgentTaskStatus.failed);
+  // The model says "Done", which must never reach the user.
+  expect(scenario.result.finalAnswer, isNull);
+  expect(
+    scenario.result.errorDetails,
+    'The last step did not work, so this is not finished.',
+  );
   expect(harness.service.calls, 0);
   expect(harness.tool.sawFileSystem, isNull);
   expect(harness.permissionRequests, isEmpty);
@@ -628,7 +643,7 @@ Future<void> _expectInvalidArguments(
     AgentEventType.taskStarted,
     AgentEventType.toolStarted,
     AgentEventType.toolFinished,
-    AgentEventType.taskCompleted,
+    AgentEventType.taskFailed,
   ]);
   expectSequencesMonotonic(events);
   expect(
@@ -644,13 +659,13 @@ Future<void> _expectInvalidArguments(
     errorCode: ToolErrorCode.invalidArguments,
   );
 
-  // Validator text is internal: it must not reach the model or the audit.
+  // Only the model learns which rule was broken, so it can correct the call.
   final validatorDetails = [
     'arguments.value is required',
     'must be a string',
     'is not an allowed argument',
   ];
-  expectNoRawDetails(harness.engine.prompts.last, validatorDetails);
+  expect(validatorDetails.any(harness.engine.prompts.last.contains), isTrue);
   expectNoRawDetails(
     [
       call.resultJson ?? '',
@@ -662,7 +677,7 @@ Future<void> _expectInvalidArguments(
 
   expect(
     (await harness.task(scenario.result.taskId))?.status,
-    AgentTaskStatus.completed,
+    AgentTaskStatus.failed,
   );
 }
 
@@ -676,8 +691,13 @@ Future<void> _expectExecutionFailure(
   required List<String> secrets,
 }) async {
   final harness = scenario.harness;
-  expect(scenario.result.status, AgentTaskStatus.completed);
-  expect(scenario.result.finalAnswer, 'Done');
+  expect(scenario.result.status, AgentTaskStatus.failed);
+  // The model says "Done", which must never reach the user.
+  expect(scenario.result.finalAnswer, isNull);
+  expect(
+    scenario.result.errorDetails,
+    'The last step did not work, so this is not finished.',
+  );
   expect(harness.service.calls, serviceCalls);
   expect(harness.tool.sawFileSystem, isFalse);
   expect(harness.permissionRequests, isEmpty);
@@ -706,7 +726,7 @@ Future<void> _expectExecutionFailure(
     AgentEventType.taskStarted,
     AgentEventType.toolStarted,
     AgentEventType.toolFinished,
-    AgentEventType.taskCompleted,
+    AgentEventType.taskFailed,
   ]);
   expectSequencesMonotonic(events);
   expect(
@@ -723,7 +743,7 @@ Future<void> _expectExecutionFailure(
   );
 
   final task = await harness.task(scenario.result.taskId);
-  expect(task?.status, AgentTaskStatus.completed);
+  expect(task?.status, AgentTaskStatus.failed);
   expectNoRawDetails(harness.engine.prompts.last, secrets);
   expectNoRawDetails(
     [
@@ -1220,20 +1240,23 @@ void main() {
   });
 
   group('domain tool execution failures', () {
-    test('service failure is audited safely and the task recovers', () async {
-      final scenario = await _runDomainTool(
-        mode: PermissionPromptMode.askDestructive,
-        risk: ToolRisk.safe,
-        approve: true,
-        storeError: StateError('RAW_SECRET_SERVICE'),
-      );
+    test(
+      'service failure is audited safely and not reported as done',
+      () async {
+        final scenario = await _runDomainTool(
+          mode: PermissionPromptMode.askDestructive,
+          risk: ToolRisk.safe,
+          approve: true,
+          storeError: StateError('RAW_SECRET_SERVICE'),
+        );
 
-      await _expectExecutionFailure(
-        scenario,
-        serviceCalls: 1,
-        secrets: const ['RAW_SECRET_SERVICE'],
-      );
-    });
+        await _expectExecutionFailure(
+          scenario,
+          serviceCalls: 1,
+          secrets: const ['RAW_SECRET_SERVICE'],
+        );
+      },
+    );
 
     test('Auto mode still audits a service failure safely', () async {
       final scenario = await _runDomainTool(
@@ -1367,12 +1390,13 @@ void main() {
         harness.engine
           ..enqueueUnderstanding()
           ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
+          ..enqueueFinalAnswer()
           ..enqueueFinalAnswer();
 
         final result = await harness.run();
 
-        expect(result.status, AgentTaskStatus.completed);
-        expect(result.finalAnswer, 'Done');
+        expect(result.status, AgentTaskStatus.failed);
+        expect(result.finalAnswer, isNull);
         expect(harness.service.calls, 0);
         expect(harness.tool.sawFileSystem, isNull);
         expect(harness.permissionRequests, isEmpty);
@@ -1407,7 +1431,7 @@ void main() {
           AgentEventType.taskStarted,
           AgentEventType.toolStarted,
           AgentEventType.toolFinished,
-          AgentEventType.taskCompleted,
+          AgentEventType.taskFailed,
         ]);
         expectSequencesMonotonic(events);
         expect(
@@ -1431,7 +1455,7 @@ void main() {
         ]);
         expect(
           (await harness.task(result.taskId))?.status,
-          AgentTaskStatus.completed,
+          AgentTaskStatus.failed,
         );
       },
     );
@@ -1445,11 +1469,12 @@ void main() {
       harness.engine
         ..enqueueUnderstanding()
         ..enqueueToolCall(_domainToolName, arguments: _domainArguments)
+        ..enqueueFinalAnswer()
         ..enqueueFinalAnswer();
 
       final result = await harness.run();
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
       expect(harness.service.calls, 0);
       expect(harness.permissionRequests, isEmpty);
       final call = (await harness.toolCalls(result.taskId)).single;
@@ -1602,7 +1627,8 @@ void main() {
         onPermissionDecision: (_) async => ToolPermissionGrant.deny,
       );
 
-      expect(result.status, AgentTaskStatus.failed);
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, "Okay, I won't do that.");
       expect(await harness.database.notesDao.getActiveNotes(), hasLength(1));
       final call = (await harness.toolCalls(result.taskId)).single;
       expect(call.toolName, 'delete_note');
@@ -1611,25 +1637,24 @@ void main() {
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.permissionDenied);
       expect(call.errorDetails, 'Permission was denied for "delete_note".');
-      expectObservation(
-        lastObservationFromPrompt(harness.engine.prompts.last),
-        isError: true,
-        errorCode: ToolErrorCode.permissionDenied,
-      );
+      expect(harness.engine.prompts, hasLength(2));
     });
 
     test('never-ask runs the write tool without prompting', () async {
       final harness = await createNotesHarness(
         permissionMode: PermissionPromptMode.neverAsk,
       );
+      final note = await NotesService(harness.database.notesDao)
+          .createNote(title: 'Gone', content: 'Body');
       harness.engine
         ..enqueueUnderstanding()
-        ..enqueueToolCall('delete_note', arguments: const {'id': 'missing'})
+        ..enqueueToolCall('delete_note', arguments: {'id': note.id})
         ..enqueueFinalAnswer();
 
       final result = await harness.run();
 
       expect(result.status, AgentTaskStatus.completed);
+      expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
       expect(harness.permissionRequests, isEmpty);
       final call = (await harness.toolCalls(result.taskId)).single;
       expect(call.approvalState, ApprovalState.notRequired);
@@ -1643,6 +1668,7 @@ void main() {
         harness.engine
           ..enqueueUnderstanding()
           ..enqueueToolCall('create_note', arguments: const {'content': 1})
+          ..enqueueFinalAnswer()
           ..enqueueFinalAnswer();
 
         final result = await harness.run(
@@ -1651,7 +1677,7 @@ void main() {
           },
         );
 
-        expect(result.status, AgentTaskStatus.completed);
+        expect(result.status, AgentTaskStatus.failed);
         expect(harness.permissionRequests, isEmpty);
         expect(await harness.database.notesDao.getActiveNotes(), isEmpty);
         final call = (await harness.toolCalls(result.taskId)).single;
@@ -1679,11 +1705,12 @@ void main() {
       harness.engine
         ..enqueueUnderstanding()
         ..enqueueToolCall('create_note', arguments: const {'content': 'Body'})
+        ..enqueueFinalAnswer()
         ..enqueueFinalAnswer();
 
       final result = await harness.run();
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
       final call = (await harness.toolCalls(result.taskId)).single;
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
       expect(auditResult['error_code'], ToolErrorCode.executionFailed);
