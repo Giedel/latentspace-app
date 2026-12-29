@@ -469,6 +469,7 @@ class ActionSession {
             }
             arguments = _onNamedDay(arguments);
           }
+          arguments = _atNamedTime(toolName, arguments);
           final dated = _withDates(toolName, arguments);
           if (dated == null) {
             _reply({
@@ -605,6 +606,79 @@ class ActionSession {
     };
   }
 
+  /// Uses the time the user wrote when the model sent another one. Asked to move
+  /// an event to 4 pm it sent the current time, and then reported 4 pm.
+  ///
+  /// A moved item also keeps its day unless the user named one, and its length.
+  Map<String, Object?> _atNamedTime(
+    String toolName,
+    Map<String, Object?> arguments,
+  ) {
+    final moves = _keepsDay.contains(toolName);
+    if (!moves && !_timedTools.contains(toolName)) return arguments;
+    final key = toolName.endsWith('_event') ? 'start_at' : 'trigger_at';
+    final said = _saidSoFar;
+    final time = TimeWords.timeIn(
+      _userWords(_messages.first, _history),
+      isMove: moves,
+    );
+    final given = arguments[key];
+    if (time == null || given is! String) return arguments;
+
+    final isTimeOnly = SchedulingToolSupport.isTimeOnly(given);
+    final sent = DateTime.tryParse(isTimeOnly ? '2000-01-01T$given' : given);
+    // "At 7" fits 7 in the morning and in the evening. Sent as another hour, it
+    // is taken in the half of the day the model chose.
+    final hour = time.isExact || sent == null
+        ? time.hour
+        : time.hour % 12 + (sent.hour < 12 ? 0 : 12);
+    String two(int value) => '$value'.padLeft(2, '0');
+    final clock = '${two(hour)}:${two(time.minute)}';
+
+    if (moves) {
+      final day = TimeWords.dayIn(said, _gateway.now);
+      final date = day != null
+          ? day.toIso8601String().substring(0, 10)
+          : isTimeOnly || sent == null || !TimeWords.namesDay(said)
+          ? null
+          : given.substring(0, 10);
+      return {...arguments, key: date == null ? clock : '${date}T$clock'}
+        ..remove('end_at');
+    }
+    if (isTimeOnly || sent == null) return {...arguments, key: clock};
+    final start = DateTime(sent.year, sent.month, sent.day, hour, time.minute);
+    final end = DateTime.tryParse('${arguments['end_at']}');
+    return {
+      ...arguments,
+      key: start.toIso8601String().substring(0, 16),
+      if (end != null)
+        'end_at': start
+            .add(end.difference(sent))
+            .toIso8601String()
+            .substring(0, 16),
+    };
+  }
+
+  static const _keepsDay = {'update_event', 'update_reminder'};
+
+  /// The user's words, with those of the request this one completes: "4 pm"
+  /// answers "At what time?" about a move to Friday.
+  String get _saidSoFar {
+    final said = [_messages.first, ..._history.reversed];
+    final words = <String>[];
+    for (var i = 0; i < said.length; i += 2) {
+      final message = said[i];
+      if (message is! InferenceUserMessage) break;
+      words.add(message.text.split(userMarker).last);
+      final before = i + 1 < said.length ? said[i + 1] : null;
+      final completes =
+          before is InferenceModelMessage && before.text.contains('?') ||
+          identical(message, promiseCorrection);
+      if (!completes) break;
+    }
+    return words.reversed.join(' ');
+  }
+
   /// Completes times written without a date with the day the user named. Null
   /// when the day is unclear. When only the time of an existing item changes,
   /// the tool keeps that item's day.
@@ -617,14 +691,12 @@ class ActionSession {
         entry.value is String &&
         SchedulingToolSupport.isTimeOnly('${entry.value}');
     if (!arguments.entries.any(lacksDate)) return arguments;
-    final said = _userWords(_messages.first, _history);
+    final said = _saidSoFar;
     final day = TimeWords.dayIn(said, _gateway.now);
     if (day == null) {
-      final keepsDay = const {
-        'update_event',
-        'update_reminder',
-      }.contains(toolName);
-      return keepsDay && !TimeWords.namesDay(said) ? arguments : null;
+      return _keepsDay.contains(toolName) && !TimeWords.namesDay(said)
+          ? arguments
+          : null;
     }
     final date = day.toIso8601String().substring(0, 10);
     return {

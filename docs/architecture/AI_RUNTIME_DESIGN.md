@@ -559,6 +559,9 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - `create_event` and `create_reminder` run only when the user named a time of day in the
   request or the one it completes. Otherwise the app asks for it once (`TimeWords`). If the
   request names one day, a new event or reminder is moved to that day.
+- If the user wrote one clear time ("to 4 pm"), a new or moved event or reminder gets that
+  time, whatever the model sent. A moved one also keeps its length, and its day unless the
+  user named another. This check knows English and clock times only (`TimeWords.timeIn`).
 - A time without a date gets the day the user named. If the user named none, a changed event
   or reminder keeps its own day. If the day is unclear, the model is asked for the date.
 - Two domains opened in one turn are used one after the other. If the model answers after only

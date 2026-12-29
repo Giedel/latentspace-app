@@ -493,6 +493,25 @@ void main() {
       expect(moved.title, 'Dentist');
     });
 
+    test('the time the user wrote wins over the one the model sent', () async {
+      final moved = await change('Move my dentist appointment to 4 pm', {
+        'item': 'Dentist',
+        'start_at': '2026-12-29T10:10',
+        'end_at': '2026-12-29T11:10',
+      });
+      expect(moved.startAt.toLocal(), DateTime(2030, 5, 7, 16));
+      expect(moved.endAt.difference(moved.startAt).inMinutes, 60);
+    });
+
+    test('a new end is not mistaken for a new start', () async {
+      final moved = await change('Extend my dentist appointment until 1 pm', {
+        'item': 'Dentist',
+        'end_at': '2030-05-07T13:00',
+      });
+      expect(moved.startAt.toLocal(), day);
+      expect(moved.endAt.toLocal(), DateTime(2030, 5, 7, 13));
+    });
+
     test('a time alone goes with the day the user named', () async {
       final now = DateTime.now();
       final moved = await change('Move my dentist to tomorrow at 7', {
@@ -790,6 +809,16 @@ void main() {
               .single;
       expect(event.startAt.toLocal(), tomorrow);
       expect(event.endAt.difference(event.startAt).inMinutes, 90);
+    });
+
+    test('starts at the time the user wrote', () async {
+      await add('Add yoga tomorrow at 6 pm');
+      final event =
+          (await container.read(schedulingServiceProvider).findEvents('Yoga'))
+              .items
+              .single;
+      expect(event.startAt.toLocal().hour, 18);
+      expect(event.endAt.difference(event.startAt).inHours, 2);
     });
 
     test('is created once the user said when', () async {
