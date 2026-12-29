@@ -27,6 +27,7 @@ class InferencePromptSection {
     this.isProtected = false,
     this.priority = 0,
     this.compactContent,
+    this.fitContent,
   });
 
   final InferencePromptSectionKind kind;
@@ -36,6 +37,10 @@ class InferencePromptSection {
   final int priority;
   final String? compactContent;
 
+  /// Shortens the content to at most the given number of characters, for a
+  /// section that is worth more than [compactContent] when there is room.
+  final String Function(int maxChars)? fitContent;
+
   InferencePromptSection copyWithContent(String next) {
     return InferencePromptSection(
       kind: kind,
@@ -44,6 +49,7 @@ class InferencePromptSection {
       isProtected: isProtected,
       priority: priority,
       compactContent: compactContent,
+      fitContent: fitContent,
     );
   }
 }
@@ -108,7 +114,9 @@ class InferencePromptPlan {
 /// compacted protected minimum still cannot fit, planning fails with safe
 /// diagnostics instead of calling the engine. Optional sections are considered
 /// by descending priority and may also fall back to their compact form before
-/// being dropped.
+/// being dropped. A section with [InferencePromptSection.fitContent] is first
+/// shortened to the room that is left, minus the compact form of the others of
+/// its kind.
 class InferenceInputBudget {
   InferenceInputBudget({
     required this.policy,
@@ -190,10 +198,14 @@ class InferenceInputBudget {
         return priority != 0 ? priority : a.key.compareTo(b.key);
       });
     final droppedKinds = <InferencePromptSectionKind>[];
-    for (final entry in optional) {
+    for (final (index, entry) in optional.indexed) {
       final section = entry.value;
+      final fitted = _fit(
+        section,
+        remaining - _compactCost(optional.skip(index + 1), section.kind),
+      );
       final candidates = <String>[
-        section.content,
+        fitted ?? section.content,
         if (section.compactContent != null) section.compactContent!,
       ];
       var chosen = false;
@@ -257,6 +269,38 @@ class InferenceInputBudget {
       total += _estimateSection(
         entry.value,
         contentByIndex[entry.key] ?? entry.value.content,
+      );
+    }
+    return total;
+  }
+
+  /// Returns null when [section] cannot be shortened to [available] tokens.
+  String? _fit(InferencePromptSection section, int available) {
+    final fit = section.fitContent;
+    if (fit == null) return null;
+    if (_estimateSection(section, section.content) <= available) {
+      return section.content;
+    }
+    // The estimate counts two characters per token, or fewer when they take
+    // more bytes, so try again with less until it fits.
+    for (var chars = available * 2; chars > 0; chars = chars * 3 ~/ 4) {
+      final shortened = fit(chars);
+      if (_estimateSection(section, shortened) <= available) return shortened;
+    }
+    return null;
+  }
+
+  int _compactCost(
+    Iterable<MapEntry<int, InferencePromptSection>> entries,
+    InferencePromptSectionKind kind,
+  ) {
+    var total = 0;
+    for (final entry in entries) {
+      final section = entry.value;
+      if (section.kind != kind) continue;
+      total += _estimateSection(
+        section,
+        section.compactContent ?? section.content,
       );
     }
     return total;

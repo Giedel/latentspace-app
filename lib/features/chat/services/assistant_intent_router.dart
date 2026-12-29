@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
 
+import '../../../core/ai/agent/gateway/action_values.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_retriever.dart';
@@ -17,8 +18,9 @@ abstract final class AssistantIntentRouter {
   static const _maxPromptBytes = 16384;
   static const _maxContextLines = 6;
   static const _maxContextChars = 300;
-  static const _maxCapabilities = 32;
-  static const _maxDescriptionChars = 90;
+
+  /// Tried in turn until every tool fits. A tool left out could never be used.
+  static const _descriptionChars = [90, 70, 56, 40, 24];
   static const _maxCapabilityBlockChars = 4096;
   static const _maxMemoryItems = 5;
   static const _maxMemoryChars = 1200;
@@ -35,6 +37,7 @@ abstract final class AssistantIntentRouter {
     InferenceInputBudget? budget,
     ApplicationViewContext currentView = const ApplicationViewContext(),
     ApplicationKnowledgeResult? applicationKnowledge,
+    DateTime? now,
   }) async {
     if (_utf8ByteLength(message, stopAfter: _maxLatestMessageBytes) >
         _maxLatestMessageBytes) {
@@ -65,6 +68,7 @@ abstract final class AssistantIntentRouter {
       relevantMemories: relevantMemories,
       knowledge: knowledge,
       budget: inputBudget,
+      now: now ?? DateTime.now(),
     );
     if (planned is! InferenceBudgetSuccess) {
       _logBudgetFailure(planned as InferenceBudgetFailure);
@@ -159,6 +163,7 @@ abstract final class AssistantIntentRouter {
     required List<MemoryHit> relevantMemories,
     required ApplicationKnowledgeResult knowledge,
     required InferenceInputBudget budget,
+    required DateTime now,
   }) {
     final context = conversationContext
         .take(_maxContextLines)
@@ -246,6 +251,11 @@ abstract final class AssistantIntentRouter {
             'conversation, memory, and application context for personal facts.',
       ),
       InferencePromptSection(
+        kind: InferencePromptSectionKind.other,
+        isProtected: true,
+        content: 'Today is ${ActionValues.describeNow(now)}.',
+      ),
+      InferencePromptSection(
         kind: InferencePromptSectionKind.userRequest,
         isProtected: true,
         content:
@@ -280,29 +290,23 @@ abstract final class AssistantIntentRouter {
   ) {
     final tools = availableTools.toList()
       ..sort((left, right) => left.name.compareTo(right.name));
-    final selectedTools = tools.length <= _maxCapabilities
-        ? tools
-        : List<AgentTool>.generate(
-            _maxCapabilities,
-            (index) =>
-                tools[(index * (tools.length - 1) / (_maxCapabilities - 1))
-                    .round()],
-            growable: false,
-          );
-    final bounded = <_BoundedCapability>[];
-    for (final tool in selectedTools) {
-      final candidate = _BoundedCapability(
-        tool: tool,
-        description: _clip(tool.description.trim(), _maxDescriptionChars),
-      );
-      final serialized = jsonEncode([
-        ...bounded.map((capability) => capability.toJson()),
-        candidate.toJson(),
-      ]);
-      if (serialized.length > _maxCapabilityBlockChars) break;
-      bounded.add(candidate);
+    for (final maxChars in _descriptionChars) {
+      final capabilities = [
+        for (final tool in tools)
+          _BoundedCapability(
+            tool: tool,
+            description: _clip(tool.description.trim(), maxChars),
+          ),
+      ];
+      final length = jsonEncode([
+        for (final capability in capabilities) capability.toJson(),
+      ]).length;
+      if (length <= _maxCapabilityBlockChars) return capabilities;
     }
-    return bounded;
+    // Names alone still let the model ask for the right tool.
+    return [
+      for (final tool in tools) _BoundedCapability(tool: tool, description: ''),
+    ];
   }
 
   static String _boundedMemoryContext(List<MemoryHit> memories) {
@@ -390,7 +394,7 @@ abstract final class AssistantIntentParser {
     String raw, {
     required Set<String> availableCapabilities,
   }) {
-    final decoded = jsonDecode(raw.trim());
+    final decoded = jsonDecode(_withoutCodeFence(raw.trim()));
     if (decoded is! Map) {
       throw const FormatException('Intent output must be a JSON object');
     }
@@ -473,6 +477,13 @@ abstract final class AssistantIntentParser {
       response: response,
     );
   }
+
+  /// Small models often wrap the object in one Markdown code block. Anything
+  /// outside that block still makes the output invalid.
+  static String _withoutCodeFence(String text) =>
+      _codeFence.firstMatch(text)?.group(1) ?? text;
+
+  static final _codeFence = RegExp(r'^```(?:json)?\s*(\{[\s\S]*\})\s*```$');
 
   static String? _optionalResponse(Object? value) {
     if (value == null) return null;

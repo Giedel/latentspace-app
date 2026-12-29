@@ -454,6 +454,7 @@ class AgentRunner {
   }) async {
     final observations = <AgentStepObservation>[];
     String? parseErrorFeedback;
+    var wasAskedToFinish = false;
 
     for (var step = 1; step <= maxSteps; step++) {
       _throwIfCancelled();
@@ -477,7 +478,7 @@ class AgentRunner {
           return await _failTask(
             task.id,
             attempt,
-            'The last step did not work, so this is not finished.',
+            _unfinishedMessage(observations),
             stepsUsed: step,
           );
         }
@@ -516,6 +517,18 @@ class AgentRunner {
       switch (parsed) {
         case FinalAnswerResponse(:final answer):
           if (observations.isEmpty || observations.last.isError) {
+            // One reminder is enough: a model that still has no result would
+            // repeat its answer until the step limit.
+            if (wasAskedToFinish) {
+              return await _failTask(
+                task.id,
+                attempt,
+                _unfinishedMessage(observations),
+                stepsUsed: step,
+                understanding: approvedUnderstanding,
+              );
+            }
+            wasAskedToFinish = true;
             parseErrorFeedback =
                 'No successful tool observation supports completion. '
                 'Perform an available action and verify its result, or report '
@@ -547,9 +560,8 @@ class AgentRunner {
           );
           observations.add(observation);
           _throwIfCancelled();
-          if (actions != null &&
-              observation.output['error_code'] ==
-                  ToolErrorCode.permissionDenied) {
+          if (observation.output['error_code'] ==
+              ToolErrorCode.permissionDenied) {
             // The user's choice was carried out, so this is not a failure. It
             // is not a cancellation either: that would undo earlier steps.
             return await _completeTask(
@@ -557,15 +569,14 @@ class AgentRunner {
               attempt,
               "Okay, I won't do that.",
               stepsUsed: step,
+              understanding: approvedUnderstanding,
             );
           }
       }
     }
 
-    final latestObservation = observations.isEmpty ? null : observations.last;
-    final failureDetails =
-        latestObservation == null || latestObservation.isError
-        ? 'No successful tool observation supports completion.'
+    final failureDetails = observations.isEmpty || observations.last.isError
+        ? _unfinishedMessage(observations)
         : 'Execution limit reached ($maxSteps steps) without a final answer';
     return _failTask(
       task.id,
@@ -575,6 +586,12 @@ class AgentRunner {
       understanding: approvedUnderstanding,
     );
   }
+
+  /// Why a task without a successful last step is not finished, for the user.
+  static String _unfinishedMessage(List<AgentStepObservation> observations) =>
+      observations.isEmpty
+      ? 'Nothing was done: the assistant did not take any action.'
+      : 'The last step did not work, so this is not finished.';
 
   Future<AgentStepObservation> _executeToolStep({
     required AgentTask task,

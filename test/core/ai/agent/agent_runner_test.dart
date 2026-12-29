@@ -1038,7 +1038,7 @@ void main() {
     expect(result.status, AgentTaskStatus.failed);
     expect(
       result.errorDetails,
-      contains('No successful tool observation supports completion'),
+      'The last step did not work, so this is not finished.',
     );
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(calls, hasLength(2));
@@ -1124,6 +1124,41 @@ void main() {
       expect(engine.prompts.last, contains('No successful tool observation'));
     },
   );
+
+  for (final (name, toolCall, message) in [
+    ('without any step', null, 'Nothing was done'),
+    ('after a failed step', 'failing_probe', 'The last step did not work'),
+  ]) {
+    test('a second unsupported answer $name ends the task', () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) =>
+            _emitText('{"understanding":"Note","proposed_actions":["Note"]}'),
+        if (toolCall != null)
+          (_) => _emitText(
+            '{"type":"tool_call","tool":"$toolCall","arguments":{}}',
+          ),
+        for (var i = 0; i < 8; i++)
+          (_) => _emitText('{"type":"final_answer","answer":"It is done."}'),
+      ]);
+      final runner = buildRunner(
+        engine,
+        registry: createFilesystemToolRegistry()
+          ..register(_FailingTool(const ToolExecutionException('failed'))),
+        maxSteps: 10,
+      );
+
+      final result = await runner.runTask(
+        userRequest: 'Create a note',
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+      );
+
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.finalAnswer, isNull);
+      expect(result.errorDetails, contains(message));
+      expect(engine.prompts, hasLength(toolCall == null ? 3 : 4));
+    });
+  }
 
   test('runnerCompletesOnlyAfterSuccessfulRecoveryObservation', () async {
     final recoveryTool = _WorkspaceFreeTool();
@@ -1606,7 +1641,7 @@ void main() {
       expect(result.status, AgentTaskStatus.failed);
       expect(
         result.errorDetails,
-        contains('No successful tool observation supports completion'),
+        'The last step did not work, so this is not finished.',
       );
 
       final calls = await database.agentToolCallDao.getForTask(result.taskId);
@@ -2508,7 +2543,7 @@ void main() {
       expect(result.status, AgentTaskStatus.failed);
       expect(
         result.errorDetails,
-        contains('No successful tool observation supports completion'),
+        'The last step did not work, so this is not finished.',
       );
       expect(permissionRequests, isEmpty);
       expect(await fileSystem.exists('invalid.txt'), isFalse);
@@ -3257,11 +3292,10 @@ void main() {
       onPermissionDecision: (_) async => ToolPermissionGrant.deny,
     );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      contains('No successful tool observation supports completion'),
-    );
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.finalAnswer, "Okay, I won't do that.");
+    // The model is not asked again.
+    expect(engine.prompts, hasLength(2));
     expect(await fileSystem.readText('protected.txt'), 'original');
     final toolCalls = await database.agentToolCallDao.getForTask(result.taskId);
     expect(toolCalls, hasLength(1));
@@ -3421,7 +3455,7 @@ void main() {
     expect(result.status, AgentTaskStatus.failed);
     expect(
       result.errorDetails,
-      contains('No successful tool observation supports completion'),
+      'The last step did not work, so this is not finished.',
     );
 
     final calls = await database.agentToolCallDao.getForTask(result.taskId);
@@ -3471,7 +3505,7 @@ void main() {
       expect(result.status, AgentTaskStatus.failed);
       expect(
         result.errorDetails,
-        contains('No successful tool observation supports completion'),
+        'The last step did not work, so this is not finished.',
       );
       expect(promptedTools, isEmpty);
 
@@ -3521,7 +3555,7 @@ void main() {
     expect(result.status, AgentTaskStatus.failed);
     expect(
       result.errorDetails,
-      contains('No successful tool observation supports completion'),
+      'The last step did not work, so this is not finished.',
     );
     final events = await eventRepo.getForTask(result.taskId);
     final started = events.firstWhere(
@@ -3639,57 +3673,62 @@ void main() {
     expect(permissionLog, isNot(contains('\n')));
   });
 
-  test('invalid arguments produce a structured failure without exposing validator text', () async {
-    final engine = _ScriptedInferenceEngine([
-      (_) => _emitText(
-        '{"understanding":"Create file","proposed_actions":["Create invalid.txt"]}',
-      ),
-      (_) => _emitText(
-        '{"type":"tool_call","tool":"create_file","arguments":{"path":"invalid.txt"}}',
-      ),
-      (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
-    ]);
-    final runner = buildRunner(engine, maxSteps: 2);
-    final promptedTools = <String>[];
+  test(
+    'invalid arguments are explained to the model but not in the audit',
+    () async {
+      final engine = _ScriptedInferenceEngine([
+        (_) => _emitText(
+          '{"understanding":"Create file","proposed_actions":["Create invalid.txt"]}',
+        ),
+        (_) => _emitText(
+          '{"type":"tool_call","tool":"create_file","arguments":{"path":"invalid.txt"}}',
+        ),
+        (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
+      ]);
+      final runner = buildRunner(engine, maxSteps: 2);
+      final promptedTools = <String>[];
 
-    final result = await runner.runTask(
-      userRequest: 'Create invalid.txt',
-      workspaceId: workspaceId,
-      fileSystem: fileSystem,
-      snapshots: snapshots,
-      filesystemActions: filesystemActions,
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
-      onPermissionRequest: (request) async {
-        promptedTools.add(request.toolName);
-        return true;
-      },
-    );
+      final result = await runner.runTask(
+        userRequest: 'Create invalid.txt',
+        workspaceId: workspaceId,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        filesystemActions: filesystemActions,
+        onUnderstandingConfirmation: (_) async =>
+            const UnderstandingDecision.approve(),
+        onPermissionRequest: (request) async {
+          promptedTools.add(request.toolName);
+          return true;
+        },
+      );
 
-    expect(result.status, AgentTaskStatus.failed);
-    expect(
-      result.errorDetails,
-      contains('No successful tool observation supports completion'),
-    );
-    expect(promptedTools, isEmpty);
-    expect(await fileSystem.exists('invalid.txt'), isFalse);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(
+        result.errorDetails,
+        'The last step did not work, so this is not finished.',
+      );
+      expect(promptedTools, isEmpty);
+      expect(await fileSystem.exists('invalid.txt'), isFalse);
 
-    final call = (await database.agentToolCallDao.getForTask(result.taskId))
-        .single;
-    final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
-    expect(audit['error_code'], ToolErrorCode.invalidArguments);
-    expect(audit['diagnostic'], {'type': 'ToolValidationException'});
-    expect(
-      call.errorDetails,
-      '"create_file" could not run because its input was invalid.',
-    );
-    expect(call.approvalState, isNot(ApprovalState.pending));
-    expect(engine.prompts[2], contains(ToolErrorCode.invalidArguments));
-    expect(engine.prompts[2], isNot(contains('arguments.content is required')));
-  });
+      final call = (await database.agentToolCallDao.getForTask(result.taskId))
+          .single;
+      final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
+      expect(audit['error_code'], ToolErrorCode.invalidArguments);
+      expect(audit['diagnostic'], {'type': 'ToolValidationException'});
+      expect(
+        call.errorDetails,
+        '"create_file" could not run because its input was invalid.',
+      );
+      expect(call.approvalState, isNot(ApprovalState.pending));
+      expect(engine.prompts[2], contains(ToolErrorCode.invalidArguments));
+      expect(engine.prompts[2], contains('arguments.content is required'));
+      expect(call.resultJson, isNot(contains('is required')));
+      expect(call.errorDetails, isNot(contains('is required')));
+    },
+  );
 
   test(
-    'denied permission produces permission_denied with a safe observation',
+    'denied permission produces permission_denied and ends the task',
     () async {
       await fileSystem.writeText('protected.txt', 'original');
       final engine = _ScriptedInferenceEngine([
@@ -3716,11 +3755,10 @@ void main() {
         onPermissionDecision: (_) async => ToolPermissionGrant.deny,
       );
 
-      expect(result.status, AgentTaskStatus.failed);
-      expect(
-        result.errorDetails,
-        contains('No successful tool observation supports completion'),
-      );
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.finalAnswer, "Okay, I won't do that.");
+      // The model is not asked again.
+      expect(engine.prompts, hasLength(2));
       expect(await fileSystem.readText('protected.txt'), 'original');
 
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
@@ -3731,8 +3769,6 @@ void main() {
       expect(call.approvalState, ApprovalState.denied);
       expect(call.errorDetails, 'Permission was denied for "edit_file".');
       expect(call.resultJson, isNot(contains('User denied')));
-      expect(engine.prompts[2], contains(ToolErrorCode.permissionDenied));
-      expect(engine.prompts[2], isNot(contains('User denied')));
     },
   );
 

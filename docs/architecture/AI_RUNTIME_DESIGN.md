@@ -591,7 +591,12 @@ sends the message to the model with `inspectDomain` and six common read-only loo
 - The composer's files button gives one message access to workspace files. That message
   uses a separate `DirectChatSession` that declares the file tools, so the ordinary
   conversation never does. It is read from the start, which takes longer.
-- JSON steps and the understanding card are used only without `DIRECT_CHAT`.
+- JSON steps and the understanding card are used only without `DIRECT_CHAT`. That path
+  follows the same rules for ending a task: a denial ends it with the app's own text, and an
+  answer without a successful last step is questioned once and then stored as failed. Its
+  prompts state the date, and the intent prompt lists every available tool, with shorter
+  descriptions when there are many. The intent may be wrapped in one Markdown code block;
+  any other text around it makes it invalid.
 
 ### 13.8 Device evaluation
 
@@ -630,13 +635,17 @@ falls back to a **compact tool representation** (`AgentToolPromptFormatter`):
 - Clips long descriptions to 72 characters.
 - Replaces full JSON schemas with a dense, readable format.
 - Reduces the tool spec size by ~60% while maintaining agent understanding.
+- When the latest result is longer than 1,000 characters, tools are listed by name and
+  required arguments only, so that the model can read more of the result.
 
 ### 14.3 Observation Compaction
 
 For long-running tasks with many steps, the `AgentPromptBuilder` compacts earlier
 successful tool observations:
 
-- **Latest result:** Kept in full.
+- **Latest result:** Kept in full if it fits. Otherwise its longest text is shortened to
+  the room that is left (`shortenToolOutput`). The cut is marked, and the end is kept
+  because it can hold the marker that closes untrusted content.
 - **Error results:** Kept in full.
 - **Historical successful results:** Compacted to `ToolName: Outcome`.
 - **Large results:** Automatically clipped to a safe maximum size.

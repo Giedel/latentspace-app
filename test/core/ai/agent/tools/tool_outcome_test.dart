@@ -182,7 +182,6 @@ void main() {
     test('unsafe exception text never reaches the model or user messages', () {
       const errors = <Object>[
         UnknownToolException('RAW_SECRET unknown'),
-        ToolValidationException('RAW_SECRET validation'),
         ToolPermissionException('RAW_SECRET permission'),
         ToolExecutionException('RAW_SECRET execution'),
         _CustomToolException('RAW_SECRET custom'),
@@ -202,6 +201,19 @@ void main() {
           isNot(contains('RAW_SECRET')),
         );
       }
+    });
+
+    test('only the model learns why arguments were rejected', () {
+      final outcome = toolOutcomeFromException(
+        ToolValidationException('title is\nrequired ${'x' * 400}'),
+        toolName: 'probe_tool',
+      );
+
+      final details = outcome.toModelObservation()['details']! as String;
+      expect(details, startsWith('title is required'));
+      expect(details.length, lessThanOrEqualTo(300));
+      expect(outcome.userMessage, isNot(contains('required')));
+      expect(jsonEncode(outcome.toAuditJson()), isNot(contains('required')));
     });
 
     group('sanitizes tool names in messages', () {

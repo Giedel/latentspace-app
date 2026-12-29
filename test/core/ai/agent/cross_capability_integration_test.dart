@@ -131,7 +131,8 @@ void main() {
       final calls = await db.agentToolCallDao.getForTask(result.taskId);
       expect(calls.map((c) => c.toolName), ['read_note', 'create_todo']);
       expect(calls[0].approvalState, ApprovalState.notRequired);
-      expect(calls[1].approvalState, ApprovalState.approved);
+      // Changes inside the app run without asking in the default mode.
+      expect(calls[1].approvalState, ApprovalState.notRequired);
     },
   );
 
@@ -202,7 +203,8 @@ void main() {
           'tool': 'read_memory',
           'arguments': {'id': sensitive.item.id},
         }),
-        jsonEncode({'type': 'final_answer', 'answer': 'Restricted'}),
+        for (var i = 0; i < 2; i++)
+          jsonEncode({'type': 'final_answer', 'answer': 'Restricted'}),
       ]);
 
       final result = await buildRunner(engine).runTask(
@@ -212,7 +214,8 @@ void main() {
             const UnderstandingDecision.approve(),
       );
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
+      expect(result.finalAnswer, isNull);
       // Prompt only contains allowed workspace-A normal memory.
       expect(engine.prompts.first, contains('Workspace A allowed budget rule'));
       expect(engine.prompts.first, isNot(contains('Workspace B secret')));
@@ -247,10 +250,11 @@ void main() {
           'tool': 'read_todo',
           'arguments': {'id': 'missing-id'},
         }),
-        jsonEncode({
-          'type': 'final_answer',
-          'answer': 'Todo exists; follow-up read failed',
-        }),
+        for (var i = 0; i < 2; i++)
+          jsonEncode({
+            'type': 'final_answer',
+            'answer': 'Todo exists; follow-up read failed',
+          }),
       ]);
 
       final result = await buildRunner(engine).runTask(
@@ -260,7 +264,7 @@ void main() {
         onPermissionRequest: (_) async => true,
       );
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.failed);
       final todos = await db.todoItemDao.getActiveTodos();
       expect(todos, hasLength(1));
       expect(todos.single.title, 'Pay electricity bill');
@@ -283,27 +287,29 @@ void main() {
     'denied write executes zero side effects and model failure never completes',
     () async {
       final notesService = container.read(notesServiceProvider);
+      final note = await notesService.createNote(title: 'Kept', content: '');
       final engine = _ScriptedEngine([
         jsonEncode({
-          'understanding': 'Create a note',
-          'proposed_actions': ['Create note'],
+          'understanding': 'Delete a note',
+          'proposed_actions': ['Delete note'],
         }),
         jsonEncode({
           'type': 'tool_call',
-          'tool': 'create_note',
-          'arguments': {'title': 'Denied', 'content': 'Should not be saved'},
+          'tool': 'delete_note',
+          'arguments': {'id': note.id},
         }),
         jsonEncode({'type': 'final_answer', 'answer': 'Skipped denied write'}),
       ]);
 
       final deniedRun = await buildRunner(engine).runTask(
-        userRequest: 'Create a note',
+        userRequest: 'Delete a note',
         onUnderstandingConfirmation: (_) async =>
             const UnderstandingDecision.approve(),
         onPermissionRequest: (_) async => false,
       );
       expect(deniedRun.status, AgentTaskStatus.completed);
-      expect(await notesService.listActiveNotes(), isEmpty);
+      expect(deniedRun.finalAnswer, "Okay, I won't do that.");
+      expect(await notesService.listActiveNotes(), hasLength(1));
       final call = (await db.agentToolCallDao.getForTask(deniedRun.taskId))
           .single;
       expect(call.approvalState, ApprovalState.denied);
