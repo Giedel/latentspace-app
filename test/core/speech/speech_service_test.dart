@@ -30,6 +30,63 @@ void main() {
     );
   });
 
+  test(
+    'a conversation passes on every utterance and ends with a reason',
+    () async {
+      final calls = <String>[];
+      answer((call) async {
+        calls.add(call.method);
+        return call.method == 'startConversation' ? true : null;
+      });
+      Future<void> native(String method, Object? arguments) =>
+          messenger.handlePlatformMessage(
+            channel.name,
+            channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+            (_) {},
+          );
+      final events = <Object>[];
+      PlatformSpeechService()
+          .converse(onInterruptible: events.add)
+          .listen(events.add, onError: events.add);
+      await pumpEventQueue();
+      await native('conversationHeard', {'text': 'Hi', 'isFinal': false});
+      await native('conversationHeard', {'text': 'Hi there', 'isFinal': true});
+      await native('conversationInterruptible', false);
+      await native('conversationEnded', 'LANGUAGE');
+      await pumpEventQueue();
+
+      expect(events.take(4), [
+        true,
+        (text: 'Hi', isFinal: false),
+        (text: 'Hi there', isFinal: true),
+        false,
+      ]);
+      expect(
+        events.last,
+        isA<SpeechException>().having(
+          (error) => error.problem,
+          'problem',
+          SpeechProblem.languageMissing,
+        ),
+      );
+      expect(calls, ['startConversation']);
+    },
+  );
+
+  test('leaving a conversation switches the microphone off', () async {
+    final calls = <String>[];
+    answer((call) async {
+      calls.add(call.method);
+      return null;
+    });
+    final hearing = PlatformSpeechService()
+        .converse(onInterruptible: (_) {})
+        .listen((_) {});
+    await pumpEventQueue();
+    await hearing.cancel();
+    expect(calls, ['startConversation', 'stopConversation']);
+  });
+
   test('passes on the words heard so far, then the result', () async {
     answer((call) async {
       await messenger.handlePlatformMessage(

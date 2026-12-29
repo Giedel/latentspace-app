@@ -15,6 +15,19 @@ class FakeSpeechService implements SpeechService {
   /// 'finish' and 'cancel', as requested by the app.
   final ended = <String>[];
 
+  /// Whether a conversation can be interrupted by talking.
+  bool isInterruptible = true;
+
+  StreamController<HeardSpeech>? _conversation;
+
+  bool get isConversing => _conversation != null;
+
+  void say(String text, {bool isFinal = true}) =>
+      _conversation!.add((text: text, isFinal: isFinal));
+
+  void endConversation(SpeechProblem problem) =>
+      _conversation!.addError(SpeechException(problem));
+
   Completer<String>? _listening;
   Completer<void>? _speaking;
   void Function(String)? _onHeard;
@@ -64,6 +77,14 @@ class FakeSpeechService implements SpeechService {
     ended.add('cancel');
     failWith(SpeechProblem.cancelled);
   }
+
+  @override
+  Stream<HeardSpeech> converse({
+    required void Function(bool isInterruptible) onInterruptible,
+  }) => (_conversation = StreamController<HeardSpeech>(
+    onListen: () => onInterruptible(isInterruptible),
+    onCancel: () => _conversation = null,
+  )).stream;
 
   @override
   Future<void> speak(String text) {

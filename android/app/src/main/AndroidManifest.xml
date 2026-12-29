@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- Speaking a message. Only the on-device recognizer is used, so no audio is sent. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Echo cancelling and the loudspeaker during a voice conversation. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="latentspace"

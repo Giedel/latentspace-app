@@ -58,7 +58,7 @@ class VoiceInputController extends Notifier<VoiceInputState> {
       return text.trim().isEmpty ? null : text.trim();
     } on SpeechException catch (error) {
       if (ref.mounted) {
-        state = VoiceInputState(problem: _messageFor(error.problem));
+        state = VoiceInputState(problem: speechProblemMessage(error.problem));
       }
       return null;
     }
@@ -82,20 +82,21 @@ class VoiceInputController extends Notifier<VoiceInputState> {
       debugPrint('Listening could not be stopped: $error');
     }
   }
-
-  static String? _messageFor(SpeechProblem problem) => switch (problem) {
-    SpeechProblem.cancelled => null,
-    SpeechProblem.permissionDenied =>
-      'LatentSpace may not use the microphone. You can allow it in the '
-          'Android settings of the app.',
-    SpeechProblem.nothingHeard => 'Nothing was heard. Please try again.',
-    SpeechProblem.languageMissing =>
-      'Offline speech recognition for your language is not installed. You '
-          'can add it in the Android settings.',
-    SpeechProblem.unavailable => 'This device cannot recognize speech offline.',
-    SpeechProblem.failed => 'That did not work. Please try again.',
-  };
 }
+
+/// What to tell the user. Null when the user stopped it themselves.
+String? speechProblemMessage(SpeechProblem problem) => switch (problem) {
+  SpeechProblem.cancelled => null,
+  SpeechProblem.permissionDenied =>
+    'LatentSpace may not use the microphone. You can allow it in the '
+        'Android settings of the app.',
+  SpeechProblem.nothingHeard => 'Nothing was heard. Please try again.',
+  SpeechProblem.languageMissing =>
+    'Offline speech recognition for your language is not installed. You '
+        'can add it in the Android settings.',
+  SpeechProblem.unavailable => 'This device cannot recognize speech offline.',
+  SpeechProblem.failed => 'That did not work. Please try again.',
+};
 
 final voiceInputControllerProvider =
     NotifierProvider<VoiceInputController, VoiceInputState>(

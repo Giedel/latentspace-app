@@ -484,7 +484,8 @@ stream of text deltas and tool calls. Direct chat (13.5) uses it; the agent does
 
 ### 13.5 Direct chat (off by default)
 
-With `--dart-define=DIRECT_CHAT=true`, Chat skips the intent router. `DirectChatSession`
+With `--dart-define=DIRECT_CHAT=true`, and always in a voice conversation, Chat skips the
+intent router. `DirectChatSession`
 sends the message to the model with `inspectDomain` and six common read-only lookups
 (schedule, notes, transactions, budgets, spending):
 

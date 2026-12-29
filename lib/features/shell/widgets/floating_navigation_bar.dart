@@ -17,11 +17,13 @@ class FloatingNavigationBar extends StatelessWidget {
     required this.current,
     required this.onSelected,
     required this.onAssistant,
+    required this.onConversation,
   });
 
   final ShellDestination current;
   final ValueChanged<ShellDestination> onSelected;
   final VoidCallback onAssistant;
+  final VoidCallback onConversation;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +79,10 @@ class FloatingNavigationBar extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.sm,
                               ),
-                              child: AssistantTrigger(onTap: onAssistant),
+                              child: AssistantTrigger(
+                                onTap: onAssistant,
+                                onHold: onConversation,
+                              ),
                             ),
                         ],
                       ],

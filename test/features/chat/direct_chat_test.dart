@@ -203,6 +203,22 @@ void main() {
     },
   );
 
+  test('an interrupted answer stays part of the conversation', () async {
+    await send('Tell me about Lisbon');
+    engine.turn.add(const InferenceTextDelta('Lisbon is hilly. It'));
+    await until(() => state().streamingContent == 'Lisbon is hilly. It');
+    await chat().cancelChat(keepsAnswer: true);
+    expect(state().isBusy, isFalse);
+
+    await send('And Porto?');
+    final history = engine.requests.last.preface.history;
+    expect(
+      (history.last as InferenceModelMessage).text,
+      'Lisbon is hilly. It…',
+    );
+    await reply(const [InferenceTextDelta('Porto too.')]);
+  });
+
   test('a follow-up continues the exact previous exchange', () async {
     await send('First');
     await reply(const [InferenceTextDelta('One')]);

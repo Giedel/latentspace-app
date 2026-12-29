@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -47,6 +48,9 @@ class SpeechChannelHandler(
     private var recognizer: SpeechRecognizer? = null
     private var listening: MethodChannel.Result? = null
 
+    private var conversation: ConversationAudio? = null
+    private var conversationRequest: MethodChannel.Result? = null
+
     private var speech: TextToSpeech? = null
     private var isSpeechReady = false
     private val waitingForSpeech = mutableListOf<(Boolean) -> Unit>()
@@ -68,6 +72,11 @@ class SpeechChannelHandler(
                 endListening { it.error(ERR_CANCELLED, null, null) }
                 result.success(null)
             }
+            "startConversation" -> startConversation(result)
+            "stopConversation" -> {
+                stopConversation()
+                result.success(null)
+            }
             "canSpeak" -> withSpeech { result.success(it) }
             "speak" -> speak(call.argument<String>("text").orEmpty(), result)
             "stopSpeaking" -> {
@@ -79,16 +88,19 @@ class SpeechChannelHandler(
     }
 
     fun onPermissionResult(grantResults: IntArray) {
-        if (listening == null) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startRecognizer()
-        } else {
-            endListening { it.error(ERR_PERMISSION, null, null) }
+        val isGranted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (listening != null) {
+            if (isGranted) startRecognizer() else endListening { it.error(ERR_PERMISSION, null, null) }
+        }
+        conversationRequest?.let {
+            conversationRequest = null
+            if (isGranted) openConversation(it) else it.error(ERR_PERMISSION, null, null)
         }
     }
 
     /** Neither the microphone nor a voice may keep running behind another app. */
     fun onStop() {
+        if (conversation != null) onConversationEnded(ERR_CANCELLED) else stopConversation()
         endListening { it.error(ERR_CANCELLED, null, null) }
         stopSpeaking()
     }
@@ -111,32 +123,26 @@ class SpeechChannelHandler(
             return
         }
         endListening { it.error(ERR_CANCELLED, null, null) }
+        stopConversation()
         stopSpeaking()
         listening = result
-        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            startRecognizer()
-        } else {
-            activity.requestPermissions(
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                PERMISSION_REQUEST,
-            )
-        }
+        if (mayRecord()) startRecognizer() else askToRecord()
     }
+
+    private fun mayRecord(): Boolean =
+        activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun askToRecord() = activity.requestPermissions(
+        arrayOf(Manifest.permission.RECORD_AUDIO),
+        PERMISSION_REQUEST,
+    )
 
     private fun startRecognizer() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-            )
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity).apply {
             setRecognitionListener(Listener(this))
-            startListening(intent)
+            startListening(speechIntent())
         }
     }
 
@@ -149,9 +155,6 @@ class SpeechChannelHandler(
             answer(it)
         }
     }
-
-    private fun textOf(results: Bundle?): String =
-        results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
     /** Events of a recognizer that was replaced or released are ignored. */
     private inner class Listener(private val source: SpeechRecognizer) : RecognitionListener {
@@ -189,6 +192,73 @@ class SpeechChannelHandler(
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
+
+    // Conversation
+
+    /** Answers whether the user can be heard while a text is being read. */
+    private fun startConversation(result: MethodChannel.Result) {
+        if (!canListen()) {
+            result.error(ERR_UNAVAILABLE, null, null)
+            return
+        }
+        endListening { it.error(ERR_CANCELLED, null, null) }
+        stopConversation()
+        if (mayRecord()) {
+            openConversation(result)
+        } else {
+            conversationRequest = result
+            askToRecord()
+        }
+    }
+
+    private fun openConversation(result: MethodChannel.Result) {
+        conversationRequest = result
+        withSpeech { canSpeak ->
+            // Null when the app was left in the meantime.
+            if (conversationRequest === result) {
+                conversationRequest = null
+                openConversation(result, canSpeak)
+            }
+        }
+    }
+
+    private fun openConversation(result: MethodChannel.Result, canSpeak: Boolean) {
+        if (!canSpeak || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            result.error(ERR_UNAVAILABLE, null, null)
+            return
+        }
+        val audio = ConversationAudio(
+            activity,
+            onHeard = { text, isFinal ->
+                channel.invokeMethod("conversationHeard", mapOf("text" to text, "isFinal" to isFinal))
+            },
+            onInterruptible = { channel.invokeMethod("conversationInterruptible", it) },
+            onEnded = ::onConversationEnded,
+        )
+        conversation = audio
+        // The echo canceller only knows about sound that is played as part of a call.
+        speech?.setAudioAttributes(voiceOf(AudioAttributes.USAGE_VOICE_COMMUNICATION))
+        result.success(audio.start())
+    }
+
+    private fun onConversationEnded(code: String) {
+        stopConversation()
+        channel.invokeMethod("conversationEnded", code)
+    }
+
+    private fun stopConversation() {
+        conversationRequest?.error(ERR_CANCELLED, null, null)
+        conversationRequest = null
+        val audio = conversation ?: return
+        conversation = null
+        audio.stop()
+        speech?.setAudioAttributes(voiceOf(AudioAttributes.USAGE_MEDIA))
+    }
+
+    private fun voiceOf(usage: Int) = AudioAttributes.Builder()
+        .setUsage(usage)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
 
     // Speaking
 
@@ -242,6 +312,7 @@ class SpeechChannelHandler(
             return@withSpeech
         }
         speaking = result
+        conversation?.setSpeaking(true)
         val prefix = "text${++textCount}"
         lastPart = "$prefix-${parts.lastIndex}"
         parts.forEachIndexed { index, part ->
@@ -269,6 +340,7 @@ class SpeechChannelHandler(
     private fun endSpeaking(answer: (MethodChannel.Result) -> Unit) {
         speaking?.let {
             speaking = null
+            conversation?.setSpeaking(false)
             answer(it)
         }
     }
@@ -308,6 +380,14 @@ class SpeechChannelHandler(
         }
     }
 }
+
+internal fun speechIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+
+internal fun textOf(results: Bundle?): String =
+    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
 /** Splits at sentence ends where possible, because the engine refuses long texts. */
 internal fun splitForSpeech(text: String, maxLength: Int): List<String> {

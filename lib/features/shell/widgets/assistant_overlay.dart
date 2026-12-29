@@ -297,7 +297,8 @@ class _EmptyAssistant extends StatelessWidget {
                 Text('How can I help?', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Ask a question, or tell me what to do.',
+                  'Ask a question, or tell me what to do.\n'
+                  'Hold the assistant button to talk with me.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,

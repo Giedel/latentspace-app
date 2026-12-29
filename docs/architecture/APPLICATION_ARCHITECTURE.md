@@ -360,6 +360,26 @@ The tool layer is general rather than filesystem-specific:
 - Listening and reading aloud stop when the assistant panel closes or the app is left. A new
   request also stops reading aloud.
 
+#### Voice conversation
+
+Holding the assistant button opens a conversation in which both sides talk
+(`VoiceConversationController`, `VoiceConversationView`). It is a voice for the chat: each
+message goes through `ChatController` and is saved.
+
+- **Listening:** `ConversationAudio.kt` keeps the microphone open. From Android 13 the app
+  records in call mode with echo cancelling and hands the sound to the on-device recognizer, so
+  the user is heard while the assistant talks. If the device or its recognizer cannot do that,
+  listening pauses while it talks and a tap interrupts. No sound is stored.
+- **Turns:** `SpokenTurns` ignores the assistant's own words. Two new words, or "stop", end its
+  turn: reading stops, and the answer written so far stays in the chat. Words said before any
+  answer are added to the request. A running Agent Task is not stopped; what was said meanwhile
+  is sent after its result.
+- **Answers:** `SentenceCutter` reads each sentence as soon as it is written.
+- **Path:** a conversation always uses direct chat (`AI_RUNTIME_DESIGN.md` §13.5), also when
+  `DIRECT_CHAT` is off, because sorting each message first takes too long. Tool permissions and
+  audit are the same. An approval needs a tap, so a misheard word cannot allow anything.
+- It ends when the app is left or another app, such as a phone call, needs the sound.
+
 ### 7.2 Attached Text Files (Implemented)
 
 - The user picks one file with the system file dialog (`FileChooser`). `AttachedText`

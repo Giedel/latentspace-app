@@ -206,12 +206,17 @@ class DirectChatSession {
     return history;
   }
 
+  static const _spokenStyle =
+      'This is a voice call. Answer in one to three short sentences, without '
+      'lists or symbols.';
+
   /// Facts that change between messages.
   static String describeContext({
     required DateTime now,
     ApplicationDestinationId? page,
     List<MemoryHit> memories = const [],
     AttachedText? attachment,
+    bool isSpoken = false,
   }) {
     final label = page == null
         ? null
@@ -219,7 +224,8 @@ class DirectChatSession {
     return [
       '[Today is ${ActionValues.describeNow(now)}. Last month was '
           '${DateTime.utc(now.year, now.month - 1).toIso8601String().substring(0, 7)}.'
-          '${label == null ? '' : ' Current page: $label.'}]',
+          '${label == null ? '' : ' Current page: $label.'}'
+          '${isSpoken ? ' $_spokenStyle' : ''}]',
       if (memories.isNotEmpty) MemoryRetriever.formatForPrompt(memories),
       ?attachment?.prompt,
     ].join('\n');

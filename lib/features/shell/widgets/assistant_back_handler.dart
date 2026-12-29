@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../chat/controllers/voice_conversation_controller.dart';
 import '../controllers/assistant_overlay_controller.dart';
 
 /// Tells Android whether the app wants the next Back gesture.
@@ -12,6 +13,7 @@ import '../controllers/assistant_overlay_controller.dart';
 class AssistantBackController {
   bool _pageCanPop = false;
   bool _panelIsOpen = false;
+  bool _isTalking = false;
 
   bool onNavigationNotification(NavigationNotification notification) {
     _pageCanPop = notification.canHandlePop;
@@ -24,13 +26,20 @@ class AssistantBackController {
     _update();
   }
 
+  void conversationChanged({required bool isOpen}) {
+    _isTalking = isOpen;
+    _update();
+  }
+
   void _update() {
     switch (WidgetsBinding.instance.lifecycleState) {
       case null || AppLifecycleState.detached:
         // The engine is not ready to receive this; the next change repeats it.
         return;
       case _:
-        SystemNavigator.setFrameworkHandlesBack(_pageCanPop || _panelIsOpen);
+        SystemNavigator.setFrameworkHandlesBack(
+          _pageCanPop || _panelIsOpen || _isTalking,
+        );
     }
   }
 }
@@ -70,6 +79,11 @@ class _AssistantBackHandlerState extends ConsumerState<AssistantBackHandler>
 
   @override
   Future<bool> didPopRoute() async {
+    // The conversation covers the panel, so it goes first.
+    if (ref.read(voiceConversationControllerProvider).isOpen) {
+      await ref.read(voiceConversationControllerProvider.notifier).close();
+      return true;
+    }
     if (!ref.read(assistantOverlayControllerProvider).isOpen) return false;
     FocusManager.instance.primaryFocus?.unfocus();
     ref.read(assistantOverlayControllerProvider.notifier).close();
@@ -83,6 +97,12 @@ class _AssistantBackHandlerState extends ConsumerState<AssistantBackHandler>
       (_, next) => ref
           .read(assistantBackControllerProvider)
           .panelChanged(isOpen: next.isOpen),
+    );
+    ref.listen(
+      voiceConversationControllerProvider.select((state) => state.isOpen),
+      (_, isOpen) => ref
+          .read(assistantBackControllerProvider)
+          .conversationChanged(isOpen: isOpen),
     );
     return widget.child;
   }

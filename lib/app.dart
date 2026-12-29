@@ -18,6 +18,7 @@ import 'features/shell/controllers/shell_navigation_controller.dart';
 import 'features/shell/models/shell_destination.dart';
 import 'features/shell/pages/app_shell.dart';
 import 'features/shell/widgets/assistant_back_handler.dart';
+import 'features/shell/widgets/voice_conversation_view.dart';
 import 'features/shell/widgets/draggable_chat_sheet.dart';
 import 'core/services/service_providers.dart';
 
@@ -111,6 +112,9 @@ class LatentSpaceApp extends ConsumerWidget {
                         initialEntries: [
                           OverlayEntry(
                             builder: (_) => const DraggableAssistantSheet(),
+                          ),
+                          OverlayEntry(
+                            builder: (_) => const VoiceConversationView(),
                           ),
                         ],
                       ),

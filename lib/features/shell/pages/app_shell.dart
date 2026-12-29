@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../chat/controllers/chat_controller.dart';
+import '../../chat/controllers/voice_conversation_controller.dart';
 import '../../chat/services/direct_chat_session.dart';
 import '../../finances/pages/finances_page.dart';
 import '../../home/pages/home_page.dart';
@@ -62,6 +65,17 @@ class AppShell extends ConsumerWidget {
       overlay.open();
     }
 
+    /// Holding the assistant action talks instead of typing. It starts afresh
+    /// under the same rules as [toggleAssistant].
+    void startConversation() {
+      if (!ref.read(assistantOverlayControllerProvider).isOpen) {
+        ref
+            .read(chatControllerProvider.notifier)
+            .startNewConversationForAssistant();
+      }
+      unawaited(ref.read(voiceConversationControllerProvider.notifier).open());
+    }
+
     void openSettings() {
       Navigator.of(context).push(
         AppPageRoute<void>(
@@ -106,6 +120,7 @@ class AppShell extends ConsumerWidget {
                   current: current,
                   onSelected: onSelected,
                   onAssistant: toggleAssistant,
+                  onConversation: startConversation,
                 ),
                 const VerticalDivider(
                   width: AppSizes.hairline,
@@ -131,6 +146,7 @@ class AppShell extends ConsumerWidget {
               current: current,
               onSelected: onSelected,
               onAssistant: toggleAssistant,
+              onConversation: startConversation,
             ),
     );
 

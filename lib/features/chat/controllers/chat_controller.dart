@@ -45,8 +45,13 @@ class ChatController extends Notifier<ChatState> {
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
 
-  /// Null while messages still go through the intent router.
-  DirectChatSession? get _directChat => ref.read(directChatEnabledProvider)
+  /// A voice conversation is going on.
+  bool _isSpoken = false;
+
+  /// Null while messages still go through the intent router. Sorting each
+  /// message first takes too long for a conversation, so that never does.
+  DirectChatSession? get _directChat =>
+      _isSpoken || ref.read(directChatEnabledProvider)
       ? ref.read(directChatSessionProvider)
       : null;
 
@@ -68,6 +73,17 @@ class ChatController extends Notifier<ChatState> {
       }, fireImmediately: true);
     }
     return const ChatState();
+  }
+
+  /// Answers as in a conversation, briefly and as soon as possible, until it is
+  /// called again with false. Permission rules stay the same.
+  void setSpoken({required bool isSpoken}) {
+    if (_isSpoken == isSpoken) return;
+    // What the session read ahead may be older than the saved chat.
+    _directChat?.reset();
+    _isSpoken = isSpoken;
+    _directChat?.reset();
+    if (isSpoken && !state.isBusy) unawaited(_prepareDirectChat());
   }
 
   bool openConversation(String conversationId) {
@@ -467,6 +483,7 @@ class ChatController extends Notifier<ChatState> {
           page: ref.read(appNavigationGatewayProvider).currentView.destination,
           memories: memories,
           attachment: attachment,
+          isSpoken: _isSpoken,
         ),
         onText: (text) {
           if (!_isCurrentSend(sendSerial)) return;
@@ -609,7 +626,9 @@ class ChatController extends Notifier<ChatState> {
   bool _isCurrentSend(int sendSerial) =>
       !_disposed && !_cancelChatRequested && _sendSerial == sendSerial;
 
-  Future<void> cancelChat() async {
+  /// With [keepsAnswer], what was written so far stays part of the chat, for a
+  /// user who interrupts to say something about it.
+  Future<void> cancelChat({bool keepsAnswer = false}) async {
     if (!state.isGenerating) return;
     final cancellationSerial = ++_sendSerial;
     _cancelChatRequested = true;
@@ -654,7 +673,14 @@ class ChatController extends Notifier<ChatState> {
     _assistantBuffer = null;
     if (buffer != null) {
       try {
-        await buffer.cancel();
+        if (keepsAnswer && buffer.content.trim().isNotEmpty) {
+          buffer.append('…');
+          await buffer.complete();
+          // It may have read the chat again before this answer was saved.
+          _directChat?.reset();
+        } else {
+          await buffer.cancel();
+        }
       } catch (error, stackTrace) {
         recordCancellationFailure(error, stackTrace);
       }

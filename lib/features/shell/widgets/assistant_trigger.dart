@@ -6,12 +6,18 @@ import '../../../core/theme/app_tokens.dart';
 /// Circular assistant action used by the bottom bar and the navigation rail.
 ///
 /// The gradient and soft glow make it the single, unmistakable entry point to
-/// the assistant without turning it into a loud floating button. Pointer hover,
-/// keyboard focus, and press states are visual only; no vibration is used.
+/// the assistant without turning it into a loud floating button. Holding it starts
+/// a voice conversation.
 class AssistantTrigger extends StatefulWidget {
-  const AssistantTrigger({super.key, required this.onTap, this.size = 52});
+  const AssistantTrigger({
+    super.key,
+    required this.onTap,
+    required this.onHold,
+    this.size = 52,
+  });
 
   final VoidCallback onTap;
+  final VoidCallback onHold;
   final double size;
 
   @override
@@ -30,10 +36,13 @@ class _AssistantTriggerState extends State<AssistantTrigger> {
     final duration = animationsDisabled ? Duration.zero : AppMotion.fast;
 
     return Tooltip(
-      message: 'Assistant',
+      message: 'Assistant. Hold to talk.',
+      // Holding starts a conversation, so only a pointer shows this.
+      triggerMode: TooltipTriggerMode.manual,
       child: Semantics(
         button: true,
         label: 'Open assistant',
+        onLongPressHint: 'start a voice conversation',
         child: AnimatedScale(
           scale: _pressed ? 0.94 : (_hovered ? 1.05 : 1),
           duration: duration,
@@ -73,6 +82,7 @@ class _AssistantTriggerState extends State<AssistantTrigger> {
                 ),
                 child: InkWell(
                   onTap: widget.onTap,
+                  onLongPress: widget.onHold,
                   onHover: (hovered) {
                     if (_hovered == hovered) return;
                     setState(() => _hovered = hovered);

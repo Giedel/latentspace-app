@@ -17,11 +17,13 @@ class AppNavigationRail extends StatelessWidget {
     required this.current,
     required this.onSelected,
     required this.onAssistant,
+    required this.onConversation,
   });
 
   final ShellDestination current;
   final ValueChanged<ShellDestination> onSelected;
   final VoidCallback onAssistant;
+  final VoidCallback onConversation;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class AppNavigationRail extends StatelessWidget {
               top: AppSpacing.md,
               bottom: AppSpacing.lg,
             ),
-            child: AssistantTrigger(onTap: onAssistant),
+            child: AssistantTrigger(onTap: onAssistant, onHold: onConversation),
           ),
           for (final destination in ShellDestination.values)
             Padding(

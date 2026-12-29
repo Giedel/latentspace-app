@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 /// Why speech did not work.
@@ -21,6 +23,10 @@ class SpeechException implements Exception {
   String toString() => 'SpeechException: ${problem.name}';
 }
 
+/// What was heard in a conversation. The words can still change until
+/// [isFinal].
+typedef HeardSpeech = ({String text, bool isFinal});
+
 /// Turns speech into text and text into speech, on the device only.
 abstract interface class SpeechService {
   /// Whether the device recognizes speech without sending audio anywhere.
@@ -38,6 +44,14 @@ abstract interface class SpeechService {
   /// Ends listening and discards what was heard.
   Future<void> cancelListening();
 
+  /// Listens until the subscription is cancelled, through many utterances.
+  ///
+  /// [onInterruptible] tells whether the user is also heard while a text is
+  /// being read, and again if that changes. Ends with a [SpeechException].
+  Stream<HeardSpeech> converse({
+    required void Function(bool isInterruptible) onInterruptible,
+  });
+
   /// Whether the device has a voice that works offline.
   Future<bool> canSpeak();
 
@@ -52,13 +66,33 @@ abstract interface class SpeechService {
 class PlatformSpeechService implements SpeechService {
   PlatformSpeechService() {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'heard') _onHeard?.call(call.arguments as String);
+      switch (call.method) {
+        case 'heard':
+          _onHeard?.call(call.arguments as String);
+        case 'conversationHeard':
+          final heard = call.arguments as Map;
+          _conversation?.add((
+            text: heard['text'] as String,
+            isFinal: heard['isFinal'] as bool,
+          ));
+        case 'conversationInterruptible':
+          _onInterruptible?.call(call.arguments as bool);
+        case 'conversationEnded':
+          final conversation = _conversation;
+          _conversation = null;
+          conversation?.addError(
+            SpeechException(_problemOf(call.arguments as String)),
+          );
+          unawaited(conversation?.close());
+      }
     });
   }
 
   static const _channel = MethodChannel('com.latentspace/speech');
 
   void Function(String text)? _onHeard;
+  void Function(bool isInterruptible)? _onInterruptible;
+  StreamController<HeardSpeech>? _conversation;
 
   @override
   Future<bool> canListen() => _can('canListen');
@@ -84,6 +118,36 @@ class PlatformSpeechService implements SpeechService {
   Future<void> cancelListening() => _call<void>('cancelListening');
 
   @override
+  Stream<HeardSpeech> converse({
+    required void Function(bool isInterruptible) onInterruptible,
+  }) {
+    late final StreamController<HeardSpeech> conversation;
+    conversation = StreamController(
+      onListen: () async {
+        _conversation = conversation;
+        _onInterruptible = onInterruptible;
+        try {
+          final isInterruptible = await _call<bool>('startConversation');
+          if (identical(_conversation, conversation)) {
+            onInterruptible(isInterruptible ?? false);
+          }
+        } on SpeechException catch (error) {
+          if (!identical(_conversation, conversation)) return;
+          _conversation = null;
+          conversation.addError(error);
+          await conversation.close();
+        }
+      },
+      onCancel: () async {
+        if (!identical(_conversation, conversation)) return;
+        _conversation = null;
+        await _call<void>('stopConversation');
+      },
+    );
+    return conversation.stream;
+  }
+
+  @override
   Future<void> speak(String text) => _call<void>('speak', {'text': text});
 
   @override
@@ -105,14 +169,16 @@ class PlatformSpeechService implements SpeechService {
     } on MissingPluginException {
       throw const SpeechException(SpeechProblem.unavailable);
     } on PlatformException catch (error) {
-      throw SpeechException(switch (error.code) {
-        'PERMISSION' => SpeechProblem.permissionDenied,
-        'NOTHING_HEARD' => SpeechProblem.nothingHeard,
-        'LANGUAGE' => SpeechProblem.languageMissing,
-        'UNAVAILABLE' => SpeechProblem.unavailable,
-        'CANCELLED' => SpeechProblem.cancelled,
-        _ => SpeechProblem.failed,
-      });
+      throw SpeechException(_problemOf(error.code));
     }
   }
+
+  static SpeechProblem _problemOf(String code) => switch (code) {
+    'PERMISSION' => SpeechProblem.permissionDenied,
+    'NOTHING_HEARD' => SpeechProblem.nothingHeard,
+    'LANGUAGE' => SpeechProblem.languageMissing,
+    'UNAVAILABLE' => SpeechProblem.unavailable,
+    'CANCELLED' => SpeechProblem.cancelled,
+    _ => SpeechProblem.failed,
+  };
 }

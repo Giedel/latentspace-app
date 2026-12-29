@@ -47,7 +47,8 @@ class _Chat extends ChatController {
   }) async => sent.add('$text, files: $enableFilesystem');
 
   @override
-  Future<void> cancelChat() async => cancelled.add('chat');
+  Future<void> cancelChat({bool keepsAnswer = false}) async =>
+      cancelled.add('chat');
 
   @override
   Future<void> cancelAgentTask() async => cancelled.add('agent');
