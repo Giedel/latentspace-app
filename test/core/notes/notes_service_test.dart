@@ -1030,6 +1030,40 @@ void main() {
       });
     });
   });
+
+  group('a title taken from the text', () {
+    const limit = NotesService.maxTitleLength;
+
+    test('keeps a first line of exactly the limit', () {
+      expect(
+        NotesService.titleFromContent('${'a' * limit}\nmore'),
+        'a' * limit,
+      );
+    });
+
+    test('shortens a longer first line when creating a note', () async {
+      final note = await service.createNote(content: 'a' * (limit + 1));
+
+      expect(note.title, 'a' * limit);
+      expect(note.content, 'a' * (limit + 1));
+    });
+
+    test('never splits an emoji at the cut', () {
+      const family = '👨‍👩‍👧';
+      final title = NotesService.titleFromContent(
+        '${'a' * (limit - 1)}$family',
+      );
+
+      expect(title, 'a' * (limit - 1));
+    });
+
+    test('does not shorten a typed title', () async {
+      await expectLater(
+        service.createNote(title: 'a' * (limit + 1), content: ''),
+        throwsArgumentError,
+      );
+    });
+  });
 }
 
 class _FailingNotesDao extends NotesDao {

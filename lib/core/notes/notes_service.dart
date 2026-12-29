@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
@@ -427,7 +429,20 @@ class NotesService {
   }
 
   String _resolveTitle(String? title, String content) {
-    return _validateTitle(title ?? _firstContentLine(content));
+    return _validateTitle(title ?? titleFromContent(content));
+  }
+
+  /// The title a note gets when none was typed: its first line, shortened to
+  /// [maxTitleLength] without splitting a character such as an emoji.
+  static String titleFromContent(String content) {
+    final line = _firstContentLine(content).trim();
+    if (line.length <= maxTitleLength) return line;
+    final shortened = StringBuffer();
+    for (final character in line.characters) {
+      if (shortened.length + character.length > maxTitleLength) break;
+      shortened.write(character);
+    }
+    return shortened.toString().trimRight();
   }
 
   String _validateTitle(String candidate) {
@@ -442,7 +457,7 @@ class NotesService {
     return trimmed;
   }
 
-  String _firstContentLine(String content) {
+  static String _firstContentLine(String content) {
     return content.split(RegExp(r'\r\n|\r|\n')).first;
   }
 }

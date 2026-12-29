@@ -460,6 +460,50 @@ void main() {
       expect((await database.notesDao.findById(note.id))?.deletedAt, isNull);
     });
   });
+
+  group('update_note on a long note', () {
+    Future<Note> noteOf(int length) =>
+        service.createNote(title: 'Long', content: 'x' * length);
+    Future<ToolResult> update(String id, Map<String, Object?> changes) =>
+        UpdateNoteTool(service)
+            .execute(ToolContext(taskId: taskId), {'id': id, ...changes});
+
+    test('replaces content that can be read in full', () async {
+      final note = await noteOf(NotesToolSupport.maxReadContentLength);
+
+      await update(note.id, {'content': 'New'});
+
+      expect((await service.getActiveNote(note.id))!.content, 'New');
+    });
+
+    test('refuses to replace content that is only partly readable', () async {
+      final note = await noteOf(NotesToolSupport.maxReadContentLength + 1);
+
+      await expectLater(
+        update(note.id, {'title': 'Short', 'content': 'New'}),
+        throwsA(
+          isA<ToolValidationException>().having(
+            (e) => e.message,
+            'message',
+            contains('would lose text'),
+          ),
+        ),
+      );
+      final stored = await service.getActiveNote(note.id);
+      expect(stored!.content, note.content);
+      expect(stored.title, 'Long');
+    });
+
+    test('still changes only the title', () async {
+      final note = await noteOf(NotesToolSupport.maxReadContentLength + 1);
+
+      await update(note.id, {'title': 'Renamed'});
+
+      final stored = await service.getActiveNote(note.id);
+      expect(stored!.title, 'Renamed');
+      expect(stored.content, note.content);
+    });
+  });
 }
 
 /// Counts calls so tests can prove an invalid update never reaches the service.

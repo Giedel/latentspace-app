@@ -63,9 +63,13 @@ abstract final class NotesToolSupport {
     'untrusted_content_notice': untrustedContentNotice,
   };
 
+  /// Whether [detail] returns only the start of [note].
+  static bool isTruncated(Note note) =>
+      note.content.length > maxReadContentLength;
+
   static Map<String, Object?> detail(Note note) {
     final content = note.content;
-    final truncated = content.length > maxReadContentLength;
+    final truncated = isTruncated(note);
     return {
       ...summary(note),
       'content': truncated

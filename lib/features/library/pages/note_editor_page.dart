@@ -106,8 +106,34 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     super.dispose();
   }
 
-  String _firstContentLine() {
-    return _contentController.text.split(RegExp(r'\r\n|\r|\n')).first.trim();
+  bool get _hasUnsavedChanges =>
+      _titleController.text != (widget.note?.title ?? '') ||
+      _contentController.text != (widget.note?.content ?? '');
+
+  /// Asks before closing would drop text the user typed.
+  Future<void> _confirmDiscard() async {
+    if (_busy) return;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard your changes?'),
+        content: const Text('What you typed has not been saved.'),
+        actions: [
+          TextButton(
+            key: const ValueKey('note-discard-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+          FilledButton(
+            key: const ValueKey('note-discard-cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep editing'),
+          ),
+        ],
+      ),
+    );
+    if (discard != true || !mounted) return;
+    Navigator.of(context).pop();
   }
 
   Future<void> _save() async {
@@ -115,9 +141,9 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
 
     final title = _titleController.text.trim();
     final content = _contentController.text;
-    final firstLine = _firstContentLine();
+    final derivedTitle = NotesService.titleFromContent(content);
 
-    if (title.isEmpty && firstLine.isEmpty) {
+    if (title.isEmpty && derivedTitle.isEmpty) {
       setState(() => _error = 'Add a title or start the note with some text.');
       return;
     }
@@ -146,7 +172,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       } else {
         await controller.updateNote(
           note.id,
-          title: title.isEmpty ? firstLine : title,
+          title: title.isEmpty ? derivedTitle : title,
           content: content,
         );
       }
@@ -209,82 +235,92 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     final theme = Theme.of(context);
     final note = widget.note;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit note' : 'New note'),
-        actions: [
-          if (note != null)
-            IconButton(
-              key: const ValueKey('note-delete'),
-              tooltip: 'Delete note',
-              onPressed: _busy ? null : _confirmDelete,
-              icon: const Icon(Symbols.delete_outline_rounded),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.md),
-            child: FilledButton(
-              key: const ValueKey('note-save'),
-              onPressed: _busy ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      width: AppSizes.iconSm,
-                      height: AppSizes.iconSm,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save'),
-            ),
-          ),
-        ],
+    return ListenableBuilder(
+      listenable: Listenable.merge([_titleController, _contentController]),
+      builder: (context, child) => PopScope(
+        canPop: !_busy && !_hasUnsavedChanges,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmDiscard();
+        },
+        child: child!,
       ),
-      body: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.xxxl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isEditing ? 'Edit note' : 'New note'),
+          actions: [
+            if (note != null)
+              IconButton(
+                key: const ValueKey('note-delete'),
+                tooltip: 'Delete note',
+                onPressed: _busy ? null : _confirmDelete,
+                icon: const Icon(Symbols.delete_outline_rounded),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: FilledButton(
+                key: const ValueKey('note-save'),
+                onPressed: _busy ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        width: AppSizes.iconSm,
+                        height: AppSizes.iconSm,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
+              ),
+            ),
+          ],
         ),
-        children: [
-          if (note != null) ...[
-            Text(
-              'Updated ${formatNoteUpdatedAt(note.updatedAt)}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+        body: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.xxxl,
+          ),
+          children: [
+            if (note != null) ...[
+              Text(
+                'Updated ${formatNoteUpdatedAt(note.updatedAt)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            TextField(
+              key: const ValueKey('note-title-field'),
+              controller: _titleController,
+              enabled: !_busy,
+              maxLength: NotesService.maxTitleLength,
+              textInputAction: TextInputAction.next,
+              style: theme.textTheme.titleLarge,
+              decoration: const InputDecoration(
+                hintText: 'Title',
+                counterText: '',
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-          ],
-          TextField(
-            key: const ValueKey('note-title-field'),
-            controller: _titleController,
-            enabled: !_busy,
-            maxLength: NotesService.maxTitleLength,
-            textInputAction: TextInputAction.next,
-            style: theme.textTheme.titleLarge,
-            decoration: const InputDecoration(
-              hintText: 'Title',
-              counterText: '',
+            TextField(
+              key: const ValueKey('note-content-field'),
+              controller: _contentController,
+              enabled: !_busy,
+              minLines: 12,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+              decoration: const InputDecoration(
+                hintText: 'Start writing…',
+                alignLabelWithHint: true,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey('note-content-field'),
-            controller: _contentController,
-            enabled: !_busy,
-            minLines: 12,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
-            style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-            decoration: const InputDecoration(
-              hintText: 'Start writing…',
-              alignLabelWithHint: true,
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            _EditorError(message: _error!),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _EditorError(message: _error!),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
