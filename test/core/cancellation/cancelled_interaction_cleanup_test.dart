@@ -260,4 +260,87 @@ void main() {
       },
     );
   });
+
+  group('changes that cannot be undone', () {
+    Future<void> seedCall(
+      String id,
+      String toolName, {
+      String risk = ToolRisk.change,
+      bool succeeded = true,
+    }) async {
+      final calls = context.database.agentToolCallDao;
+      await calls.insertToolCall(
+        AgentToolCallsCompanion.insert(
+          id: id,
+          taskId: context.task.id,
+          toolName: toolName,
+          argumentsJson: '{}',
+          riskLevel: Value(risk),
+          startedAt: DateTime(2026, 1, 1, 9, 0, int.parse(id)),
+        ),
+      );
+      await calls.complete(
+        id,
+        resultJson: '{}',
+        errorDetails: succeeded ? null : 'It did not work',
+        completedAt: DateTime(2026, 1, 1, 9, 1),
+      );
+    }
+
+    Future<CancellationCleanupResult> cancel() async {
+      await context.markCancelled();
+      return context.cleanup.cleanUp(
+        taskId: context.task.id,
+        snapshotStorage: context.storage,
+      );
+    }
+
+    test('keep the task and are named', () async {
+      const changes = [
+        'create_transaction',
+        'create_reminder',
+        'save_memory',
+        'delete_event',
+      ];
+      for (final (index, name) in changes.indexed) {
+        await seedCall(
+          '${index + 1}',
+          name,
+          risk: name.startsWith('delete')
+              ? ToolRisk.destructive
+              : ToolRisk.change,
+        );
+      }
+
+      final result = await cancel();
+
+      expect(result.status, CancellationCleanupStatus.preservedForRecovery);
+      expect(result.detail, 'changes_not_undone');
+      expect(result.keptChanges, changes);
+      expect(result.removedMessages, 0);
+      expect(
+        await context.database.agentTaskDao.findById(context.task.id),
+        isNotNull,
+      );
+    });
+
+    test('are not claimed for reads, searches and failed calls', () async {
+      await seedCall('1', 'list_transactions', risk: ToolRisk.safe);
+      await seedCall('2', 'web_search', risk: ToolRisk.external);
+      await seedCall('3', 'create_transaction', succeeded: false);
+
+      final result = await cancel();
+
+      expect(result.status, CancellationCleanupStatus.cleaned);
+      expect(result.keptChanges, isEmpty);
+    });
+
+    test('do not include a note, which is undone', () async {
+      await seedCall('1', 'create_note');
+
+      final result = await cancel();
+
+      expect(result.status, CancellationCleanupStatus.cleaned);
+    });
+  });
 }

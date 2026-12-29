@@ -374,4 +374,33 @@ void main() {
       });
     }
   });
+
+  test('changes that stay are named once each, with the kept task', () {
+    final report = CancellationReport.fromRunResult(
+      const AgentRunResult(
+        taskId: 'task-1',
+        status: AgentTaskStatus.cancelled,
+        cancellationCleanup: CancellationCleanupResult(
+          taskId: 'task-1',
+          status: CancellationCleanupStatus.preservedForRecovery,
+          reversal: ReversalSummary(reversed: 1),
+          keptChanges: [
+            'create_transaction',
+            'create_reminder',
+            'create_transaction',
+          ],
+          detail: 'changes_not_undone',
+        ),
+      ),
+    )!;
+
+    expect(report.tone, CancellationReportTone.warning);
+    expect(report.lines, [
+      'Finished before you stopped, and not undone: '
+          'creating a transaction (2 times), creating a reminder.',
+      '1 action was undone.',
+      'The task was kept in your history.',
+    ]);
+    expect(report.messageText, isNot(contains('No changes were left')));
+  });
 }

@@ -3,6 +3,7 @@ import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/reversal/reversal_service.dart';
+import '../../../shared/agent_status_display.dart';
 
 /// Visual weight of a cancellation report.
 enum CancellationReportTone { info, warning, problem }
@@ -118,6 +119,15 @@ class CancellationReport {
           summary: cleanup.reversal,
           reasonLines: reasonLines,
         );
+      case CancellationCleanupStatus.preservedForRecovery
+          when cleanup.keptChanges.isNotEmpty:
+        return _build(
+          tone: CancellationReportTone.warning,
+          statusLines: [_keptLine(cleanup.keptChanges)],
+          summary: cleanup.reversal,
+          reasonLines: reasonLines,
+          retentionLine: 'The task was kept in your history.',
+        );
       case CancellationCleanupStatus.preservedForRecovery:
         final detailLine = _detailLine(
           cleanup.detail,
@@ -154,6 +164,21 @@ class CancellationReport {
           ? headlineText
           : '$headlineText. ${messageParts.join(' ')}',
     );
+  }
+
+  /// Names changes that were finished before the stop and stay in place.
+  static String _keptLine(List<String> toolNames) {
+    final counts = <String, int>{};
+    for (final name in toolNames) {
+      final label = toolActivityLabel(name);
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    final labels = [
+      for (final MapEntry(:key, :value) in counts.entries)
+        value == 1 ? key : '$key ($value times)',
+    ];
+    return 'Finished before you stopped, and not undone: '
+        '${labels.join(', ')}.';
   }
 
   static List<String> _countLines(ReversalSummary summary) {

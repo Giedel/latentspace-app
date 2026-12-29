@@ -164,6 +164,7 @@ void main() {
       messages: database.conversationDao,
       journal: database.domainActionJournalDao,
       snapshots: database.fileSnapshotDao,
+      toolCalls: database.agentToolCallDao,
       reversal: JournalReversalService(
         journal: database.domainActionJournalDao,
         reports: database.reversalFailureReportDao,

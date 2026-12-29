@@ -4,6 +4,7 @@ import '../ai/agent/agent_status.dart';
 import '../conversations/conversation_status.dart';
 import '../database/app_database.dart';
 import '../database/daos/agent_task_dao.dart';
+import '../database/daos/agent_tool_call_dao.dart';
 import '../database/daos/conversation_dao.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/file_snapshot_dao.dart';
@@ -44,6 +45,8 @@ class _MessageOwnership {
 /// - the task and its messages are kept while blocking or unresolved journal
 ///   entries, legacy snapshots, or missing snapshot storage make cleanup
 ///   unproven;
+/// - they are also kept when a completed change cannot be undone, and the
+///   result names that change;
 /// - snapshot storage is discarded only for the owning task, and only after
 ///   reversal is resolved;
 /// - the linked messages and the task are removed in one database
@@ -58,6 +61,7 @@ class CancelledInteractionCleanup {
     required DomainActionJournalDao journal,
     required FileSnapshotDao snapshots,
     required ReversalService reversal,
+    required this._toolCalls,
   }) : _tasks = tasks, // ignore: prefer_initializing_formals
        _messages = messages, // ignore: prefer_initializing_formals
        _journal = journal, // ignore: prefer_initializing_formals
@@ -69,6 +73,20 @@ class CancelledInteractionCleanup {
   final DomainActionJournalDao _journal;
   final FileSnapshotDao _snapshots;
   final ReversalService _reversal;
+  final AgentToolCallDao _toolCalls;
+
+  /// The changing tools that write a journal, so [ReversalService] undoes them.
+  ///
+  /// Every other changing tool is reported as kept. A new tool is therefore
+  /// reported until it is added here, which is the safe mistake to make.
+  static const _undoableTools = {
+    'create_note',
+    'update_note',
+    'delete_note',
+    'create_file',
+    'edit_file',
+    'organize_files',
+  };
 
   /// Serializes cleanup per task across every service instance in this
   /// isolate, so two callers never discard the same snapshot or double-count.
@@ -177,6 +195,17 @@ class CancelledInteractionCleanup {
         reversal: reversal,
         preservedJournalEntries: entries.length,
         detail: 'journal_entries_remaining',
+      );
+    }
+
+    final keptChanges = await _keptChanges(taskId);
+    if (keptChanges.isNotEmpty) {
+      return CancellationCleanupResult(
+        taskId: taskId,
+        status: CancellationCleanupStatus.preservedForRecovery,
+        reversal: reversal,
+        keptChanges: keptChanges,
+        detail: 'changes_not_undone',
       );
     }
 
@@ -372,6 +401,19 @@ class CancelledInteractionCleanup {
         );
       }
 
+      final keptChanges = await _keptChanges(taskId);
+      if (keptChanges.isNotEmpty) {
+        return CancellationCleanupResult(
+          taskId: taskId,
+          status: CancellationCleanupStatus.preservedForRecovery,
+          reversal: reversal,
+          discardedSnapshotFiles: discardedFiles,
+          preservedSnapshotRows: snapshotIds.length,
+          keptChanges: keptChanges,
+          detail: 'changes_not_undone',
+        );
+      }
+
       // A snapshot row added after the initial list was read must not be
       // silently cascaded away with the task.
       final expectedSnapshotIds = snapshotIds.toSet();
@@ -445,6 +487,17 @@ class CancelledInteractionCleanup {
       );
     });
   }
+
+  /// Completed changes of the task that nothing can undo.
+  Future<List<String>> _keptChanges(String taskId) async => [
+    for (final call in await _toolCalls.getForTask(taskId))
+      if ((call.riskLevel == ToolRisk.change ||
+              call.riskLevel == ToolRisk.destructive) &&
+          call.resultJson != null &&
+          call.errorDetails == null &&
+          !_undoableTools.contains(call.toolName))
+        call.toolName,
+  ];
 
   /// Proves that [messageId] belongs to [task] and to no other task.
   Future<_MessageOwnership> _validateMessage({
