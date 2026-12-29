@@ -33,6 +33,9 @@ void main() {
       ('Meeting 3 to 4 pm', false),
       ('Meeting at 3 pm and lunch at 1 pm', false),
       ('Remind me in 2 hours', false),
+      ('Move lunch to 1 pm and dinner to 7 pm', true),
+      ('Remind me an hour ahead of my 3 pm meeting', false),
+      ('Add lunch at 1 pm and remind me an hour earlier', false),
     ]) {
       expect(TimeWords.timeIn(text, isMove: isMove), isNull, reason: text);
     }

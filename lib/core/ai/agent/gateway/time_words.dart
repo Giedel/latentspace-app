@@ -72,7 +72,7 @@ abstract final class TimeWords {
   /// Words that make a time something other than when an item starts.
   static final _notStart = RegExp(
     r'\b(?:ends?|ending|until|till|extend|longer|shorter|shorten|finish|from|'
-    r'between|before|after|by)\b',
+    r'between|before|after|by|earlier|later|early|ahead|prior)\b',
   );
 
   /// The one time of day [text] names, or null when it names none or several, or
@@ -80,7 +80,12 @@ abstract final class TimeWords {
   /// "to" counts. Without am or pm, [ClockTime.isExact] is false.
   static ClockTime? timeIn(String text, {bool isMove = false}) {
     var words = text.toLowerCase().replaceAll(_dates, ' ');
-    if (isMove) words = words.split(RegExp(r'\bto\b')).last;
+    if (isMove) {
+      final parts = words.split(RegExp(r'\bto\b'));
+      // "Lunch to 1 pm and dinner to 7 pm" moves two items.
+      if (parts.skip(1).where(_clock.hasMatch).length > 1) return null;
+      words = parts.last;
+    }
     if (_notStart.hasMatch(words)) return null;
     final found = _clock.allMatches(words).toList();
     if (found.length != 1) return null;
