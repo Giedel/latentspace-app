@@ -86,6 +86,7 @@ void main() {
   Future<AgentRunResult> run(
     String action, {
     InferenceToolCall? opening,
+    List<InferenceToolCall> others = const [],
     ToolPermissionGrant grant = ToolPermissionGrant.allowOnce,
     String request = 'request',
     List<InferenceMessage> history = const [
@@ -111,6 +112,7 @@ void main() {
                 name: ActionDirectory.inspectDomain,
                 arguments: {'domain': 'library', 'action': action},
               ),
+          ...others,
         ],
       ),
       onText: texts.add,
@@ -452,6 +454,152 @@ void main() {
     });
   });
 
+  group('changing an event the way the model writes it', () {
+    final day = DateTime(2030, 5, 7, 10);
+    Future<ScheduleEvent> change(
+      String request,
+      Map<String, Object?> arguments,
+    ) async {
+      final planner = container.read(schedulingServiceProvider);
+      final event = await planner.createEvent(
+        title: 'Dentist',
+        startAt: day,
+        endAt: day.add(const Duration(hours: 1)),
+      );
+      engine.script.addAll([
+        [_call('update_event', arguments)],
+        for (var i = 0; i < 3; i++) const [InferenceTextDelta('On which day?')],
+      ]);
+      await run(
+        '',
+        request: request,
+        opening: const InferenceToolCall(
+          name: ActionDirectory.inspectDomain,
+          arguments: {'domain': 'planner', 'action': 'change'},
+        ),
+      );
+      return (await planner.getEvent(event.id))!;
+    }
+
+    test('a time alone keeps the day, the title, and the length', () async {
+      final moved = await change('Move my dentist appointment to 4 pm', {
+        'item': 'dentist appointment',
+        'title': 'dentist appointment',
+        'start_at': '16:00',
+        'end_at': '',
+      });
+      expect(moved.startAt.toLocal(), DateTime(2030, 5, 7, 16));
+      expect(moved.endAt.difference(moved.startAt).inMinutes, 60);
+      expect(moved.title, 'Dentist');
+    });
+
+    test('a time alone goes with the day the user named', () async {
+      final now = DateTime.now();
+      final moved = await change('Move my dentist to tomorrow at 7', {
+        'item': 'dentist',
+        'start_at': '7:00',
+      });
+      expect(
+        moved.startAt.toLocal(),
+        DateTime(now.year, now.month, now.day + 1, 7),
+      );
+    });
+
+    test('a time alone is not enough when the day is unclear', () async {
+      final moved = await change('Move my dentist from Monday to Friday at 4', {
+        'item': 'dentist',
+        'start_at': '16:00',
+      });
+      expect(moved.startAt.toLocal(), day);
+      final reply =
+          engine.requests[1].messages.last as InferenceToolResultsMessage;
+      expect(reply.results.single.response['error'], contains('date'));
+    });
+  });
+
+  test('"Mark pay rent" finishes the to-do "Pay rent"', () async {
+    final planner = container.read(schedulingServiceProvider);
+    final todo = await planner.createTodo(title: 'Pay rent');
+    engine.script.addAll([
+      [
+        _call('complete_todo', {'item': 'Mark pay rent'}),
+      ],
+      const [InferenceTextDelta('Done.')],
+    ]);
+    await run(
+      '',
+      request: 'Mark pay rent as done',
+      opening: const InferenceToolCall(
+        name: ActionDirectory.inspectDomain,
+        arguments: {'domain': 'planner', 'action': 'change'},
+      ),
+    );
+    expect(await planner.listOpenTodos(), isEmpty);
+    expect(await planner.getTodo(todo.id), isNotNull);
+  });
+
+  group('two requests in one message', () {
+    const planner = InferenceToolCall(
+      name: ActionDirectory.inspectDomain,
+      arguments: {'domain': 'planner', 'action': 'add'},
+    );
+    const library = InferenceToolCall(
+      name: ActionDirectory.inspectDomain,
+      arguments: {'domain': 'library', 'action': 'add'},
+    );
+    final todo = _call('create_todo', {'title': 'Buy balloons'});
+    final saved = _call('create_note', {'title': 'Party', 'content': 'cake'});
+    Future<void> expectBoth() async {
+      final todos = await container
+          .read(schedulingServiceProvider)
+          .listOpenTodos();
+      expect(todos.single.title, 'Buy balloons');
+      expect((await notes()).single.title, 'Party');
+    }
+
+    test('opening both areas at once does them one after the other', () async {
+      engine.script.addAll([
+        [todo],
+        const [InferenceTextDelta('Added "Buy balloons".')],
+        const [
+          InferenceToolCallsRequested([library]),
+        ],
+        [saved],
+        const [InferenceTextDelta('Added both.')],
+      ]);
+      final result = await run('', opening: planner, others: const [library]);
+      expect(
+        engine.requests.first.tools.map((tool) => tool.name),
+        contains('create_todo'),
+      );
+      await expectBoth();
+      expect(result.finalAnswer, 'Added both.');
+    });
+
+    test('an area that was opened but not used is asked about once', () async {
+      engine.script.addAll([
+        [
+          InferenceToolCallsRequested([...saved.calls, planner]),
+        ],
+        const [InferenceTextDelta('I have created the note.')],
+        [todo],
+        const [InferenceTextDelta('Added both.')],
+      ]);
+      await run('add');
+      await expectBoth();
+
+      // The model may have opened it for nothing.
+      engine.script.addAll([
+        [
+          InferenceToolCallsRequested([...saved.calls, planner]),
+        ],
+        const [InferenceTextDelta('I have created the note.')],
+        const [InferenceTextDelta('The note is saved.')],
+      ]);
+      expect((await run('add')).finalAnswer, 'The note is saved.');
+    });
+  });
+
   group('"Delete it"', () {
     const context = '[Today is Tuesday, December 29, 2026, 8:10 AM.]';
     Future<AgentRunResult> deleteIt(String item, String earlier) {
@@ -629,8 +777,8 @@ void main() {
         [
           _call('create_event', {
             'title': 'Yoga',
-            'start_at': '2020-01-01T07:00:00Z',
-            'end_at': '2020-01-01T08:30:00Z',
+            'start_at': '2020-01-01T7:00',
+            'end_at': '2020-01-01T8:30:00Z',
           }),
         ],
         const [InferenceTextDelta('Added.')],

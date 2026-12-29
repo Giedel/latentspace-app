@@ -34,12 +34,21 @@ abstract final class SchedulingToolSupport {
     return _parseInstant(ToolArguments.requireString(arguments, key), key);
   }
 
-  /// Parses an optional ISO-8601 instant argument.
-  static DateTime? optionalInstant(Map<String, Object?> arguments, String key) {
+  /// Parses an optional ISO-8601 instant argument. A time alone, such as
+  /// "16:00", means that time on the local day of [dayOf].
+  static DateTime? optionalInstant(
+    Map<String, Object?> arguments,
+    String key, {
+    DateTime? dayOf,
+  }) {
     final raw = arguments[key];
     if (raw == null) return null;
     if (raw is! String) {
       throw ToolValidationException('$key must be a string');
+    }
+    if (dayOf != null && isTimeOnly(raw)) {
+      final day = dayOf.toLocal().toIso8601String().substring(0, 10);
+      return _parseInstant('${day}T${raw.trim()}', key);
     }
     return _parseInstant(raw, key);
   }
@@ -55,6 +64,9 @@ abstract final class SchedulingToolSupport {
     return DateTime(end.year, end.month, end.day + 1);
   }
 
+  static bool isTimeOnly(String value) => _timeOnly.hasMatch(value.trim());
+
+  static final _timeOnly = RegExp(r'^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$');
   static final _dateOnly = RegExp(r'^\d{4}-?\d{2}-?\d{2}$');
   static final _calendarDate = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})');
 

@@ -57,5 +57,9 @@ abstract final class TimeWords {
         : DateTime.utc(now.year, now.month, now.day + offset);
   }
 
+  /// Whether [text] names any day or date.
+  static bool namesDay(String text) =>
+      _day.hasMatch(text.toLowerCase()) || _dates.hasMatch(text);
+
   static bool isIn(String text) => _time.hasMatch(text.replaceAll(_dates, ' '));
 }

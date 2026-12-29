@@ -9,6 +9,7 @@ import '../agent_prompt_builder.dart';
 import '../agent_response.dart';
 import '../agent_status.dart';
 import '../tools/agent_tool.dart';
+import '../tools/scheduling/scheduling_tool_support.dart';
 import 'action_directory.dart';
 import 'action_gateway.dart';
 import 'action_values.dart';
@@ -153,6 +154,13 @@ class ActionSession {
   bool _wasCorrected = false;
   bool _wasToldToAct = false;
   bool _openedPage = false;
+
+  /// A domain the model opened to change something, without a change since.
+  bool _hasUnusedDomain = false;
+
+  /// A domain it wanted to open together with another one.
+  Object? _postponed;
+  bool _wasAskedForRest = false;
 
   /// The model tried to save a note as something else and was refused.
   bool _noteIsMissing = false;
@@ -337,6 +345,12 @@ class ActionSession {
             );
           }
         }
+        if (_unfinishedPart(answer) case final part?) {
+          _wasAskedForRest = true;
+          onText?.call('');
+          _messages.add(InferenceUserMessage(part));
+          continue;
+        }
         // The runner reports a failed last step itself.
         final claims =
             _claimsChange.hasMatch(answer) ||
@@ -360,6 +374,23 @@ class ActionSession {
       _pending = [...reply.toolCalls];
     }
     throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
+  }
+
+  /// What to remind the model of when it answers after only one part of a
+  /// request such as "Add a to-do and a note". Asked once, and never when the
+  /// model has a question itself.
+  String? _unfinishedPart(String answer) {
+    if (_wasAskedForRest || _lastStepFailed || answer.contains('?')) {
+      return null;
+    }
+    if (_postponed case final domain? when _changedData || !_hasUnusedDomain) {
+      return 'You have not opened $domain yet. If the user asked for something '
+          'there too, call inspectDomain for it now. Otherwise answer again.';
+    }
+    if (!_changedData || !_hasUnusedDomain) return null;
+    return 'You opened ${_gateway.openDomain?.name} but did nothing there. If '
+        'the user asked for that too, call ${_gateway.openChanges.join(' or ')} '
+        'now. Otherwise answer again.';
   }
 
   /// The model sometimes writes the call to open a domain as text. That call
@@ -392,8 +423,21 @@ class ActionSession {
 
   /// Answers waiting calls until one needs to run. Calls run in order.
   Future<AgentModelResponse?> _nextRequested() async {
+    var hasOpened = false;
     while (_pending.isNotEmpty) {
       final call = _pending.first;
+      final opens = call.name == ActionDirectory.inspectDomain;
+      if (opens && hasOpened) {
+        // Opening it now would close the first one before it was used.
+        _postponed = call.arguments['domain'];
+        _reply({
+          'status': 'not_opened_yet',
+          'next':
+              'Do the ${_gateway.openDomain?.name} part first. Then call '
+              'inspectDomain for $_postponed.',
+        });
+        continue;
+      }
       if (_repeatsLookup(call)) {
         _reply(const {
           'status': 'already_looked_up',
@@ -425,6 +469,17 @@ class ActionSession {
             }
             arguments = _onNamedDay(arguments);
           }
+          final dated = _withDates(toolName, arguments);
+          if (dated == null) {
+            _reply({
+              'status': 'not_executed',
+              'error':
+                  'The date is missing. Write date and time, e.g. '
+                  '${_gateway.now.toIso8601String().substring(0, 10)}T16:00.',
+            });
+            continue;
+          }
+          arguments = dated;
           if (_isNoteElsewhere(toolName, arguments)) {
             final text = arguments['details'] ?? arguments['description'];
             if (text is String && text.trim().isNotEmpty) {
@@ -449,6 +504,11 @@ class ActionSession {
             if (id != null) arguments = {...arguments, 'category_id': id};
           }
           if (targetWords != null) {
+            // Repeating what the user called it is not a wish to rename it.
+            final title = arguments['title'];
+            if (title is String && _words(title) == _words(targetWords)) {
+              arguments = {...arguments}..remove('title');
+            }
             final found = await _findTarget(
               toolName,
               _saysWhich(targetWords)
@@ -471,6 +531,11 @@ class ActionSession {
                 'inspectDomain. Otherwise answer the user.',
           });
         case GatewayReply(:final response):
+          if (opens && response['status'] == 'opened') {
+            hasOpened = true;
+            _hasUnusedDomain = _gateway.openChanges.isNotEmpty;
+            if (_gateway.openDomain?.name == _postponed) _postponed = null;
+          }
           _reply(response);
       }
     }
@@ -537,6 +602,34 @@ class ActionSession {
                 : const Duration(hours: 1),
           ),
         ),
+    };
+  }
+
+  /// Completes times written without a date with the day the user named. Null
+  /// when the day is unclear. When only the time of an existing item changes,
+  /// the tool keeps that item's day.
+  Map<String, Object?>? _withDates(
+    String toolName,
+    Map<String, Object?> arguments,
+  ) {
+    bool lacksDate(MapEntry<String, Object?> entry) =>
+        entry.key.endsWith('_at') &&
+        entry.value is String &&
+        SchedulingToolSupport.isTimeOnly('${entry.value}');
+    if (!arguments.entries.any(lacksDate)) return arguments;
+    final said = _userWords(_messages.first, _history);
+    final day = TimeWords.dayIn(said, _gateway.now);
+    if (day == null) {
+      final keepsDay = const {
+        'update_event',
+        'update_reminder',
+      }.contains(toolName);
+      return keepsDay && !TimeWords.namesDay(said) ? arguments : null;
+    }
+    final date = day.toIso8601String().substring(0, 10);
+    return {
+      for (final entry in arguments.entries)
+        entry.key: lacksDate(entry) ? '${date}T${entry.value}' : entry.value,
     };
   }
 
@@ -715,6 +808,7 @@ class ActionSession {
       if (risk != ToolRisk.safe) _completedCalls.removeAll(_lookups);
       if (risk != ToolRisk.safe && risk != ToolRisk.external) {
         _changedData = true;
+        _hasUnusedDomain = false;
       }
       final key = _key(outcome.toolName, outcome.arguments);
       _completedCalls.add(key);
