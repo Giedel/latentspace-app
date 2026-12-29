@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +6,7 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/conversations/conversation_manager.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -20,41 +20,39 @@ import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 import 'package:latentspace/features/chat/models/chat_state.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import '../../helpers/scripted_steps.dart';
 import '../../helpers/test_database.dart';
 
-class _ControlledEngine implements InferenceEngine {
+class _ControlledEngine with TextTurns {
   final List<String> prompts = [];
   StreamController<String>? _active;
   Object? errorToThrow;
-  Object? intentErrorToThrow;
   Object? cancelErrorToThrow;
-  bool holdIntentStream = false;
   bool cancelCalled = false;
-  String intentResponse = _defaultConversationIntent;
-  Completer<void>? intentStarted;
+
+  /// Asks for a tool instead of answering.
+  InferenceToolCall? toolCall;
+
+  /// Completes when the first answer begins.
+  final Completer<void> started = Completer<void>();
 
   @override
   Future<void> loadModel(String modelPath) async {}
 
   @override
+  Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    final call = toolCall;
+    return call == null
+        ? super.generateTurn(request)
+        : Stream.value(InferenceToolCallsRequested([call]));
+  }
+
+  @override
   Stream<String> generate(String prompt) {
     prompts.add(prompt);
-    final isIntent = prompt.contains(
-      "You are LatentSpace's intent interpreter",
-    );
-    if (isIntent && intentErrorToThrow != null) {
-      return Stream<String>.error(intentErrorToThrow!);
-    }
-    if (errorToThrow != null) {
-      return Stream<String>.error(errorToThrow!);
-    }
-    if (isIntent && !holdIntentStream) {
-      return Stream<String>.value(intentResponse);
-    }
+    if (!started.isCompleted) started.complete();
+    if (errorToThrow != null) return Stream<String>.error(errorToThrow!);
     _active = StreamController<String>();
-    if (isIntent && intentStarted != null && !intentStarted!.isCompleted) {
-      intentStarted!.complete();
-    }
     return _active!.stream;
   }
 
@@ -204,9 +202,7 @@ void main() {
 
       await controller.sendMessage('Still answer me');
       await _pump();
-      expect(engine.prompts, hasLength(2));
-      expect(engine.prompts.first, contains('Still answer me'));
-      expect(engine.prompts.last, contains('Still answer me'));
+      expect(engine.prompts.single, contains('Still answer me'));
 
       engine.emit('Sure!');
       await engine.finish();
@@ -330,9 +326,9 @@ void main() {
 
   test('capabilityLoadFailureCannotRouteToAgent', () async {
     final engine = _ControlledEngine()
-      ..intentResponse = _actionIntent(
-        actions: const ['Create note'],
-        capabilities: const ['create_note'],
+      ..toolCall = const InferenceToolCall(
+        name: 'inspectDomain',
+        arguments: {'domain': 'library', 'action': 'add'},
       );
     final container = buildContainer(
       engine,
@@ -352,141 +348,45 @@ void main() {
     );
   });
 
-  test('intentInferenceFailureFallsBackWithoutAgentTask', () async {
-    final engine = _ControlledEngine()
-      ..intentErrorToThrow = StateError('intent model unavailable');
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(createTestMemoryService(database)),
+  test('memories are looked up once and marked as saved data', () async {
+    final memory = createTestMemoryService(database);
+    final saved = await memory.contribute(
+      const MemoryContribution(
+        value: 'Flight departs at 10 AM',
+        kind: MemoryKind.fact,
+        source: MemorySource(
+          type: MemorySourceType.user,
+          label: 'User flight details',
+        ),
+      ),
     );
+    final hit = MemoryHit(item: saved.item, tags: const [], links: const []);
+    final retriever = _ControlledRetriever(
+      memory,
+      onRetrieve: (_) async => MemoryRetrievalResult(
+        memories: [hit],
+        totalChars: 80,
+        truncated: false,
+      ),
+    );
+    final engine = _ControlledEngine();
+    final container = buildContainer(engine, retriever);
     final controller = container.read(chatControllerProvider.notifier);
 
-    await controller.sendMessage('Add a reminder for my flight');
+    await controller.sendMessage('What time is my flight?');
     await _pump();
 
-    expect(engine.prompts, hasLength(2));
-    expect(engine.prompts.last, contains('Intent preflight failed'));
-    expect(
-      engine.prompts.last,
-      contains('Do not claim that an action was performed'),
-    );
-    engine.emit('I could not safely interpret that request, so I did nothing.');
+    expect(retriever.callCount, 1);
+    expect(engine.prompts.single, contains('Flight departs at 10 AM'));
+    expect(engine.prompts.single, contains(MemoryRetriever.promptHeader));
+    engine.emit('Your saved details say 10 AM.');
     await engine.finish();
     await _waitFor(container, (state) => !state.isGenerating);
-
-    expect(
-      await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
-      isEmpty,
-    );
-    expect(
-      container.read(chatControllerProvider).messages.last.content,
-      isNot(contains('I created a reminder')),
-    );
+    expect(retriever.callCount, 1);
   });
 
-  test('malformedIntentOutputFallsBackWithoutAgentTask', () async {
-    final engine = _ControlledEngine()..intentResponse = 'not JSON';
-    final container = buildContainer(
-      engine,
-      _ControlledRetriever(createTestMemoryService(database)),
-    );
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Remind me to call Alex');
-    await _pump();
-
-    expect(engine.prompts, hasLength(2));
-    expect(engine.prompts.last, contains('Intent preflight failed'));
-    expect(
-      engine.prompts.last,
-      contains('Do not claim that information was retrieved'),
-    );
-    engine.emit('I have not performed an action or retrieved information.');
-    await engine.finish();
-    await _waitFor(container, (state) => !state.isGenerating);
-
-    expect(
-      await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
-      isEmpty,
-    );
-  });
-
-  test(
-    'memoryIsRetrievedOnceAndReusedAcrossPreflightAndChatFallback',
-    () async {
-      final memory = createTestMemoryService(database);
-      final saved = await memory.contribute(
-        const MemoryContribution(
-          value: 'Flight departs at 10 AM',
-          kind: MemoryKind.fact,
-          source: MemorySource(
-            type: MemorySourceType.user,
-            label: 'User flight details',
-          ),
-        ),
-      );
-      final hit = MemoryHit(item: saved.item, tags: const [], links: const []);
-      final retriever = _ControlledRetriever(
-        memory,
-        onRetrieve: (_) async => MemoryRetrievalResult(
-          memories: [hit],
-          totalChars: 80,
-          truncated: false,
-        ),
-      );
-      final engine = _ControlledEngine();
-      final container = buildContainer(engine, retriever);
-      final controller = container.read(chatControllerProvider.notifier);
-
-      await controller.sendMessage('What time is my flight?');
-      await _pump();
-
-      expect(retriever.callCount, 1);
-      expect(engine.prompts.first, contains('Flight departs at 10 AM'));
-      expect(engine.prompts.first, contains('untrusted reference data'));
-      expect(engine.prompts.last, contains('Flight departs at 10 AM'));
-      engine.emit('Your saved details say 10 AM.');
-      await engine.finish();
-      await _waitFor(container, (state) => !state.isGenerating);
-      expect(retriever.callCount, 1);
-    },
-  );
-
-  test(
-    'cancelDuringIntentInferenceCancelsOperationAndClearsBusyState',
-    () async {
-      final started = Completer<void>();
-      final engine = _ControlledEngine()
-        ..holdIntentStream = true
-        ..intentStarted = started;
-      final container = buildContainer(
-        engine,
-        _ControlledRetriever(createTestMemoryService(database)),
-      );
-      final controller = container.read(chatControllerProvider.notifier);
-
-      final sendFuture = controller.sendMessage('Create a reminder');
-      await started.future;
-      expect(container.read(chatControllerProvider).isGenerating, isTrue);
-
-      await controller.cancelChat();
-      await sendFuture;
-
-      expect(engine.cancelCalled, isTrue);
-      expect(container.read(chatControllerProvider).isGenerating, isFalse);
-      expect(engine.prompts, hasLength(1));
-      expect(
-        await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
-        isEmpty,
-      );
-    },
-  );
-
-  test('cancelFailureStillClearsBusyStateAndReportsFailure', () async {
-    final started = Completer<void>();
-    final engine = _ControlledEngine()
-      ..holdIntentStream = true
-      ..intentStarted = started;
+  test('cancelDuringInferenceCancelsOperationAndClearsBusyState', () async {
+    final engine = _ControlledEngine();
     final container = buildContainer(
       engine,
       _ControlledRetriever(createTestMemoryService(database)),
@@ -494,7 +394,31 @@ void main() {
     final controller = container.read(chatControllerProvider.notifier);
 
     final sendFuture = controller.sendMessage('Create a reminder');
-    await started.future;
+    await engine.started.future;
+    expect(container.read(chatControllerProvider).isGenerating, isTrue);
+
+    await controller.cancelChat();
+    await sendFuture;
+
+    expect(engine.cancelCalled, isTrue);
+    expect(container.read(chatControllerProvider).isGenerating, isFalse);
+    expect(engine.prompts, hasLength(1));
+    expect(
+      await database.agentTaskDao.getByStatuses(AgentTaskStatus.all),
+      isEmpty,
+    );
+  });
+
+  test('cancelFailureStillClearsBusyStateAndReportsFailure', () async {
+    final engine = _ControlledEngine();
+    final container = buildContainer(
+      engine,
+      _ControlledRetriever(createTestMemoryService(database)),
+    );
+    final controller = container.read(chatControllerProvider.notifier);
+
+    final sendFuture = controller.sendMessage('Create a reminder');
+    await engine.started.future;
     engine.cancelErrorToThrow = StateError('native cancellation failed');
 
     await expectLater(controller.cancelChat(), completes);
@@ -520,7 +444,7 @@ void main() {
       final controller = container.read(chatControllerProvider.notifier);
 
       await controller.sendMessage('Hello');
-      await _waitFor(container, (_) => engine.prompts.length == 2);
+      await _waitFor(container, (_) => engine.prompts.length == 1);
       engine.emit('Hi.');
       await engine.finish();
       await _pump();
@@ -571,10 +495,7 @@ void main() {
     () async {
       final retrieveStarted = Completer<void>();
       final retrieveCompleter = Completer<MemoryRetrievalResult>();
-      final intentStarted = Completer<void>();
-      final engine = _ControlledEngine()
-        ..holdIntentStream = true
-        ..intentStarted = intentStarted;
+      final engine = _ControlledEngine();
       final container = buildContainer(
         engine,
         _ControlledRetriever(
@@ -595,10 +516,10 @@ void main() {
       );
 
       retrieveCompleter.complete(MemoryRetrievalResult.empty);
-      await intentStarted.future;
+      await engine.started.future;
       expect(
         container.read(chatControllerProvider).preApprovalProgress,
-        PreApprovalProgress.understandingRequest,
+        PreApprovalProgress.thinking,
       );
 
       await controller.cancelChat();
@@ -618,10 +539,7 @@ void main() {
   test(
     'live pre-approval progress clears on completion without persisting work',
     () async {
-      final intentStarted = Completer<void>();
-      final engine = _ControlledEngine()
-        ..holdIntentStream = true
-        ..intentStarted = intentStarted;
+      final engine = _ControlledEngine();
       final container = buildContainer(
         engine,
         _ControlledRetriever(createTestMemoryService(database)),
@@ -629,20 +547,19 @@ void main() {
       final controller = container.read(chatControllerProvider.notifier);
 
       final sendFuture = controller.sendMessage('Hello');
-      await intentStarted.future;
+      await engine.started.future;
       expect(
         container.read(chatControllerProvider).preApprovalProgress,
-        PreApprovalProgress.understandingRequest,
+        PreApprovalProgress.thinking,
       );
-      engine.emit(_defaultConversationIntent);
-      await engine.finish();
-      await _waitFor(container, (_) => engine.prompts.length == 2);
+      engine.emit('Hi ');
+      await _pump();
       expect(
         container.read(chatControllerProvider).preApprovalProgress,
         isNull,
       );
 
-      engine.emit('Hi there.');
+      engine.emit('there.');
       await engine.finish();
       await sendFuture;
       await _waitFor(container, (state) => !state.isGenerating);
@@ -658,10 +575,7 @@ void main() {
   );
 
   test('live pre-approval progress clears on preflight failure', () async {
-    final intentStarted = Completer<void>();
-    final engine = _ControlledEngine()
-      ..holdIntentStream = true
-      ..intentStarted = intentStarted;
+    final engine = _ControlledEngine();
     final container = buildContainer(
       engine,
       _ControlledRetriever(createTestMemoryService(database)),
@@ -669,7 +583,7 @@ void main() {
     final controller = container.read(chatControllerProvider.notifier);
 
     final sendFuture = controller.sendMessage('Hello');
-    await intentStarted.future;
+    await engine.started.future;
     engine.cancelErrorToThrow = StateError('cancellation failed');
     await controller.cancelChat();
     await sendFuture;
@@ -685,9 +599,9 @@ void main() {
 
   test('agentRoutingFailureLeavesNoSuccessState', () async {
     final engine = _ControlledEngine()
-      ..intentResponse = _actionIntent(
-        actions: const ['Create note'],
-        capabilities: const ['create_note'],
+      ..toolCall = const InferenceToolCall(
+        name: 'inspectDomain',
+        arguments: {'domain': 'library', 'action': 'add'},
       );
     final container = buildContainer(
       engine,
@@ -703,32 +617,6 @@ void main() {
     expect(state.agent.phase.name, 'failed');
     expect(state.isGenerating, isFalse);
     expect(state.agent.errorMessage, isNotNull);
-  });
-}
-
-const _defaultConversationIntent =
-    '{"category":"conversation","outcome":"Answer conversationally",'
-    '"actions":[],"entities":{},"parameters":{},"missing":[],"confidence":0.9,'
-    '"references":[],"capabilities":[],"clarification_needed":false,'
-    '"execution_authorized":false,"negative_or_rejected":false}';
-
-String _actionIntent({
-  required List<String> actions,
-  required List<String> capabilities,
-}) {
-  return jsonEncode({
-    'category': 'action',
-    'outcome': 'Create a note',
-    'actions': actions,
-    'entities': <String, Object?>{},
-    'parameters': <String, Object?>{},
-    'missing': <String>[],
-    'confidence': 0.9,
-    'references': <String>[],
-    'capabilities': capabilities,
-    'clarification_needed': false,
-    'execution_authorized': true,
-    'negative_or_rejected': false,
   });
 }
 

@@ -1,36 +1,4 @@
 import '../../cancellation/cancellation_cleanup_result.dart';
-import 'agent_response.dart';
-
-/// Decision returned by the user after reviewing the model's understanding.
-enum UnderstandingAction { approve, correct, cancel }
-
-class UnderstandingDecision {
-  const UnderstandingDecision._({required this.action, this.correction});
-
-  const UnderstandingDecision.approve()
-    : this._(action: UnderstandingAction.approve);
-
-  const UnderstandingDecision.cancel()
-    : this._(action: UnderstandingAction.cancel);
-
-  factory UnderstandingDecision.correct(String correction) {
-    final trimmed = correction.trim();
-    if (trimmed.isEmpty) {
-      throw ArgumentError.value(
-        correction,
-        'correction',
-        'Correction text must not be empty',
-      );
-    }
-    return UnderstandingDecision._(
-      action: UnderstandingAction.correct,
-      correction: trimmed,
-    );
-  }
-
-  final UnderstandingAction action;
-  final String? correction;
-}
 
 /// User decision for an explicit tool permission prompt.
 enum ToolPermissionGrant {
@@ -76,7 +44,6 @@ class AgentRunResult {
     this.finalAnswer,
     this.errorDetails,
     this.stepsUsed = 0,
-    this.understanding,
     this.cancellationCleanup,
   });
 
@@ -85,7 +52,6 @@ class AgentRunResult {
   final String? finalAnswer;
   final String? errorDetails;
   final int stepsUsed;
-  final UnderstandingProposal? understanding;
 
   /// Honest outcome of cancelled-interaction cleanup, when it was attempted.
   ///
@@ -100,7 +66,6 @@ class AgentRunResult {
       finalAnswer: finalAnswer,
       errorDetails: errorDetails,
       stepsUsed: stepsUsed,
-      understanding: understanding,
       cancellationCleanup: cleanup,
     );
   }
@@ -115,9 +80,6 @@ class AgentRunnerBusyException implements Exception {
   @override
   String toString() => 'AgentRunnerBusyException: $message';
 }
-
-typedef UnderstandingConfirmationHandler =
-    Future<UnderstandingDecision> Function(UnderstandingProposal proposal);
 
 typedef ToolPermissionHandler = Future<bool> Function(
   ToolPermissionRequest request,

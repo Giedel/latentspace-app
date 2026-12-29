@@ -3,22 +3,20 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_runner.dart';
-import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
-import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_event_repository.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
-import 'package:latentspace/core/memory/memory_retriever.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
 import '../../../helpers/ready_inference.dart';
+import '../../../helpers/scripted_steps.dart';
 import '../../../helpers/test_database.dart';
 
-class _ScriptedEngine implements InferenceEngine {
+class _ScriptedEngine with TextTurns {
   _ScriptedEngine(this._responses);
 
   final List<String> _responses;
@@ -68,7 +66,6 @@ void main() {
       eventRepository: AgentEventRepository(db.agentEventDao),
       toolCallDao: db.agentToolCallDao,
       settingsRepository: settings,
-      memoryRetriever: container.read(memoryRetrieverProvider),
     );
   }
 
@@ -93,10 +90,6 @@ void main() {
 
       final engine = _ScriptedEngine([
         jsonEncode({
-          'understanding': 'Read Release Notes and create a checklist todo',
-          'proposed_actions': ['Read note', 'Create todo'],
-        }),
-        jsonEncode({
           'type': 'tool_call',
           'tool': 'read_note',
           'arguments': {'id': note.id},
@@ -114,16 +107,11 @@ void main() {
 
       final result = await buildRunner(engine).runTask(
         userRequest: 'Check my release checklist and add a todo',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        actions: ScriptedSteps(),
         onPermissionRequest: (_) async => true,
       );
 
       expect(result.status, AgentTaskStatus.completed);
-      expect(
-        engine.prompts.first,
-        contains('Weekly release checklist is in Release Notes'),
-      );
       final todos = await db.todoItemDao.getActiveTodos();
       expect(todos, hasLength(1));
       expect(todos.single.title, 'Run full test suite before tagging');
@@ -190,10 +178,6 @@ void main() {
 
       final engine = _ScriptedEngine([
         jsonEncode({
-          'understanding': 'Attempt reading foreign and sensitive memories',
-          'proposed_actions': ['Read memory'],
-        }),
-        jsonEncode({
           'type': 'tool_call',
           'tool': 'read_memory',
           'arguments': {'id': foreign.item.id},
@@ -210,16 +194,13 @@ void main() {
       final result = await buildRunner(engine).runTask(
         userRequest: 'Check workspace budget memory',
         workspaceId: 'ws-a',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        actions: ScriptedSteps(),
       );
 
       expect(result.status, AgentTaskStatus.failed);
       expect(result.finalAnswer, isNull);
-      // Prompt only contains allowed workspace-A normal memory.
-      expect(engine.prompts.first, contains('Workspace A allowed budget rule'));
-      expect(engine.prompts.first, isNot(contains('Workspace B secret')));
-      expect(engine.prompts.first, isNot(contains('Sensitive budget detail')));
+      expect(engine.prompts.last, isNot(contains('Workspace B secret')));
+      expect(engine.prompts.last, isNot(contains('Sensitive budget detail')));
 
       // Both disallowed reads fail safely without leaking values.
       final calls = await db.agentToolCallDao.getForTask(result.taskId);
@@ -236,10 +217,6 @@ void main() {
     'records error honestly after todo creation without losing prior action',
     () async {
       final engine = _ScriptedEngine([
-        jsonEncode({
-          'understanding': 'Create todo then inspect',
-          'proposed_actions': ['Create todo', 'Read missing todo'],
-        }),
         jsonEncode({
           'type': 'tool_call',
           'tool': 'create_todo',
@@ -259,8 +236,7 @@ void main() {
 
       final result = await buildRunner(engine).runTask(
         userRequest: 'Add bill todo',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        actions: ScriptedSteps(),
         onPermissionRequest: (_) async => true,
       );
 
@@ -276,10 +252,6 @@ void main() {
       // Next prompt carries both the created Todo observation and the error.
       expect(engine.prompts.last, contains('Pay electricity bill'));
       expect(engine.prompts.last, contains('"is_error":true'));
-      expect(
-        engine.prompts.last,
-        isNot(contains(MemoryRetriever.promptHeader)),
-      );
     },
   );
 
@@ -290,10 +262,6 @@ void main() {
       final note = await notesService.createNote(title: 'Kept', content: '');
       final engine = _ScriptedEngine([
         jsonEncode({
-          'understanding': 'Delete a note',
-          'proposed_actions': ['Delete note'],
-        }),
-        jsonEncode({
           'type': 'tool_call',
           'tool': 'delete_note',
           'arguments': {'id': note.id},
@@ -303,8 +271,7 @@ void main() {
 
       final deniedRun = await buildRunner(engine).runTask(
         userRequest: 'Delete a note',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        actions: ScriptedSteps(),
         onPermissionRequest: (_) async => false,
       );
       expect(deniedRun.status, AgentTaskStatus.completed);
@@ -318,15 +285,15 @@ void main() {
       final failingRunner = buildRunner(
         _ScriptedEngine([
           jsonEncode({
-            'understanding': 'Fail mid-task',
-            'proposed_actions': ['Run'],
+            'type': 'tool_call',
+            'tool': 'list_notes',
+            'arguments': <String, Object?>{},
           }),
         ]),
       );
       final failedRun = await failingRunner.runTask(
-        userRequest: 'Fail on step 1',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        userRequest: 'Fail on step 2',
+        actions: ScriptedSteps(),
       );
       expect(failedRun.status, AgentTaskStatus.failed);
       expect(failedRun.status, isNot(AgentTaskStatus.completed));

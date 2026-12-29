@@ -58,7 +58,6 @@ void main() {
     final short = AttachedText.fromBytes('a.txt', utf8.encode('All of it'));
     expect(short.isCut, isFalse);
     expect(short.prompt, isNot(contains('Only the beginning')));
-    expect(short.fitted(3), contains('Only the beginning'));
   });
 
   test('neither text nor name can leave its place in the prompt', () {

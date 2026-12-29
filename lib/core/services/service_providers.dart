@@ -16,7 +16,6 @@ import '../ai/agent/tools/scheduling/scheduling_tools.dart';
 import '../ai/agent/tools/tool_registry.dart';
 import '../ai/agent/tools/tool_registry_factory.dart';
 import '../ai/runtime/engines/litert/litert_engine.dart';
-import '../ai/application_knowledge/application_knowledge_retriever.dart';
 import '../ai/runtime/budget/inference_budget_policy.dart';
 import '../ai/runtime/budget/inference_input_budget.dart';
 import '../ai/runtime/inference_coordinator.dart';
@@ -274,12 +273,6 @@ final inferenceInputBudgetProvider = Provider<InferenceInputBudget>(
       InferenceInputBudget(policy: ref.watch(inferenceBudgetPolicyProvider)),
 );
 
-/// Bounded, relevance-scoped application knowledge for assistant prompts.
-final applicationKnowledgeRetrieverProvider =
-    Provider<ApplicationKnowledgeRetriever>(
-      (ref) => const ApplicationKnowledgeRetriever(),
-    );
-
 /// Notes business rules over the shared Notes DAO.
 ///
 /// The journal DAO is injected so agent-tool mutations can record their
@@ -450,9 +443,6 @@ final agentRunnerProvider = Provider<AgentRunner>(
     eventRepository: ref.watch(agentEventRepositoryProvider),
     toolCallDao: ref.watch(agentToolCallDaoProvider),
     settingsRepository: ref.watch(settingsRepositoryProvider),
-    memoryRetriever: ref.watch(memoryRetrieverProvider),
-    inferenceBudget: ref.watch(inferenceInputBudgetProvider),
-    navigationGateway: ref.watch(appNavigationGatewayProvider),
   ),
 );
 

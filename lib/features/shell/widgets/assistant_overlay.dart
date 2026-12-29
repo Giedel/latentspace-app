@@ -7,7 +7,6 @@ import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../agent/models/agent_task_session_state.dart';
-import '../../agent/widgets/understanding_review_card.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../chat/models/chat_state.dart';
 import '../../chat/widgets/activity_disclosure.dart';
@@ -22,7 +21,7 @@ import 'package:material_symbols_icons/symbols.dart';
 /// Conversation content of the global assistant overlay.
 ///
 /// It is a thin view over the shared [ChatController]: normal chat messages,
-/// agent activity, understanding review, permission prompts, errors, and
+/// agent activity, permission prompts, errors, and
 /// cancellation all live in the same conversation. The conversation starts at
 /// the top of the panel; the sheet handle above it is the only chrome.
 class AssistantOverlay extends ConsumerStatefulWidget {
@@ -90,12 +89,8 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
     final waitsForReply =
         state.preApprovalProgress != null &&
         messages.lastOrNull?.role != ConversationRole.assistant;
-    final proposal = state.agent.proposal;
 
-    if (messages.isEmpty &&
-        !showOutcome &&
-        proposal == null &&
-        state.preApprovalProgress == null) {
+    if (messages.isEmpty && !showOutcome && state.preApprovalProgress == null) {
       return _EmptyAssistant(onSuggestion: (text) => chat.sendMessage(text));
     }
 
@@ -114,12 +109,6 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
       children: [
         for (final message in messages)
           ConversationMessageView(message: message, state: state),
-        if (proposal != null)
-          UnderstandingReviewCard(
-            proposal: proposal,
-            onApprove: chat.approveUnderstanding,
-            onCorrect: chat.correctUnderstanding,
-          ),
         if (waitsForReply)
           GlintText(
             state.preApprovalProgress!.label,

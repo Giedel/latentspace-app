@@ -655,8 +655,9 @@ This milestone checks the complete system rather than adding another major domai
 
 - [x] Direct chat with native tool calls is merged behind a setting (PR #132).
 - [ ] Two full evaluation runs in a row meet the targets, or the project owner accepts a missed
-      one with the reason recorded.
-- [ ] Direct chat is the default and the old path is removed.
+      one with the reason recorded. On 2026-12-29 the project owner chose to make direct chat
+      the default before these runs, because the old path was much slower. They are still open.
+- [x] Direct chat is the default and the old path is removed.
 
 **Depends on:** M1 through M7.
 
@@ -864,7 +865,7 @@ Do not rely on conversation history as the only record of an architectural decis
 # 8. Current Priority and Next Action
 
 The current milestone is **M8 (Reliable Assistant)**: improve requests that change existing
-items, repeat the device evaluation, then make direct chat the default.
+items, then repeat the device evaluation. Direct chat is the default since 2026-12-29.
 
 Follow the milestones in order. Work from M9 and M10 that does not depend on the assistant,
 such as backup, export and trash, may start earlier.

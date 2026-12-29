@@ -44,8 +44,7 @@ The following was verified against the repository on `main` (`447d4fc`):
 - Chat and Agent Tasks generate through the shared application
   `InferenceCoordinator`.
 - Risk-based tool permissions are implemented through the persisted Permission Prompt
-  Mode (`ask_destructive` default, `never_ask`). Understanding approval
-  confirms the plan only and grants no tools.
+  Mode (`ask_destructive` default, `never_ask`).
   Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive,
   and external tools, and Auto runs every risk level without prompts. Application
   safeguards (validation, availability, denial, cancellation, audit) apply in every mode.
@@ -82,7 +81,6 @@ Chat and Agent Tasks must not be presented as separate user-facing products.
 The user interacts with **one unified Chat interface**. The same conversation shows:
 
 - User and assistant messages.
-- Task understanding and approval.
 - Agent activity and progress.
 - Permission requests.
 - Task results.
@@ -91,8 +89,8 @@ The user interacts with **one unified Chat interface**. The same conversation sh
 **Agent Tasks remain an internal execution and audit mechanism.** The user should not
 need a separate task-management surface to manage normal assistant work.
 
-Task History and Task Detail remain available as audit views. Understanding review and
-permission prompts are rendered inside the Assistant overlay, not on separate pages. The
+Task History and Task Detail remain available as audit views. Permission prompts
+are rendered inside the Assistant overlay, not on separate pages. The
 unified text Chat is implemented through that overlay. Attachments and voice were
 out of scope for the first release. Voice and text files were added later, see
 `APPLICATION_ARCHITECTURE.md` §7.
@@ -149,9 +147,8 @@ authorization). `AgentRunner` remains the execution loop behind the coordinator.
 
 ## 6. Tool Permission Model (Implemented)
 
-The user approves the assistant's understanding of the requested task. That approval
-confirms the understanding only; it grants no tool permissions, and the assistant selects
-tools during execution from the available tool descriptions.
+The assistant selects tools for a request, and the application decides for each call whether
+it may run. What the assistant says grants no permission.
 
 The implemented **Permission Prompt Mode** setting (shown in Settings as a permission
 preset) controls when action approval prompts appear. It does not disable validation,
@@ -196,8 +193,7 @@ Both settings must respect these rules:
 
 - The agent cannot change its own permission settings.
 - The agent cannot grant itself permission.
-- Understanding approval grants no tool permissions; the assistant selects tools and the
-  application evaluates each call.
+- The assistant selects tools and the application evaluates each call.
 - Tool arguments must still be validated.
 - Tool availability must still be checked.
 - Operating-system permissions must still be respected.
@@ -215,8 +211,6 @@ Both settings must respect these rules:
   `SettingsRepository`. The former `ask_every_time` value reads as the default.
 - `AgentRunner` reads the persisted mode for each task and builds the tool permission
   policy from it.
-- Understanding approval confirms the plan only; it carries no tool grant and no task
-  scope.
 - `ask_destructive` auto-approves `safe` and `change` tools, prompts for destructive,
   sensitive, and external tools, and caches an approval for internet access only.
 - `never_ask` (Auto) auto-approves every risk level and shows no prompts. Explicit
@@ -373,8 +367,7 @@ implementation phase. No source code is changed by this document.
 
 **Status (2026-12-15):** the unified Chat interface, text conversations and messages,
 local persistence, streaming responses, stop, generation error states, human-readable
-activity, understanding approval, permission requests, the Permission Prompt Mode
-setting, and explicitly starting Agent Tasks from Chat are implemented. **Continue
+activity, permission requests, and the Permission Prompt Mode setting are implemented. **Continue
 generation is not implemented** (only stop exists). The excluded items remain excluded.
 
 ### Included in the first Chat release
@@ -386,7 +379,6 @@ generation is not implemented** (only stop exists). The excluded items remain ex
 - Stop and continue behavior.
 - Generation error states.
 - Human-readable task activity.
-- Understanding approval.
 - Permission requests.
 - Configurable Permission Prompt Mode setting (default: **Ask Only for Destructive Actions**).
 - Explicitly starting Agent Tasks from Chat.
@@ -412,7 +404,7 @@ feature.
 | Agent execution loop and audit records | Implemented | `AgentRunner`, task/event/tool-call persistence. |
 | Risk-based tool permissions | Implemented | Two prompt modes; Auto approves every risk; outside Auto, deletes and file changes are asked each time. |
 | Configurable Permission Prompt Mode | Implemented | Settings "Permission preset"; default `ask_destructive`. |
-| Approval and permission UI in Assistant overlay | Implemented | `UnderstandingReviewCard` and `PermissionPromptCard` (`permission_prompt_card.dart`). |
+| Approval and permission UI in Assistant overlay | Implemented | `PermissionPromptCard` (`permission_prompt_card.dart`). |
 | Task history and detail views | Implemented | Audit view; opens from Home and Settings. |
 | Unified Chat interface | Implemented | First text release through the Assistant overlay. |
 | Conversation Manager | Implemented | `ConversationManager` over `ConversationDao`. |
@@ -461,29 +453,15 @@ here instead of being silently assumed:
 
 ---
 
-## Unified Natural-Language Request Routing (Current Implementation)
+## Natural-Language Requests (Current Implementation)
 
-Ordinary messages sent through the single Chat input (`ChatController.sendMessage`) are
-classified by the local model. For conversational or non-executable messages, the same
-model response includes both the intent classification and the user-facing answer, so
-normal Chat does not run a second generation. The response is buffered until its
-structured result is parsed, then persisted as the assistant message.
+`ChatController.sendMessage` sends every message straight to the model, which either answers
+or asks to open an area of the app. See `AI_RUNTIME_DESIGN.md` 13.5 to 13.7.
 
-- **Conversational requests:** The classifier prompt asks for the complete reply in its
-  `response` field. If a valid response is present, `ChatController` completes the
-  assistant message directly. Malformed, inconclusive, or older responses without that
-  field use the safe `ChatPromptBuilder` fallback path.
-- **Ambiguous requests:** The same response may include a concise clarification question;
-  no action is authorized while clarification is needed.
-- **Actionable requests:** The classifier returns intent data only and routes authorized
-  work through `AgentCoordinator` → `AgentRunner` → `ToolExecutor` →
-  `ToolPermissionPolicy`. This Agent flow can require additional model generations.
-- **Security & permissions:** Classification output never grants tool permission.
-  Application validation and the existing understanding-approval and permission systems
-  remain authoritative. Filesystem access stays disabled for automatic Agent routing.
-- **Follow-up context:** Agent routing passes a bounded slice of recent completed
-  conversation turns (`maxTurns = 6`, `maxCharsPerLine = 300`, whitespace-collapsed) into
-  `AgentPromptBuilder` as reference context.
+- **Answers** stream into the assistant message as they are written.
+- **Actions** go through `AgentCoordinator` → `AgentRunner` → `ToolExecutor` →
+  `ToolPermissionPolicy`. Asking for a tool never grants permission to run it.
+- **Unclear requests:** the model asks the user, and nothing runs.
 - **Explicit filesystem access:** The composer's *Use workspace files* button gives the
   next message workspace filesystem access (`enableFilesystem: true`) and turns itself
   off once that message is sent.

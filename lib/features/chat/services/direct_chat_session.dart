@@ -18,13 +18,6 @@ import '../../../core/memory/memory_models.dart';
 import '../../../core/memory/memory_retriever.dart';
 import '../../../core/services/service_providers.dart';
 
-/// Sends chat messages straight to the model instead of classifying them first.
-///
-/// Off by default. Enable with `--dart-define=DIRECT_CHAT=true`.
-final directChatEnabledProvider = Provider<bool>(
-  (ref) => const bool.fromEnvironment('DIRECT_CHAT'),
-);
-
 final directChatSessionProvider = Provider<DirectChatSession>(
   (ref) => DirectChatSession(
     inference: ref.watch(inferenceCoordinatorProvider),

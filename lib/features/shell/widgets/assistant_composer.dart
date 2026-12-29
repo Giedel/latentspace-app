@@ -77,11 +77,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     if (useFiles) {
       _textController.clear();
       unawaited(
-        chat.startAgentTask(
-          text,
-          enableFilesystem: true,
-          attachment: attachment,
-        ),
+        chat.sendMessage(text, enableFilesystem: true, attachment: attachment),
       );
       return;
     }

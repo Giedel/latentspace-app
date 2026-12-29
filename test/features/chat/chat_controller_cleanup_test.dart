@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
 import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
-import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
+import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/cancellation/cancellation_cleanup_result.dart';
 import 'package:latentspace/core/cancellation/cancellation_report_reader.dart';
 import 'package:latentspace/core/cancellation/cancellation_report_reason.dart';
@@ -16,24 +15,34 @@ import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
-import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/reversal/reversal_service.dart';
 import 'package:latentspace/core/services/agent_workspace.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/agent/models/agent_task_session_state.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 
+import '../../helpers/ready_inference.dart';
+import '../../helpers/scripted_steps.dart';
 import '../../helpers/test_database.dart';
 
-/// Engine that is never used by these controller tests.
-class _NoopInferenceEngine implements InferenceEngine {
-  const _NoopInferenceEngine();
-
+/// Engine that asks for a tool each time, so every message starts a task.
+class _TaskEngine with TextTurns {
   @override
   Future<void> loadModel(String modelPath) async {}
 
   @override
   Stream<String> generate(String prompt) => const Stream<String>.empty();
+
+  @override
+  Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) =>
+      Stream.value(
+        const InferenceToolCallsRequested([
+          InferenceToolCall(
+            name: 'inspectDomain',
+            arguments: {'domain': 'library', 'action': 'add'},
+          ),
+        ]),
+      );
 
   @override
   Future<void> cancel() async {}
@@ -120,15 +129,11 @@ class _StubCoordinator extends AgentCoordinator {
   @override
   Future<AgentRunResult> runTask({
     required String userRequest,
-    required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     String? conversationId,
     String? title,
     String? userMessageId,
     String? assistantMessageId,
-    List<String> conversationContext = const [],
-    List<MemoryHit>? memorySnapshot,
-    AttachedText? attachment,
-    ActionSession? actions,
+    required ActionSession actions,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
@@ -156,7 +161,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
-        inferenceEngineProvider.overrideWithValue(const _NoopInferenceEngine()),
+        inferenceCoordinatorProvider.overrideWithValue(
+          readyInferenceCoordinator(_TaskEngine()),
+        ),
         conversationManagerProvider.overrideWithValue(manager),
         cancellationReportReaderProvider.overrideWithValue(reader),
         agentCoordinatorProvider.overrideWith((ref) => stub),
@@ -197,15 +204,22 @@ void main() {
     );
   }
 
+  /// Sends a message and waits until its task has ended.
+  Future<void> send(String text) async {
+    await container.read(chatControllerProvider.notifier).sendMessage(text);
+    while (!containerDisposed &&
+        container.read(chatControllerProvider).isBusy) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+  }
+
   Future<void> runAgent(
     AgentRunResult result, {
     Future<void> Function(String? assistantMessageId)? onRun,
   }) async {
     stub.result = result;
     stub.onRun = onRun;
-    await container
-        .read(chatControllerProvider.notifier)
-        .startAgentTask('Do the thing');
+    await send('Do the thing');
   }
 
   AgentSessionPhase phase() =>
@@ -457,14 +471,12 @@ void main() {
       ),
     );
 
-    final first = container
-        .read(chatControllerProvider.notifier)
-        .startAgentTask('Do the thing');
+    final first = send('Do the thing');
     await reader.started!.future;
 
     await container
         .read(chatControllerProvider.notifier)
-        .startAgentTask('Second thing');
+        .sendMessage('Second thing');
 
     expect(stub.runs, 1);
     expect(container.read(chatControllerProvider).isBusy, isTrue);
@@ -486,9 +498,7 @@ void main() {
         ),
       );
 
-      final first = container
-          .read(chatControllerProvider.notifier)
-          .startAgentTask('Do the thing');
+      final first = send('Do the thing');
       await reader.started!.future;
       final conversationId = container
           .read(chatControllerProvider)

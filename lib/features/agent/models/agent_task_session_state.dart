@@ -1,4 +1,3 @@
-import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/database/app_database.dart';
 import 'cancellation_report.dart';
@@ -7,7 +6,6 @@ import 'cancellation_report.dart';
 enum AgentSessionPhase {
   idle,
   submitting,
-  awaitingUnderstanding,
   running,
   awaitingPermission,
   cancelling,
@@ -17,7 +15,6 @@ enum AgentSessionPhase {
 
   bool get isActive =>
       this == submitting ||
-      this == awaitingUnderstanding ||
       this == running ||
       this == awaitingPermission ||
       this == cancelling;
@@ -34,7 +31,6 @@ class AgentTaskSessionState {
     this.messageId,
     this.introduction = '',
     this.taskId,
-    this.proposal,
     this.permissionRequest,
     this.finalAnswer,
     this.errorMessage,
@@ -53,7 +49,6 @@ class AgentTaskSessionState {
   /// What the assistant said before it started.
   final String introduction;
   final String? taskId;
-  final UnderstandingProposal? proposal;
   final ToolPermissionRequest? permissionRequest;
   final String? finalAnswer;
   final String? errorMessage;
@@ -71,7 +66,6 @@ class AgentTaskSessionState {
     String? Function()? userRequest,
     String? messageId,
     String? Function()? taskId,
-    UnderstandingProposal? Function()? proposal,
     ToolPermissionRequest? Function()? permissionRequest,
     String? Function()? finalAnswer,
     String? Function()? errorMessage,
@@ -86,7 +80,6 @@ class AgentTaskSessionState {
       messageId: messageId ?? this.messageId,
       introduction: introduction,
       taskId: taskId != null ? taskId() : this.taskId,
-      proposal: proposal != null ? proposal() : this.proposal,
       permissionRequest: permissionRequest != null
           ? permissionRequest()
           : this.permissionRequest,

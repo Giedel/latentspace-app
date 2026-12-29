@@ -30,21 +30,9 @@ class _Chat extends ChatController {
     bool enableFilesystem = false,
     AttachedText? attachment,
   }) async {
-    sent.add(text);
+    sent.add(enableFilesystem ? '$text, files: true' : text);
     attached.add(attachment?.name);
   }
-
-  @override
-  Future<void> startAgentTask(
-    String text, {
-    bool enableFilesystem = false,
-    AttachedText? attachment,
-    Object? existingInteraction,
-    String? existingAssistantMessageId,
-    Object? memorySnapshot,
-    Object? actions,
-    String introduction = '',
-  }) async => sent.add('$text, files: $enableFilesystem');
 
   @override
   Future<void> cancelChat() async => cancelled.add('chat');
@@ -71,9 +59,7 @@ void main() {
   ) async {
     const state = ChatState(
       isGenerating: true,
-      agent: AgentTaskSessionState(
-        phase: AgentSessionPhase.awaitingUnderstanding,
-      ),
+      agent: AgentTaskSessionState(phase: AgentSessionPhase.submitting),
     );
     expect(await stop(tester, state), ['agent']);
   });

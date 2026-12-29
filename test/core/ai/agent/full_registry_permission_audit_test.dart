@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_runner.dart';
-import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_permissions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
@@ -17,6 +16,7 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 
+import '../../../helpers/scripted_steps.dart';
 import '../../../helpers/test_database.dart';
 
 InferenceCoordinator _readyCoordinator(InferenceEngine engine) {
@@ -25,7 +25,7 @@ InferenceCoordinator _readyCoordinator(InferenceEngine engine) {
   return coordinator;
 }
 
-class _ScriptedEngine implements InferenceEngine {
+class _ScriptedEngine with TextTurns {
   _ScriptedEngine(this._responses);
 
   final List<String> _responses;
@@ -173,10 +173,6 @@ void main() {
         inferenceCoordinator: _readyCoordinator(
           _ScriptedEngine([
             jsonEncode({
-              'understanding': 'Delete a note',
-              'proposed_actions': ['Delete a note'],
-            }),
-            jsonEncode({
               'type': 'tool_call',
               'tool': 'delete_note',
               'arguments': {'id': note.id},
@@ -196,8 +192,7 @@ void main() {
 
       final result = await runner.runTask(
         userRequest: 'Delete a note',
-        onUnderstandingConfirmation: (_) async =>
-            const UnderstandingDecision.approve(),
+        actions: ScriptedSteps(),
         // Intentionally omit both onPermissionRequest and onPermissionDecision.
       );
 
@@ -222,10 +217,6 @@ void main() {
       inferenceCoordinator: _readyCoordinator(
         _ScriptedEngine([
           jsonEncode({
-            'understanding': 'Delete a note',
-            'proposed_actions': ['Delete a note'],
-          }),
-          jsonEncode({
             'type': 'tool_call',
             'tool': 'delete_note',
             'arguments': {'id': note.id},
@@ -242,8 +233,7 @@ void main() {
 
     final result = await runner.runTask(
       userRequest: 'Delete a note',
-      onUnderstandingConfirmation: (_) async =>
-          const UnderstandingDecision.approve(),
+      actions: ScriptedSteps(),
       onPermissionRequest: (_) async {
         promptCount++;
         return true;

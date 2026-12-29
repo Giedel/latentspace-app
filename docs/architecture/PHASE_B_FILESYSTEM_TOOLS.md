@@ -89,7 +89,7 @@ Terminal commands are intentionally not implemented.
 
 `ToolArgumentValidator` supports the schema subset used by tools: object/properties/required/additionalProperties, string length, numeric range, boolean, array/items/count bounds, and enum values.
 
-`organize_files.parameterSchema` carries a non-standard `requiredByOperation` key that `ToolArgumentValidator` consumes. The original tool schema is not changed: `AgentPromptBuilder._sanitizeSchema()` makes a copy of each schema and removes `requiredByOperation` from that copy before tool specifications are written into the execution prompt. A provider that enforces strict JSON Schema therefore never sees the non-standard key, while the validator still reads it from the original schema.
+`organize_files.parameterSchema` carries a non-standard `requiredByOperation` key that `ToolArgumentValidator` consumes. The original tool schema is not changed: `ActionValues.schemaForModel()` builds the schema that is declared to the model and leaves `requiredByOperation` out. A provider that enforces strict JSON Schema therefore never sees the non-standard key, while the validator still reads it from the original schema.
 
 Tool availability is checked first: `ToolRegistry.availableIn(environment)` removes tools
 whose `availability` requirements are not satisfied, and `AgentTool.availability` defaults

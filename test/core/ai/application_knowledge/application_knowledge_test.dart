@@ -4,7 +4,6 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_catalog.dart';
 import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
-import 'package:latentspace/core/ai/application_knowledge/application_knowledge_retriever.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
@@ -324,112 +323,5 @@ void main() {
         expect(notesMemory.limitation.toLowerCase(), contains('generic'));
       },
     );
-  });
-
-  group('ApplicationKnowledgeRetriever', () {
-    Set<String> allRegistryTools() => container
-        .read(toolRegistryProvider)
-        .all
-        .map((tool) => tool.name)
-        .toSet();
-
-    test('selects relevant bounded areas and omits the full catalog', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final result = retriever.retrieve(
-        query: 'How much did I spend at the grocery store this month?',
-        availableTools: allRegistryTools(),
-        currentDestination: ApplicationDestinationId.finances,
-      );
-
-      expect(
-        result.areas.map((area) => area.id),
-        contains(ApplicationAreaId.finances),
-      );
-      expect(
-        result.areas.length,
-        lessThan(ApplicationKnowledgeCatalog.areas.length),
-      );
-      expect(result.promptText, contains('Finances'));
-      expect(result.promptText, contains('summarize_spending'));
-      expect(result.promptText, isNot(contains('complete_todo')));
-      expect(result.promptText.length, lessThanOrEqualTo(result.maxChars));
-    });
-
-    test('uses the current destination as bounded context', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final result = retriever.retrieve(
-        query: 'What did I write here last week?',
-        availableTools: allRegistryTools(),
-        currentDestination: ApplicationDestinationId.library,
-      );
-
-      expect(result.currentDestination?.id, ApplicationDestinationId.library);
-      expect(result.promptText, contains('Current page: Library'));
-      expect(result.areas.first.id, ApplicationAreaId.library);
-      expect(result.promptText.toLowerCase(), contains('reference only'));
-    });
-
-    test('reports Projects as unavailable without operations', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final result = retriever.retrieve(
-        query: 'Open my projects and show project tasks',
-        availableTools: allRegistryTools(),
-      );
-
-      final projects = result.areas
-          .where((area) => area.id == ApplicationAreaId.projects)
-          .toList();
-      expect(projects, hasLength(1));
-      expect(projects.single.operations, isEmpty);
-      expect(result.promptText.toLowerCase(), contains('not available'));
-    });
-
-    test('filters operations by actually available tools', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final withoutFilesystem = retriever.retrieve(
-        query: 'Read a file from my workspace notes',
-        availableTools: allRegistryTools()
-          ..removeAll({'read_file', 'search_files'}),
-      );
-      expect(withoutFilesystem.promptText, isNot(contains('read_file')));
-      expect(withoutFilesystem.promptText, isNot(contains('search_files')));
-
-      final withFilesystem = retriever.retrieve(
-        query: 'Read a file from my workspace notes',
-        availableTools: allRegistryTools(),
-      );
-      expect(withFilesystem.promptText, contains('read_file'));
-    });
-
-    test('bounds output and is deterministic for unrelated queries', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final result = retriever.retrieve(
-        query: 'zzzz qqqq unrelatedtoken',
-        availableTools: allRegistryTools(),
-        maxAreas: 2,
-        maxChars: 300,
-      );
-      expect(result.areas.length, lessThanOrEqualTo(2));
-      expect(result.promptText.length, lessThanOrEqualTo(300));
-      expect(result.promptText, isNot(contains('Scheduling')));
-      expect(result.promptText, isNot(contains('Finances')));
-    });
-
-    test('includes only relevant verified relationships', () {
-      const retriever = ApplicationKnowledgeRetriever();
-      final result = retriever.retrieve(
-        query: 'Delete a transaction category and check linked budgets',
-        availableTools: allRegistryTools(),
-        currentDestination: ApplicationDestinationId.finances,
-      );
-      expect(
-        result.relationships.map((relationship) => relationship.id),
-        contains('finance_transactions_and_budgets_to_categories'),
-      );
-      expect(
-        result.relationships.map((relationship) => relationship.id),
-        isNot(contains('scheduling_reminders_to_parents')),
-      );
-    });
   });
 }

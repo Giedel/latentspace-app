@@ -18,7 +18,7 @@ The application uses on-device artificial intelligence (Google Gemma 4 E2B IT vi
 ### Core Architectural Tenets
 
 1. **Strictly Offline-First & Private:** Inference, natural language processing, and database transactions are designed to operate locally; OCR is planned. User personal data is intended to stay on the device unless the user explicitly chooses an optional cloud service.
-2. **Human-in-the-Loop Approval:** The assistant explains what it understood and requests approval of that understanding before acting. Understanding approval grants no tool permissions. Tool permissions follow the persisted Permission Prompt Mode: Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive, and external tools, and Auto runs every risk level without prompts. Validation, tool availability, explicit denial, hard blocks, cancellation, audit records, and safety rules apply in every mode. Agent Tasks remain internal execution and audit records.
+2. **Human-in-the-Loop Approval:** The assistant says what it is going to do, and the application asks before risky actions. Tool permissions follow the persisted Permission Prompt Mode: Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive, and external tools, and Auto runs every risk level without prompts. Validation, tool availability, explicit denial, hard blocks, cancellation, audit records, and safety rules apply in every mode. Agent Tasks remain internal execution and audit records.
 3. **Atomic Multi-Record Database Commits:** When an approved workflow commits multiple domain records, all insertions, foreign-key associations, and status updates execute within a single atomic SQLite transaction (`BEGIN IMMEDIATE TRANSACTION` ... `COMMIT`). This is a long-term target for the proposed domain schema, not a claim that the domain tables are implemented.
 4. **Task Execution Decoupled from the Conversation UI:** AI tasks execute independently of the unified conversation screen. A user may dispatch a task, navigate elsewhere, and return later; the task state and activity records remain intact. Agent Tasks are internal execution and audit records, while the conversation displays their activity. The unified text Chat surface is implemented; the agent tables described in §2 remain the execution records behind it.
 5. **Multilingual & Code-Switching Fluency:** Seamless handling of English, Tagalog, and colloquial Taglish (e.g. mixed verb prefixes, Philippine Peso currency idioms, and localized time expressions).
@@ -38,20 +38,17 @@ document keeps implemented functionality separate from approved future direction
   Finances), a global Assistant overlay, and Settings (theme, text size, permission
   preset) reached from the account action.
 - Unified text Chat (C4.1): conversations and messages persisted locally, streaming
-  responses with a 500 ms persist throttle, stop, generation error states, understanding
-  approval, permission prompts, human-readable activity, and explicitly starting Agent
-  Tasks from Chat.
-- Agent Task approval UI (understanding review and tool permission requests) rendered
+  responses with a 500 ms persist throttle, stop, generation error states, permission
+  prompts, and human-readable activity.
+- Tool permission requests rendered
   inside the Assistant overlay; Task History and Task Detail remain available as audit
   views (Phase C3). History opens from Home and Settings.
-- Agent execution loop (`AgentRunner`) with understanding approval, bounded tool
-  execution, cancellation, and persisted task/event/tool-call audit records (Phase C1).
+- Agent execution loop (`AgentRunner`) with bounded tool execution, cancellation, and persisted task/event/tool-call audit records (Phase C1).
 - `AgentCoordinator` orchestrating tasks started from Chat. Workspace and filesystem are
   optional; filesystem tools are excluded from the registry when no filesystem is
   supplied.
 - Risk-based tool permissions through the persisted Permission Prompt Mode
   (`ask_destructive` default, `never_ask`) (Phase C2/C4.1).
-  Understanding approval grants no tools.
   Ask-for-risky runs `safe` and `change` tools automatically and prompts for the other risk levels,
   and Auto runs every risk level without prompts.
 - General agent tool foundation (M1): tool capability/availability/environment
@@ -369,7 +366,7 @@ The tool layer is general rather than filesystem-specific:
   estimated tokens. The composer and the prompt both say when a file was cut.
 - The text goes with that message to the model, between the untrusted-content markers used for
   web pages. It is data: it grants no permission, and only the typed message counts as the
-  user's words. The intent router is told that a file exists but does not read it.
+  user's words.
 - The text is not stored. The saved message only names the file, so a chat that is opened again
   no longer knows what was in it.
 
@@ -417,7 +414,7 @@ assistant services rather than the legacy validation store.
 > **Status note:** This section documents the earlier extraction-oriented review-report
 > and atomic-commit design. It is **not implemented** (the 11-table domain schema and
 > `pending_validation_records` are proposed), and it is **not** the central unified Chat
-> design. C4.1 Chat uses understanding approval and permission requests, with the Agent
+> design. C4.1 Chat uses permission requests, with the Agent
 > Coordinator handling task execution. The workflow below is retained as legacy/proposed
 > reference and must not be presented as current behavior.
 
@@ -504,7 +501,7 @@ In this legacy/proposed workflow, the AI prepares a clear review report explaini
 - **Fields:** Transaction type (`EXPENSE`, `INCOME`, `TRANSFER`), amount stored in integer minor units (`amount_minor`), currency (`PHP`), category, merchant, payment method, receipt image path, notes.
 
 ### 9.6 Conversational AI Interface (Unified Chat — Implemented C4.1 First Release)
-- **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, task understanding and approval, human-readable agent activity, permission requests governed by the selected Permission Prompt Mode, results, errors, and cancellation states in one conversation.
+- **Responsibility:** The single user-facing assistant surface. It renders user and assistant messages, human-readable agent activity, permission requests governed by the selected Permission Prompt Mode, results, errors, and cancellation states in one conversation.
 - **Architecture Note:** Chat and Agent Tasks are not separate products. Agent Tasks remain internal execution and audit records. `ConversationManager` owns conversation/message state, `AgentCoordinator` owns task execution, `InferenceCoordinator` owns runtime access, and `ToolExecutor` owns tool validation, authorization, and execution. The first text release is implemented. Approval and permission UI live inside the Assistant overlay; Task History and Task Detail remain audit views. Systemwide retention is still pending.
 
 ### 9.7 Task History
@@ -763,19 +760,15 @@ Planner, Library, and Finances are placeholder views until their domain capabili
 exist.
 
 **C4.1 status:** the Assistant action opens the unified Chat experience for text
-conversations and messages. Task understanding, human-readable activity, permissions,
-results, generation errors, and cancellation appear in the same conversation, and Agent
-Tasks are started explicitly from Chat. Task History and Task Detail remain as internal
+conversations and messages. Human-readable activity, permissions,
+results, generation errors, and cancellation appear in the same conversation. Task History and Task Detail remain as internal
 audit views. Remaining refinements (continue-generation behavior, retention, and
 the eventual fate of the legacy screens) are open questions in
 [`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md).
 
-**Approval and permission UI location:** understanding review is rendered by
-`UnderstandingReviewCard`
-(`lib/features/agent/widgets/understanding_review_card.dart`) inside `AssistantOverlay`
-(`lib/features/shell/widgets/assistant_overlay.dart`). Tool execution permission requests
-are rendered by `PermissionPromptCard`
-(`lib/features/shell/widgets/permission_prompt_card.dart`). Neither is a separate page.
+**Permission UI location:** tool execution permission requests are rendered by
+`PermissionPromptCard` (`lib/features/shell/widgets/permission_prompt_card.dart`) inside
+`AssistantOverlay` (`lib/features/shell/widgets/assistant_overlay.dart`), not on a separate page.
 `TaskHistoryPage` and `TaskDetailPage` (`lib/features/history/pages/`) are the Agent Task
 audit routes.
 
@@ -785,8 +778,7 @@ audit routes.
 
 ### 13.1 Current Implementation (C2/C3/C4.1)
 
-- AI-proposed actions require understanding approval; tool execution is separately
-  governed by the permission policy. Understanding approval grants no tool permissions.
+- Every tool call is governed by the permission policy.
 - The persisted Permission Prompt Mode selects the tool permission policy for each task.
 - Ask-for-risky runs `safe` and `change` tools automatically and prompts for destructive, sensitive, and
   external tools. Only internet access can be allowed for a whole request.
@@ -834,11 +826,8 @@ The agent has access to a static `ApplicationKnowledge` catalog that describes:
 
 ### 14.2 Context Awareness
 
-The `AgentPromptBuilder` provides the agent with dynamic awareness of the app's
-live state:
-- **Current Page:** The page the user is currently viewing.
-- **Library State:** A summary of items in the user's libraries (e.g., "3 notes",
-  "1 upcoming event").
+Each message carries the current date and time, the page the user is viewing, and relevant
+memories (`DirectChatSession.describeContext`).
 
 ### 14.3 Narrow Navigation (AppNavigationGateway)
 
@@ -861,8 +850,7 @@ Both settings must respect these rules:
 
 - The agent cannot change its own permission settings.
 - The agent cannot grant itself permission.
-- Understanding approval grants no tool permissions; the assistant selects tools and the
-  application evaluates each call.
+- The assistant selects tools and the application evaluates each call.
 - Tool arguments must still be validated.
 - Tool availability must still be checked.
 - Operating-system permissions must still be respected.

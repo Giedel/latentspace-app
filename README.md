@@ -26,10 +26,9 @@ sensitive operations", it asks before going online, changing files or deleting s
 
 ### Known limitations
 
-- The assistant is slow by default: a general question took about 68 seconds on a mid-range
-  phone. The faster version took about 8, but it is off until it meets its reliability targets.
-  See [Try the faster assistant](#try-the-faster-assistant).
-- The assistant can misunderstand a request, so check what it changed.
+- The assistant takes a moment: a general question took about 8 seconds on a mid-range phone.
+- The assistant can misunderstand a request, so check what it changed. It has not met its
+  reliability targets yet. See [Measure the assistant](#measure-the-assistant).
 - Some of the assistant's safety checks understand English only.
 - Files are limited to a private workspace inside the app.
 
@@ -64,14 +63,10 @@ it in private storage. After that, the assistant works offline.
 Builds with the old application ID `com.example.latentspace` are a separate app. Their data is
 not carried over.
 
-### Try the faster assistant
+### Measure the assistant
 
-```bash
-flutter build apk --debug --dart-define=DIRECT_CHAT=true
-```
-
-`tool/device_evaluation` measures how reliable and fast it is on a phone, using made-up data.
-See its [README](tool/device_evaluation/README.md).
+`tool/device_evaluation` measures how reliable and fast the assistant is on a phone, using
+made-up data. See its [README](tool/device_evaluation/README.md).
 
 ## Development
 

@@ -4,11 +4,9 @@ import '../../cancellation/cancellation_cleanup_result.dart';
 import '../../cancellation/cancelled_interaction_cleanup.dart';
 import '../../services/agent_workspace.dart';
 import '../../services/task_closeout.dart';
-import '../../memory/memory_models.dart';
 import 'agent_runner.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
-import 'attached_text.dart';
 import 'gateway/action_session.dart';
 
 /// Builds the workspace-scoped cleanup service for one cancelled run.
@@ -42,15 +40,11 @@ class AgentCoordinator {
 
   Future<AgentRunResult> runTask({
     required String userRequest,
-    required UnderstandingConfirmationHandler onUnderstandingConfirmation,
     String? conversationId,
     String? title,
     String? userMessageId,
     String? assistantMessageId,
-    List<String> conversationContext = const [],
-    List<MemoryHit>? memorySnapshot,
-    AttachedText? attachment,
-    ActionSession? actions,
+    required ActionSession actions,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,
@@ -74,16 +68,12 @@ class AgentCoordinator {
       title: title,
       userMessageId: userMessageId,
       assistantMessageId: assistantMessageId,
-      conversationContext: conversationContext,
-      memorySnapshot: memorySnapshot,
-      attachment: attachment,
       actions: actions,
       workspaceId: workspace?.workspaceId,
       workspaceLabel: workspace?.label,
       fileSystem: workspace?.fileSystem,
       snapshots: workspace?.snapshots,
       filesystemActions: workspace?.filesystemActions,
-      onUnderstandingConfirmation: onUnderstandingConfirmation,
       onPermissionRequest: onPermissionRequest,
       onPermissionDecision: onPermissionDecision,
       onTaskCreated: onTaskCreated,

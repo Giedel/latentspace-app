@@ -65,7 +65,6 @@ class EvaluationRunner {
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
         inferenceCoordinatorProvider.overrideWithValue(inference),
-        directChatEnabledProvider.overrideWithValue(true),
         modelLifecycleStateProvider.overrideWith(
           (ref) => Stream.value(
             const ModelLifecycleState(phase: ModelLifecyclePhase.ready),

@@ -1,28 +1,23 @@
 import 'dart:async';
 
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
-import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/chat/controllers/chat_controller.dart';
 import 'package:latentspace/features/chat/models/chat_state.dart';
-import 'package:latentspace/features/chat/services/assistant_intent.dart';
 
+import '../../helpers/scripted_steps.dart';
 import '../../helpers/test_database.dart';
 
 /// Engine whose token stream is driven by the test.
-class _ControllableEngine implements InferenceEngine {
+class _ControllableEngine with TextTurns {
   final List<String> prompts = [];
   StreamController<String>? _active;
   bool cancelCalled = false;
-  String intentResponse =
-      '{"category":"conversation","outcome":"Answer conversationally","actions":[],"entities":{},"parameters":{},"missing":[],"confidence":0.99,"references":[],"capabilities":[],"clarification_needed":false,"execution_authorized":false,"negative_or_rejected":false}';
 
   @override
   Future<void> loadModel(String modelPath) async {}
@@ -30,9 +25,6 @@ class _ControllableEngine implements InferenceEngine {
   @override
   Stream<String> generate(String prompt) {
     prompts.add(prompt);
-    if (prompt.contains("You are LatentSpace's intent interpreter")) {
-      return Stream<String>.fromIterable([intentResponse]);
-    }
     _active = StreamController<String>();
     return _active!.stream;
   }
@@ -93,31 +85,6 @@ void main() {
     return container;
   }
 
-  test('ChatState carries and clears pending intent', () {
-    const pending = AssistantIntent(
-      category: AssistantIntentCategory.ambiguous,
-      outcome: 'Add a reminder',
-      actions: ['Create reminder'],
-      entities: {},
-      parameters: {},
-      missing: ['time'],
-      confidence: 0.8,
-      references: [],
-      capabilities: ['create_reminder'],
-      clarificationNeeded: true,
-      executionAuthorized: false,
-      negativeOrRejected: false,
-    );
-
-    final withPending = const ChatState().copyWith(
-      pendingIntent: () => pending,
-    );
-    expect(withPending.pendingIntent, same(pending));
-
-    final cleared = withPending.copyWith(pendingIntent: () => null);
-    expect(cleared.pendingIntent, isNull);
-  });
-
   test('sendMessage streams a response and persists the exchange', () async {
     final engine = _ControllableEngine();
     final container = buildContainer(engine);
@@ -125,7 +92,7 @@ void main() {
 
     await controller.sendMessage('Hello assistant');
     await _pump();
-    expect(engine.prompts, hasLength(2));
+    expect(engine.prompts, hasLength(1));
 
     engine.emit('Hi ');
     engine.emit('there');
@@ -147,7 +114,7 @@ void main() {
     expect(persisted, hasLength(1));
   });
 
-  test('busyStateRemainsOwnedAcrossPreflightToChatHandoff', () async {
+  test('stays busy from sending until the answer is finished', () async {
     final engine = _ControllableEngine();
     final container = buildContainer(engine);
     final controller = container.read(chatControllerProvider.notifier);
@@ -163,154 +130,11 @@ void main() {
     expect(busyTransitions.first, isTrue);
     expect(busyTransitions.skip(1), everyElement(isTrue));
 
-    await _waitFor(container, (_) => engine.prompts.length == 2);
+    await _waitFor(container, (_) => engine.prompts.length == 1);
     engine.emit('Hi.');
     await engine.finish();
     await _waitFor(container, (state) => !state.isGenerating);
     subscription.close();
-  });
-
-  test(
-    'clarificationFollowUpReusesPendingIntentAndAppliesCorrections',
-    () async {
-      final engine = _ControllableEngine()
-        ..intentResponse = _intentJson(
-          category: 'ambiguous',
-          outcome: 'Create a reminder',
-          actions: const ['Create a reminder'],
-          capabilities: const ['create_reminder'],
-          missing: const ['time'],
-          clarificationNeeded: true,
-        );
-      final container = buildContainer(engine);
-      final controller = container.read(chatControllerProvider.notifier);
-
-      await controller.sendMessage('Remind me to call Alex.');
-      await _pump();
-      engine.emit('What time should I remind you?');
-      await engine.finish();
-      await _waitFor(container, (state) => !state.isGenerating);
-      expect(container.read(chatControllerProvider).pendingIntent, isNotNull);
-
-      engine.intentResponse = _intentJson(
-        category: 'ambiguous',
-        outcome: 'Create a reminder for Alex at 7 PM',
-        actions: const ['Create a reminder'],
-        parameters: const {'time': '7 PM'},
-        capabilities: const ['create_reminder'],
-        missing: const ['date'],
-        clarificationNeeded: true,
-        executable: false,
-      );
-      await controller.sendMessage('Actually, at 7 PM.');
-      await _pump();
-      engine.emit('Which date?');
-      await engine.finish();
-      await _waitFor(container, (state) => !state.isGenerating);
-
-      final intentPrompts = engine.prompts
-          .where(
-            (prompt) =>
-                prompt.contains("You are LatentSpace's intent interpreter"),
-          )
-          .toList();
-      expect(intentPrompts, hasLength(2));
-      expect(intentPrompts.last, contains('"outcome":"Create a reminder"'));
-      expect(
-        container
-            .read(chatControllerProvider)
-            .pendingIntent!
-            .parameters['time'],
-        '7 PM',
-      );
-    },
-  );
-
-  test('changedActionReplacesPendingIntentCapability', () async {
-    final engine = _ControllableEngine()
-      ..intentResponse = _intentJson(
-        category: 'ambiguous',
-        outcome: 'Create a reminder',
-        actions: const ['Create a reminder'],
-        capabilities: const ['create_reminder'],
-        missing: const ['time'],
-        clarificationNeeded: true,
-      );
-    final container = buildContainer(engine);
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Remind me to call Alex.');
-    await _waitFor(container, (_) => engine.prompts.length == 2);
-    engine.emit('What time should I remind you?');
-    await engine.finish();
-    await _waitFor(container, (state) => !state.isGenerating);
-
-    engine.intentResponse = _intentJson(
-      category: 'ambiguous',
-      outcome: 'Create a note instead',
-      actions: const ['Create a note'],
-      capabilities: const ['create_note'],
-      missing: const ['content'],
-      clarificationNeeded: true,
-      executable: false,
-    );
-    await controller.sendMessage('Actually, make that a note instead.');
-    await _waitFor(container, (_) => engine.prompts.length == 4);
-    engine.emit('What should the note contain?');
-    await engine.finish();
-    await _waitFor(container, (state) => !state.isGenerating);
-
-    final pending = container.read(chatControllerProvider).pendingIntent!;
-    expect(pending.actions, ['Create a note']);
-    expect(pending.capabilities, ['create_note']);
-    expect(pending.missing, ['content']);
-  });
-
-  test('switchingConversationClearsPendingIntent', () async {
-    final engine = _ControllableEngine()
-      ..intentResponse = _intentJson(
-        category: 'ambiguous',
-        outcome: 'Create a reminder',
-        actions: const ['Create a reminder'],
-        capabilities: const ['create_reminder'],
-        missing: const ['time'],
-        clarificationNeeded: true,
-      );
-    final container = buildContainer(engine);
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Remind me to call Alex.');
-    await _pump();
-    engine.emit('What time?');
-    await engine.finish();
-    await _waitFor(container, (state) => !state.isGenerating);
-    expect(container.read(chatControllerProvider).pendingIntent, isNotNull);
-
-    final other = await container
-        .read(conversationManagerProvider)
-        .createConversation(title: 'Other chat');
-    expect(controller.openConversation(other.id), isTrue);
-
-    expect(container.read(chatControllerProvider).pendingIntent, isNull);
-  });
-
-  test('malformed intent output fails safe to normal chat', () async {
-    final engine = _ControllableEngine();
-    engine.intentResponse = 'not json';
-    final container = buildContainer(engine);
-    final controller = container.read(chatControllerProvider.notifier);
-
-    await controller.sendMessage('Hello assistant');
-    await _pump();
-
-    expect(engine.prompts, hasLength(2));
-    engine.emit('Safe fallback');
-    await engine.finish();
-    await _waitFor(container, (state) => !state.isGenerating);
-
-    final state = container.read(chatControllerProvider);
-    expect(state.pendingIntent, isNotNull);
-    expect(state.pendingIntent!.executionAuthorized, isFalse);
   });
 
   test('cancelChat stops generation and marks the message cancelled', () async {
@@ -413,33 +237,5 @@ void main() {
 
     await engine.finish();
     await _waitFor(container, (state) => !state.isGenerating);
-  });
-}
-
-String _intentJson({
-  String category = 'action',
-  String outcome = 'Create a reminder',
-  List<String> actions = const ['Create a reminder'],
-  Map<String, Object?> entities = const {},
-  Map<String, Object?> parameters = const {},
-  List<String> missing = const [],
-  List<String> capabilities = const ['create_reminder'],
-  bool clarificationNeeded = false,
-  bool executable = true,
-  bool negativeOrRejected = false,
-}) {
-  return jsonEncode({
-    'category': category,
-    'outcome': outcome,
-    'actions': actions,
-    'entities': entities,
-    'parameters': parameters,
-    'missing': missing,
-    'confidence': 0.9,
-    'references': <String>[],
-    'capabilities': capabilities,
-    'clarification_needed': clarificationNeeded,
-    'execution_authorized': executable,
-    'negative_or_rejected': negativeOrRejected,
   });
 }

@@ -110,7 +110,6 @@ class _ActivityDisclosureState extends State<ActivityDisclosure> {
 
 /// The line for a task that is still running.
 String liveActivityLabel(AgentSessionPhase phase) => switch (phase) {
-  AgentSessionPhase.awaitingUnderstanding => 'Waiting for your review',
   AgentSessionPhase.awaitingPermission => 'Waiting for your permission',
   AgentSessionPhase.cancelling => 'Stopping…',
   _ => 'Working…',

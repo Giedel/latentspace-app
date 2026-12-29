@@ -1,14 +1,11 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latentspace/core/ai/agent/agent_prompt_builder.dart';
-import 'package:latentspace/core/ai/agent/agent_response.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/memory/memory_errors.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_retriever.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
-import 'package:latentspace/features/chat/services/chat_prompt_builder.dart';
 
 import '../../helpers/test_database.dart';
 
@@ -295,81 +292,16 @@ void main() {
     expect(formatted, endsWith(MemoryRetriever.promptFooter));
   });
 
-  test(
-    'ChatPromptBuilder injects memories once and omits block when empty',
-    () async {
-      final hit = await seed(value: 'Prefers bullet-point answers');
-      final result = await retriever.retrieve(query: 'bullet point answers');
+  test('memories are marked as saved data for the model', () async {
+    final hit = await seed(value: 'Prefers bullet-point answers');
+    final result = await retriever.retrieve(query: 'bullet point answers');
 
-      final withMemory = const ChatPromptBuilder().build(
-        context: const [],
-        userMessage: 'Summarize this',
-        relevantMemories: result.memories,
-      );
-      expect(withMemory, contains(MemoryRetriever.promptHeader));
-      expect(withMemory, contains(MemoryRetriever.promptFooter));
-      expect(withMemory, contains(hit.value));
-      expect(
-        RegExp(RegExp.escape(MemoryRetriever.promptHeader))
-            .allMatches(withMemory)
-            .length,
-        1,
-      );
-
-      final withoutMemory = const ChatPromptBuilder().build(
-        context: const [],
-        userMessage: 'Hello',
-      );
-      expect(withoutMemory, isNot(contains(MemoryRetriever.promptHeader)));
-      expect(withoutMemory, isNot(contains(MemoryRetriever.promptFooter)));
-    },
-  );
-
-  test(
-    'AgentPromptBuilder injects untrusted memories and duplicate guidance',
-    () async {
-      final hit = await seed(value: 'Uses metric units for reports');
-      final result = await retriever.retrieve(query: 'metric reports');
-      const builder = AgentPromptBuilder();
-
-      final understanding = builder.buildUnderstandingPrompt(
-        userRequest: 'Draft a report',
-        tools: const [],
-        relevantMemories: result.memories,
-      );
-      expect(understanding, contains(MemoryRetriever.promptHeader));
-      expect(understanding, contains(MemoryRetriever.promptFooter));
-      expect(understanding, contains(hit.value));
-      expect(understanding, contains('Avoid duplicate memories'));
-
-      final execution = builder.buildExecutionPrompt(
-        userRequest: 'Draft a report',
-        approvedUnderstanding: const UnderstandingProposal(
-          understanding: 'Draft a report',
-          proposedActions: ['Write summary'],
-        ),
-        tools: const [],
-        observations: const [],
-        relevantMemories: result.memories,
-      );
-      expect(execution, contains(MemoryRetriever.promptHeader));
-      expect(execution, contains(MemoryRetriever.promptFooter));
-      expect(execution, contains(hit.value));
-      expect(execution, contains('Avoid duplicate memories'));
-
-      final emptyExecution = builder.buildExecutionPrompt(
-        userRequest: 'Draft a report',
-        approvedUnderstanding: const UnderstandingProposal(
-          understanding: 'Draft a report',
-          proposedActions: ['Write summary'],
-        ),
-        tools: const [],
-        observations: const [],
-      );
-      expect(emptyExecution, isNot(contains(MemoryRetriever.promptHeader)));
-      expect(emptyExecution, isNot(contains('Avoid duplicate memories')));
-    },
-  );
+    final prompt = MemoryRetriever.formatForPrompt(result.memories);
+    expect(prompt, startsWith(MemoryRetriever.promptHeader));
+    expect(prompt, contains(hit.value));
+    expect(prompt.trimRight(), endsWith(MemoryRetriever.promptFooter));
+    expect(MemoryRetriever.formatForPrompt(const []), isEmpty);
+  });
 
   group('expired memories', () {
     Future<MemoryItem> expiring(DateTime? expiresAt) async {
