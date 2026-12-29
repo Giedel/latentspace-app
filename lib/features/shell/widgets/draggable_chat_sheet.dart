@@ -164,7 +164,7 @@ class _DraggableAssistantSheetState
                     child: GestureDetector(
                       onTap: _dismiss,
                       child: ColoredBox(
-                        color: Colors.black.withValues(alpha: backdropOpacity),
+                        color: colors.scrim.withValues(alpha: backdropOpacity),
                       ),
                     ),
                   ),

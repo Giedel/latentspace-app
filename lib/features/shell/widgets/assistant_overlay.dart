@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../agent/models/agent_task_session_state.dart';
@@ -284,22 +285,10 @@ class _EmptyAssistant extends StatelessWidget {
                           color: colors.primary.withValues(alpha: 0.1),
                         ),
                       ),
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [colors.primary, colors.tertiary],
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Symbols.auto_awesome_rounded,
-                          size: 21,
-                          color: Colors.white,
-                        ),
+                      AssistantBadge(
+                        size: 44,
+                        iconSize: 21,
+                        borderRadius: BorderRadius.circular(22),
                       ),
                     ],
                   ),

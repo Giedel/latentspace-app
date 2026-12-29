@@ -1,29 +1,20 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../../../core/ai/agent/gateway/action_session.dart';
-import '../../../core/ai/agent/agent_coordinator.dart';
-import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
-import '../../../core/ai/agent/agent_status.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/inference_failure.dart';
 import '../../../core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
-import '../../../core/cancellation/cancellation_cleanup_result.dart';
-import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
-import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
 import '../../agent/models/agent_task_session_state.dart';
-import '../../agent/models/cancellation_report.dart';
 import '../services/assistant_intent.dart';
 import '../services/assistant_intent_router.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
@@ -32,6 +23,8 @@ import '../services/conversation_subscription_manager.dart';
 import '../services/action_introduction.dart';
 import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
+import '../services/chat_context.dart';
+import 'chat_agent_task.dart';
 
 /// Owns unified Chat state: normal local-model messages and Agent Task runs.
 ///
@@ -39,19 +32,14 @@ import '../models/chat_state.dart';
 /// navigating away from Chat.
 class ChatController extends Notifier<ChatState> {
   late final ConversationSubscriptionManager _subscriptionManager;
-  StreamSubscription<AgentTask?>? _taskSubscription;
-  StreamSubscription<List<AgentEvent>>? _eventSubscription;
-  StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
+  late final ChatAgentTask _agentTask;
   StreamSubscription<String>? _generationSubscription;
 
   StreamingMessageBuffer? _assistantBuffer;
   InferenceOperation? _chatOperation;
   InferenceOperation? _intentOperation;
-  Completer<UnderstandingDecision>? _understandingCompleter;
-  Completer<ToolPermissionGrant>? _permissionCompleter;
   bool _disposed = false;
   bool _cancelChatRequested = false;
-  int _runSerial = 0;
   int _sendSerial = 0;
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
@@ -64,6 +52,11 @@ class ChatController extends Notifier<ChatState> {
   @override
   ChatState build() {
     _subscriptionManager = ConversationSubscriptionManager(_manager);
+    _agentTask = ChatAgentTask(
+      ref,
+      readState: () => state,
+      writeState: (next) => state = next,
+    );
     ref.onDispose(_dispose);
     if (ref.read(directChatEnabledProvider)) {
       ref.listen(modelLifecycleStateProvider, (_, next) {
@@ -158,7 +151,7 @@ class ChatController extends Notifier<ChatState> {
 
       final context = await _manager.getContextMessages(conversationId);
       if (!_isCurrentSend(sendSerial)) return;
-      final conversationContext = _formatConversationContext(
+      final conversationContext = formatConversationContext(
         context,
         excludeUserMessageId: resolvedInteraction.userMessageId,
       );
@@ -166,7 +159,10 @@ class ChatController extends Notifier<ChatState> {
         preApprovalProgress: () =>
             PreApprovalProgress.lookingThroughSavedInformation,
       );
-      final relevantMemories = await _retrieveMemoriesSafely(trimmed);
+      final relevantMemories = await retrieveMemoriesSafely(
+        ref.read(memoryRetrieverProvider),
+        trimmed,
+      );
       if (!_isCurrentSend(sendSerial)) return;
       var directChat = _directChat;
       if (directChat != null) {
@@ -245,7 +241,7 @@ class ChatController extends Notifier<ChatState> {
           trimmed,
           existingInteraction: resolvedInteraction,
           existingAssistantMessageId: assistantMessage.id,
-          memorySnapshot: _freezeMemorySnapshot(relevantMemories),
+          memorySnapshot: freezeMemorySnapshot(relevantMemories),
         );
         return;
       }
@@ -596,57 +592,6 @@ class ChatController extends Notifier<ChatState> {
   bool _isCurrentSend(int sendSerial) =>
       !_disposed && !_cancelChatRequested && _sendSerial == sendSerial;
 
-  /// Formats bounded completed conversation turns for follow-up Agent Tasks.
-  List<String> _formatConversationContext(
-    List<ConversationMessage> messages, {
-    required String excludeUserMessageId,
-  }) {
-    const maxTurns = 6;
-    const maxCharsPerLine = 300;
-    final lines = <String>[];
-    for (final message in messages) {
-      if (message.id == excludeUserMessageId) continue;
-      if (message.status != ConversationMessageStatus.completed) continue;
-      final content = message.content.trim().replaceAll(RegExp(r'\s+'), ' ');
-      if (content.isEmpty) continue;
-      final label = message.role == ConversationRole.user
-          ? 'User'
-          : 'Assistant';
-      final clipped = content.length > maxCharsPerLine
-          ? '${content.substring(0, maxCharsPerLine - 3)}...'
-          : content;
-      lines.add('$label: $clipped');
-    }
-    if (lines.length <= maxTurns) return lines;
-    return lines.sublist(lines.length - maxTurns);
-  }
-
-  /// Retrieves relevant memories for a chat turn.
-  ///
-  /// Degrades to empty memories on transient failures so the user can keep
-  /// chatting, logs the failure in debug builds, and rethrows serious SQLite
-  /// corruption or integrity errors instead of hiding them.
-  Future<List<MemoryHit>> _retrieveMemoriesSafely(String query) async {
-    try {
-      final retrieved = await ref
-          .read(memoryRetrieverProvider)
-          .retrieve(query: query);
-      return retrieved.memories;
-    } on SqliteException catch (error) {
-      const integrityCodes = <int>{11, 19, 26}; // CORRUPT, CONSTRAINT, NOTADB
-      if (integrityCodes.contains(error.resultCode)) rethrow;
-      if (kDebugMode) {
-        debugPrint('Memory retrieval degraded in chat: $error');
-      }
-      return const [];
-    } catch (error) {
-      if (kDebugMode) {
-        debugPrint('Memory retrieval degraded in chat: $error');
-      }
-      return const [];
-    }
-  }
-
   Future<void> cancelChat() async {
     if (!state.isGenerating) return;
     final cancellationSerial = ++_sendSerial;
@@ -729,193 +674,36 @@ class ChatController extends Notifier<ChatState> {
     final resolvedInteraction =
         existingInteraction ?? await _ensureConversation(trimmed);
     if (resolvedInteraction == null) return;
-    final conversationId = resolvedInteraction.conversationId;
 
-    final run = ++_runSerial;
     _directChat?.reset();
-    // Reset the previous run before starting this one so its subscriptions and
-    // pending prompts never leak into the new run.
-    _resetAgentState();
-    state = state.copyWith(
-      isGenerating: existingInteraction != null,
-      isStartingAgent: true,
-      errorMessage: () => null,
-      pendingIntent: () => null,
-      preApprovalProgress: () => null,
-      agent: AgentTaskSessionState(
-        phase: AgentSessionPhase.submitting,
-        userRequest: trimmed,
-        messageId: existingAssistantMessageId,
-        introduction: introduction,
-      ),
+    final completed = await _agentTask.run(
+      trimmed,
+      interaction: resolvedInteraction,
+      isHandedOver: existingInteraction != null,
+      existingAssistantMessageId: existingAssistantMessageId,
+      memorySnapshot: memorySnapshot,
+      actions: actions,
+      enableFilesystem: enableFilesystem,
+      introduction: introduction,
     );
-    actions?.introduction = introduction;
-    actions?.onText = (text) {
-      if (_disposed || run != _runSerial) return;
-      state = state.copyWith(
-        streamingMessageId: () => existingAssistantMessageId,
-        streamingContent: () => _joinReply(introduction, text),
-      );
-    };
-    actions?.onText?.call('');
-
-    String? assistantMessageId;
-    try {
-      final messageId =
-          existingAssistantMessageId ??
-          (await _manager.startAssistantMessage(conversationId)).id;
-      assistantMessageId = messageId;
-      state = state.copyWith(agent: state.agent.copyWith(messageId: messageId));
-      final contextMessages = await _manager.getContextMessages(conversationId);
-      final conversationContext = _formatConversationContext(
-        contextMessages,
-        excludeUserMessageId: resolvedInteraction.userMessageId,
-      );
-      final result = await ref
-          .read(agentCoordinatorProvider)
-          .runTask(
-            userRequest: trimmed,
-            conversationId: conversationId,
-            userMessageId: resolvedInteraction.userMessageId,
-            assistantMessageId: messageId,
-            conversationContext: conversationContext,
-            memorySnapshot: memorySnapshot,
-            actions: actions,
-            enableFilesystem: enableFilesystem,
-            onTaskCreated: _handleTaskCreated,
-            onUnderstandingConfirmation: _handleUnderstanding,
-            onPermissionDecision: _handlePermissionDecision,
-          );
-      if (_disposed || run != _runSerial) return;
-      await _finishAgentRun(
-        result,
-        run: run,
-        assistantMessageId: messageId,
-        introduction: introduction,
-      );
-    } on AgentTaskStartCancelledException {
-      if (assistantMessageId != null) {
-        await _finishAgentRun(
-          const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
-          run: run,
-          assistantMessageId: assistantMessageId,
-        );
-      }
-    } on AgentRunnerBusyException catch (error) {
-      if (assistantMessageId != null) {
-        await _finishAgentRun(
-          AgentRunResult(
-            taskId: '',
-            status: AgentTaskStatus.failed,
-            errorDetails: error.message,
-          ),
-          run: run,
-          assistantMessageId: assistantMessageId,
-        );
-      }
-    } catch (error) {
-      if (assistantMessageId != null) {
-        await _finishAgentRun(
-          AgentRunResult(
-            taskId: state.agent.taskId ?? '',
-            status: AgentTaskStatus.failed,
-            errorDetails: 'Failed to start task: $error',
-          ),
-          run: run,
-          assistantMessageId: assistantMessageId,
-        );
-      } else if (!_disposed && run == _runSerial) {
-        state = state.copyWith(
-          isStartingAgent: false,
-          agent: state.agent.copyWith(
-            phase: AgentSessionPhase.failed,
-            errorMessage: () => 'Failed to start task: $error',
-          ),
-        );
-      }
-    }
     // A lookup leaves the conversation as it was, so the next message can
     // continue it at once.
     final continuation = actions?.continuation;
-    if (!_disposed &&
-        run == _runSerial &&
-        !enableFilesystem &&
-        continuation != null &&
-        state.agent.phase == AgentSessionPhase.completed) {
+    if (completed && !enableFilesystem && continuation != null) {
       _directChat?.start(continuation);
     }
     unawaited(_prepareDirectChat());
   }
 
-  List<MemoryHit> _freezeMemorySnapshot(List<MemoryHit> memories) =>
-      List<MemoryHit>.unmodifiable(
-        memories.map(
-          (memory) => MemoryHit(
-            item: memory.item,
-            tags: List<String>.unmodifiable(memory.tags),
-            links: List<MemoryLink>.unmodifiable(memory.links),
-          ),
-        ),
-      );
+  Future<void> cancelAgentTask() => _agentTask.cancel();
 
-  /// What the assistant said it would do, followed by the outcome.
-  static String _joinReply(String introduction, String text) => [
-    if (introduction.isNotEmpty) introduction,
-    if (text.trim().isNotEmpty) text.trim(),
-  ].join('\n\n');
+  void approveUnderstanding() => _agentTask.approveUnderstanding();
 
-  Future<void> cancelAgentTask() async {
-    if (!state.hasActiveAgent) return;
-    final taskId = state.agent.taskId;
-    state = state.copyWith(
-      pendingIntent: () => null,
-      agent: state.agent.copyWith(phase: AgentSessionPhase.cancelling),
-    );
-    _resolvePendingPromptsAsCancelled();
-    await ref
-        .read(agentCoordinatorProvider)
-        .cancelActiveTask(expectedTaskId: taskId);
-  }
+  void correctUnderstanding(String correction) =>
+      _agentTask.correctUnderstanding(correction);
 
-  void approveUnderstanding() {
-    final completer = _understandingCompleter;
-    if (completer == null || completer.isCompleted) return;
-    _understandingCompleter = null;
-    state = state.copyWith(
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.running,
-        proposal: () => null,
-      ),
-    );
-    completer.complete(const UnderstandingDecision.approve());
-  }
-
-  void correctUnderstanding(String correction) {
-    final trimmed = correction.trim();
-    final completer = _understandingCompleter;
-    if (trimmed.isEmpty || completer == null || completer.isCompleted) return;
-    _understandingCompleter = null;
-    state = state.copyWith(
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.submitting,
-        proposal: () => null,
-      ),
-    );
-    completer.complete(UnderstandingDecision.correct(trimmed));
-  }
-
-  void resolvePermission(ToolPermissionGrant grant) {
-    final completer = _permissionCompleter;
-    if (completer == null || completer.isCompleted) return;
-    _permissionCompleter = null;
-    state = state.copyWith(
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.running,
-        permissionRequest: () => null,
-      ),
-    );
-    completer.complete(grant);
-  }
+  void resolvePermission(ToolPermissionGrant grant) =>
+      _agentTask.resolvePermission(grant);
 
   void clearError() {
     state = state.copyWith(errorMessage: () => null);
@@ -1012,233 +800,6 @@ class ChatController extends Notifier<ChatState> {
     state = state.copyWith(errorMessage: () => message);
   }
 
-  void _handleTaskCreated(String taskId) {
-    if (_disposed) return;
-    _resetAgentSubscriptions();
-    state = state.copyWith(
-      isGenerating: false,
-      isStartingAgent: false,
-      pendingIntent: () => null,
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.running,
-        taskId: () => taskId,
-      ),
-    );
-
-    final tasks = ref.read(agentTaskRepositoryProvider);
-    _taskSubscription = tasks.watchById(taskId).listen((task) {
-      if (!_isCurrentActiveTask(taskId)) return;
-      if (task == null || task.id != state.agent.taskId) return;
-      state = state.copyWith(
-        agent: state.agent.copyWith(taskStatus: () => task.status),
-      );
-    });
-    _eventSubscription = ref
-        .read(agentEventRepositoryProvider)
-        .watchForTask(taskId)
-        .listen((events) {
-          if (!_isCurrentActiveTask(taskId)) return;
-          if (events.any((event) => event.taskId != state.agent.taskId)) return;
-          state = state.copyWith(agent: state.agent.copyWith(events: events));
-        });
-    _toolCallSubscription = ref
-        .read(agentToolCallDaoProvider)
-        .watchForTask(taskId)
-        .listen((calls) {
-          if (!_isCurrentActiveTask(taskId)) return;
-          if (calls.any((call) => call.taskId != state.agent.taskId)) return;
-          state = state.copyWith(agent: state.agent.copyWith(toolCalls: calls));
-        });
-  }
-
-  bool _isCurrentActiveTask(String taskId) =>
-      !_disposed && state.agent.phase.isActive && state.agent.taskId == taskId;
-
-  Future<UnderstandingDecision> _handleUnderstanding(
-    UnderstandingProposal proposal,
-  ) {
-    if (_disposed) return Future.value(const UnderstandingDecision.cancel());
-    if (_understandingCompleter?.isCompleted ?? false) {
-      _understandingCompleter = null;
-    }
-    final completer = Completer<UnderstandingDecision>();
-    _understandingCompleter = completer;
-    state = state.copyWith(
-      isGenerating: false,
-      isStartingAgent: false,
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.awaitingUnderstanding,
-        proposal: () => proposal,
-        errorMessage: () => null,
-      ),
-    );
-    return completer.future;
-  }
-
-  Future<ToolPermissionGrant> _handlePermissionDecision(
-    ToolPermissionRequest request,
-  ) {
-    if (_disposed) return Future.value(ToolPermissionGrant.deny);
-    if (_permissionCompleter?.isCompleted ?? false) {
-      _permissionCompleter = null;
-    }
-    final completer = Completer<ToolPermissionGrant>();
-    _permissionCompleter = completer;
-    state = state.copyWith(
-      agent: state.agent.copyWith(
-        phase: AgentSessionPhase.awaitingPermission,
-        permissionRequest: () => request,
-      ),
-    );
-    return completer.future;
-  }
-
-  /// Prepares the safe cancellation report without touching UI state.
-  ///
-  /// Non-cancelled runs skip the report lookup entirely. The reader never
-  /// throws, and this method additionally falls back so a lookup problem can
-  /// never prevent the normal message finalization.
-  Future<CancellationReport?> _prepareCancellationReport(
-    AgentRunResult result,
-  ) async {
-    if (result.status != AgentTaskStatus.cancelled) return null;
-
-    var reasons = const <CancellationReportReason>[];
-    if (result.taskId.isNotEmpty) {
-      try {
-        reasons = await ref
-            .read(cancellationReportReaderProvider)
-            .readForTask(result.taskId);
-      } catch (_) {
-        reasons = const [];
-      }
-    }
-    try {
-      return CancellationReport.fromRunResult(result, reasons: reasons);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _finishAgentRun(
-    AgentRunResult result, {
-    required int run,
-    required String assistantMessageId,
-    String introduction = '',
-  }) async {
-    if (_disposed || run != _runSerial) return;
-
-    // Prepare the report before leaving an active phase: a new task is refused
-    // while the session is busy, so it cannot start during this await.
-    final report = await _prepareCancellationReport(result);
-
-    // Re-check after the only await: a stale run or a disposed controller must
-    // never write state or finalize a message.
-    if (_disposed || run != _runSerial) return;
-
-    final phase = switch (result.status) {
-      AgentTaskStatus.completed => AgentSessionPhase.completed,
-      AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
-      _ => AgentSessionPhase.failed,
-    };
-    // Nothing ran, so there is no activity to show.
-    final answeredWithoutTask =
-        phase == AgentSessionPhase.completed && result.taskId.isEmpty;
-    state = state.copyWith(
-      isGenerating: false,
-      isStartingAgent: false,
-      streamingMessageId: () => null,
-      streamingContent: () => null,
-      agent: answeredWithoutTask
-          ? const AgentTaskSessionState()
-          : state.agent.copyWith(
-              phase: phase,
-              taskId: () => result.taskId.isEmpty ? null : result.taskId,
-              taskStatus: () => result.status,
-              finalAnswer: () => result.finalAnswer,
-              errorMessage: () => phase == AgentSessionPhase.failed
-                  ? (result.errorDetails ??
-                        'Task ended with status "${result.status}".')
-                  : null,
-              proposal: () => null,
-              permissionRequest: () => null,
-              cancellationReport: () => report,
-            ),
-    );
-    _resolvePendingPromptsAsCancelled();
-    _resetAgentSubscriptions();
-
-    // Cleanup removes the linked messages together with the cancelled task.
-    // Only `cleaned` proves this run handled them; every other status keeps
-    // normal finalization.
-    if (result.cancellationCleanup?.status ==
-        CancellationCleanupStatus.cleaned) {
-      return;
-    }
-
-    final content = result.finalAnswer?.trim();
-    if (phase == AgentSessionPhase.completed) {
-      await _manager.completeAssistantMessage(
-        assistantMessageId,
-        content: _joinReply(
-          introduction,
-          (content == null || content.isEmpty)
-              ? 'Agent task completed.'
-              : content,
-        ),
-      );
-    } else if (phase == AgentSessionPhase.cancelled) {
-      final reportText = report?.messageText;
-      await _manager.cancelAssistantMessage(
-        assistantMessageId,
-        content: (reportText != null && reportText.isNotEmpty)
-            ? reportText
-            : (content == null || content.isEmpty)
-            ? 'Agent task cancelled.'
-            : content,
-      );
-    } else {
-      await _manager.failAssistantMessage(
-        assistantMessageId,
-        content: _joinReply(
-          introduction,
-          (content == null || content.isEmpty)
-              ? state.agent.errorMessage ?? 'Agent task failed.'
-              : content,
-        ),
-      );
-    }
-  }
-
-  void _resolvePendingPromptsAsCancelled() {
-    final understanding = _understandingCompleter;
-    _understandingCompleter = null;
-    if (understanding != null && !understanding.isCompleted) {
-      understanding.complete(const UnderstandingDecision.cancel());
-    }
-    final permission = _permissionCompleter;
-    _permissionCompleter = null;
-    if (permission != null && !permission.isCompleted) {
-      permission.complete(ToolPermissionGrant.deny);
-    }
-  }
-
-  void _resetAgentState() {
-    _resetAgentSubscriptions();
-    _resolvePendingPromptsAsCancelled();
-    _understandingCompleter = null;
-    _permissionCompleter = null;
-  }
-
-  void _resetAgentSubscriptions() {
-    _taskSubscription?.cancel();
-    _eventSubscription?.cancel();
-    _toolCallSubscription?.cancel();
-    _taskSubscription = null;
-    _eventSubscription = null;
-    _toolCallSubscription = null;
-  }
-
   void _resetConversation() {
     _sendSerial++;
     _directChat?.reset();
@@ -1247,7 +808,7 @@ class ChatController extends Notifier<ChatState> {
     _chatOperation = null;
     _intentOperation = null;
     _subscriptionManager.cancel();
-    _resetAgentSubscriptions();
+    _agentTask.stopWatching();
   }
 
   void _dispose() {
@@ -1257,8 +818,7 @@ class ChatController extends Notifier<ChatState> {
     _chatOperation = null;
     _intentOperation = null;
     _subscriptionManager.dispose();
-    _resetAgentSubscriptions();
-    _resolvePendingPromptsAsCancelled();
+    _agentTask.dispose();
   }
 }
 
