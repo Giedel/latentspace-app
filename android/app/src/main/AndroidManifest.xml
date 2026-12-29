@@ -11,6 +11,9 @@
     <!-- Exact reminder alarms on Android 12+. Without the grant the app falls
          back to inexact alarms instead of failing. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Speaking a message. Only the on-device recognizer is used, so no audio is sent. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="latentspace"
         android:name="${applicationName}"
@@ -83,6 +86,13 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Speech input and output are services of other apps. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>

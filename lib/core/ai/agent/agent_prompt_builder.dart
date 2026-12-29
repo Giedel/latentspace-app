@@ -9,6 +9,7 @@ import '../runtime/budget/inference_input_budget.dart';
 import '../runtime/inference_failure.dart';
 import 'agent_response.dart';
 import 'agent_tool_prompt_formatter.dart';
+import 'attached_text.dart';
 import 'gateway/action_values.dart';
 import 'tools/tool_output_shortener.dart';
 import 'tools/agent_tool.dart';
@@ -62,6 +63,9 @@ class AgentPromptBuilder {
   /// tool descriptions would take.
   static const _longResultChars = 1000;
 
+  /// Below the latest result, above everything that only helps to remember.
+  static const _attachmentPriority = 950;
+
   static const _memoryDuplicateGuidance =
       'Avoid duplicate memories: update an existing memory instead of '
       'creating a duplicate, and do not save temporary details.';
@@ -73,6 +77,7 @@ class AgentPromptBuilder {
     List<String> userCorrections = const [],
     List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
+    AttachedText? attachment,
     String? parseErrorFeedback,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
@@ -140,6 +145,10 @@ class AgentPromptBuilder {
       ),
     ];
 
+    if (attachment != null) {
+      sections.add(attachment.section(priority: _attachmentPriority));
+    }
+
     _addOptionalContextSections(
       sections,
       knowledge: knowledge,
@@ -181,6 +190,7 @@ class AgentPromptBuilder {
     List<String> userCorrections = const [],
     List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
+    AttachedText? attachment,
     String? parseErrorFeedback,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
@@ -195,6 +205,7 @@ class AgentPromptBuilder {
         userCorrections: userCorrections,
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
+        attachment: attachment,
         parseErrorFeedback: parseErrorFeedback,
         budget: budget,
         applicationKnowledge: applicationKnowledge,
@@ -212,6 +223,7 @@ class AgentPromptBuilder {
     ToolEnvironment environment = const ToolEnvironment(),
     List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
+    AttachedText? attachment,
     String? parseErrorFeedback,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
@@ -245,9 +257,10 @@ class AgentPromptBuilder {
         'failed/denied/cancelled tool outcome.',
       )
       ..write(_environmentGuidance(environment));
-    final hasLongResult =
+    final needsRoom =
+        (attachment?.text.length ?? 0) > _longResultChars ||
         observations.isNotEmpty &&
-        jsonEncode(observations.last.output).length > _longResultChars;
+            jsonEncode(observations.last.output).length > _longResultChars;
 
     final sections = <InferencePromptSection>[
       InferencePromptSection(
@@ -265,7 +278,7 @@ class AgentPromptBuilder {
       ),
       InferencePromptSection(
         kind: InferencePromptSectionKind.toolInstructions,
-        content: hasLongResult
+        content: needsRoom
             ? _toolFormatter.brief(tools)
             : _toolFormatter.detailedExecution(tools),
         compactContent: _toolFormatter.compact(tools),
@@ -285,6 +298,10 @@ class AgentPromptBuilder {
         isProtected: true,
       ),
     ];
+
+    if (attachment != null) {
+      sections.add(attachment.section(priority: _attachmentPriority));
+    }
 
     _addOptionalContextSections(
       sections,
@@ -341,6 +358,7 @@ class AgentPromptBuilder {
     ToolEnvironment environment = const ToolEnvironment(),
     List<String> conversationContext = const [],
     List<MemoryHit> relevantMemories = const [],
+    AttachedText? attachment,
     String? parseErrorFeedback,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
@@ -356,6 +374,7 @@ class AgentPromptBuilder {
         environment: environment,
         conversationContext: conversationContext,
         relevantMemories: relevantMemories,
+        attachment: attachment,
         parseErrorFeedback: parseErrorFeedback,
         budget: budget,
         applicationKnowledge: applicationKnowledge,

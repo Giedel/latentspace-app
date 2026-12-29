@@ -13,7 +13,7 @@
 
 **LatentSpace** is a general-purpose, local-first personal AI assistant designed to run entirely on-device without external cloud dependencies. It provides one central assistant through one unified Chat interface. It is not a coding-agent application, a collection of disconnected AI tools, or an extraction-only system; users do not need to understand internal tools or Agent Tasks.
 
-The application uses on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) as the language model behind the unified assistant. On Android, first launch installs the pinned artifact through WorkManager, verifies its SHA-256 in app-private storage, and loads it through the shared `InferenceCoordinator`; Chat and Agent wait for application-wide model readiness. The current repository is an agent and tooling foundation; the extraction-oriented workflows described later in this document are legacy or proposed design, not the product identity. Attachments, voice, and OCR are planned and not implemented.
+The application uses on-device artificial intelligence (Google Gemma 4 E2B IT via LiteRT-LM) as the language model behind the unified assistant. On Android, first launch installs the pinned artifact through WorkManager, verifies its SHA-256 in app-private storage, and loads it through the shared `InferenceCoordinator`; Chat and Agent wait for application-wide model readiness. The current repository is an agent and tooling foundation; the extraction-oriented workflows described later in this document are legacy or proposed design, not the product identity. Messages can be spoken and answers read aloud (§7.1). A text file can be attached to a message (§7.2). Photos and OCR are planned and not implemented.
 
 ### Core Architectural Tenets
 
@@ -82,7 +82,7 @@ document keeps implemented functionality separate from approved future direction
 - Personal scheduling/reminders, notes, finance, and research domain tables.
 - AI memory and semantic search.
 - Optional cloud sync/backup and an account system.
-- Attachments, voice, encryption, and background scheduling.
+- Photo attachments, encryption, and background scheduling.
 
 See [`C4_UNIFIED_ASSISTANT.md`](C4_UNIFIED_ASSISTANT.md) for the approved C4.1 decisions
 and open questions.
@@ -347,12 +347,35 @@ The tool layer is general rather than filesystem-specific:
 
 ---
 
-## 7. Multimodal Input Processing Pipeline (Planned)
+## 7. Multimodal Input Processing Pipeline (Partly Planned)
+
+### 7.1 Speech (Implemented on Android)
+
+- `SpeechService` (`lib/core/speech/`) listens and speaks through `SpeechChannelHandler.kt`.
+  It uses only Android's on-device recognizer (Android 12 and later) and voices that need no
+  network. On other devices the buttons are not shown. The app stores no audio.
+- A spoken message goes into the text field, where the user can correct it. The setting
+  "Send spoken messages at once" (off by default) sends it directly. Either way it takes the
+  same path as a typed message, with the same permission rules.
+- Listening and reading aloud stop when the assistant panel closes or the app is left. A new
+  request also stops reading aloud.
+
+### 7.2 Attached Text Files (Implemented)
+
+- The user picks one file with the system file dialog (`FileChooser`). `AttachedText`
+  (`lib/core/ai/agent/`) accepts UTF-8 text up to 1 MB and keeps the beginning, about 1,200
+  estimated tokens. The composer and the prompt both say when a file was cut.
+- The text goes with that message to the model, between the untrusted-content markers used for
+  web pages. It is data: it grants no permission, and only the typed message counts as the
+  user's words. The intent router is told that a file exists but does not read it.
+- The text is not stored. The saved message only names the file, so a chat that is opened again
+  no longer knows what was in it.
+
+### 7.3 Long-Term Design
 
 The long-term design describes three input channels that converge into the unified
-assistant. **Only text is part of the first Chat release.** Voice input and output, voice
-commands, and receipt-image attachments are planned and **not implemented**; the current
-repository has no STT or OCR dependencies.
+assistant. Receipt-image attachments are planned and **not implemented**; the current
+repository has no OCR dependency.
 
 The earlier pipeline is retained as a reference for the planned multimodal path. The
 normalization layer remains useful; the final stage is reconciled to the unified

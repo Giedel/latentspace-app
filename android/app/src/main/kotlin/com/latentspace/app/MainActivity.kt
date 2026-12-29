@@ -13,11 +13,13 @@ import io.flutter.plugin.common.MethodChannel
  * Registers:
  *  - LiteRT-LM inference platform channels (MethodChannel + EventChannel)
  *  - Persistent background model download channels (MethodChannel + EventChannel)
+ *  - On-device speech input and output (MethodChannel)
  */
 class MainActivity : FlutterActivity() {
 
     private var inferenceHandler: InferenceChannelHandler? = null
     private var modelDownloadHandler: ModelDownloadChannelHandler? = null
+    private var speechHandler: SpeechChannelHandler? = null
 
     override fun onStart() {
         super.onStart()
@@ -26,6 +28,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onStop() {
+        speechHandler?.onStop()
         modelDownloadHandler?.setAppVisible(false)
             ?: ModelDownloadNotification.setAppVisible(applicationContext, false)
         super.onStop()
@@ -48,7 +51,13 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, ModelDownloadChannelHandler.METHOD_CHANNEL).setMethodCallHandler(downloadHandler)
         EventChannel(messenger, ModelDownloadChannelHandler.EVENT_CHANNEL).setStreamHandler(downloadHandler)
 
-        // 3. Lets tool/device_evaluation keep the screen on. Debug builds only.
+        // 3. On-device speech
+        val speechChannel = MethodChannel(messenger, SpeechChannelHandler.METHOD_CHANNEL)
+        val spHandler = SpeechChannelHandler(this, speechChannel)
+        speechHandler = spHandler
+        speechChannel.setMethodCallHandler(spHandler)
+
+        // 4. Lets tool/device_evaluation keep the screen on. Debug builds only.
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             MethodChannel(messenger, "com.latentspace.app/keep_screen_on").setMethodCallHandler { call, result ->
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -58,11 +67,24 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SpeechChannelHandler.PERMISSION_REQUEST) {
+            speechHandler?.onPermissionResult(grantResults)
+        }
+    }
+
     override fun onDestroy() {
         inferenceHandler?.dispose()
         inferenceHandler = null
         modelDownloadHandler?.dispose()
         modelDownloadHandler = null
+        speechHandler?.dispose()
+        speechHandler = null
         super.onDestroy()
     }
 }

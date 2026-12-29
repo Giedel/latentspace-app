@@ -10,10 +10,12 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../backup/pages/your_data_page.dart';
+import '../../chat/controllers/voice_input_controller.dart';
 import '../../history/pages/task_history_page.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
+import '../controllers/voice_command_controller.dart';
 import '../models/permission_preset.dart';
 import '../widgets/permission_preset_setting.dart';
 import '../widgets/settings_row.dart';
@@ -131,6 +133,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       permissionModeControllerProvider.notifier,
     );
 
+    final canSpeakMessage = ref.watch(canSpeakMessageProvider).value ?? false;
+    final sendsSpokenMessages =
+        ref.watch(voiceCommandControllerProvider).value ?? false;
+    final voiceController = ref.read(voiceCommandControllerProvider.notifier);
+
     return [
       _SettingEntry(
         area: _SettingsArea.appearance,
@@ -158,6 +165,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           onTap: _openHistory,
         ),
       ),
+      if (canSpeakMessage)
+        _SettingEntry(
+          area: _SettingsArea.tools,
+          keywords: 'voice command speak spoken microphone send message',
+          child: SettingsRow(
+            icon: Symbols.mic_rounded,
+            title: AppStrings.voiceCommandsTitle,
+            subtitle: AppStrings.voiceCommandsSubtitle,
+            trailing: Switch(
+              value: sendsSpokenMessages,
+              onChanged: voiceController.setEnabled,
+            ),
+            onTap: () => voiceController.setEnabled(!sendsSpokenMessages),
+          ),
+        ),
       _SettingEntry(
         area: _SettingsArea.data,
         keywords:

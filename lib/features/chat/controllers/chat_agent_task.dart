@@ -6,6 +6,7 @@ import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_response.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
+import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
@@ -64,6 +65,7 @@ class ChatAgentTask {
     required bool isHandedOver,
     required String? existingAssistantMessageId,
     required List<MemoryHit>? memorySnapshot,
+    required AttachedText? attachment,
     required ActionSession? actions,
     required bool enableFilesystem,
     required String introduction,
@@ -120,6 +122,7 @@ class ChatAgentTask {
             assistantMessageId: messageId,
             conversationContext: conversationContext,
             memorySnapshot: memorySnapshot,
+            attachment: attachment,
             actions: actions,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_prompt_builder.dart';
 import 'package:latentspace/core/ai/agent/agent_response.dart';
+import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/research/research_tool_support.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
@@ -160,5 +161,43 @@ void main() {
         expect(text, contains('- ${tool.name}('));
       }
     });
+  });
+
+  test('a long attached file fits beside every tool', () {
+    final file = AttachedText.fromBytes(
+      'report.txt',
+      utf8.encode('The ferry leaves at 9:40. ' * 400),
+    );
+    expect(file.isCut, isTrue);
+    final builder = AgentPromptBuilder();
+    final prompts = [
+      builder.buildUnderstandingPrompt(
+        userRequest: 'Make a to-do list from this',
+        tools: tools,
+        attachment: file,
+        now: now,
+      ),
+      builder.buildExecutionPrompt(
+        userRequest: 'Make a to-do list from this',
+        approvedUnderstanding: const UnderstandingProposal(
+          understanding: 'Make to-dos from the file',
+          proposedActions: ['Create to-dos'],
+        ),
+        tools: tools,
+        observations: const [],
+        attachment: file,
+        now: now,
+      ),
+    ];
+    for (final prompt in prompts) {
+      final shown = 'The ferry leaves at 9:40.'.allMatches(prompt).length;
+      printOnFailure('$shown sentences shown');
+      expect(shown, greaterThan(20));
+      expect(prompt, contains('Only the beginning is shown'));
+      expect(prompt, contains(ResearchToolSupport.untrustedContentEnd));
+      for (final tool in tools) {
+        expect(prompt, contains(tool.name));
+      }
+    }
   });
 }

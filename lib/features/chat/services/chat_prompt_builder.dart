@@ -1,3 +1,4 @@
+import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_retriever.dart';
@@ -43,6 +44,7 @@ class ChatPromptBuilder {
     required String userMessage,
     List<MemoryHit> relevantMemories = const [],
     AssistantIntent? pendingIntent,
+    AttachedText? attachment,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
@@ -102,6 +104,8 @@ class ChatPromptBuilder {
         ),
       );
     }
+
+    if (attachment != null) sections.add(attachment.section(priority: 100));
 
     if (relevantMemories.isNotEmpty) {
       sections.add(
@@ -173,6 +177,7 @@ class ChatPromptBuilder {
     required String userMessage,
     List<MemoryHit> relevantMemories = const [],
     AssistantIntent? pendingIntent,
+    AttachedText? attachment,
     InferenceInputBudget? budget,
     ApplicationKnowledgeResult? applicationKnowledge,
     ApplicationViewContext currentView = const ApplicationViewContext(),
@@ -183,6 +188,7 @@ class ChatPromptBuilder {
       userMessage: userMessage,
       relevantMemories: relevantMemories,
       pendingIntent: pendingIntent,
+      attachment: attachment,
       budget: budget,
       applicationKnowledge: applicationKnowledge,
       currentView: currentView,

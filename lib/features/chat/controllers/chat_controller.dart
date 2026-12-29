@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
@@ -111,9 +112,17 @@ class ChatController extends Notifier<ChatState> {
 
   /// With [enableFilesystem], the user allowed this one message to use
   /// workspace files. Only direct chat supports that here.
-  Future<void> sendMessage(String text, {bool enableFilesystem = false}) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty || state.isBusy) return;
+  ///
+  /// The text of [attachment] is never saved. The saved message only names the
+  /// file, so a chat that is opened again no longer knows what was in it.
+  Future<void> sendMessage(
+    String text, {
+    bool enableFilesystem = false,
+    AttachedText? attachment,
+  }) async {
+    final typed = text.trim();
+    if (typed.isEmpty || state.isBusy) return;
+    final trimmed = attachment?.describe(typed) ?? typed;
 
     _cancelChatRequested = false;
     final sendSerial = ++_sendSerial;
@@ -184,7 +193,8 @@ class ChatController extends Notifier<ChatState> {
             directChat,
             directBuffer,
             sendSerial,
-            message: trimmed,
+            message: typed,
+            attachment: attachment,
             interaction: resolvedInteraction,
             memories: relevantMemories,
             enableFilesystem: enableFilesystem,
@@ -224,6 +234,7 @@ class ChatController extends Notifier<ChatState> {
         budget: budget,
         currentView: currentView,
         applicationKnowledge: knowledge,
+        hasAttachment: attachment != null,
       );
       if (!_isCurrentSend(sendSerial)) return;
       state = state.copyWith(preApprovalProgress: () => null);
@@ -242,6 +253,7 @@ class ChatController extends Notifier<ChatState> {
           existingInteraction: resolvedInteraction,
           existingAssistantMessageId: assistantMessage.id,
           memorySnapshot: freezeMemorySnapshot(relevantMemories),
+          attachment: attachment,
         );
         return;
       }
@@ -254,7 +266,9 @@ class ChatController extends Notifier<ChatState> {
       state = state.copyWith(pendingIntent: () => pendingIntent);
 
       final classifiedResponse = intent.response?.trim();
-      if (!intent.isSafeFallback &&
+      // The router has not read an attached file, so it cannot answer about it.
+      if (attachment == null &&
+          !intent.isSafeFallback &&
           classifiedResponse != null &&
           classifiedResponse.isNotEmpty) {
         final assistantBuffer = StreamingMessageBuffer(
@@ -289,6 +303,7 @@ class ChatController extends Notifier<ChatState> {
         context: context,
         userMessage: trimmed,
         relevantMemories: relevantMemories,
+        attachment: attachment,
         pendingIntent: pendingIntent ?? (intent.isSafeFallback ? intent : null),
         budget: budget,
         applicationKnowledge: knowledge,
@@ -422,6 +437,7 @@ class ChatController extends Notifier<ChatState> {
     StreamingMessageBuffer buffer,
     int sendSerial, {
     required String message,
+    required AttachedText? attachment,
     required ({String conversationId, String userMessageId}) interaction,
     required List<MemoryHit> memories,
     required bool enableFilesystem,
@@ -450,6 +466,7 @@ class ChatController extends Notifier<ChatState> {
           now: DateTime.now(),
           page: ref.read(appNavigationGatewayProvider).currentView.destination,
           memories: memories,
+          attachment: attachment,
         ),
         onText: (text) {
           if (!_isCurrentSend(sendSerial)) return;
@@ -660,16 +677,25 @@ class ChatController extends Notifier<ChatState> {
     ({String conversationId, String userMessageId})? existingInteraction,
     String? existingAssistantMessageId,
     List<MemoryHit>? memorySnapshot,
+    AttachedText? attachment,
     ActionSession? actions,
     String introduction = '',
   }) async {
     if (_directChat != null && actions == null) {
-      return sendMessage(text, enableFilesystem: enableFilesystem);
+      return sendMessage(
+        text,
+        enableFilesystem: enableFilesystem,
+        attachment: attachment,
+      );
     }
-    final trimmed = text.trim();
-    if (trimmed.isEmpty || (state.isBusy && existingInteraction == null)) {
+    final typed = text.trim();
+    if (typed.isEmpty || (state.isBusy && existingInteraction == null)) {
       return;
     }
+    // A message that was handed over already names the file.
+    final trimmed = existingInteraction == null
+        ? attachment?.describe(typed) ?? typed
+        : typed;
 
     final resolvedInteraction =
         existingInteraction ?? await _ensureConversation(trimmed);
@@ -682,6 +708,7 @@ class ChatController extends Notifier<ChatState> {
       isHandedOver: existingInteraction != null,
       existingAssistantMessageId: existingAssistantMessageId,
       memorySnapshot: memorySnapshot,
+      attachment: attachment,
       actions: actions,
       enableFilesystem: enableFilesystem,
       introduction: introduction,
