@@ -42,13 +42,13 @@ void main() {
     );
 
     final result = await tool.execute(const ToolContext(), {
-      'destination': 'planner',
+      'destination': 'calendar',
     });
 
-    expect(selected, ApplicationDestinationId.planner);
+    expect(selected, ApplicationDestinationId.calendar);
     expect(result.data['opened'], isTrue);
-    expect(result.data['destination'], 'planner');
-    expect(gateway.currentView.destination, ApplicationDestinationId.planner);
+    expect(result.data['destination'], 'calendar');
+    expect(gateway.currentView.destination, ApplicationDestinationId.calendar);
   });
 
   test('rejects unknown destinations and misplaced task ids', () async {
@@ -62,7 +62,7 @@ void main() {
     );
     await expectLater(
       tool.execute(const ToolContext(), {
-        'destination': 'library',
+        'destination': 'notes',
         'task_id': 'task-1',
       }),
       throwsA(isA<ToolValidationException>()),

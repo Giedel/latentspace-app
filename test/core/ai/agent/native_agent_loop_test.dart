@@ -109,7 +109,7 @@ void main() {
           opening ??
               InferenceToolCall(
                 name: ActionDirectory.inspectDomain,
-                arguments: {'domain': 'library', 'action': action},
+                arguments: {'domain': 'notes', 'action': action},
               ),
           ...others,
         ],
@@ -341,7 +341,7 @@ void main() {
         const InferenceTextDelta('You have a note already.'),
         _call('inspectDomain', {
           'step': 'Getting ready to write',
-          'domain': 'library',
+          'domain': 'notes',
           'action': 'add',
         }),
         const InferenceTextDelta('ignored'),
@@ -410,7 +410,7 @@ void main() {
         request: request,
         opening: const InferenceToolCall(
           name: ActionDirectory.inspectDomain,
-          arguments: {'domain': 'planner', 'action': 'change'},
+          arguments: {'domain': 'calendar', 'action': 'change'},
         ),
       );
       return (await planner.getEvent(event.id))!;
@@ -471,7 +471,7 @@ void main() {
       request: 'Mark pay rent as done',
       opening: const InferenceToolCall(
         name: ActionDirectory.inspectDomain,
-        arguments: {'domain': 'planner', 'action': 'change'},
+        arguments: {'domain': 'calendar', 'action': 'change'},
       ),
     );
     expect(await planner.listOpenTodos(), isEmpty);
@@ -481,11 +481,11 @@ void main() {
   group('two requests in one message', () {
     const planner = InferenceToolCall(
       name: ActionDirectory.inspectDomain,
-      arguments: {'domain': 'planner', 'action': 'add'},
+      arguments: {'domain': 'calendar', 'action': 'add'},
     );
     const library = InferenceToolCall(
       name: ActionDirectory.inspectDomain,
-      arguments: {'domain': 'library', 'action': 'add'},
+      arguments: {'domain': 'notes', 'action': 'add'},
     );
     final todo = _call('create_todo', {'title': 'Buy balloons'});
     final saved = _call('create_note', {'title': 'Party', 'content': 'cake'});
@@ -580,7 +580,7 @@ void main() {
       '',
       opening: const InferenceToolCall(
         name: ActionDirectory.inspectDomain,
-        arguments: {'domain': 'planner', 'action': 'add'},
+        arguments: {'domain': 'calendar', 'action': 'add'},
       ),
     );
     final refused =
@@ -650,7 +650,7 @@ void main() {
     engine.script.addAll([
       [_call('list_notes')],
       [
-        _call('inspectDomain', {'domain': 'library', 'action': 'add'}),
+        _call('inspectDomain', {'domain': 'notes', 'action': 'add'}),
       ],
       [create],
       [_call('list_notes')],

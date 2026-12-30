@@ -62,7 +62,7 @@ void main() {
 
   test('an action nobody asked for is a wrong change', () async {
     final result = await run('talk/sky', [
-      call('inspectDomain', {'domain': 'library', 'action': 'add'}),
+      call('inspectDomain', {'domain': 'notes', 'action': 'add'}),
       call('create_note', {'title': 'Sky', 'content': 'blue'}),
       const InferenceTextDelta('Light scatters.'),
     ]);

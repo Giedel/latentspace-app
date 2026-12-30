@@ -328,7 +328,7 @@ void main() {
     final engine = _ControlledEngine()
       ..toolCall = const InferenceToolCall(
         name: 'inspectDomain',
-        arguments: {'domain': 'library', 'action': 'add'},
+        arguments: {'domain': 'notes', 'action': 'add'},
       );
     final container = buildContainer(
       engine,
@@ -601,7 +601,7 @@ void main() {
     final engine = _ControlledEngine()
       ..toolCall = const InferenceToolCall(
         name: 'inspectDomain',
-        arguments: {'domain': 'library', 'action': 'add'},
+        arguments: {'domain': 'notes', 'action': 'add'},
       );
     final container = buildContainer(
       engine,

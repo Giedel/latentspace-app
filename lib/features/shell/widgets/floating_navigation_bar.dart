@@ -106,7 +106,7 @@ class FloatingNavigationBar extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (destination == ShellDestination.planner)
+                          if (destination == ShellDestination.calendar)
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.sm,

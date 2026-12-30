@@ -8,8 +8,8 @@ library;
 /// A destination the user can view in the application shell.
 enum ApplicationDestinationId {
   home,
-  planner,
-  library,
+  calendar,
+  notes,
   finances,
   settings,
   memory,
@@ -21,8 +21,8 @@ enum ApplicationDestinationId {
 enum ApplicationAreaId {
   navigation,
   home,
-  planner,
-  library,
+  calendar,
+  notes,
   finances,
   memory,
   settings,

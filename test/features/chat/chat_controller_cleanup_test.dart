@@ -39,7 +39,7 @@ class _TaskEngine with TextTurns {
         const InferenceToolCallsRequested([
           InferenceToolCall(
             name: 'inspectDomain',
-            arguments: {'domain': 'library', 'action': 'add'},
+            arguments: {'domain': 'notes', 'action': 'add'},
           ),
         ]),
       );

@@ -19,15 +19,15 @@ enum ShellDestination {
     appBarTitle: AppConstants.appTitle,
     icon: Symbols.home_rounded,
   ),
-  planner(
-    label: AppStrings.navPlanner,
-    appBarTitle: AppStrings.navPlanner,
+  calendar(
+    label: AppStrings.navCalendar,
+    appBarTitle: AppStrings.navCalendar,
     icon: Symbols.calendar_month_rounded,
   ),
-  library(
-    label: AppStrings.navLibrary,
-    appBarTitle: AppStrings.navLibrary,
-    icon: Symbols.folder_rounded,
+  notes(
+    label: AppStrings.navNotes,
+    appBarTitle: AppStrings.navNotes,
+    icon: Symbols.description_rounded,
   ),
   finances(
     label: AppStrings.navFinances,
@@ -51,8 +51,8 @@ enum ShellDestination {
   /// Index within the shell [IndexedStack].
   int get embeddedIndex => switch (this) {
     ShellDestination.home => 0,
-    ShellDestination.planner => 1,
-    ShellDestination.library => 2,
+    ShellDestination.calendar => 1,
+    ShellDestination.notes => 2,
     ShellDestination.finances => 3,
   };
 }

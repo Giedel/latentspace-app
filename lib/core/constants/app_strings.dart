@@ -5,8 +5,8 @@
 abstract final class AppStrings {
   // Navigation destinations.
   static const String navHome = 'Home';
-  static const String navPlanner = 'Planner';
-  static const String navLibrary = 'Library';
+  static const String navCalendar = 'Calendar';
+  static const String navNotes = 'Notes';
   static const String navFinances = 'Finances';
   static const String navAssistant = 'Assistant';
   static const String navSettings = 'Settings';
@@ -21,7 +21,7 @@ abstract final class AppStrings {
   static const String todaysFocusEmptyTitle = 'Nothing needs your attention';
   static const String todaysFocusEmptyMessage =
       'Failed or interrupted agent tasks appear here. Scheduled tasks and '
-      'reminders will join them once Planner is available.';
+      'reminders will join them once Calendar is available.';
   static const String todaysFocusUnavailable =
       'Today\'s Focus is unavailable right now.';
   static const String newChat = 'New chat';

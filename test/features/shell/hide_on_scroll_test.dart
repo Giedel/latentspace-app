@@ -54,7 +54,7 @@ Future<void> _pumpNotes(
   // Time zone lookup has no platform to answer it here and times out.
   await tester.pump(const Duration(seconds: 3));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('nav-library')));
+  await tester.tap(find.byKey(const ValueKey('nav-notes')));
   await tester.pumpAndSettle();
 }
 

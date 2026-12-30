@@ -51,7 +51,7 @@ void main() {
         // lookup, which has no platform to answer it here and times out.
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
-        for (final page in ['home', 'library', 'planner', 'finances']) {
+        for (final page in ['home', 'notes', 'calendar', 'finances']) {
           await tester.tap(find.byKey(ValueKey('nav-$page')));
           await tester.pumpAndSettle();
           await expectLater(

@@ -66,7 +66,7 @@ void main() {
 
   test('a message can add a note without asking', () async {
     final container = build([
-      _call('inspectDomain', const {'domain': 'library', 'action': 'add'}),
+      _call('inspectDomain', const {'domain': 'notes', 'action': 'add'}),
       _call('create_note', const {
         'title': 'Meeting',
         'content': 'Project sync notes',
@@ -95,7 +95,7 @@ void main() {
 
   test('a message cannot delete a note when the user says no', () async {
     final container = build([
-      _call('inspectDomain', const {'domain': 'library', 'action': 'delete'}),
+      _call('inspectDomain', const {'domain': 'notes', 'action': 'delete'}),
       _call('delete_note', const {'item': 'Ideas'}),
     ]);
     final notes = container.read(notesServiceProvider);

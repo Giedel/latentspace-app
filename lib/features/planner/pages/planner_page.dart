@@ -139,18 +139,18 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       true => (
         'Delete series?',
         '"${entry.title}" and every occurrence in its series will be '
-            'removed from your planner.',
+            'removed from your calendar.',
         'Delete series',
       ),
       null => (
         'Delete event?',
-        '"${entry.title}" will be removed from your planner, including every '
+        '"${entry.title}" will be removed from your calendar, including every '
             'occurrence if it repeats.',
         'Delete event',
       ),
       false => (
         'Delete item?',
-        '"${entry.title}" will be removed from your planner.',
+        '"${entry.title}" will be removed from your calendar.',
         'Delete',
       ),
     };

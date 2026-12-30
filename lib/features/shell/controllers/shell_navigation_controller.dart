@@ -16,8 +16,8 @@ class ShellNavigationController extends Notifier<ShellDestination> {
     state = destination;
     final applicationDestination = switch (destination) {
       ShellDestination.home => ApplicationDestinationId.home,
-      ShellDestination.planner => ApplicationDestinationId.planner,
-      ShellDestination.library => ApplicationDestinationId.library,
+      ShellDestination.calendar => ApplicationDestinationId.calendar,
+      ShellDestination.notes => ApplicationDestinationId.notes,
       ShellDestination.finances => ApplicationDestinationId.finances,
     };
     ref

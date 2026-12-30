@@ -171,7 +171,7 @@ void main() {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(_bottomNavItem('planner'));
+    await tester.tap(_bottomNavItem('calendar'));
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 1);
@@ -183,7 +183,7 @@ void main() {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tester.tap(_bottomNavItem('library'));
+    await tester.tap(_bottomNavItem('notes'));
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 2);

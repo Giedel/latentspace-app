@@ -55,8 +55,8 @@ void main() {
           .toSet();
       expect(ids, {
         ApplicationDestinationId.home,
-        ApplicationDestinationId.planner,
-        ApplicationDestinationId.library,
+        ApplicationDestinationId.calendar,
+        ApplicationDestinationId.notes,
         ApplicationDestinationId.finances,
         ApplicationDestinationId.settings,
         ApplicationDestinationId.memory,
@@ -219,7 +219,7 @@ void main() {
           isFalse,
         );
 
-        final planner = area(ApplicationAreaId.planner);
+        final planner = area(ApplicationAreaId.calendar);
         expect(planner.operations, isNotEmpty);
         expect(
           planner.operations

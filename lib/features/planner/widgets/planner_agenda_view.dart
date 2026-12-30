@@ -37,11 +37,11 @@ class PlannerAgendaView extends ConsumerWidget {
 
     return agenda.when(
       loading: () =>
-          const SkeletonList(leading: true, label: 'Loading planner'),
+          const SkeletonList(leading: true, label: 'Loading calendar'),
       error: (_, _) => _AgendaMessage(
         child: EmptyState(
           icon: Symbols.error_rounded,
-          title: 'Your planner could not be loaded',
+          title: 'Your calendar could not be loaded',
           message:
               'Something went wrong while reading your items. Nothing was '
               'changed.',
