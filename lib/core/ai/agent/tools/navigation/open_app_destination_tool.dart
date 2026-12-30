@@ -27,6 +27,9 @@ class OpenAppDestinationTool implements AgentTool {
     'memory': ApplicationDestinationId.memory,
     'task_history': ApplicationDestinationId.taskHistory,
     'task_detail': ApplicationDestinationId.taskDetail,
+    // Former names, which users and older chats still use.
+    'planner': ApplicationDestinationId.calendar,
+    'library': ApplicationDestinationId.notes,
   };
 
   @override
