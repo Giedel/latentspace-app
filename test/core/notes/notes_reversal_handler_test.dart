@@ -26,6 +26,8 @@ class _ThrowingNotesDao extends NotesDao {
     String id, {
     Value<String> title = const Value.absent(),
     Value<String> content = const Value.absent(),
+    Value<String?> richContent = const Value.absent(),
+    Value<DateTime?> pinnedAt = const Value.absent(),
     required DateTime updatedAt,
   }) {
     throw StateError('RAW_SECRET_DAO');

@@ -8,6 +8,8 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v7_downgrade.dart';
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/schema_v6_downgrade.dart';
 
 void main() {
@@ -32,6 +34,8 @@ void main() {
   /// [version].
   Future<void> downgradeTo(AppDatabase database, int version) async {
     await database.customStatement('PRAGMA foreign_keys = OFF');
+    await downgradeSchemaV10(database);
+    await downgradeSchemaV7(database);
     if (version < 6) {
       await downgradeSchemaV6(database);
     }
@@ -131,7 +135,7 @@ void main() {
     final userVersion = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(userVersion.data['user_version'], 9);
+    expect(userVersion.data['user_version'], 10);
   });
 
   test(
@@ -196,7 +200,7 @@ void main() {
       final userVersion = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.data['user_version'], 9);
+      expect(userVersion.data['user_version'], 10);
     },
   );
 }

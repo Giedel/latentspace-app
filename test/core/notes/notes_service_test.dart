@@ -1079,6 +1079,8 @@ class _FailingNotesDao extends NotesDao {
     String id, {
     Value<String> title = const Value.absent(),
     Value<String> content = const Value.absent(),
+    Value<String?> richContent = const Value.absent(),
+    Value<DateTime?> pinnedAt = const Value.absent(),
     required DateTime updatedAt,
   }) {
     throw StateError('note update failed');
@@ -1118,12 +1120,16 @@ class _TamperingNotesDao extends NotesDao {
     String id, {
     Value<String> title = const Value.absent(),
     Value<String> content = const Value.absent(),
+    Value<String?> richContent = const Value.absent(),
+    Value<DateTime?> pinnedAt = const Value.absent(),
     required DateTime updatedAt,
   }) async {
     final rows = await super.updateNote(
       id,
       title: title,
       content: content,
+      richContent: richContent,
+      pinnedAt: pinnedAt,
       updatedAt: updatedAt,
     );
     _afterWrite = true;

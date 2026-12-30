@@ -118,6 +118,8 @@ class ScheduleEventDao extends DatabaseAccessor<AppDatabase>
     Value<DateTime> startAt = const Value.absent(),
     Value<DateTime> endAt = const Value.absent(),
     Value<String?> recurrenceRule = const Value.absent(),
+    Value<bool> allDay = const Value.absent(),
+    Value<String?> color = const Value.absent(),
     required DateTime updatedAt,
   }) {
     return (update(scheduleEvents)..where((t) => t.id.equals(id))).write(
@@ -128,6 +130,8 @@ class ScheduleEventDao extends DatabaseAccessor<AppDatabase>
         startAt: startAt,
         endAt: endAt,
         recurrenceRule: recurrenceRule,
+        allDay: allDay,
+        color: color,
         updatedAt: Value(updatedAt),
       ),
     );

@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/schema_v7_downgrade.dart';
 import '../../helpers/test_database.dart';
 
@@ -34,7 +35,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
     });
 
     test('creates the schedule events table', () async {
@@ -219,6 +220,7 @@ void main() {
 
         // Rebuild the version 6 shape: the scheduling tables did not exist yet.
         await versionSeven.customStatement('PRAGMA foreign_keys = OFF');
+        await downgradeSchemaV10(versionSeven);
         await downgradeSchemaV7(versionSeven);
         await versionSeven.customStatement('PRAGMA user_version = 6');
         await versionSeven.customStatement('PRAGMA foreign_keys = ON');
@@ -229,7 +231,7 @@ void main() {
         final version = await upgraded
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 9);
+        expect(version.data['user_version'], 10);
 
         expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
         expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);

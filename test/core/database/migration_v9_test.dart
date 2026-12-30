@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/schema_v6_downgrade.dart';
 import '../../helpers/schema_v7_downgrade.dart';
 import '../../helpers/schema_v8_downgrade.dart';
@@ -68,11 +69,11 @@ void main() {
       return {for (final row in rows) row.data['name'] as String: row.data};
     }
 
-    test('reports schema version 9', () async {
+    test('reports the current schema version', () async {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
     });
 
     test('creates the memory items table', () async {
@@ -360,6 +361,7 @@ void main() {
     /// Rebuilds the version 8 shape by dropping the version 9 additions.
     Future<void> downgradeToVersion8(AppDatabase database) async {
       await database.customStatement('PRAGMA foreign_keys = OFF');
+      await downgradeSchemaV10(database);
       await database.customStatement('DROP TABLE IF EXISTS memory_events');
       await database.customStatement('DROP TABLE IF EXISTS memory_links');
       await database.customStatement('DROP TABLE IF EXISTS memory_tags');
@@ -397,157 +399,152 @@ void main() {
       }
     });
 
-    test(
-      'upgrades to version 9, preserves every row, adds empty tables',
-      () async {
-        final createdAt = DateTime.utc(2026, 1, 1, 8);
-        final occurredAt = DateTime.utc(2026, 1, 2);
+    test('upgrades, preserves every row, adds empty tables', () async {
+      final createdAt = DateTime.utc(2026, 1, 1, 8);
+      final occurredAt = DateTime.utc(2026, 1, 2);
 
-        final versionNine = openDatabase();
-        final workspace = await WorkspaceRepository(versionNine.workspaceDao)
-            .add(name: 'Workspace', rootUri: 'content://tree/workspace');
-        final task = await AgentTaskRepository(versionNine.agentTaskDao)
-            .create(userRequest: 'Preserve me', workspaceId: workspace.id);
-        await versionNine.notesDao.insertNote(
-          NotesCompanion.insert(
-            id: 'note-1',
-            title: 'Existing note',
-            content: 'Existing body',
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.conversationDao.insertConversation(
-          ConversationsCompanion.insert(
-            id: 'conversation-1',
-            title: const Value('Existing chat'),
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.conversationDao.insertMessage(
-          ConversationMessagesCompanion.insert(
-            id: 'message-1',
-            conversationId: 'conversation-1',
-            sequence: 1,
-            role: 'user',
-            status: 'completed',
-            createdAt: createdAt,
-          ),
-        );
-        await versionNine.scheduleEventDao.insertEvent(
-          ScheduleEventsCompanion.insert(
-            id: 'event-1',
-            title: 'Existing event',
-            startAt: createdAt,
-            endAt: createdAt.add(const Duration(hours: 1)),
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.financeCategoryDao.insertCategory(
-          FinanceCategoriesCompanion.insert(
-            id: 'category-1',
-            name: 'Custom category',
-            kind: 'expense',
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.financeTransactionDao.insertTransaction(
-          FinanceTransactionsCompanion.insert(
-            id: 'transaction-1',
-            kind: 'expense',
-            amountMinor: 1250,
-            currency: 'USD',
-            categoryId: const Value('category-1'),
-            occurredAt: occurredAt,
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.financeBudgetDao.insertBudget(
-          FinanceBudgetsCompanion.insert(
-            id: 'budget-1',
-            categoryId: 'category-1',
-            amountMinor: 50000,
-            currency: 'USD',
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
-        await versionNine.domainActionJournalDao.insertEntry(
-          DomainActionJournalCompanion.insert(
-            id: 'journal-1',
-            taskId: task.id,
-            domain: 'notes',
-            action: 'create',
-            targetId: 'note-1',
-            expectedStateJson: '{"title":"Existing note"}',
-            createdAt: createdAt,
-            updatedAt: createdAt,
-          ),
-        );
+      final versionNine = openDatabase();
+      final workspace = await WorkspaceRepository(versionNine.workspaceDao)
+          .add(name: 'Workspace', rootUri: 'content://tree/workspace');
+      final task = await AgentTaskRepository(versionNine.agentTaskDao)
+          .create(userRequest: 'Preserve me', workspaceId: workspace.id);
+      await versionNine.notesDao.insertNote(
+        NotesCompanion.insert(
+          id: 'note-1',
+          title: 'Existing note',
+          content: 'Existing body',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.conversationDao.insertConversation(
+        ConversationsCompanion.insert(
+          id: 'conversation-1',
+          title: const Value('Existing chat'),
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.conversationDao.insertMessage(
+        ConversationMessagesCompanion.insert(
+          id: 'message-1',
+          conversationId: 'conversation-1',
+          sequence: 1,
+          role: 'user',
+          status: 'completed',
+          createdAt: createdAt,
+        ),
+      );
+      await versionNine.scheduleEventDao.insertEvent(
+        ScheduleEventsCompanion.insert(
+          id: 'event-1',
+          title: 'Existing event',
+          startAt: createdAt,
+          endAt: createdAt.add(const Duration(hours: 1)),
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.financeCategoryDao.insertCategory(
+        FinanceCategoriesCompanion.insert(
+          id: 'category-1',
+          name: 'Custom category',
+          kind: 'expense',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.financeTransactionDao.insertTransaction(
+        FinanceTransactionsCompanion.insert(
+          id: 'transaction-1',
+          kind: 'expense',
+          amountMinor: 1250,
+          currency: 'USD',
+          categoryId: const Value('category-1'),
+          occurredAt: occurredAt,
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.financeBudgetDao.insertBudget(
+        FinanceBudgetsCompanion.insert(
+          id: 'budget-1',
+          categoryId: 'category-1',
+          amountMinor: 50000,
+          currency: 'USD',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
+      await versionNine.domainActionJournalDao.insertEntry(
+        DomainActionJournalCompanion.insert(
+          id: 'journal-1',
+          taskId: task.id,
+          domain: 'notes',
+          action: 'create',
+          targetId: 'note-1',
+          expectedStateJson: '{"title":"Existing note"}',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+        ),
+      );
 
-        await downgradeToVersion8(versionNine);
-        await closeDatabase(versionNine);
+      await downgradeToVersion8(versionNine);
+      await closeDatabase(versionNine);
 
-        final upgraded = openDatabase();
+      final upgraded = openDatabase();
 
-        final version = await upgraded
-            .customSelect('PRAGMA user_version')
+      final version = await upgraded
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.data['user_version'], 10);
+
+      expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
+      expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);
+      final note = await upgraded.notesDao.findById('note-1');
+      expect(note, isNotNull);
+      expect(note!.title, 'Existing note');
+      expect(note.content, 'Existing body');
+      expect(
+        await upgraded.conversationDao.findById('conversation-1'),
+        isNotNull,
+      );
+      expect(
+        await upgraded.conversationDao.findMessageById('message-1'),
+        isNotNull,
+      );
+      expect(await upgraded.scheduleEventDao.findById('event-1'), isNotNull);
+      final category = await upgraded.financeCategoryDao.findById('category-1');
+      expect(category, isNotNull);
+      expect(category!.name, 'Custom category');
+      final transaction = await upgraded.financeTransactionDao.findById(
+        'transaction-1',
+      );
+      expect(transaction, isNotNull);
+      expect(transaction!.categoryId, 'category-1');
+      final budget = await upgraded.financeBudgetDao.findById('budget-1');
+      expect(budget, isNotNull);
+      expect(budget!.categoryId, 'category-1');
+      final journal = await upgraded.domainActionJournalDao.findById(
+        'journal-1',
+      );
+      expect(journal, isNotNull);
+      expect(journal!.targetId, 'note-1');
+
+      final tables = await tableNames(upgraded);
+      expect(tables, [
+        'memory_events',
+        'memory_items',
+        'memory_links',
+        'memory_tags',
+      ]);
+      for (final table in tables) {
+        final count = await upgraded
+            .customSelect('SELECT COUNT(*) AS total FROM $table')
             .getSingle();
-        expect(version.data['user_version'], 9);
-
-        expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
-        expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);
-        final note = await upgraded.notesDao.findById('note-1');
-        expect(note, isNotNull);
-        expect(note!.title, 'Existing note');
-        expect(note.content, 'Existing body');
-        expect(
-          await upgraded.conversationDao.findById('conversation-1'),
-          isNotNull,
-        );
-        expect(
-          await upgraded.conversationDao.findMessageById('message-1'),
-          isNotNull,
-        );
-        expect(await upgraded.scheduleEventDao.findById('event-1'), isNotNull);
-        final category = await upgraded.financeCategoryDao.findById(
-          'category-1',
-        );
-        expect(category, isNotNull);
-        expect(category!.name, 'Custom category');
-        final transaction = await upgraded.financeTransactionDao.findById(
-          'transaction-1',
-        );
-        expect(transaction, isNotNull);
-        expect(transaction!.categoryId, 'category-1');
-        final budget = await upgraded.financeBudgetDao.findById('budget-1');
-        expect(budget, isNotNull);
-        expect(budget!.categoryId, 'category-1');
-        final journal = await upgraded.domainActionJournalDao.findById(
-          'journal-1',
-        );
-        expect(journal, isNotNull);
-        expect(journal!.targetId, 'note-1');
-
-        final tables = await tableNames(upgraded);
-        expect(tables, [
-          'memory_events',
-          'memory_items',
-          'memory_links',
-          'memory_tags',
-        ]);
-        for (final table in tables) {
-          final count = await upgraded
-              .customSelect('SELECT COUNT(*) AS total FROM $table')
-              .getSingle();
-          expect(count.data['total'], 0, reason: '$table must start empty');
-        }
-      },
-    );
+        expect(count.data['total'], 0, reason: '$table must start empty');
+      }
+    });
 
     test('upgrades an older version 5 database through the chain', () async {
       final createdAt = DateTime.utc(2026, 1, 1, 8);
@@ -564,6 +561,7 @@ void main() {
       );
 
       await versionNine.customStatement('PRAGMA foreign_keys = OFF');
+      await downgradeSchemaV10(versionNine);
       await versionNine.customStatement('DROP TABLE IF EXISTS memory_events');
       await versionNine.customStatement('DROP TABLE IF EXISTS memory_links');
       await versionNine.customStatement('DROP TABLE IF EXISTS memory_tags');
@@ -580,7 +578,7 @@ void main() {
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
       final migrated = await upgraded.notesDao.findById('note-old');
       expect(migrated, isNotNull);
       expect(migrated!.title, 'Old note');

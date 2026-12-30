@@ -66,12 +66,16 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
     String id, {
     Value<String> title = const Value.absent(),
     Value<String> content = const Value.absent(),
+    Value<String?> richContent = const Value.absent(),
+    Value<DateTime?> pinnedAt = const Value.absent(),
     required DateTime updatedAt,
   }) {
     return (update(notes)..where((t) => t.id.equals(id))).write(
       NotesCompanion(
         title: title,
         content: content,
+        richContent: richContent,
+        pinnedAt: pinnedAt,
         updatedAt: Value(updatedAt),
       ),
     );

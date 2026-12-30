@@ -25,9 +25,9 @@ void main() {
     }
   });
 
-  test('upgrades a genuine schema v1 SQLite database sequentially to v9', () async {
+  test('upgrades a genuine schema v1 SQLite database sequentially', () async {
     // Construct an authentic v1 database directly with sqlite3 (NOT a
-    // downgraded v9 database).
+    // downgraded database).
     final raw = sqlite3.open(dbFile.path);
     raw.execute('''
       CREATE TABLE workspaces (
@@ -123,10 +123,10 @@ void main() {
     raw.execute('PRAGMA user_version = 1');
     raw.close();
 
-    // Open with AppDatabase so Drift runs every migration step v1 -> v9.
+    // Open with AppDatabase so Drift runs every migration step.
     final db = AppDatabase(NativeDatabase(dbFile));
     final versionRow = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(versionRow.read<int>('user_version'), 9);
+    expect(versionRow.read<int>('user_version'), 10);
 
     final integrityRow = await db
         .customSelect('PRAGMA integrity_check')

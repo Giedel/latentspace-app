@@ -32,6 +32,20 @@ class ScheduleEvents extends Table {
   /// Optional iCalendar recurrence rule, for example `FREQ=WEEKLY;BYDAY=MO`.
   TextColumn get recurrenceRule => text().nullable()();
 
+  /// Whether the event covers whole days instead of a period of time.
+  ///
+  /// Then [startAt] is UTC midnight of the first day and [endAt] is UTC
+  /// midnight of the day after the last one. They stand for calendar dates, not
+  /// instants, so the event stays on its days in every time zone.
+  BoolColumn get allDay => boolean().withDefault(const Constant(false))();
+
+  /// Name of the event's colour. Null means the default colour.
+  TextColumn get color => text().nullable().check(
+    const CustomExpression<bool>(
+      "color IN ('lavender', 'teal', 'amber', 'rose', 'blue', 'slate')",
+    ),
+  )();
+
   IntColumn get createdAt => integer().map(const UtcEpochMillisConverter())();
 
   IntColumn get updatedAt => integer().map(const UtcEpochMillisConverter())();

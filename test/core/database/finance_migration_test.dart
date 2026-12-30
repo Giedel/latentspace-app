@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/schema_v8_downgrade.dart';
 import '../../helpers/test_database.dart';
 
@@ -44,7 +45,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
     });
 
     test('creates the finance categories table', () async {
@@ -273,6 +274,7 @@ void main() {
 
         // Rebuild the version 7 shape: the finance tables did not exist yet.
         await versionEight.customStatement('PRAGMA foreign_keys = OFF');
+        await downgradeSchemaV10(versionEight);
         await downgradeSchemaV8(versionEight);
         await versionEight.customStatement('PRAGMA user_version = 7');
         await versionEight.customStatement('PRAGMA foreign_keys = ON');
@@ -283,7 +285,7 @@ void main() {
         final version = await upgraded
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 9);
+        expect(version.data['user_version'], 10);
 
         expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
         expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);

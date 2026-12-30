@@ -8,6 +8,8 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v7_downgrade.dart';
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/schema_v6_downgrade.dart';
 import '../../helpers/test_database.dart';
 
@@ -27,7 +29,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
 
       final columns = await database
           .customSelect('PRAGMA table_info(notes)')
@@ -163,6 +165,8 @@ void main() {
       // Rebuild the version 4 shape: the notes table and v6 additions did not
       // exist yet.
       await versionFive.customStatement('PRAGMA foreign_keys = OFF');
+      await downgradeSchemaV10(versionFive);
+      await downgradeSchemaV7(versionFive);
       await downgradeSchemaV6(versionFive);
       await versionFive.customStatement('PRAGMA foreign_keys = ON');
       await versionFive.customStatement('DROP TABLE IF EXISTS notes');
@@ -174,7 +178,7 @@ void main() {
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
 
       final columns = await upgraded
           .customSelect('PRAGMA table_info(notes)')

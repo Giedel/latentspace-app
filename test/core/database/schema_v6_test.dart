@@ -7,6 +7,8 @@ import 'package:latentspace/core/database/repositories/agent_task_repository.dar
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/schema_v7_downgrade.dart';
+import '../../helpers/schema_v10_downgrade.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -32,7 +34,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
     });
 
     test('creates the domain action journal table', () async {
@@ -148,6 +150,8 @@ void main() {
     /// Rebuilds the schema v5 shape on a database created at v6.
     Future<void> downgradeToVersionFive(AppDatabase database) async {
       await database.customStatement('PRAGMA foreign_keys = OFF');
+      await downgradeSchemaV10(database);
+      await downgradeSchemaV7(database);
       await database.customStatement(
         'DROP TRIGGER IF EXISTS trg_domain_action_journal_creation_order',
       );
@@ -221,7 +225,7 @@ void main() {
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 9);
+      expect(version.data['user_version'], 10);
 
       expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
       expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);
