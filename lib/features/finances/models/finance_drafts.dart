@@ -1,3 +1,5 @@
+import '../../../core/finance/bill_schedule.dart';
+
 /// A transaction form's values, ready for the finance controller.
 class FinanceTransactionDraft {
   const FinanceTransactionDraft({
@@ -50,4 +52,54 @@ class FinanceBudgetDraft {
 
   /// ISO 4217 currency code.
   final String currency;
+}
+
+/// A bill form's values, ready for the finance controller.
+class FinanceBillDraft {
+  const FinanceBillDraft({
+    this.id,
+    required this.name,
+    required this.amountMinor,
+    required this.currency,
+    required this.frequency,
+    required this.dueOn,
+    this.isScheduleChanged = true,
+    this.categoryId,
+    required this.showOnCalendar,
+  });
+
+  /// Null creates a bill; otherwise the bill to update.
+  final String? id;
+  final String name;
+  final int amountMinor;
+  final String currency;
+  final BillFrequency frequency;
+
+  /// Calendar date of the next payment.
+  final DateTime dueOn;
+
+  /// Whether [frequency] or [dueOn] differ from the stored bill.
+  final bool isScheduleChanged;
+  final String? categoryId;
+  final bool showOnCalendar;
+}
+
+/// A savings goal form's values, ready for the finance controller.
+class FinanceGoalDraft {
+  const FinanceGoalDraft({
+    this.id,
+    required this.name,
+    required this.targetMinor,
+    required this.currency,
+    this.targetDate,
+  });
+
+  /// Null creates a goal; otherwise the goal to update.
+  final String? id;
+  final String name;
+  final int targetMinor;
+
+  /// Fixed once the goal exists.
+  final String currency;
+  final DateTime? targetDate;
 }

@@ -65,10 +65,13 @@ class FinanceMonthHeader extends ConsumerWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 onTap: () => _pickMonth(context, ref, month),
-                child: Padding(
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.minTapTarget,
+                  ),
+                  alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.sm,
                   ),
                   child: Text(
                     financeMonthLabel(month),
