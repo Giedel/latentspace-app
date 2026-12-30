@@ -12,11 +12,13 @@ class NoteTile extends StatelessWidget {
     super.key,
     required this.note,
     required this.onTap,
+    required this.onTogglePin,
     this.selected = false,
   });
 
   final Note note;
   final VoidCallback onTap;
+  final VoidCallback onTogglePin;
   final bool selected;
 
   @override
@@ -24,6 +26,7 @@ class NoteTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final preview = notePreview(note.content);
+    final isPinned = note.pinnedAt != null;
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
@@ -32,44 +35,61 @@ class NoteTile extends StatelessWidget {
       radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: onTap,
-      semanticLabel: 'Note: ${note.title}',
-      child: Column(
+      semanticLabel: '${isPinned ? 'Pinned note' : 'Note'}: ${note.title}',
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            note.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall,
-          ),
-          if (preview.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              preview,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Icon(
-                Symbols.schedule_rounded,
-                size: AppSizes.iconSm,
-                color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                formatNoteUpdatedAt(note.updatedAt),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  note.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
                 ),
-              ),
-            ],
+                if (preview.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    preview,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Icon(
+                      Symbols.schedule_rounded,
+                      size: AppSizes.iconSm,
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        formatNoteUpdatedAt(note.updatedAt),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: ValueKey('note-pin-${note.id}'),
+            tooltip: isPinned ? 'Unpin ${note.title}' : 'Pin ${note.title}',
+            isSelected: isPinned,
+            onPressed: onTogglePin,
+            icon: const Icon(Symbols.keep_rounded),
+            selectedIcon: const Icon(Symbols.keep_rounded, fill: 1),
           ),
         ],
       ),

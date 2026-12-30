@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/notes/notes_service.dart';
+import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/services/service_providers.dart';
 
 /// Current text of the Library search field.
@@ -22,18 +23,22 @@ final notesSearchQueryProvider = NotifierProvider<NotesSearchQuery, String>(
   NotesSearchQuery.new,
 );
 
-/// Active notes matching the current search query, newest update first.
+/// Active notes matching the current search query, pinned ones first and then
+/// newest update first.
 ///
 /// Reads go through [NotesService]; ordering and matching stay in the DAO.
 /// The list reloads whenever a note changes, also through the assistant.
-final activeNotesProvider = FutureProvider.autoDispose<List<Note>>((ref) {
+final activeNotesProvider = FutureProvider.autoDispose<List<Note>>((ref) async {
   ref.reloadWhenChanged((database) => [database.notes]);
   final query = ref.watch(notesSearchQueryProvider);
   final service = ref.watch(notesServiceProvider);
-  if (query.trim().isEmpty) {
-    return service.listActiveNotes();
-  }
-  return service.searchActiveNotes(query);
+  final notes = query.trim().isEmpty
+      ? await service.listActiveNotes()
+      : await service.searchActiveNotes(query);
+  return [
+    ...notes.where((note) => note.pinnedAt != null),
+    ...notes.where((note) => note.pinnedAt == null),
+  ];
 });
 
 /// One active note for the editor.
@@ -56,17 +61,53 @@ class NotesLibraryController {
 
   NotesService get _service => _ref.read(notesServiceProvider);
 
-  Future<Note> createNote({String? title, required String content}) async {
-    final note = await _service.createNote(title: title, content: content);
+  Future<Note> createNote({
+    String? title,
+    required String content,
+    String? richContent,
+  }) async {
+    final note = await _service.createNote(
+      title: title,
+      content: content,
+      richContent: richContent,
+    );
     _refreshList();
     return note;
   }
 
-  Future<Note> updateNote(String id, {String? title, String? content}) async {
-    final note = await _service.updateNote(id, title: title, content: content);
+  /// Leave [content] out when neither the text nor its formatting changed.
+  Future<Note> updateNote(
+    String id, {
+    String? title,
+    String? content,
+    String? richContent,
+  }) async {
+    final note = await _service.updateNote(
+      id,
+      title: title,
+      content: content,
+      richContent: richContent,
+    );
     _refreshList();
     return note;
   }
+
+  Future<void> setPinned(String id, {required bool isPinned}) async {
+    await _service.updateNote(id, isPinned: isPinned);
+    _refreshList();
+  }
+
+  /// Adds an open to-do without a date, for a checklist item of a note.
+  Future<TodoItem> createTodo(String title) => _ref
+      .read(schedulingServiceProvider)
+      .createTodo(
+        title: title.length > SchedulingService.maxTitleLength
+            ? title.substring(0, SchedulingService.maxTitleLength)
+            : title,
+      );
+
+  Future<void> deleteTodo(String id) =>
+      _ref.read(schedulingServiceProvider).deleteTodo(id);
 
   Future<void> deleteNote(String id) async {
     await _service.softDeleteNote(id);
