@@ -249,6 +249,12 @@ void main() {
 
   testWidgets('a pending restore takes the assistant away', (tester) async {
     useSurface(tester, const Size(420, 900));
+    // Disposing the container closes the model engine. Without an answer from
+    // the platform, that fails after this test has ended.
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('com.latentspace/inference'),
+      (_) async => null,
+    );
     final database = createTestDatabase();
     addTearDown(database.close);
     final container = ProviderContainer(
