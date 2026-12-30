@@ -1820,6 +1820,7 @@ class _FailingNotesService extends NotesService {
   Future<Note> createNote({
     String? title,
     required String content,
+    String? richContent,
     JournalContext? journal,
   }) async {
     throw Exception('raw database detail: /private/path');

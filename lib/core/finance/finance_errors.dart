@@ -6,6 +6,9 @@ enum FinanceErrorCode {
   /// A category name is empty or longer than the allowed length.
   invalidCategoryName,
 
+  /// The name of a bill or goal is empty or longer than the allowed length.
+  invalidName,
+
   /// A category kind is not `expense` or `income`.
   invalidCategoryKind,
 
@@ -39,6 +42,15 @@ enum FinanceErrorCode {
 
   /// No active budget exists with that id.
   budgetNotFound,
+
+  /// No active bill exists with that id.
+  billNotFound,
+
+  /// The bill was already paid for that due date.
+  billAlreadyPaid,
+
+  /// No active goal exists with that id.
+  goalNotFound,
 
   /// An active budget already exists for the category.
   budgetAlreadyExists,

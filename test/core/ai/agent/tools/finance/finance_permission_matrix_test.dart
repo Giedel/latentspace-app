@@ -3,6 +3,8 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/finance/finance_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
+import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/finance/bill_schedule.dart';
 
 import 'finance_tool_test_context.dart';
 
@@ -21,6 +23,10 @@ void main() {
       ...categories.map((row) => 'category:$row'),
       ...transactions.map((row) => 'transaction:$row'),
       ...budgets.map((row) => 'budget:$row'),
+      for (final row in await database.select(database.financeBills).get())
+        'bill:$row',
+      for (final row in await database.select(database.financeGoals).get())
+        'goal:$row',
     ].join('\n');
   }
 
@@ -65,6 +71,16 @@ void main() {
       currency: 'USD',
     );
 
+    Future<FinanceBill> bill(String name) => service.createBill(
+      name: name,
+      amountMinor: 100,
+      currency: 'USD',
+      frequency: BillFrequency.monthly,
+      dueOn: now,
+    );
+    Future<FinanceGoal> goal(String name) =>
+        service.createGoal(name: name, targetMinor: 1000, currency: 'USD');
+
     return {
       'create_transaction': {
         'kind': 'income',
@@ -84,6 +100,24 @@ void main() {
       'create_category': {'name': 'Created', 'kind': 'income'},
       'update_category': {'id': toRename.id, 'name': 'Renamed'},
       'delete_category': {'id': withRecords.id},
+      'create_bill': {
+        'name': 'New bill',
+        'amount_minor': 100,
+        'currency': 'USD',
+        'frequency': 'weekly',
+        'due_on': '2026-02-01',
+      },
+      'update_bill': {'id': (await bill('A')).id, 'name': 'Renamed bill'},
+      'pay_bill': {'id': (await bill('Paid bill')).id},
+      'delete_bill': {'id': (await bill('Gone bill')).id},
+      'create_goal': {
+        'name': 'New goal',
+        'target_minor': 100,
+        'currency': 'USD',
+      },
+      'update_goal': {'id': (await goal('B')).id, 'name': 'Renamed goal'},
+      'add_to_goal': {'id': (await goal('Fed goal')).id, 'amount_minor': 5},
+      'delete_goal': {'id': (await goal('Gone goal')).id},
     };
   }
 
@@ -156,6 +190,17 @@ void main() {
     final budgets = await database.financeBudgetDao.getActiveBudgets();
     expect(budgets, hasLength(1));
     expect(budgets.single.amountMinor, 1000);
+    final bills = await service.listActiveBills();
+    expect(
+      bills.map((row) => row.name),
+      unorderedEquals(['New bill', 'Renamed bill', 'Paid bill']),
+    );
+    expect(transactions.map((row) => row.note), contains('Paid bill'));
+    final goals = await service.listActiveGoals();
+    expect(
+      {for (final row in goals) row.name: row.savedMinor},
+      {'New goal': 0, 'Renamed goal': 0, 'Fed goal': 5},
+    );
   });
 
   test('safe reads run without approval under the default policy', () async {
@@ -165,6 +210,8 @@ void main() {
       'list_finance_categories',
       'list_transactions',
       'list_budgets',
+      'list_bills',
+      'list_goals',
     ]) {
       await executor.execute(
         toolName: name,

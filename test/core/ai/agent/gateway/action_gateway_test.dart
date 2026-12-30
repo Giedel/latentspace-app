@@ -148,7 +148,7 @@ void main() {
     });
 
     test('a to-do can also be finished after opening delete', () {
-      open('calendar', 'delete');
+      open('todos', 'delete');
       expect(declared(), containsAll(['delete_todo', 'complete_todo']));
       expect(declared(), isNot(contains('update_todo')));
     });

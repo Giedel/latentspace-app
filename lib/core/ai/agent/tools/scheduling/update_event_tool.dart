@@ -21,7 +21,8 @@ class UpdateEventTool implements AgentTool, FindsTarget {
   String get description =>
       'Update an active event by id. Supply at least one field. Omitted '
       'fields stay unchanged, and an optional field cannot be cleared. '
-      'Returns a bounded summary.';
+      'With all_day, start_at and end_at are its first and last date. '
+      'remind_minutes_before sets its reminder. Returns a bounded summary.';
 
   @override
   String get risk => ToolRisk.change;
@@ -66,6 +67,7 @@ class UpdateEventTool implements AgentTool, FindsTarget {
         'minLength': 1,
         'maxLength': SchedulingToolSupport.maxRecurrenceRuleLength,
       },
+      ...SchedulingToolSupport.eventDetailProperties,
     },
     'required': ['id'],
     'additionalProperties': false,
@@ -91,23 +93,41 @@ class UpdateEventTool implements AgentTool, FindsTarget {
     final startAt = SchedulingToolSupport.optionalInstant(
       arguments,
       'start_at',
-      dayOf: existing?.startAt,
+      dayOf: existing == null
+          ? null
+          : SchedulingToolSupport.localStart(existing),
     );
     final endAt = SchedulingToolSupport.optionalInstant(
       arguments,
       'end_at',
-      dayOf: startAt ?? existing?.endAt,
+      dayOf:
+          startAt ??
+          (existing == null ? null : SchedulingToolSupport.localEnd(existing)),
     );
     final recurrenceRule = ToolArguments.optionalString(
       arguments,
       'recurrence_rule',
     );
+    final color = SchedulingToolSupport.optionalColor(arguments);
+    final reminderLead = SchedulingToolSupport.optionalLead(arguments);
+    // "Move it to 3 PM" gives a whole-day event a time.
+    final allDay =
+        SchedulingToolSupport.optionalAllDay(arguments) ??
+        (existing != null &&
+                existing.allDay &&
+                startAt != null &&
+                !SchedulingToolSupport.isDateOnly(arguments['start_at'])
+            ? false
+            : null);
     if (title == null &&
         description == null &&
         location == null &&
         startAt == null &&
         endAt == null &&
-        recurrenceRule == null) {
+        recurrenceRule == null &&
+        color == null &&
+        reminderLead == null &&
+        allDay == null) {
       throw const ToolValidationException(
         'At least one field must be provided',
       );
@@ -126,15 +146,29 @@ class UpdateEventTool implements AgentTool, FindsTarget {
         location: location,
         startAt: startAt,
         // With a new start, repeating the old end is not a wish to change it.
-        endAt: startAt != null && endAt?.toUtc() == existing.endAt.toUtc()
+        endAt:
+            startAt != null &&
+                endAt?.toUtc() ==
+                    SchedulingToolSupport.localEnd(existing).toUtc()
             ? null
             : endAt,
         recurrenceRule: recurrenceRule,
+        allDay: allDay,
+        color: color,
+        reminderLead: reminderLead,
       ),
     );
     // A reminder linked to this event may show the old title, so the platform
     // notifications are re-derived after the update.
     await SchedulingToolSupport.notify(_notifications.reconcile);
-    return ToolResult(SchedulingToolSupport.updatedEventResult(event));
+    return ToolResult({
+      ...SchedulingToolSupport.updatedEventResult(event),
+      if (reminderLead != null)
+        ...await SchedulingToolSupport.eventReminderResult(
+          event.id,
+          _scheduling,
+          _notifications,
+        ),
+    });
   }
 }

@@ -2,6 +2,7 @@ import '../database/app_database.dart';
 import '../database/daos/reminder_dao.dart';
 import '../database/daos/schedule_event_dao.dart';
 import '../database/daos/todo_item_dao.dart';
+import 'event_details.dart';
 import 'recurrence.dart';
 import 'scheduling_errors.dart';
 import 'scheduling_time.dart';
@@ -31,6 +32,11 @@ class UpcomingItem {
     this.subtitle,
     required this.at,
     this.endAt,
+    this.firstDay,
+    this.lastDay,
+    this.color,
+    this.location,
+    this.isRecurring = false,
   });
 
   /// Stable identity, for example `event:<id>:<occurrenceIso>`.
@@ -54,6 +60,23 @@ class UpcomingItem {
   /// The occurrence end for an event (start plus the event duration), in UTC;
   /// null for reminders and todos.
   final DateTime? endAt;
+
+  /// Whether an event covers whole days. Then [at] is the start of its first
+  /// local day and [endAt] the start of the local day after its last one.
+  bool get allDay => firstDay != null;
+
+  /// The first and last date of an all-day occurrence, as UTC midnights.
+  final DateTime? firstDay;
+  final DateTime? lastDay;
+
+  /// The chosen colour of an event, or null for the default.
+  final EventColor? color;
+
+  /// Where an event takes place.
+  final String? location;
+
+  /// Whether an event is part of a series.
+  final bool isRecurring;
 }
 
 /// Builds the bounded upcoming agenda from the scheduling DAOs.
@@ -124,41 +147,69 @@ class UpcomingAgenda {
     DateTime from,
     DateTime to,
   ) async {
-    for (final event in await _events.getAgendaEvents(from, to)) {
+    // All-day events are stored as dates. Their local days can be up to a day
+    // away from those, so a wider range is read and then checked exactly.
+    const margin = Duration(days: 1);
+    for (final event in await _events.getAgendaEvents(
+      from.subtract(margin),
+      to.add(margin),
+    )) {
       if (event.recurrenceRule != null) continue;
-      _addEventOccurrence(items, event, event.startAt);
+      final (start, end) = _localRange(event);
+      if (start.isBefore(to) && (!start.isBefore(from) || end.isAfter(from))) {
+        _addEventOccurrence(items, event, start, end);
+      }
     }
     for (final event in await _events.getRecurringEvents()) {
-      if (!event.startAt.isBefore(to)) continue;
-      final duration = event.endAt.difference(event.startAt);
+      final (start, end) = _localRange(event);
+      if (!start.isBefore(to)) continue;
+      final duration = end.difference(start);
       final occurrences = expandOccurrences(
-        seriesStart: event.startAt,
+        seriesStart: start,
         rule: RecurrenceRule.parse(event.recurrenceRule!),
         // Start one event length early so an occurrence that is still in
-        // progress at [from] is expanded as well.
-        from: from.subtract(duration),
+        // progress at [from] is expanded as well. A local day can be an hour
+        // longer than the first one.
+        from: from.subtract(event.allDay ? duration + margin : duration),
         to: to,
         limit: maxOccurrencesPerSeries,
         time: _time,
       );
       for (final occurrence in occurrences) {
+        final occurrenceEnd = event.allDay
+            ? _time.addLocalDays(
+                occurrence,
+                event.endAt.difference(event.startAt).inDays,
+              )
+            : occurrence.add(duration);
         // Keep occurrences that start in range or are still running at
         // [from]; finished ones must not reappear.
-        if (occurrence.isBefore(from) &&
-            !occurrence.add(duration).isAfter(from)) {
+        if (occurrence.isBefore(from) && !occurrenceEnd.isAfter(from)) {
           continue;
         }
-        _addEventOccurrence(items, event, occurrence);
+        _addEventOccurrence(items, event, occurrence, occurrenceEnd);
       }
     }
+  }
+
+  /// The instants an event covers here; whole days start at local midnight.
+  (DateTime, DateTime) _localRange(ScheduleEvent event) {
+    if (!event.allDay) return (event.startAt, event.endAt);
+    DateTime midnight(DateTime date) =>
+        _time.localDate(date.year, date.month, date.day, 0, 0);
+    return (midnight(event.startAt), midnight(event.endAt));
   }
 
   void _addEventOccurrence(
     List<UpcomingItem> items,
     ScheduleEvent event,
-    DateTime occurrence,
+    DateTime start,
+    DateTime end,
   ) {
-    final at = occurrence.toUtc();
+    final at = start.toUtc();
+    final firstDay = event.allDay
+        ? DateTime.utc(start.year, start.month, start.day)
+        : null;
     items.add(
       UpcomingItem(
         key: 'event:${event.id}:${at.toIso8601String()}',
@@ -166,7 +217,12 @@ class UpcomingAgenda {
         sourceId: event.id,
         title: event.title,
         at: at,
-        endAt: at.add(event.endAt.difference(event.startAt)),
+        endAt: end.toUtc(),
+        firstDay: firstDay,
+        lastDay: firstDay?.add(event.lastDay.difference(event.firstDay)),
+        color: EventColor.tryParse(event.color),
+        location: event.location,
+        isRecurring: event.recurrenceRule != null,
       ),
     );
   }

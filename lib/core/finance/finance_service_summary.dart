@@ -20,6 +20,22 @@ mixin _SummaryOperations on _FinanceCore {
     );
   }
 
+  /// What the figures of [month] mean: shares, recent months, the change
+  /// against the month before and what is safe to spend.
+  Future<FinanceInsights> getInsights(DateTime month) async {
+    final (_, to) = _monthRange(month);
+    return FinanceInsights.calculate(
+      month: month,
+      today: _clock().toLocal(),
+      transactions: await _transactions.getTransactionsInRange(
+        FinanceInsights.firstMonth(month),
+        to,
+      ),
+      categories: await _categories.getActiveCategories(),
+      budgets: await _budgets.getActiveBudgets(),
+    );
+  }
+
   /// Progress of every active budget in [month].
   Future<List<BudgetProgress>> listBudgetProgressForMonth(
     DateTime month,

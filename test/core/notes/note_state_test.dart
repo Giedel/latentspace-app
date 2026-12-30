@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/notes/note_state.dart';
@@ -84,6 +85,26 @@ void main() {
         state.matches(_note(updatedAt: DateTime.utc(2026, 1, 2))),
         isFalse,
       );
+    });
+
+    test('formatting and a pin are written only for notes that have them', () {
+      final plain = _note();
+      expect(NoteState.fromNote(plain).toJson().keys, [
+        'id',
+        'title',
+        'content',
+        'deletedAt',
+        'createdAt',
+        'updatedAt',
+      ]);
+      final rich = plain.copyWith(
+        richContent: const Value('[]'),
+        pinnedAt: Value(DateTime.utc(2026, 1, 3)),
+      );
+      final state = NoteState.fromJson(NoteState.fromNote(rich).toJson());
+      expect(state.matches(rich), isTrue);
+      expect(state.matches(plain), isFalse);
+      expect(NoteState.fromNote(plain).matches(rich), isFalse);
     });
 
     test('round-trips a null deletedAt', () {

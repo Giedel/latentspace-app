@@ -5752,6 +5752,28 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _richContentMeta = const VerificationMeta(
+    'richContent',
+  );
+  @override
+  late final GeneratedColumn<String> richContent = GeneratedColumn<String>(
+    'rich_content',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pinnedAtMeta = const VerificationMeta(
+    'pinnedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pinnedAt = GeneratedColumn<DateTime>(
+    'pinned_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5790,6 +5812,8 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     id,
     title,
     content,
+    richContent,
+    pinnedAt,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5826,6 +5850,21 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
       );
     } else if (isInserting) {
       context.missing(_contentMeta);
+    }
+    if (data.containsKey('rich_content')) {
+      context.handle(
+        _richContentMeta,
+        richContent.isAcceptableOrUnknown(
+          data['rich_content']!,
+          _richContentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pinned_at')) {
+      context.handle(
+        _pinnedAtMeta,
+        pinnedAt.isAcceptableOrUnknown(data['pinned_at']!, _pinnedAtMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -5870,6 +5909,14 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
         DriftSqlType.string,
         data['${effectivePrefix}content'],
       )!,
+      richContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rich_content'],
+      ),
+      pinnedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pinned_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5894,7 +5941,16 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
 class Note extends DataClass implements Insertable<Note> {
   final String id;
   final String title;
+
+  /// The note as plain text. Search and the assistant read this.
   final String content;
+
+  /// The formatted note as Quill Delta JSON. Null means the note is plain text.
+  /// When set, its text always equals [content].
+  final String? richContent;
+
+  /// When the note was pinned. Null means it is not pinned.
+  final DateTime? pinnedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -5902,6 +5958,8 @@ class Note extends DataClass implements Insertable<Note> {
     required this.id,
     required this.title,
     required this.content,
+    this.richContent,
+    this.pinnedAt,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -5912,6 +5970,12 @@ class Note extends DataClass implements Insertable<Note> {
     map['id'] = Variable<String>(id);
     map['title'] = Variable<String>(title);
     map['content'] = Variable<String>(content);
+    if (!nullToAbsent || richContent != null) {
+      map['rich_content'] = Variable<String>(richContent);
+    }
+    if (!nullToAbsent || pinnedAt != null) {
+      map['pinned_at'] = Variable<DateTime>(pinnedAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -5925,6 +5989,12 @@ class Note extends DataClass implements Insertable<Note> {
       id: Value(id),
       title: Value(title),
       content: Value(content),
+      richContent: richContent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(richContent),
+      pinnedAt: pinnedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pinnedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -5942,6 +6012,8 @@ class Note extends DataClass implements Insertable<Note> {
       id: serializer.fromJson<String>(json['id']),
       title: serializer.fromJson<String>(json['title']),
       content: serializer.fromJson<String>(json['content']),
+      richContent: serializer.fromJson<String?>(json['richContent']),
+      pinnedAt: serializer.fromJson<DateTime?>(json['pinnedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -5954,6 +6026,8 @@ class Note extends DataClass implements Insertable<Note> {
       'id': serializer.toJson<String>(id),
       'title': serializer.toJson<String>(title),
       'content': serializer.toJson<String>(content),
+      'richContent': serializer.toJson<String?>(richContent),
+      'pinnedAt': serializer.toJson<DateTime?>(pinnedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -5964,6 +6038,8 @@ class Note extends DataClass implements Insertable<Note> {
     String? id,
     String? title,
     String? content,
+    Value<String?> richContent = const Value.absent(),
+    Value<DateTime?> pinnedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -5971,6 +6047,8 @@ class Note extends DataClass implements Insertable<Note> {
     id: id ?? this.id,
     title: title ?? this.title,
     content: content ?? this.content,
+    richContent: richContent.present ? richContent.value : this.richContent,
+    pinnedAt: pinnedAt.present ? pinnedAt.value : this.pinnedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -5980,6 +6058,10 @@ class Note extends DataClass implements Insertable<Note> {
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
       content: data.content.present ? data.content.value : this.content,
+      richContent: data.richContent.present
+          ? data.richContent.value
+          : this.richContent,
+      pinnedAt: data.pinnedAt.present ? data.pinnedAt.value : this.pinnedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -5992,6 +6074,8 @@ class Note extends DataClass implements Insertable<Note> {
           ..write('id: $id, ')
           ..write('title: $title, ')
           ..write('content: $content, ')
+          ..write('richContent: $richContent, ')
+          ..write('pinnedAt: $pinnedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -6000,8 +6084,16 @@ class Note extends DataClass implements Insertable<Note> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, content, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    content,
+    richContent,
+    pinnedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -6009,6 +6101,8 @@ class Note extends DataClass implements Insertable<Note> {
           other.id == this.id &&
           other.title == this.title &&
           other.content == this.content &&
+          other.richContent == this.richContent &&
+          other.pinnedAt == this.pinnedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -6018,6 +6112,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
   final Value<String> id;
   final Value<String> title;
   final Value<String> content;
+  final Value<String?> richContent;
+  final Value<DateTime?> pinnedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -6026,6 +6122,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     this.id = const Value.absent(),
     this.title = const Value.absent(),
     this.content = const Value.absent(),
+    this.richContent = const Value.absent(),
+    this.pinnedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -6035,6 +6133,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     required String id,
     required String title,
     required String content,
+    this.richContent = const Value.absent(),
+    this.pinnedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -6048,6 +6148,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Expression<String>? id,
     Expression<String>? title,
     Expression<String>? content,
+    Expression<String>? richContent,
+    Expression<DateTime>? pinnedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -6057,6 +6159,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
       if (id != null) 'id': id,
       if (title != null) 'title': title,
       if (content != null) 'content': content,
+      if (richContent != null) 'rich_content': richContent,
+      if (pinnedAt != null) 'pinned_at': pinnedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -6068,6 +6172,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Value<String>? id,
     Value<String>? title,
     Value<String>? content,
+    Value<String?>? richContent,
+    Value<DateTime?>? pinnedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -6077,6 +6183,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
       id: id ?? this.id,
       title: title ?? this.title,
       content: content ?? this.content,
+      richContent: richContent ?? this.richContent,
+      pinnedAt: pinnedAt ?? this.pinnedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -6095,6 +6203,12 @@ class NotesCompanion extends UpdateCompanion<Note> {
     }
     if (content.present) {
       map['content'] = Variable<String>(content.value);
+    }
+    if (richContent.present) {
+      map['rich_content'] = Variable<String>(richContent.value);
+    }
+    if (pinnedAt.present) {
+      map['pinned_at'] = Variable<DateTime>(pinnedAt.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -6117,6 +6231,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
           ..write('id: $id, ')
           ..write('title: $title, ')
           ..write('content: $content, ')
+          ..write('richContent: $richContent, ')
+          ..write('pinnedAt: $pinnedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -7788,6 +7904,31 @@ class $ScheduleEventsTable extends ScheduleEvents
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _allDayMeta = const VerificationMeta('allDay');
+  @override
+  late final GeneratedColumn<bool> allDay = GeneratedColumn<bool>(
+    'all_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("all_day" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<String> color = GeneratedColumn<String>(
+    'color',
+    aliasedName,
+    true,
+    check: () => const CustomExpression<bool>(
+      "color IN ('lavender', 'teal', 'amber', 'rose', 'blue', 'slate')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
       GeneratedColumn<int>(
@@ -7824,6 +7965,8 @@ class $ScheduleEventsTable extends ScheduleEvents
     startAt,
     endAt,
     recurrenceRule,
+    allDay,
+    color,
     createdAt,
     updatedAt,
     deletedAt,
@@ -7877,6 +8020,18 @@ class $ScheduleEventsTable extends ScheduleEvents
         ),
       );
     }
+    if (data.containsKey('all_day')) {
+      context.handle(
+        _allDayMeta,
+        allDay.isAcceptableOrUnknown(data['all_day']!, _allDayMeta),
+      );
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    }
     return context;
   }
 
@@ -7917,6 +8072,14 @@ class $ScheduleEventsTable extends ScheduleEvents
       recurrenceRule: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}recurrence_rule'],
+      ),
+      allDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}all_day'],
+      )!,
+      color: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}color'],
       ),
       createdAt: $ScheduleEventsTable.$convertercreatedAt.fromSql(
         attachedDatabase.typeMapping.read(
@@ -7972,6 +8135,16 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
 
   /// Optional iCalendar recurrence rule, for example `FREQ=WEEKLY;BYDAY=MO`.
   final String? recurrenceRule;
+
+  /// Whether the event covers whole days instead of a period of time.
+  ///
+  /// Then [startAt] is UTC midnight of the first day and [endAt] is UTC
+  /// midnight of the day after the last one. They stand for calendar dates, not
+  /// instants, so the event stays on its days in every time zone.
+  final bool allDay;
+
+  /// Name of the event's colour. Null means the default colour.
+  final String? color;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -7983,6 +8156,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
     required this.startAt,
     required this.endAt,
     this.recurrenceRule,
+    required this.allDay,
+    this.color,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -8010,6 +8185,10 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
     }
     if (!nullToAbsent || recurrenceRule != null) {
       map['recurrence_rule'] = Variable<String>(recurrenceRule);
+    }
+    map['all_day'] = Variable<bool>(allDay);
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<String>(color);
     }
     {
       map['created_at'] = Variable<int>(
@@ -8044,6 +8223,10 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
       recurrenceRule: recurrenceRule == null && nullToAbsent
           ? const Value.absent()
           : Value(recurrenceRule),
+      allDay: Value(allDay),
+      color: color == null && nullToAbsent
+          ? const Value.absent()
+          : Value(color),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -8065,6 +8248,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
       startAt: serializer.fromJson<DateTime>(json['startAt']),
       endAt: serializer.fromJson<DateTime>(json['endAt']),
       recurrenceRule: serializer.fromJson<String?>(json['recurrenceRule']),
+      allDay: serializer.fromJson<bool>(json['allDay']),
+      color: serializer.fromJson<String?>(json['color']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -8081,6 +8266,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
       'startAt': serializer.toJson<DateTime>(startAt),
       'endAt': serializer.toJson<DateTime>(endAt),
       'recurrenceRule': serializer.toJson<String?>(recurrenceRule),
+      'allDay': serializer.toJson<bool>(allDay),
+      'color': serializer.toJson<String?>(color),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -8095,6 +8282,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
     DateTime? startAt,
     DateTime? endAt,
     Value<String?> recurrenceRule = const Value.absent(),
+    bool? allDay,
+    Value<String?> color = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -8108,6 +8297,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
     recurrenceRule: recurrenceRule.present
         ? recurrenceRule.value
         : this.recurrenceRule,
+    allDay: allDay ?? this.allDay,
+    color: color.present ? color.value : this.color,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -8125,6 +8316,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
       recurrenceRule: data.recurrenceRule.present
           ? data.recurrenceRule.value
           : this.recurrenceRule,
+      allDay: data.allDay.present ? data.allDay.value : this.allDay,
+      color: data.color.present ? data.color.value : this.color,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -8141,6 +8334,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
           ..write('startAt: $startAt, ')
           ..write('endAt: $endAt, ')
           ..write('recurrenceRule: $recurrenceRule, ')
+          ..write('allDay: $allDay, ')
+          ..write('color: $color, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -8157,6 +8352,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
     startAt,
     endAt,
     recurrenceRule,
+    allDay,
+    color,
     createdAt,
     updatedAt,
     deletedAt,
@@ -8172,6 +8369,8 @@ class ScheduleEvent extends DataClass implements Insertable<ScheduleEvent> {
           other.startAt == this.startAt &&
           other.endAt == this.endAt &&
           other.recurrenceRule == this.recurrenceRule &&
+          other.allDay == this.allDay &&
+          other.color == this.color &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -8185,6 +8384,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
   final Value<DateTime> startAt;
   final Value<DateTime> endAt;
   final Value<String?> recurrenceRule;
+  final Value<bool> allDay;
+  final Value<String?> color;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -8197,6 +8398,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
     this.startAt = const Value.absent(),
     this.endAt = const Value.absent(),
     this.recurrenceRule = const Value.absent(),
+    this.allDay = const Value.absent(),
+    this.color = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -8210,6 +8413,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
     required DateTime startAt,
     required DateTime endAt,
     this.recurrenceRule = const Value.absent(),
+    this.allDay = const Value.absent(),
+    this.color = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -8228,6 +8433,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
     Expression<int>? startAt,
     Expression<int>? endAt,
     Expression<String>? recurrenceRule,
+    Expression<bool>? allDay,
+    Expression<String>? color,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -8241,6 +8448,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
       if (startAt != null) 'start_at': startAt,
       if (endAt != null) 'end_at': endAt,
       if (recurrenceRule != null) 'recurrence_rule': recurrenceRule,
+      if (allDay != null) 'all_day': allDay,
+      if (color != null) 'color': color,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -8256,6 +8465,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
     Value<DateTime>? startAt,
     Value<DateTime>? endAt,
     Value<String?>? recurrenceRule,
+    Value<bool>? allDay,
+    Value<String?>? color,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -8269,6 +8480,8 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
       startAt: startAt ?? this.startAt,
       endAt: endAt ?? this.endAt,
       recurrenceRule: recurrenceRule ?? this.recurrenceRule,
+      allDay: allDay ?? this.allDay,
+      color: color ?? this.color,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -8304,6 +8517,12 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
     if (recurrenceRule.present) {
       map['recurrence_rule'] = Variable<String>(recurrenceRule.value);
     }
+    if (allDay.present) {
+      map['all_day'] = Variable<bool>(allDay.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<String>(color.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(
         $ScheduleEventsTable.$convertercreatedAt.toSql(createdAt.value),
@@ -8335,6 +8554,376 @@ class ScheduleEventsCompanion extends UpdateCompanion<ScheduleEvent> {
           ..write('startAt: $startAt, ')
           ..write('endAt: $endAt, ')
           ..write('recurrenceRule: $recurrenceRule, ')
+          ..write('allDay: $allDay, ')
+          ..write('color: $color, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TodoListsTable extends TodoLists
+    with TableInfo<$TodoListsTable, TodoList> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TodoListsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($TodoListsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($TodoListsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($TodoListsTable.$converterdeletedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'todo_lists';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TodoList> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TodoList map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TodoList(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      createdAt: $TodoListsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $TodoListsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      deletedAt: $TodoListsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $TodoListsTable createAlias(String alias) {
+    return $TodoListsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class TodoList extends DataClass implements Insertable<TodoList> {
+  final String id;
+  final String name;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const TodoList({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['created_at'] = Variable<int>(
+        $TodoListsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $TodoListsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(
+        $TodoListsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    return map;
+  }
+
+  TodoListsCompanion toCompanion(bool nullToAbsent) {
+    return TodoListsCompanion(
+      id: Value(id),
+      name: Value(name),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory TodoList.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TodoList(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  TodoList copyWith({
+    String? id,
+    String? name,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => TodoList(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  TodoList copyWithCompanion(TodoListsCompanion data) {
+    return TodoList(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TodoList(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, createdAt, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TodoList &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class TodoListsCompanion extends UpdateCompanion<TodoList> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const TodoListsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TodoListsCompanion.insert({
+    required String id,
+    required String name,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<TodoList> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TodoListsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return TodoListsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $TodoListsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $TodoListsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(
+        $TodoListsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TodoListsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -8401,6 +8990,18 @@ class $TodoItemsTable extends TodoItems
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       ).withConverter<DateTime?>($TodoItemsTable.$convertercompletedAtn);
+  static const VerificationMeta _listIdMeta = const VerificationMeta('listId');
+  @override
+  late final GeneratedColumn<String> listId = GeneratedColumn<String>(
+    'list_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES todo_lists (id) ON DELETE SET NULL',
+    ),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
       GeneratedColumn<int>(
@@ -8435,6 +9036,7 @@ class $TodoItemsTable extends TodoItems
     details,
     dueAt,
     completedAt,
+    listId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -8470,6 +9072,12 @@ class $TodoItemsTable extends TodoItems
         details.isAcceptableOrUnknown(data['details']!, _detailsMeta),
       );
     }
+    if (data.containsKey('list_id')) {
+      context.handle(
+        _listIdMeta,
+        listId.isAcceptableOrUnknown(data['list_id']!, _listIdMeta),
+      );
+    }
     return context;
   }
 
@@ -8502,6 +9110,10 @@ class $TodoItemsTable extends TodoItems
           DriftSqlType.int,
           data['${effectivePrefix}completed_at'],
         ),
+      ),
+      listId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}list_id'],
       ),
       createdAt: $TodoItemsTable.$convertercreatedAt.fromSql(
         attachedDatabase.typeMapping.read(
@@ -8558,6 +9170,9 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
   /// Completion instant, stored as UTC epoch milliseconds. Null means the
   /// item is still open.
   final DateTime? completedAt;
+
+  /// Optional list. An erased list leaves its items without one.
+  final String? listId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -8567,6 +9182,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
     this.details,
     this.dueAt,
     this.completedAt,
+    this.listId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -8588,6 +9204,9 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
       map['completed_at'] = Variable<int>(
         $TodoItemsTable.$convertercompletedAtn.toSql(completedAt),
       );
+    }
+    if (!nullToAbsent || listId != null) {
+      map['list_id'] = Variable<String>(listId);
     }
     {
       map['created_at'] = Variable<int>(
@@ -8620,6 +9239,9 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(completedAt),
+      listId: listId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -8639,6 +9261,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
       details: serializer.fromJson<String?>(json['details']),
       dueAt: serializer.fromJson<DateTime?>(json['dueAt']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      listId: serializer.fromJson<String?>(json['listId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -8653,6 +9276,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
       'details': serializer.toJson<String?>(details),
       'dueAt': serializer.toJson<DateTime?>(dueAt),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'listId': serializer.toJson<String?>(listId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -8665,6 +9289,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
     Value<String?> details = const Value.absent(),
     Value<DateTime?> dueAt = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
+    Value<String?> listId = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -8674,6 +9299,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
     details: details.present ? details.value : this.details,
     dueAt: dueAt.present ? dueAt.value : this.dueAt,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    listId: listId.present ? listId.value : this.listId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -8687,6 +9313,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
       completedAt: data.completedAt.present
           ? data.completedAt.value
           : this.completedAt,
+      listId: data.listId.present ? data.listId.value : this.listId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -8701,6 +9328,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
           ..write('details: $details, ')
           ..write('dueAt: $dueAt, ')
           ..write('completedAt: $completedAt, ')
+          ..write('listId: $listId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -8715,6 +9343,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
     details,
     dueAt,
     completedAt,
+    listId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -8728,6 +9357,7 @@ class TodoItem extends DataClass implements Insertable<TodoItem> {
           other.details == this.details &&
           other.dueAt == this.dueAt &&
           other.completedAt == this.completedAt &&
+          other.listId == this.listId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -8739,6 +9369,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
   final Value<String?> details;
   final Value<DateTime?> dueAt;
   final Value<DateTime?> completedAt;
+  final Value<String?> listId;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -8749,6 +9380,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
     this.details = const Value.absent(),
     this.dueAt = const Value.absent(),
     this.completedAt = const Value.absent(),
+    this.listId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -8760,6 +9392,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
     this.details = const Value.absent(),
     this.dueAt = const Value.absent(),
     this.completedAt = const Value.absent(),
+    this.listId = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -8774,6 +9407,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
     Expression<String>? details,
     Expression<int>? dueAt,
     Expression<int>? completedAt,
+    Expression<String>? listId,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -8785,6 +9419,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
       if (details != null) 'details': details,
       if (dueAt != null) 'due_at': dueAt,
       if (completedAt != null) 'completed_at': completedAt,
+      if (listId != null) 'list_id': listId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -8798,6 +9433,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
     Value<String?>? details,
     Value<DateTime?>? dueAt,
     Value<DateTime?>? completedAt,
+    Value<String?>? listId,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -8809,6 +9445,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
       details: details ?? this.details,
       dueAt: dueAt ?? this.dueAt,
       completedAt: completedAt ?? this.completedAt,
+      listId: listId ?? this.listId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -8837,6 +9474,9 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
       map['completed_at'] = Variable<int>(
         $TodoItemsTable.$convertercompletedAtn.toSql(completedAt.value),
       );
+    }
+    if (listId.present) {
+      map['list_id'] = Variable<String>(listId.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(
@@ -8867,6 +9507,7 @@ class TodoItemsCompanion extends UpdateCompanion<TodoItem> {
           ..write('details: $details, ')
           ..write('dueAt: $dueAt, ')
           ..write('completedAt: $completedAt, ')
+          ..write('listId: $listId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -10996,6 +11637,1348 @@ class FinanceBudgetsCompanion extends UpdateCompanion<FinanceBudget> {
           ..write('categoryId: $categoryId, ')
           ..write('amountMinor: $amountMinor, ')
           ..write('currency: $currency, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FinanceBillsTable extends FinanceBills
+    with TableInfo<$FinanceBillsTable, FinanceBill> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FinanceBillsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>('amount_minor > 0'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    check: () =>
+        const CustomExpression<bool>("currency GLOB '[A-Z][A-Z][A-Z]'"),
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES finance_categories (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>(
+      "frequency IN ('weekly', 'monthly', 'yearly')",
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> firstDueOn =
+      GeneratedColumn<int>(
+        'first_due_on',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceBillsTable.$converterfirstDueOn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> nextDueOn =
+      GeneratedColumn<int>(
+        'next_due_on',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceBillsTable.$converternextDueOn);
+  static const VerificationMeta _showOnCalendarMeta = const VerificationMeta(
+    'showOnCalendar',
+  );
+  @override
+  late final GeneratedColumn<bool> showOnCalendar = GeneratedColumn<bool>(
+    'show_on_calendar',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_on_calendar" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceBillsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceBillsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($FinanceBillsTable.$converterdeletedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    amountMinor,
+    currency,
+    categoryId,
+    frequency,
+    firstDueOn,
+    nextDueOn,
+    showOnCalendar,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'finance_bills';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FinanceBill> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_frequencyMeta);
+    }
+    if (data.containsKey('show_on_calendar')) {
+      context.handle(
+        _showOnCalendarMeta,
+        showOnCalendar.isAcceptableOrUnknown(
+          data['show_on_calendar']!,
+          _showOnCalendarMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FinanceBill map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FinanceBill(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      firstDueOn: $FinanceBillsTable.$converterfirstDueOn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}first_due_on'],
+        )!,
+      ),
+      nextDueOn: $FinanceBillsTable.$converternextDueOn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}next_due_on'],
+        )!,
+      ),
+      showOnCalendar: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_on_calendar'],
+      )!,
+      createdAt: $FinanceBillsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $FinanceBillsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      deletedAt: $FinanceBillsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $FinanceBillsTable createAlias(String alias) {
+    return $FinanceBillsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $converterfirstDueOn =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converternextDueOn =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class FinanceBill extends DataClass implements Insertable<FinanceBill> {
+  final String id;
+  final String name;
+
+  /// Amount in minor currency units.
+  final int amountMinor;
+
+  /// ISO 4217 currency code: exactly three uppercase letters.
+  final String currency;
+
+  /// Optional category. A removed category leaves the bill intact.
+  final String? categoryId;
+  final String frequency;
+
+  /// The date the pattern starts from. Later dates are counted from it, so a
+  /// bill of the 31st returns to the 31st after a shorter month.
+  final DateTime firstDueOn;
+
+  /// The next date that is not paid yet.
+  final DateTime nextDueOn;
+  final bool showOnCalendar;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const FinanceBill({
+    required this.id,
+    required this.name,
+    required this.amountMinor,
+    required this.currency,
+    this.categoryId,
+    required this.frequency,
+    required this.firstDueOn,
+    required this.nextDueOn,
+    required this.showOnCalendar,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    map['frequency'] = Variable<String>(frequency);
+    {
+      map['first_due_on'] = Variable<int>(
+        $FinanceBillsTable.$converterfirstDueOn.toSql(firstDueOn),
+      );
+    }
+    {
+      map['next_due_on'] = Variable<int>(
+        $FinanceBillsTable.$converternextDueOn.toSql(nextDueOn),
+      );
+    }
+    map['show_on_calendar'] = Variable<bool>(showOnCalendar);
+    {
+      map['created_at'] = Variable<int>(
+        $FinanceBillsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $FinanceBillsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(
+        $FinanceBillsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    return map;
+  }
+
+  FinanceBillsCompanion toCompanion(bool nullToAbsent) {
+    return FinanceBillsCompanion(
+      id: Value(id),
+      name: Value(name),
+      amountMinor: Value(amountMinor),
+      currency: Value(currency),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      frequency: Value(frequency),
+      firstDueOn: Value(firstDueOn),
+      nextDueOn: Value(nextDueOn),
+      showOnCalendar: Value(showOnCalendar),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory FinanceBill.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FinanceBill(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      firstDueOn: serializer.fromJson<DateTime>(json['firstDueOn']),
+      nextDueOn: serializer.fromJson<DateTime>(json['nextDueOn']),
+      showOnCalendar: serializer.fromJson<bool>(json['showOnCalendar']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'currency': serializer.toJson<String>(currency),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'frequency': serializer.toJson<String>(frequency),
+      'firstDueOn': serializer.toJson<DateTime>(firstDueOn),
+      'nextDueOn': serializer.toJson<DateTime>(nextDueOn),
+      'showOnCalendar': serializer.toJson<bool>(showOnCalendar),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  FinanceBill copyWith({
+    String? id,
+    String? name,
+    int? amountMinor,
+    String? currency,
+    Value<String?> categoryId = const Value.absent(),
+    String? frequency,
+    DateTime? firstDueOn,
+    DateTime? nextDueOn,
+    bool? showOnCalendar,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => FinanceBill(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    amountMinor: amountMinor ?? this.amountMinor,
+    currency: currency ?? this.currency,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    frequency: frequency ?? this.frequency,
+    firstDueOn: firstDueOn ?? this.firstDueOn,
+    nextDueOn: nextDueOn ?? this.nextDueOn,
+    showOnCalendar: showOnCalendar ?? this.showOnCalendar,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  FinanceBill copyWithCompanion(FinanceBillsCompanion data) {
+    return FinanceBill(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      firstDueOn: data.firstDueOn.present
+          ? data.firstDueOn.value
+          : this.firstDueOn,
+      nextDueOn: data.nextDueOn.present ? data.nextDueOn.value : this.nextDueOn,
+      showOnCalendar: data.showOnCalendar.present
+          ? data.showOnCalendar.value
+          : this.showOnCalendar,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinanceBill(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('frequency: $frequency, ')
+          ..write('firstDueOn: $firstDueOn, ')
+          ..write('nextDueOn: $nextDueOn, ')
+          ..write('showOnCalendar: $showOnCalendar, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    amountMinor,
+    currency,
+    categoryId,
+    frequency,
+    firstDueOn,
+    nextDueOn,
+    showOnCalendar,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FinanceBill &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.amountMinor == this.amountMinor &&
+          other.currency == this.currency &&
+          other.categoryId == this.categoryId &&
+          other.frequency == this.frequency &&
+          other.firstDueOn == this.firstDueOn &&
+          other.nextDueOn == this.nextDueOn &&
+          other.showOnCalendar == this.showOnCalendar &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class FinanceBillsCompanion extends UpdateCompanion<FinanceBill> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> amountMinor;
+  final Value<String> currency;
+  final Value<String?> categoryId;
+  final Value<String> frequency;
+  final Value<DateTime> firstDueOn;
+  final Value<DateTime> nextDueOn;
+  final Value<bool> showOnCalendar;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const FinanceBillsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.firstDueOn = const Value.absent(),
+    this.nextDueOn = const Value.absent(),
+    this.showOnCalendar = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FinanceBillsCompanion.insert({
+    required String id,
+    required String name,
+    required int amountMinor,
+    required String currency,
+    this.categoryId = const Value.absent(),
+    required String frequency,
+    required DateTime firstDueOn,
+    required DateTime nextDueOn,
+    this.showOnCalendar = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       amountMinor = Value(amountMinor),
+       currency = Value(currency),
+       frequency = Value(frequency),
+       firstDueOn = Value(firstDueOn),
+       nextDueOn = Value(nextDueOn),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<FinanceBill> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? amountMinor,
+    Expression<String>? currency,
+    Expression<String>? categoryId,
+    Expression<String>? frequency,
+    Expression<int>? firstDueOn,
+    Expression<int>? nextDueOn,
+    Expression<bool>? showOnCalendar,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (currency != null) 'currency': currency,
+      if (categoryId != null) 'category_id': categoryId,
+      if (frequency != null) 'frequency': frequency,
+      if (firstDueOn != null) 'first_due_on': firstDueOn,
+      if (nextDueOn != null) 'next_due_on': nextDueOn,
+      if (showOnCalendar != null) 'show_on_calendar': showOnCalendar,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FinanceBillsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? amountMinor,
+    Value<String>? currency,
+    Value<String?>? categoryId,
+    Value<String>? frequency,
+    Value<DateTime>? firstDueOn,
+    Value<DateTime>? nextDueOn,
+    Value<bool>? showOnCalendar,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return FinanceBillsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      amountMinor: amountMinor ?? this.amountMinor,
+      currency: currency ?? this.currency,
+      categoryId: categoryId ?? this.categoryId,
+      frequency: frequency ?? this.frequency,
+      firstDueOn: firstDueOn ?? this.firstDueOn,
+      nextDueOn: nextDueOn ?? this.nextDueOn,
+      showOnCalendar: showOnCalendar ?? this.showOnCalendar,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (firstDueOn.present) {
+      map['first_due_on'] = Variable<int>(
+        $FinanceBillsTable.$converterfirstDueOn.toSql(firstDueOn.value),
+      );
+    }
+    if (nextDueOn.present) {
+      map['next_due_on'] = Variable<int>(
+        $FinanceBillsTable.$converternextDueOn.toSql(nextDueOn.value),
+      );
+    }
+    if (showOnCalendar.present) {
+      map['show_on_calendar'] = Variable<bool>(showOnCalendar.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $FinanceBillsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $FinanceBillsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(
+        $FinanceBillsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinanceBillsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('frequency: $frequency, ')
+          ..write('firstDueOn: $firstDueOn, ')
+          ..write('nextDueOn: $nextDueOn, ')
+          ..write('showOnCalendar: $showOnCalendar, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FinanceGoalsTable extends FinanceGoals
+    with TableInfo<$FinanceGoalsTable, FinanceGoal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FinanceGoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetMinorMeta = const VerificationMeta(
+    'targetMinor',
+  );
+  @override
+  late final GeneratedColumn<int> targetMinor = GeneratedColumn<int>(
+    'target_minor',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>('target_minor > 0'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _savedMinorMeta = const VerificationMeta(
+    'savedMinor',
+  );
+  @override
+  late final GeneratedColumn<int> savedMinor = GeneratedColumn<int>(
+    'saved_minor',
+    aliasedName,
+    false,
+    check: () => const CustomExpression<bool>('saved_minor >= 0'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    check: () =>
+        const CustomExpression<bool>("currency GLOB '[A-Z][A-Z][A-Z]'"),
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> targetDate =
+      GeneratedColumn<int>(
+        'target_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($FinanceGoalsTable.$convertertargetDaten);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceGoalsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($FinanceGoalsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($FinanceGoalsTable.$converterdeletedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    targetMinor,
+    savedMinor,
+    currency,
+    targetDate,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'finance_goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FinanceGoal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('target_minor')) {
+      context.handle(
+        _targetMinorMeta,
+        targetMinor.isAcceptableOrUnknown(
+          data['target_minor']!,
+          _targetMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetMinorMeta);
+    }
+    if (data.containsKey('saved_minor')) {
+      context.handle(
+        _savedMinorMeta,
+        savedMinor.isAcceptableOrUnknown(data['saved_minor']!, _savedMinorMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FinanceGoal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FinanceGoal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      targetMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_minor'],
+      )!,
+      savedMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saved_minor'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      targetDate: $FinanceGoalsTable.$convertertargetDaten.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}target_date'],
+        ),
+      ),
+      createdAt: $FinanceGoalsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $FinanceGoalsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      deletedAt: $FinanceGoalsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $FinanceGoalsTable createAlias(String alias) {
+    return $FinanceGoalsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertertargetDate =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $convertertargetDaten =
+      NullAwareTypeConverter.wrap($convertertargetDate);
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const UtcEpochMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class FinanceGoal extends DataClass implements Insertable<FinanceGoal> {
+  final String id;
+  final String name;
+
+  /// Target in minor currency units.
+  final int targetMinor;
+
+  /// Saved so far in minor currency units. It may pass the target.
+  final int savedMinor;
+
+  /// ISO 4217 currency code: exactly three uppercase letters.
+  final String currency;
+
+  /// Optional calendar date to reach the target, stored as UTC midnight.
+  final DateTime? targetDate;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const FinanceGoal({
+    required this.id,
+    required this.name,
+    required this.targetMinor,
+    required this.savedMinor,
+    required this.currency,
+    this.targetDate,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['target_minor'] = Variable<int>(targetMinor);
+    map['saved_minor'] = Variable<int>(savedMinor);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || targetDate != null) {
+      map['target_date'] = Variable<int>(
+        $FinanceGoalsTable.$convertertargetDaten.toSql(targetDate),
+      );
+    }
+    {
+      map['created_at'] = Variable<int>(
+        $FinanceGoalsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<int>(
+        $FinanceGoalsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(
+        $FinanceGoalsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    return map;
+  }
+
+  FinanceGoalsCompanion toCompanion(bool nullToAbsent) {
+    return FinanceGoalsCompanion(
+      id: Value(id),
+      name: Value(name),
+      targetMinor: Value(targetMinor),
+      savedMinor: Value(savedMinor),
+      currency: Value(currency),
+      targetDate: targetDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDate),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory FinanceGoal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FinanceGoal(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      targetMinor: serializer.fromJson<int>(json['targetMinor']),
+      savedMinor: serializer.fromJson<int>(json['savedMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'targetMinor': serializer.toJson<int>(targetMinor),
+      'savedMinor': serializer.toJson<int>(savedMinor),
+      'currency': serializer.toJson<String>(currency),
+      'targetDate': serializer.toJson<DateTime?>(targetDate),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  FinanceGoal copyWith({
+    String? id,
+    String? name,
+    int? targetMinor,
+    int? savedMinor,
+    String? currency,
+    Value<DateTime?> targetDate = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => FinanceGoal(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    targetMinor: targetMinor ?? this.targetMinor,
+    savedMinor: savedMinor ?? this.savedMinor,
+    currency: currency ?? this.currency,
+    targetDate: targetDate.present ? targetDate.value : this.targetDate,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  FinanceGoal copyWithCompanion(FinanceGoalsCompanion data) {
+    return FinanceGoal(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      targetMinor: data.targetMinor.present
+          ? data.targetMinor.value
+          : this.targetMinor,
+      savedMinor: data.savedMinor.present
+          ? data.savedMinor.value
+          : this.savedMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinanceGoal(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('targetMinor: $targetMinor, ')
+          ..write('savedMinor: $savedMinor, ')
+          ..write('currency: $currency, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    targetMinor,
+    savedMinor,
+    currency,
+    targetDate,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FinanceGoal &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.targetMinor == this.targetMinor &&
+          other.savedMinor == this.savedMinor &&
+          other.currency == this.currency &&
+          other.targetDate == this.targetDate &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class FinanceGoalsCompanion extends UpdateCompanion<FinanceGoal> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> targetMinor;
+  final Value<int> savedMinor;
+  final Value<String> currency;
+  final Value<DateTime?> targetDate;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const FinanceGoalsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetMinor = const Value.absent(),
+    this.savedMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FinanceGoalsCompanion.insert({
+    required String id,
+    required String name,
+    required int targetMinor,
+    this.savedMinor = const Value.absent(),
+    required String currency,
+    this.targetDate = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       targetMinor = Value(targetMinor),
+       currency = Value(currency),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<FinanceGoal> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? targetMinor,
+    Expression<int>? savedMinor,
+    Expression<String>? currency,
+    Expression<int>? targetDate,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (targetMinor != null) 'target_minor': targetMinor,
+      if (savedMinor != null) 'saved_minor': savedMinor,
+      if (currency != null) 'currency': currency,
+      if (targetDate != null) 'target_date': targetDate,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FinanceGoalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? targetMinor,
+    Value<int>? savedMinor,
+    Value<String>? currency,
+    Value<DateTime?>? targetDate,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return FinanceGoalsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      targetMinor: targetMinor ?? this.targetMinor,
+      savedMinor: savedMinor ?? this.savedMinor,
+      currency: currency ?? this.currency,
+      targetDate: targetDate ?? this.targetDate,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (targetMinor.present) {
+      map['target_minor'] = Variable<int>(targetMinor.value);
+    }
+    if (savedMinor.present) {
+      map['saved_minor'] = Variable<int>(savedMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<int>(
+        $FinanceGoalsTable.$convertertargetDaten.toSql(targetDate.value),
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $FinanceGoalsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(
+        $FinanceGoalsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(
+        $FinanceGoalsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FinanceGoalsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('targetMinor: $targetMinor, ')
+          ..write('savedMinor: $savedMinor, ')
+          ..write('currency: $currency, ')
+          ..write('targetDate: $targetDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -13261,6 +15244,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReversalFailureReportsTable reversalFailureReports =
       $ReversalFailureReportsTable(this);
   late final $ScheduleEventsTable scheduleEvents = $ScheduleEventsTable(this);
+  late final $TodoListsTable todoLists = $TodoListsTable(this);
   late final $TodoItemsTable todoItems = $TodoItemsTable(this);
   late final $RemindersTable reminders = $RemindersTable(this);
   late final $FinanceCategoriesTable financeCategories =
@@ -13268,6 +15252,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FinanceTransactionsTable financeTransactions =
       $FinanceTransactionsTable(this);
   late final $FinanceBudgetsTable financeBudgets = $FinanceBudgetsTable(this);
+  late final $FinanceBillsTable financeBills = $FinanceBillsTable(this);
+  late final $FinanceGoalsTable financeGoals = $FinanceGoalsTable(this);
   late final $MemoryItemsTable memoryItems = $MemoryItemsTable(this);
   late final $MemoryTagsTable memoryTags = $MemoryTagsTable(this);
   late final $MemoryLinksTable memoryLinks = $MemoryLinksTable(this);
@@ -13331,6 +15317,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final TodoItemDao todoItemDao = TodoItemDao(this as AppDatabase);
+  late final TodoListDao todoListDao = TodoListDao(this as AppDatabase);
   late final ReminderDao reminderDao = ReminderDao(this as AppDatabase);
   late final FinanceCategoryDao financeCategoryDao = FinanceCategoryDao(
     this as AppDatabase,
@@ -13338,6 +15325,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final FinanceTransactionDao financeTransactionDao =
       FinanceTransactionDao(this as AppDatabase);
   late final FinanceBudgetDao financeBudgetDao = FinanceBudgetDao(
+    this as AppDatabase,
+  );
+  late final FinanceBillDao financeBillDao = FinanceBillDao(
+    this as AppDatabase,
+  );
+  late final FinanceGoalDao financeGoalDao = FinanceGoalDao(
     this as AppDatabase,
   );
   late final MemoryItemDao memoryItemDao = MemoryItemDao(this as AppDatabase);
@@ -13365,11 +15358,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     domainActionJournal,
     reversalFailureReports,
     scheduleEvents,
+    todoLists,
     todoItems,
     reminders,
     financeCategories,
     financeTransactions,
     financeBudgets,
+    financeBills,
+    financeGoals,
     memoryItems,
     memoryTags,
     memoryLinks,
@@ -13444,6 +15440,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'todo_lists',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('todo_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'schedule_events',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -13462,6 +15465,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('finance_transactions', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'finance_categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('finance_bills', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -18174,6 +20184,8 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   required String id,
   required String title,
   required String content,
+  Value<String?> richContent,
+  Value<DateTime?> pinnedAt,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<DateTime?> deletedAt,
@@ -18183,6 +20195,8 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<String> id,
   Value<String> title,
   Value<String> content,
+  Value<String?> richContent,
+  Value<DateTime?> pinnedAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
@@ -18209,6 +20223,16 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<String> get content => $composableBuilder(
     column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get richContent => $composableBuilder(
+    column: $table.richContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pinnedAt => $composableBuilder(
+    column: $table.pinnedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18252,6 +20276,16 @@ class $$NotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get richContent => $composableBuilder(
+    column: $table.richContent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pinnedAt => $composableBuilder(
+    column: $table.pinnedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -18285,6 +20319,14 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<String> get content =>
       $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get richContent => $composableBuilder(
+    column: $table.richContent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get pinnedAt =>
+      $composableBuilder(column: $table.pinnedAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -18327,6 +20369,8 @@ class $$NotesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> content = const Value.absent(),
+                Value<String?> richContent = const Value.absent(),
+                Value<DateTime?> pinnedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -18335,6 +20379,8 @@ class $$NotesTableTableManager
                 id: id,
                 title: title,
                 content: content,
+                richContent: richContent,
+                pinnedAt: pinnedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -18345,6 +20391,8 @@ class $$NotesTableTableManager
                 required String id,
                 required String title,
                 required String content,
+                Value<String?> richContent = const Value.absent(),
+                Value<DateTime?> pinnedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -18353,6 +20401,8 @@ class $$NotesTableTableManager
                 id: id,
                 title: title,
                 content: content,
+                richContent: richContent,
+                pinnedAt: pinnedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -19288,6 +21338,8 @@ typedef $$ScheduleEventsTableCreateCompanionBuilder =
       required DateTime startAt,
       required DateTime endAt,
       Value<String?> recurrenceRule,
+      Value<bool> allDay,
+      Value<String?> color,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -19302,6 +21354,8 @@ typedef $$ScheduleEventsTableUpdateCompanionBuilder =
       Value<DateTime> startAt,
       Value<DateTime> endAt,
       Value<String?> recurrenceRule,
+      Value<bool> allDay,
+      Value<String?> color,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -19378,6 +21432,16 @@ class $$ScheduleEventsTableFilterComposer
 
   ColumnFilters<String> get recurrenceRule => $composableBuilder(
     column: $table.recurrenceRule,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get allDay => $composableBuilder(
+    column: $table.allDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -19469,6 +21533,16 @@ class $$ScheduleEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get allDay => $composableBuilder(
+    column: $table.allDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -19518,6 +21592,12 @@ class $$ScheduleEventsTableAnnotationComposer
     column: $table.recurrenceRule,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get allDay =>
+      $composableBuilder(column: $table.allDay, builder: (column) => column);
+
+  GeneratedColumn<String> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -19591,6 +21671,8 @@ class $$ScheduleEventsTableTableManager
                 Value<DateTime> startAt = const Value.absent(),
                 Value<DateTime> endAt = const Value.absent(),
                 Value<String?> recurrenceRule = const Value.absent(),
+                Value<bool> allDay = const Value.absent(),
+                Value<String?> color = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -19603,6 +21685,8 @@ class $$ScheduleEventsTableTableManager
                 startAt: startAt,
                 endAt: endAt,
                 recurrenceRule: recurrenceRule,
+                allDay: allDay,
+                color: color,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -19617,6 +21701,8 @@ class $$ScheduleEventsTableTableManager
                 required DateTime startAt,
                 required DateTime endAt,
                 Value<String?> recurrenceRule = const Value.absent(),
+                Value<bool> allDay = const Value.absent(),
+                Value<String?> color = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -19629,6 +21715,8 @@ class $$ScheduleEventsTableTableManager
                 startAt: startAt,
                 endAt: endAt,
                 recurrenceRule: recurrenceRule,
+                allDay: allDay,
+                color: color,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -19691,12 +21779,316 @@ typedef $$ScheduleEventsTableProcessedTableManager =
       ScheduleEvent,
       PrefetchHooks Function({bool remindersRefs})
     >;
+typedef $$TodoListsTableCreateCompanionBuilder = TodoListsCompanion Function({
+  required String id,
+  required String name,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$TodoListsTableUpdateCompanionBuilder = TodoListsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+
+final class $$TodoListsTableReferences
+    extends BaseReferences<_$AppDatabase, $TodoListsTable, TodoList> {
+  $$TodoListsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$TodoItemsTable, List<TodoItem>>
+  _todoItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.todoItems,
+    aliasName: 'todo_lists__id__todo_items__list_id',
+  );
+
+  $$TodoItemsTableProcessedTableManager get todoItemsRefs {
+    final manager = $$TodoItemsTableTableManager(
+      $_db,
+      $_db.todoItems,
+    ).filter((f) => f.listId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_todoItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$TodoListsTableFilterComposer
+    extends Composer<_$AppDatabase, $TodoListsTable> {
+  $$TodoListsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+        column: $table.deletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  Expression<bool> todoItemsRefs(
+    Expression<bool> Function($$TodoItemsTableFilterComposer f) f,
+  ) {
+    final $$TodoItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.todoItems,
+      getReferencedColumn: (t) => t.listId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TodoItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.todoItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$TodoListsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TodoListsTable> {
+  $$TodoListsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TodoListsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TodoListsTable> {
+  $$TodoListsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  Expression<T> todoItemsRefs<T extends Object>(
+    Expression<T> Function($$TodoItemsTableAnnotationComposer a) f,
+  ) {
+    final $$TodoItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.todoItems,
+      getReferencedColumn: (t) => t.listId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TodoItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.todoItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$TodoListsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TodoListsTable,
+          TodoList,
+          $$TodoListsTableFilterComposer,
+          $$TodoListsTableOrderingComposer,
+          $$TodoListsTableAnnotationComposer,
+          $$TodoListsTableCreateCompanionBuilder,
+          $$TodoListsTableUpdateCompanionBuilder,
+          (TodoList, $$TodoListsTableReferences),
+          TodoList,
+          PrefetchHooks Function({bool todoItemsRefs})
+        > {
+  $$TodoListsTableTableManager(_$AppDatabase db, $TodoListsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TodoListsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TodoListsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TodoListsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TodoListsCompanion(
+                id: id,
+                name: name,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TodoListsCompanion.insert(
+                id: id,
+                name: name,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TodoListsTable, TodoList>(table),
+                  $$TodoListsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({todoItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (todoItemsRefs) db.todoItems],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (todoItemsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      TodoList,
+                      $TodoListsTable,
+                      TodoItem,
+                      $TodoItemsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$TodoListsTableReferences
+                          ._todoItemsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$TodoListsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).todoItemsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'list_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TodoListsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TodoListsTable,
+      TodoList,
+      $$TodoListsTableFilterComposer,
+      $$TodoListsTableOrderingComposer,
+      $$TodoListsTableAnnotationComposer,
+      $$TodoListsTableCreateCompanionBuilder,
+      $$TodoListsTableUpdateCompanionBuilder,
+      (TodoList, $$TodoListsTableReferences),
+      TodoList,
+      PrefetchHooks Function({bool todoItemsRefs})
+    >;
 typedef $$TodoItemsTableCreateCompanionBuilder = TodoItemsCompanion Function({
   required String id,
   required String title,
   Value<String?> details,
   Value<DateTime?> dueAt,
   Value<DateTime?> completedAt,
+  Value<String?> listId,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<DateTime?> deletedAt,
@@ -19708,6 +22100,7 @@ typedef $$TodoItemsTableUpdateCompanionBuilder = TodoItemsCompanion Function({
   Value<String?> details,
   Value<DateTime?> dueAt,
   Value<DateTime?> completedAt,
+  Value<String?> listId,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
@@ -19717,6 +22110,23 @@ typedef $$TodoItemsTableUpdateCompanionBuilder = TodoItemsCompanion Function({
 final class $$TodoItemsTableReferences
     extends BaseReferences<_$AppDatabase, $TodoItemsTable, TodoItem> {
   $$TodoItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TodoListsTable _listIdTable(_$AppDatabase db) =>
+      db.todoLists.createAlias('todo_items__list_id__todo_lists__id');
+
+  $$TodoListsTableProcessedTableManager? get listId {
+    final $_column = $_itemColumn<String>('list_id');
+    if ($_column == null) return null;
+    final manager = $$TodoListsTableTableManager(
+      $_db,
+      $_db.todoLists,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_listIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$RemindersTable, List<Reminder>>
   _remindersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -19790,6 +22200,29 @@ class $$TodoItemsTableFilterComposer
         column: $table.deletedAt,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  $$TodoListsTableFilterComposer get listId {
+    final $$TodoListsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.todoLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TodoListsTableFilterComposer(
+            $db: $db,
+            $table: $db.todoLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> remindersRefs(
     Expression<bool> Function($$RemindersTableFilterComposer f) f,
@@ -19865,6 +22298,29 @@ class $$TodoItemsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$TodoListsTableOrderingComposer get listId {
+    final $$TodoListsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.todoLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TodoListsTableOrderingComposer(
+            $db: $db,
+            $table: $db.todoLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$TodoItemsTableAnnotationComposer
@@ -19902,6 +22358,29 @@ class $$TodoItemsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$TodoListsTableAnnotationComposer get listId {
+    final $$TodoListsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.todoLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TodoListsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.todoLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> remindersRefs<T extends Object>(
     Expression<T> Function($$RemindersTableAnnotationComposer a) f,
@@ -19942,7 +22421,7 @@ class $$TodoItemsTableTableManager
           $$TodoItemsTableUpdateCompanionBuilder,
           (TodoItem, $$TodoItemsTableReferences),
           TodoItem,
-          PrefetchHooks Function({bool remindersRefs})
+          PrefetchHooks Function({bool listId, bool remindersRefs})
         > {
   $$TodoItemsTableTableManager(_$AppDatabase db, $TodoItemsTable table)
     : super(
@@ -19962,6 +22441,7 @@ class $$TodoItemsTableTableManager
                 Value<String?> details = const Value.absent(),
                 Value<DateTime?> dueAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
+                Value<String?> listId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -19972,6 +22452,7 @@ class $$TodoItemsTableTableManager
                 details: details,
                 dueAt: dueAt,
                 completedAt: completedAt,
+                listId: listId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -19984,6 +22465,7 @@ class $$TodoItemsTableTableManager
                 Value<String?> details = const Value.absent(),
                 Value<DateTime?> dueAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
+                Value<String?> listId = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -19994,6 +22476,7 @@ class $$TodoItemsTableTableManager
                 details: details,
                 dueAt: dueAt,
                 completedAt: completedAt,
+                listId: listId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20007,11 +22490,40 @@ class $$TodoItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({remindersRefs = false}) {
+          prefetchHooksCallback: ({listId = false, remindersRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [if (remindersRefs) db.reminders],
-              addJoins: null,
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (listId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.listId,
+                        referencedTable: $$TodoItemsTableReferences
+                            ._listIdTable(db),
+                        referencedColumn: $$TodoItemsTableReferences
+                            ._listIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (remindersRefs)
@@ -20054,7 +22566,7 @@ typedef $$TodoItemsTableProcessedTableManager =
       $$TodoItemsTableUpdateCompanionBuilder,
       (TodoItem, $$TodoItemsTableReferences),
       TodoItem,
-      PrefetchHooks Function({bool remindersRefs})
+      PrefetchHooks Function({bool listId, bool remindersRefs})
     >;
 typedef $$RemindersTableCreateCompanionBuilder = RemindersCompanion Function({
   required String id,
@@ -20612,6 +23124,24 @@ final class $$FinanceCategoriesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$FinanceBillsTable, List<FinanceBill>>
+  _financeBillsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.financeBills,
+    aliasName: 'finance_categories__id__finance_bills__category_id',
+  );
+
+  $$FinanceBillsTableProcessedTableManager get financeBillsRefs {
+    final manager = $$FinanceBillsTableTableManager(
+      $_db,
+      $_db.financeBills,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_financeBillsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$FinanceCategoriesTableFilterComposer
@@ -20697,6 +23227,31 @@ class $$FinanceCategoriesTableFilterComposer
           }) => $$FinanceBudgetsTableFilterComposer(
             $db: $db,
             $table: $db.financeBudgets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> financeBillsRefs(
+    Expression<bool> Function($$FinanceBillsTableFilterComposer f) f,
+  ) {
+    final $$FinanceBillsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.financeBills,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FinanceBillsTableFilterComposer(
+            $db: $db,
+            $table: $db.financeBills,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -20824,6 +23379,31 @@ class $$FinanceCategoriesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> financeBillsRefs<T extends Object>(
+    Expression<T> Function($$FinanceBillsTableAnnotationComposer a) f,
+  ) {
+    final $$FinanceBillsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.financeBills,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FinanceBillsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.financeBills,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$FinanceCategoriesTableTableManager
@@ -20842,6 +23422,7 @@ class $$FinanceCategoriesTableTableManager
           PrefetchHooks Function({
             bool financeTransactionsRefs,
             bool financeBudgetsRefs,
+            bool financeBillsRefs,
           })
         > {
   $$FinanceCategoriesTableTableManager(
@@ -20905,12 +23486,17 @@ class $$FinanceCategoriesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({financeTransactionsRefs = false, financeBudgetsRefs = false}) {
+              ({
+                financeTransactionsRefs = false,
+                financeBudgetsRefs = false,
+                financeBillsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (financeTransactionsRefs) db.financeTransactions,
                     if (financeBudgetsRefs) db.financeBudgets,
+                    if (financeBillsRefs) db.financeBills,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -20955,6 +23541,26 @@ class $$FinanceCategoriesTableTableManager
                           referencedColumn: 'category_id',
                           typedResults: items,
                         ),
+                      if (financeBillsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          FinanceCategory,
+                          $FinanceCategoriesTable,
+                          FinanceBill,
+                          $FinanceBillsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FinanceCategoriesTableReferences
+                              ._financeBillsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FinanceCategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).financeBillsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'category_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -20978,6 +23584,7 @@ typedef $$FinanceCategoriesTableProcessedTableManager =
       PrefetchHooks Function({
         bool financeTransactionsRefs,
         bool financeBudgetsRefs,
+        bool financeBillsRefs,
       })
     >;
 typedef $$FinanceTransactionsTableCreateCompanionBuilder =
@@ -21785,6 +24392,764 @@ typedef $$FinanceBudgetsTableProcessedTableManager =
       (FinanceBudget, $$FinanceBudgetsTableReferences),
       FinanceBudget,
       PrefetchHooks Function({bool categoryId})
+    >;
+typedef $$FinanceBillsTableCreateCompanionBuilder =
+    FinanceBillsCompanion Function({
+      required String id,
+      required String name,
+      required int amountMinor,
+      required String currency,
+      Value<String?> categoryId,
+      required String frequency,
+      required DateTime firstDueOn,
+      required DateTime nextDueOn,
+      Value<bool> showOnCalendar,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$FinanceBillsTableUpdateCompanionBuilder =
+    FinanceBillsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<int> amountMinor,
+      Value<String> currency,
+      Value<String?> categoryId,
+      Value<String> frequency,
+      Value<DateTime> firstDueOn,
+      Value<DateTime> nextDueOn,
+      Value<bool> showOnCalendar,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+final class $$FinanceBillsTableReferences
+    extends BaseReferences<_$AppDatabase, $FinanceBillsTable, FinanceBill> {
+  $$FinanceBillsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FinanceCategoriesTable _categoryIdTable(_$AppDatabase db) => db
+      .financeCategories
+      .createAlias('finance_bills__category_id__finance_categories__id');
+
+  $$FinanceCategoriesTableProcessedTableManager? get categoryId {
+    final $_column = $_itemColumn<String>('category_id');
+    if ($_column == null) return null;
+    final manager = $$FinanceCategoriesTableTableManager(
+      $_db,
+      $_db.financeCategories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$FinanceBillsTableFilterComposer
+    extends Composer<_$AppDatabase, $FinanceBillsTable> {
+  $$FinanceBillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get firstDueOn =>
+      $composableBuilder(
+        column: $table.firstDueOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get nextDueOn =>
+      $composableBuilder(
+        column: $table.nextDueOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+        column: $table.deletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$FinanceCategoriesTableFilterComposer get categoryId {
+    final $$FinanceCategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.financeCategories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FinanceCategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.financeCategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FinanceBillsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FinanceBillsTable> {
+  $$FinanceBillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get firstDueOn => $composableBuilder(
+    column: $table.firstDueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextDueOn => $composableBuilder(
+    column: $table.nextDueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$FinanceCategoriesTableOrderingComposer get categoryId {
+    final $$FinanceCategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.financeCategories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FinanceCategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.financeCategories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$FinanceBillsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FinanceBillsTable> {
+  $$FinanceBillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get firstDueOn =>
+      $composableBuilder(
+        column: $table.firstDueOn,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get nextDueOn =>
+      $composableBuilder(column: $table.nextDueOn, builder: (column) => column);
+
+  GeneratedColumn<bool> get showOnCalendar => $composableBuilder(
+    column: $table.showOnCalendar,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$FinanceCategoriesTableAnnotationComposer get categoryId {
+    final $$FinanceCategoriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.categoryId,
+          referencedTable: $db.financeCategories,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$FinanceCategoriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.financeCategories,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$FinanceBillsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FinanceBillsTable,
+          FinanceBill,
+          $$FinanceBillsTableFilterComposer,
+          $$FinanceBillsTableOrderingComposer,
+          $$FinanceBillsTableAnnotationComposer,
+          $$FinanceBillsTableCreateCompanionBuilder,
+          $$FinanceBillsTableUpdateCompanionBuilder,
+          (FinanceBill, $$FinanceBillsTableReferences),
+          FinanceBill,
+          PrefetchHooks Function({bool categoryId})
+        > {
+  $$FinanceBillsTableTableManager(_$AppDatabase db, $FinanceBillsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FinanceBillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FinanceBillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FinanceBillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<DateTime> firstDueOn = const Value.absent(),
+                Value<DateTime> nextDueOn = const Value.absent(),
+                Value<bool> showOnCalendar = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FinanceBillsCompanion(
+                id: id,
+                name: name,
+                amountMinor: amountMinor,
+                currency: currency,
+                categoryId: categoryId,
+                frequency: frequency,
+                firstDueOn: firstDueOn,
+                nextDueOn: nextDueOn,
+                showOnCalendar: showOnCalendar,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required int amountMinor,
+                required String currency,
+                Value<String?> categoryId = const Value.absent(),
+                required String frequency,
+                required DateTime firstDueOn,
+                required DateTime nextDueOn,
+                Value<bool> showOnCalendar = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FinanceBillsCompanion.insert(
+                id: id,
+                name: name,
+                amountMinor: amountMinor,
+                currency: currency,
+                categoryId: categoryId,
+                frequency: frequency,
+                firstDueOn: firstDueOn,
+                nextDueOn: nextDueOn,
+                showOnCalendar: showOnCalendar,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FinanceBillsTable, FinanceBill>(table),
+                  $$FinanceBillsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (categoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.categoryId,
+                        referencedTable: $$FinanceBillsTableReferences
+                            ._categoryIdTable(db),
+                        referencedColumn: $$FinanceBillsTableReferences
+                            ._categoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$FinanceBillsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FinanceBillsTable,
+      FinanceBill,
+      $$FinanceBillsTableFilterComposer,
+      $$FinanceBillsTableOrderingComposer,
+      $$FinanceBillsTableAnnotationComposer,
+      $$FinanceBillsTableCreateCompanionBuilder,
+      $$FinanceBillsTableUpdateCompanionBuilder,
+      (FinanceBill, $$FinanceBillsTableReferences),
+      FinanceBill,
+      PrefetchHooks Function({bool categoryId})
+    >;
+typedef $$FinanceGoalsTableCreateCompanionBuilder =
+    FinanceGoalsCompanion Function({
+      required String id,
+      required String name,
+      required int targetMinor,
+      Value<int> savedMinor,
+      required String currency,
+      Value<DateTime?> targetDate,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$FinanceGoalsTableUpdateCompanionBuilder =
+    FinanceGoalsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<int> targetMinor,
+      Value<int> savedMinor,
+      Value<String> currency,
+      Value<DateTime?> targetDate,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$FinanceGoalsTableFilterComposer
+    extends Composer<_$AppDatabase, $FinanceGoalsTable> {
+  $$FinanceGoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get targetMinor => $composableBuilder(
+    column: $table.targetMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get savedMinor => $composableBuilder(
+    column: $table.savedMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get targetDate =>
+      $composableBuilder(
+        column: $table.targetDate,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+        column: $table.deletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$FinanceGoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FinanceGoalsTable> {
+  $$FinanceGoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetMinor => $composableBuilder(
+    column: $table.targetMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get savedMinor => $composableBuilder(
+    column: $table.savedMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FinanceGoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FinanceGoalsTable> {
+  $$FinanceGoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get targetMinor => $composableBuilder(
+    column: $table.targetMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get savedMinor => $composableBuilder(
+    column: $table.savedMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get targetDate =>
+      $composableBuilder(
+        column: $table.targetDate,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$FinanceGoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FinanceGoalsTable,
+          FinanceGoal,
+          $$FinanceGoalsTableFilterComposer,
+          $$FinanceGoalsTableOrderingComposer,
+          $$FinanceGoalsTableAnnotationComposer,
+          $$FinanceGoalsTableCreateCompanionBuilder,
+          $$FinanceGoalsTableUpdateCompanionBuilder,
+          (
+            FinanceGoal,
+            BaseReferences<_$AppDatabase, $FinanceGoalsTable, FinanceGoal>,
+          ),
+          FinanceGoal,
+          PrefetchHooks Function()
+        > {
+  $$FinanceGoalsTableTableManager(_$AppDatabase db, $FinanceGoalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FinanceGoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FinanceGoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FinanceGoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> targetMinor = const Value.absent(),
+                Value<int> savedMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FinanceGoalsCompanion(
+                id: id,
+                name: name,
+                targetMinor: targetMinor,
+                savedMinor: savedMinor,
+                currency: currency,
+                targetDate: targetDate,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required int targetMinor,
+                Value<int> savedMinor = const Value.absent(),
+                required String currency,
+                Value<DateTime?> targetDate = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FinanceGoalsCompanion.insert(
+                id: id,
+                name: name,
+                targetMinor: targetMinor,
+                savedMinor: savedMinor,
+                currency: currency,
+                targetDate: targetDate,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FinanceGoalsTable, FinanceGoal>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FinanceGoalsTable,
+                    FinanceGoal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FinanceGoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FinanceGoalsTable,
+      FinanceGoal,
+      $$FinanceGoalsTableFilterComposer,
+      $$FinanceGoalsTableOrderingComposer,
+      $$FinanceGoalsTableAnnotationComposer,
+      $$FinanceGoalsTableCreateCompanionBuilder,
+      $$FinanceGoalsTableUpdateCompanionBuilder,
+      (
+        FinanceGoal,
+        BaseReferences<_$AppDatabase, $FinanceGoalsTable, FinanceGoal>,
+      ),
+      FinanceGoal,
+      PrefetchHooks Function()
     >;
 typedef $$MemoryItemsTableCreateCompanionBuilder =
     MemoryItemsCompanion Function({
@@ -23652,6 +27017,8 @@ class $AppDatabaseManager {
       );
   $$ScheduleEventsTableTableManager get scheduleEvents =>
       $$ScheduleEventsTableTableManager(_db, _db.scheduleEvents);
+  $$TodoListsTableTableManager get todoLists =>
+      $$TodoListsTableTableManager(_db, _db.todoLists);
   $$TodoItemsTableTableManager get todoItems =>
       $$TodoItemsTableTableManager(_db, _db.todoItems);
   $$RemindersTableTableManager get reminders =>
@@ -23662,6 +27029,10 @@ class $AppDatabaseManager {
       $$FinanceTransactionsTableTableManager(_db, _db.financeTransactions);
   $$FinanceBudgetsTableTableManager get financeBudgets =>
       $$FinanceBudgetsTableTableManager(_db, _db.financeBudgets);
+  $$FinanceBillsTableTableManager get financeBills =>
+      $$FinanceBillsTableTableManager(_db, _db.financeBills);
+  $$FinanceGoalsTableTableManager get financeGoals =>
+      $$FinanceGoalsTableTableManager(_db, _db.financeGoals);
   $$MemoryItemsTableTableManager get memoryItems =>
       $$MemoryItemsTableTableManager(_db, _db.memoryItems);
   $$MemoryTagsTableTableManager get memoryTags =>

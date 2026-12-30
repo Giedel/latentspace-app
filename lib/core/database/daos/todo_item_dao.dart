@@ -98,6 +98,7 @@ class TodoItemDao extends DatabaseAccessor<AppDatabase>
     Value<String?> details = const Value.absent(),
     Value<DateTime?> dueAt = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
+    Value<String?> listId = const Value.absent(),
     required DateTime updatedAt,
   }) {
     return (update(todoItems)..where((t) => t.id.equals(id))).write(
@@ -106,6 +107,7 @@ class TodoItemDao extends DatabaseAccessor<AppDatabase>
         details: details,
         dueAt: dueAt,
         completedAt: completedAt,
+        listId: listId,
         updatedAt: Value(updatedAt),
       ),
     );

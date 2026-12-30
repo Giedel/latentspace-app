@@ -13,6 +13,8 @@ import 'package:latentspace/core/trash/trash_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../helpers/schema_v10_downgrade.dart';
+
 void main() {
   late Directory root;
   late Directory support;
@@ -244,6 +246,7 @@ void main() {
   test('upgrades a backup with an older schema', () async {
     final backup = await backupThenChange();
     final old = sqlite3.open(backup.file.path);
+    schemaV10Removals.forEach(old.execute);
     for (final table in ['events', 'links', 'tags', 'items']) {
       old.execute('DROP TABLE memory_$table');
     }

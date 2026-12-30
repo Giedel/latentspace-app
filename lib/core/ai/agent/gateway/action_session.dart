@@ -385,8 +385,8 @@ class ActionSession {
   static const _systemInstruction =
       '$assistantInstruction\n'
       'Handle the request with your functions. For another action or domain call '
-      'inspectDomain: notes are in notes, money in finances, events, '
-      'reminders and to-dos in calendar.\n'
+      'inspectDomain: notes are in notes, money in finances, to-dos '
+      'in todos, events and reminders in calendar.\n'
       '${ActionGateway.activityInstruction}\n'
       'Work out dates and times yourself. Never show or ask for ids.\n'
       'The user sees only your words, not results. Compare each result with '

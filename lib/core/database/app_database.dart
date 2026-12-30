@@ -12,8 +12,10 @@ import 'daos/agent_tool_call_dao.dart';
 import 'daos/conversation_dao.dart';
 import 'daos/domain_action_journal_dao.dart';
 import 'daos/file_snapshot_dao.dart';
+import 'daos/finance_bill_dao.dart';
 import 'daos/finance_budget_dao.dart';
 import 'daos/finance_category_dao.dart';
+import 'daos/finance_goal_dao.dart';
 import 'daos/finance_transaction_dao.dart';
 import 'daos/memory_event_dao.dart';
 import 'daos/memory_item_dao.dart';
@@ -26,6 +28,7 @@ import 'daos/reversal_failure_report_dao.dart';
 import 'daos/schedule_event_dao.dart';
 import 'daos/settings_dao.dart';
 import 'daos/todo_item_dao.dart';
+import 'daos/todo_list_dao.dart';
 import 'daos/workspace_dao.dart';
 import 'tables/agent_events_table.dart';
 import 'tables/agent_tasks_table.dart';
@@ -35,8 +38,10 @@ import 'tables/conversation_messages_table.dart';
 import 'tables/conversations_table.dart';
 import 'tables/domain_action_journal_table.dart';
 import 'tables/file_snapshots_table.dart';
+import 'tables/finance_bills_table.dart';
 import 'tables/finance_budgets_table.dart';
 import 'tables/finance_categories_table.dart';
+import 'tables/finance_goals_table.dart';
 import 'tables/finance_transactions_table.dart';
 import 'tables/local_models_table.dart';
 import 'tables/memory_events_table.dart';
@@ -49,6 +54,7 @@ import 'tables/reversal_failure_report_table.dart';
 import 'tables/schedule_events_table.dart';
 import 'tables/task_artifacts_table.dart';
 import 'tables/todo_items_table.dart';
+import 'tables/todo_lists_table.dart';
 import 'tables/workspaces_table.dart';
 
 part 'app_database.g.dart';
@@ -104,11 +110,14 @@ _defaultFinanceCategories = [
     DomainActionJournal,
     ReversalFailureReports,
     ScheduleEvents,
+    TodoLists,
     TodoItems,
     Reminders,
     FinanceCategories,
     FinanceTransactions,
     FinanceBudgets,
+    FinanceBills,
+    FinanceGoals,
     MemoryItems,
     MemoryTags,
     MemoryLinks,
@@ -128,10 +137,13 @@ _defaultFinanceCategories = [
     ReversalFailureReportDao,
     ScheduleEventDao,
     TodoItemDao,
+    TodoListDao,
     ReminderDao,
     FinanceCategoryDao,
     FinanceTransactionDao,
     FinanceBudgetDao,
+    FinanceBillDao,
+    FinanceGoalDao,
     MemoryItemDao,
     MemoryTagDao,
     MemoryLinkDao,
@@ -148,7 +160,7 @@ class AppDatabase extends _$AppDatabase {
     : super(_openConnection(beforeOpen));
 
   static const fileName = 'latentspace.sqlite';
-  static const currentSchemaVersion = 9;
+  static const currentSchemaVersion = 10;
 
   /// Every trigger the app creates. A restore refuses any other, so when one of
   /// these changes, keep the old text here for older backups.
@@ -200,6 +212,7 @@ class AppDatabase extends _$AppDatabase {
         await _createSchedulingIndexes();
         await _createFinanceIndexes();
         await _createMemoryIndexes();
+        await _createRedesignIndexes();
         await _seedDefaultFinanceCategories();
       },
       onUpgrade: (m, from, to) async {
@@ -259,6 +272,22 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(memoryLinks);
           await m.createTable(memoryEvents);
           await _createMemoryIndexes();
+        }
+        if (from < 10) {
+          await m.createTable(todoLists);
+          await m.createTable(financeBills);
+          await m.createTable(financeGoals);
+          // An older database just got these tables above, with every column.
+          if (from >= 5) {
+            await m.addColumn(notes, notes.richContent);
+            await m.addColumn(notes, notes.pinnedAt);
+          }
+          if (from >= 7) {
+            await m.addColumn(scheduleEvents, scheduleEvents.allDay);
+            await m.addColumn(scheduleEvents, scheduleEvents.color);
+            await m.addColumn(todoItems, todoItems.listId);
+          }
+          await _createRedesignIndexes();
         }
       },
       beforeOpen: (details) async {
@@ -365,6 +394,30 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_memory_links_target_type_target_id '
       'ON memory_links (target_type, target_id)',
+    );
+  }
+
+  /// Indexes of the tables and columns added in version 10.
+  Future<void> _createRedesignIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_todo_items_list_id '
+      'ON todo_items (list_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_todo_lists_deleted_at '
+      'ON todo_lists (deleted_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_bills_next_due_on '
+      'ON finance_bills (next_due_on) WHERE deleted_at IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_bills_deleted_at '
+      'ON finance_bills (deleted_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_finance_goals_deleted_at '
+      'ON finance_goals (deleted_at)',
     );
   }
 

@@ -9,8 +9,11 @@ String trashKindLabel(TrashKind kind) => switch (kind) {
   TrashKind.event => 'Event',
   TrashKind.reminder => 'Reminder',
   TrashKind.todo => 'To-do',
+  TrashKind.todoList => 'To-do list',
   TrashKind.transaction => 'Transaction',
   TrashKind.budget => 'Budget',
+  TrashKind.bill => 'Bill',
+  TrashKind.goal => 'Savings goal',
   TrashKind.category => 'Category',
   TrashKind.memory => 'Memory',
 };
@@ -27,8 +30,11 @@ IconData trashKindIcon(TrashKind kind) => switch (kind) {
   TrashKind.event => Symbols.event_rounded,
   TrashKind.reminder => Symbols.notifications_rounded,
   TrashKind.todo => Symbols.checklist_rounded,
+  TrashKind.todoList => Symbols.list_alt_rounded,
   TrashKind.transaction => Symbols.receipt_long_rounded,
   TrashKind.budget => Symbols.savings_rounded,
+  TrashKind.bill => Symbols.event_repeat_rounded,
+  TrashKind.goal => Symbols.flag_rounded,
   TrashKind.category => Symbols.category_rounded,
   TrashKind.memory => Symbols.psychology_rounded,
 };
@@ -48,6 +54,8 @@ String trashRestoreError(TrashItem item, TrashProblem problem) =>
       TrashProblem.conflict => switch (item.kind) {
         TrashKind.budget =>
           'This category already has a budget. Delete that one first.',
+        TrashKind.todoList =>
+          'You already have a list with this name. Rename that one first.',
         _ => 'You already have an item like this, so it was not restored.',
       },
       TrashProblem.expired =>

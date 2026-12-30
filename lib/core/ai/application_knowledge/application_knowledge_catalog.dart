@@ -73,7 +73,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.navigation,
       label: 'Navigation',
-      purpose: 'Move between application pages using the existing shell and navigation.',
+      purpose: 'Moves between the pages of the app.',
       aliases: const ['navigate', 'open page', 'go to', 'screen', 'tab'],
       limitations: const [
         'Only known application destinations can be opened.',
@@ -89,7 +89,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.home,
       label: 'Home',
-      purpose: "Shows Today's Focus and links to task history and task detail.",
+      purpose: 'Shows the day at a glance and links to task history.',
       aliases: const ['today', "today's focus", 'dashboard', 'overview'],
       limitations: const [
         'UI-only: no agent tool reads or changes the Home page.',
@@ -99,22 +99,18 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.calendar,
       label: 'Calendar',
-      purpose: 'Manages calendar events, reminders, to-dos, and the upcoming agenda.',
+      purpose: 'Manages events, reminders, and the upcoming agenda.',
       aliases: const [
         'events',
         'calendar',
         'planner',
         'reminders',
-        'todos',
-        'to-dos',
-        'tasks',
         'agenda',
         'schedule',
         'upcoming',
       ],
       limitations: const [
-        'Deleting an event or to-do disables linked active reminders.',
-        'Completing a to-do disables linked reminders.',
+        'Deleting an event disables linked active reminders.',
       ],
       operations: [
         _read(
@@ -123,9 +119,14 @@ abstract final class ApplicationKnowledgeCatalog {
         ),
         _read('read_event', 'Read a calendar event by id.'),
         _read('read_reminder', 'Read a reminder by id.'),
-        _read('read_todo', 'Read a to-do item by id.'),
-        _write('create_event', 'Create a calendar event.'),
-        _write('update_event', 'Update an existing calendar event.'),
+        _write(
+          'create_event',
+          'Create a calendar event, timed or all-day, with a colour, a place and a reminder.',
+        ),
+        _write(
+          'update_event',
+          'Update an existing calendar event, its colour or its reminder.',
+        ),
         _askFirst(
           'delete_event',
           'Soft-delete a calendar event and disable linked reminders.',
@@ -136,6 +137,20 @@ abstract final class ApplicationKnowledgeCatalog {
         ),
         _write('update_reminder', 'Update an existing reminder.'),
         _askFirst('delete_reminder', 'Delete a reminder.'),
+      ],
+    ),
+    _area(
+      id: ApplicationAreaId.todos,
+      label: 'To-dos',
+      purpose: 'Manages to-dos and their lists.',
+      aliases: const ['todos', 'to-dos', 'tasks', 'checklist'],
+      limitations: const [
+        'Completing or deleting a to-do disables its linked reminders.',
+        'Deleting a list keeps its to-dos.',
+      ],
+      operations: [
+        _read('list_todos', 'List to-dos, of one list or of all.'),
+        _read('read_todo', 'Read a to-do item by id.'),
         _write(
           'create_todo',
           'Create a to-do item without a due date or with one.',
@@ -149,12 +164,18 @@ abstract final class ApplicationKnowledgeCatalog {
           'complete_todo',
           'Mark a to-do item complete and disable linked reminders.',
         ),
+        _write('create_todo_list', 'Create a to-do list.'),
+        _write('rename_todo_list', 'Rename a to-do list.'),
+        _askFirst(
+          'delete_todo_list',
+          'Delete a to-do list and keep its to-dos.',
+        ),
       ],
     ),
     _area(
       id: ApplicationAreaId.notes,
       label: 'Notes',
-      purpose: 'Stores and searches notes and opens the Memory page as a separate screen.',
+      purpose: 'Stores and searches notes.',
       aliases: const ['notes', 'note', 'library', 'editor', 'write'],
       limitations: const [
         'There is no automatic note-to-memory linkage.',
@@ -172,7 +193,8 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.finances,
       label: 'Finances',
-      purpose: 'Tracks monthly financial transactions, spending summaries, budgets, and categories.',
+      purpose:
+          'Tracks transactions, monthly spending, budgets, and categories.',
       aliases: const [
         'finance',
         'money',
@@ -189,8 +211,6 @@ abstract final class ApplicationKnowledgeCatalog {
         'grocery',
         'groceries',
         'income',
-        'bill',
-        'bills',
       ],
       limitations: const [
         'Deleting a category soft-deletes its active budget and leaves transactions stored as uncategorized.',
@@ -219,9 +239,42 @@ abstract final class ApplicationKnowledgeCatalog {
       ],
     ),
     _area(
+      id: ApplicationAreaId.bills,
+      label: 'Bills',
+      purpose: 'Plans recurring bills, such as rent.',
+      aliases: const ['bill', 'bills', 'subscription', 'subscriptions', 'rent'],
+      limitations: const [
+        'A bill is a plan: only paying it adds an expense.',
+        'The app never sends money.',
+      ],
+      operations: [
+        _read('list_bills', 'List recurring bills, soonest due first.'),
+        _write('create_bill', 'Create a recurring bill.'),
+        _write('update_bill', 'Update a recurring bill.'),
+        _write('pay_bill', 'Record a payment and move the due date on.'),
+        _askFirst('delete_bill', 'Soft-delete a recurring bill.'),
+      ],
+    ),
+    _area(
+      id: ApplicationAreaId.goals,
+      label: 'Savings goals',
+      purpose: 'Tracks savings goals.',
+      aliases: const ['goal', 'goals', 'savings', 'saving'],
+      limitations: const [
+        'Adding to a goal is not a transaction and does not change spending.',
+      ],
+      operations: [
+        _read('list_goals', 'List savings goals with their progress.'),
+        _write('create_goal', 'Create a savings goal.'),
+        _write('update_goal', 'Update a savings goal.'),
+        _write('add_to_goal', 'Add money to a goal or take some out.'),
+        _askFirst('delete_goal', 'Soft-delete a savings goal.'),
+      ],
+    ),
+    _area(
       id: ApplicationAreaId.memory,
       label: 'Memory',
-      purpose: 'Stores durable saved memories that the assistant can recall and correct.',
+      purpose: 'Stores memories that the assistant can recall and correct.',
       aliases: const [
         'remember',
         'saved information',
@@ -281,8 +334,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.research,
       label: 'Research',
-      purpose:
-          'Searches public web pages and reads webpage content for research.',
+      purpose: 'Searches and reads public web pages.',
       aliases: const [
         'web search',
         'webpage',
@@ -351,7 +403,7 @@ abstract final class ApplicationKnowledgeCatalog {
   static const List<ApplicationRelationship> relationships = [
     ApplicationRelationship(
       id: 'scheduling_reminders_to_parents',
-      areaIds: {ApplicationAreaId.calendar},
+      areaIds: {ApplicationAreaId.calendar, ApplicationAreaId.todos},
       summary: 'A reminder can reference one active calendar event or one active to-do item; a reminder cannot link to both. Deleting or completing the parent disables its linked active reminders.',
       limitation: 'Do not treat reminders as linked to multiple parents or to standalone reminders as having a parent.',
     ),

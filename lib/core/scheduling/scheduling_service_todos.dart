@@ -4,13 +4,16 @@ part of 'scheduling_service.dart';
 mixin _TodoOperations on _SchedulingCore {
   /// Creates a validated todo and returns the stored row.
   ///
-  /// [dueAt] is stored as a UTC instant when given.
+  /// [dueAt] is stored as a UTC instant when given. [listId] must be an active
+  /// list.
   Future<TodoItem> createTodo({
     required String title,
     String? details,
     DateTime? dueAt,
+    String? listId,
   }) async {
     final resolvedTitle = _validateTitle(title);
+    if (listId != null) await _requireActiveList(listId);
     final now = _clock();
     final id = _uuid.v4();
     await _todos.insertTodo(
@@ -19,6 +22,7 @@ mixin _TodoOperations on _SchedulingCore {
         title: resolvedTitle,
         details: Value(details),
         dueAt: Value(dueAt?.toUtc()),
+        listId: Value(listId),
         createdAt: now,
         updatedAt: now,
       ),
@@ -47,37 +51,55 @@ mixin _TodoOperations on _SchedulingCore {
   Future<List<TodoItem>> listActiveTodos() => _todos.getActiveTodos();
 
   /// Finds open todos by the words someone used, or by id.
-  Future<WordMatches<TodoItem>> findTodos(String words) async {
+  ///
+  /// With [orCompleted], completed ones count when no open one fits.
+  Future<WordMatches<TodoItem>> findTodos(
+    String words, {
+    bool orCompleted = false,
+  }) async {
     final byId = await getTodo(words.trim());
     if (byId != null) return (items: [byId], isCertain: true);
-    return WordMatcher.find(
-      await listOpenTodos(),
+    WordMatches<TodoItem> find(List<TodoItem> todos) => WordMatcher.find(
+      todos,
       words,
       textOf: (todo) => todo.title,
       dayOf: (todo) => todo.dueAt?.toLocal(),
       today: _clock().toLocal(),
       kindWords: const {'todo', 'todos', 'do', 'dos', 'task', 'list'},
     );
+    final open = find(await listOpenTodos());
+    if (open.isCertain || !orCompleted) return open;
+    final all = find(await listActiveTodos());
+    return all.isCertain ? all : open;
   }
 
   /// Updates the active todo and returns the stored row.
   ///
   /// A null argument leaves that field unchanged. Because null already means
   /// "unchanged", clearing the due date needs [clearDueAt]; setting and
-  /// clearing it in the same call is rejected.
+  /// clearing it in the same call is rejected. The same goes for [listId] and
+  /// [clearList]. An empty [details] clears the details.
   Future<TodoItem> updateTodo(
     String id, {
     String? title,
     String? details,
     DateTime? dueAt,
     bool clearDueAt = false,
+    String? listId,
+    bool clearList = false,
   }) async {
     if (clearDueAt && dueAt != null) {
       throw const SchedulingValidationException(
         'Cannot set and clear the due date at once',
       );
     }
+    if (clearList && listId != null) {
+      throw const SchedulingValidationException(
+        'Cannot set and clear the list at once',
+      );
+    }
     await _requireActiveTodo(id);
+    if (listId != null) await _requireActiveList(listId);
     final resolvedTitle = title == null ? null : _validateTitle(title);
 
     final Value<DateTime?> dueAtValue;
@@ -94,8 +116,13 @@ mixin _TodoOperations on _SchedulingCore {
       title: resolvedTitle == null
           ? const Value.absent()
           : Value(resolvedTitle),
-      details: details == null ? const Value.absent() : Value(details),
+      details: _clearable(details),
       dueAt: dueAtValue,
+      listId: clearList
+          ? const Value(null)
+          : listId == null
+          ? const Value.absent()
+          : Value(listId),
       updatedAt: _clock(),
     );
     if (rows != 1) {

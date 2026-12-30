@@ -5,6 +5,7 @@ import 'package:latentspace/core/ai/agent/tools/notes/create_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/delete_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/notes_tool_support.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/notes_tools.dart';
+import 'package:latentspace/core/ai/agent/tools/notes/read_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/notes/update_note_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_cancellation.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
@@ -461,6 +462,73 @@ void main() {
     });
   });
 
+  group('formatting', () {
+    const recipe = '# Bread\n- [ ] Flour\n- [x] Salt\n**Bake** it';
+
+    Future<Map<String, Object?>> update(Note note, Object? content) async =>
+        (await UpdateNoteTool(service).execute(ToolContext(taskId: taskId), {
+          'id': note.id,
+          'content': content,
+        })).toJson();
+
+    Future<Note> create() async {
+      final result = await CreateNoteTool(service)
+          .execute(ToolContext(taskId: taskId), {'content': recipe});
+      return (await service.getActiveNote('${result.toJson()['id']}'))!;
+    }
+
+    test('Markdown becomes formatting, and the text stays plain', () async {
+      final note = await create();
+      expect(note.title, 'Bread');
+      expect(note.content, 'Bread\nFlour\nSalt\nBake it');
+      expect(note.richContent, isNotNull);
+    });
+
+    test('the model reads Markdown and changes it without loss', () async {
+      final note = await create();
+      final read = await ReadNoteTool(service)
+          .execute(const ToolContext(), {'id': note.id});
+      expect(read.toJson()['content'], recipe);
+
+      final done = recipe.replaceFirst('[ ]', '[x]');
+      final result = await update(note, done);
+      final stored = (await service.getActiveNote(note.id))!;
+      expect(NotesToolSupport.readableContent(stored), done);
+      expect(result.containsKey('formatting_removed'), isFalse);
+    });
+
+    test('says when the formatting is gone', () async {
+      final note = await create();
+      final result = await update(note, 'Bread\nFlour\nSalt\nBake it');
+      expect(result['formatting_removed'], isTrue);
+      expect((await service.getActiveNote(note.id))!.richContent, isNull);
+    });
+
+    test('text sent back as it was read changes nothing', () async {
+      final note = await create();
+      final executor = UpdateNoteTool(service);
+      await executor.execute(ToolContext(taskId: taskId), {
+        'id': note.id,
+        'title': 'Loaf',
+        'content': recipe,
+      });
+      final stored = (await service.getActiveNote(note.id))!;
+      expect(stored.title, 'Loaf');
+      expect(stored.richContent, note.richContent);
+    });
+
+    test('a note is pinned and unpinned', () async {
+      final note = await create();
+      for (final pinned in [true, false]) {
+        final result = await UpdateNoteTool(service).execute(
+          ToolContext(taskId: taskId),
+          {'id': note.id, 'pinned': pinned},
+        );
+        expect(result.toJson()['pinned'], pinned ? isTrue : isNull);
+      }
+    });
+  });
+
   group('update_note on a long note', () {
     Future<Note> noteOf(int length) =>
         service.createNote(title: 'Long', content: 'x' * length);
@@ -517,6 +585,8 @@ class _CountingNotesService extends NotesService {
     String id, {
     String? title,
     String? content,
+    String? richContent,
+    bool? isPinned,
     JournalContext? journal,
   }) {
     updateCalls++;
@@ -524,6 +594,8 @@ class _CountingNotesService extends NotesService {
       id,
       title: title,
       content: content,
+      richContent: richContent,
+      isPinned: isPinned,
       journal: journal,
     );
   }

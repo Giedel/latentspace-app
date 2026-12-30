@@ -4,8 +4,11 @@ enum TrashKind {
   event,
   reminder,
   todo,
+  todoList,
   transaction,
   budget,
+  bill,
+  goal,
   category,
   memory,
 }

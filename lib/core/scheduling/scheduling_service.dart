@@ -5,7 +5,9 @@ import '../database/app_database.dart';
 import '../database/daos/reminder_dao.dart';
 import '../database/daos/schedule_event_dao.dart';
 import '../database/daos/todo_item_dao.dart';
+import '../database/daos/todo_list_dao.dart';
 import '../matching/word_matcher.dart';
+import 'event_details.dart';
 import 'recurrence.dart';
 import 'scheduling_errors.dart';
 import 'scheduling_time.dart';
@@ -14,6 +16,7 @@ import 'upcoming_agenda.dart';
 part 'scheduling_service_core.dart';
 part 'scheduling_service_events.dart';
 part 'scheduling_service_reminders.dart';
+part 'scheduling_service_lists.dart';
 part 'scheduling_service_todos.dart';
 
 /// Owns the scheduling business rules above the scheduling DAOs.
@@ -24,7 +27,7 @@ part 'scheduling_service_todos.dart';
 /// touch the database directly.
 ///
 /// The operations are grouped by domain into [_EventOperations],
-/// [_ReminderOperations] and [_TodoOperations], sharing the validation helpers
+/// [_ReminderOperations], [_ListOperations] and [_TodoOperations], sharing the validation helpers
 /// of [_SchedulingCore].
 ///
 /// Invalid input and missing or soft-deleted targets fail with
@@ -35,6 +38,7 @@ class SchedulingService
         _SchedulingCore,
         _EventOperations,
         _ReminderOperations,
+        _ListOperations,
         _TodoOperations {
   SchedulingService({
     required ScheduleEventDao events,
@@ -46,6 +50,7 @@ class SchedulingService
   }) : _events = events, // ignore: prefer_initializing_formals
        _reminders = reminders, // ignore: prefer_initializing_formals
        _todos = todos, // ignore: prefer_initializing_formals
+       _lists = todos.attachedDatabase.todoListDao,
        _time = time ?? SchedulingTime(),
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now;
@@ -53,8 +58,17 @@ class SchedulingService
   /// The longest accepted title.
   static const int maxTitleLength = 200;
 
+  /// The longest accepted name of a to-do list.
+  static const int maxListNameLength = 100;
+
   /// The largest accepted agenda limit.
   static const int maxLimit = UpcomingAgenda.maxLimit;
+
+  /// The longest accepted time between a reminder and its event.
+  static const maxReminderLead = Duration(days: 28);
+
+  /// When a reminder of an all-day event counts from, on its first day.
+  static const allDayReminderHour = 9;
 
   @override
   final ScheduleEventDao _events;
@@ -62,6 +76,9 @@ class SchedulingService
   final ReminderDao _reminders;
   @override
   final TodoItemDao _todos;
+  @override
+  final TodoListDao _lists;
+  @override
   final SchedulingTime _time;
   @override
   final Uuid _uuid;

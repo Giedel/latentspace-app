@@ -5,6 +5,8 @@ mixin _FinanceCore {
   FinanceCategoryDao get _categories;
   FinanceTransactionDao get _transactions;
   FinanceBudgetDao get _budgets;
+  FinanceBillDao get _bills;
+  FinanceGoalDao get _goals;
   Uuid get _uuid;
   DateTime Function() get _clock;
 
@@ -15,6 +17,18 @@ mixin _FinanceCore {
       throw FinanceException(
         FinanceErrorCode.invalidCategoryName,
         'Category name must contain 1-${FinanceService.maxCategoryNameLength} characters',
+      );
+    }
+    return trimmed;
+  }
+
+  /// Validates the name of a bill or goal and returns it trimmed.
+  String _validateName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > FinanceService.maxNameLength) {
+      throw const FinanceException(
+        FinanceErrorCode.invalidName,
+        'Name must contain 1-${FinanceService.maxNameLength} characters',
       );
     }
     return trimmed;

@@ -462,8 +462,11 @@ void main() {
     expect((properties['domain'] as Map)['enum'], [
       'navigation',
       'calendar',
+      'todos',
       'notes',
       'finances',
+      'bills',
+      'goals',
       'memory',
       'research',
     ]);

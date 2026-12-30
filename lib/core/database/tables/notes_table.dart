@@ -12,7 +12,15 @@ class Notes extends Table {
 
   TextColumn get title => text().withLength(min: 1, max: 200)();
 
+  /// The note as plain text. Search and the assistant read this.
   TextColumn get content => text()();
+
+  /// The formatted note as Quill Delta JSON. Null means the note is plain text.
+  /// When set, its text always equals [content].
+  TextColumn get richContent => text().nullable()();
+
+  /// When the note was pinned. Null means it is not pinned.
+  DateTimeColumn get pinnedAt => dateTime().nullable()();
 
   DateTimeColumn get createdAt => dateTime()();
 

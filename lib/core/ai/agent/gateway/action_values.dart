@@ -132,7 +132,9 @@ abstract final class ActionValues {
   /// out from a date.
   static String? _dayOf(Map<Object?, Object?> item, DateTime now) {
     final value = [
-      for (final key in const ['at', 'start_at', 'trigger_at', 'occurred_on'])
+      for (final key in const [
+        ...['at', 'start_at', 'first_day', 'trigger_at', 'occurred_on'],
+      ])
         if (item[key] case final String text) text,
     ].firstOrNull;
     final instant = value == null ? null : DateTime.tryParse(value);

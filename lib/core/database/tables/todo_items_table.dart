@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../converters/utc_epoch_millis_converter.dart';
+import 'todo_lists_table.dart';
 
 /// A to-do item.
 ///
@@ -24,6 +25,13 @@ class TodoItems extends Table {
   /// item is still open.
   IntColumn get completedAt =>
       integer().map(const UtcEpochMillisConverter()).nullable()();
+
+  /// Optional list. An erased list leaves its items without one.
+  TextColumn get listId => text().nullable().references(
+    TodoLists,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   IntColumn get createdAt => integer().map(const UtcEpochMillisConverter())();
 

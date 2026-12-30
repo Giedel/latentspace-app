@@ -961,6 +961,7 @@ class _FailingTodoService extends _TestSchedulingService {
     required String title,
     String? details,
     DateTime? dueAt,
+    String? listId,
   }) {
     throw StateError('raw write failure');
   }

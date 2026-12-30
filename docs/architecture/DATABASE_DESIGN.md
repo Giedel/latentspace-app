@@ -70,6 +70,27 @@ that every table below is implemented.
   tasks, schedule events, reminders, validation staging, memory, intent registry, and so
   on) is **proposed and not implemented**.
 
+#### Schema 10 (implemented)
+
+§1.1 was written for version 4. Version 10 only adds, so no stored row changes:
+
+- `schedule_events.all_day`, `.color`: an all-day event stores calendar dates. `start_at`
+  is the UTC midnight of the first day and `end_at` that of the day after the last one, so
+  the event stays on its days in every time zone. `color` is an `EventColor` name.
+- `todo_lists` and `todo_items.list_id`: a to-do is in one list or none. Deleting a list
+  keeps its to-dos.
+- `notes.rich_content`, `.pinned_at`: Quill Delta JSON of the same text as `content`, which
+  stays the source for search, previews and titles. `NoteDocument` converts it to Markdown
+  and back for the assistant and the export.
+- `finance_bills`: a plan, never a transaction. `first_due_on` anchors the pattern, so a bill
+  of the 31st returns to the 31st after a shorter month; `next_due_on` is the next unpaid
+  date. Paying adds the expense and moves the date in one database transaction.
+- `finance_goals`: the saved and target amounts of a goal in its own currency. Not part of
+  income or expenses.
+
+Bills, goals and to-do lists are soft-deleted and follow the Trash, export, backup and
+30-day erase like the other kinds.
+
 ### 1.2 Conversation Schema (Implemented in schemaVersion 4)
 
 This section records the conversation schema approved for C4.1 and implemented by
