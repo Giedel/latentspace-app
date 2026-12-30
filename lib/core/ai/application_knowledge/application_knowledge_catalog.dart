@@ -73,7 +73,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.navigation,
       label: 'Navigation',
-      purpose: 'Move between application pages using the existing shell and navigation.',
+      purpose: 'Moves between the pages of the app.',
       aliases: const ['navigate', 'open page', 'go to', 'screen', 'tab'],
       limitations: const [
         'Only known application destinations can be opened.',
@@ -89,7 +89,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.home,
       label: 'Home',
-      purpose: "Shows Today's Focus and links to task history and task detail.",
+      purpose: 'Shows the day at a glance and links to task history.',
       aliases: const ['today', "today's focus", 'dashboard', 'overview'],
       limitations: const [
         'UI-only: no agent tool reads or changes the Home page.',
@@ -99,7 +99,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.calendar,
       label: 'Calendar',
-      purpose: 'Manages calendar events, reminders, and the upcoming agenda.',
+      purpose: 'Manages events, reminders, and the upcoming agenda.',
       aliases: const [
         'events',
         'calendar',
@@ -142,7 +142,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.todos,
       label: 'To-dos',
-      purpose: 'Manages to-dos and the lists they are in.',
+      purpose: 'Manages to-dos and their lists.',
       aliases: const ['todos', 'to-dos', 'tasks', 'checklist'],
       limitations: const [
         'Completing or deleting a to-do disables its linked reminders.',
@@ -175,7 +175,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.notes,
       label: 'Notes',
-      purpose: 'Stores and searches notes and opens the Memory page as a separate screen.',
+      purpose: 'Stores and searches notes.',
       aliases: const ['notes', 'note', 'library', 'editor', 'write'],
       limitations: const [
         'There is no automatic note-to-memory linkage.',
@@ -193,7 +193,8 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.finances,
       label: 'Finances',
-      purpose: 'Tracks monthly financial transactions, spending summaries, budgets, and categories.',
+      purpose:
+          'Tracks transactions, monthly spending, budgets, and categories.',
       aliases: const [
         'finance',
         'money',
@@ -210,8 +211,6 @@ abstract final class ApplicationKnowledgeCatalog {
         'grocery',
         'groceries',
         'income',
-        'bill',
-        'bills',
       ],
       limitations: const [
         'Deleting a category soft-deletes its active budget and leaves transactions stored as uncategorized.',
@@ -240,9 +239,42 @@ abstract final class ApplicationKnowledgeCatalog {
       ],
     ),
     _area(
+      id: ApplicationAreaId.bills,
+      label: 'Bills',
+      purpose: 'Plans recurring bills, such as rent.',
+      aliases: const ['bill', 'bills', 'subscription', 'subscriptions', 'rent'],
+      limitations: const [
+        'A bill is a plan: only paying it adds an expense.',
+        'The app never sends money.',
+      ],
+      operations: [
+        _read('list_bills', 'List recurring bills, soonest due first.'),
+        _write('create_bill', 'Create a recurring bill.'),
+        _write('update_bill', 'Update a recurring bill.'),
+        _write('pay_bill', 'Record a payment and move the due date on.'),
+        _askFirst('delete_bill', 'Soft-delete a recurring bill.'),
+      ],
+    ),
+    _area(
+      id: ApplicationAreaId.goals,
+      label: 'Savings goals',
+      purpose: 'Tracks savings goals.',
+      aliases: const ['goal', 'goals', 'savings', 'saving'],
+      limitations: const [
+        'Adding to a goal is not a transaction and does not change spending.',
+      ],
+      operations: [
+        _read('list_goals', 'List savings goals with their progress.'),
+        _write('create_goal', 'Create a savings goal.'),
+        _write('update_goal', 'Update a savings goal.'),
+        _write('add_to_goal', 'Add money to a goal or take some out.'),
+        _askFirst('delete_goal', 'Soft-delete a savings goal.'),
+      ],
+    ),
+    _area(
       id: ApplicationAreaId.memory,
       label: 'Memory',
-      purpose: 'Stores durable saved memories that the assistant can recall and correct.',
+      purpose: 'Stores memories that the assistant can recall and correct.',
       aliases: const [
         'remember',
         'saved information',
@@ -302,8 +334,7 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.research,
       label: 'Research',
-      purpose:
-          'Searches public web pages and reads webpage content for research.',
+      purpose: 'Searches and reads public web pages.',
       aliases: const [
         'web search',
         'webpage',

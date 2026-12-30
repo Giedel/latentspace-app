@@ -69,6 +69,7 @@ class ExportService {
       ];
       leftOut = memories.length - included.length;
       final lists = await _scheduling.listTodoLists();
+      final categories = await _finance.listActiveCategories();
       return {
         'format': formatName,
         'version': formatVersion,
@@ -93,12 +94,18 @@ class ExportService {
         },
         'finances': {
           'categories': [
-            for (final category in await _finance.listActiveCategories())
-              _category(category),
+            for (final category in categories) _category(category),
           ],
           'budgets': [
             for (final budget in await _finance.listActiveBudgets())
               _budget(budget),
+          ],
+          'bills': [
+            for (final bill in await _finance.listActiveBills())
+              _bill(bill, categories),
+          ],
+          'goals': [
+            for (final goal in await _finance.listActiveGoals()) _goal(goal),
           ],
           'transactions': [
             for (final transaction in await _finance.listAllTransactions())
@@ -196,6 +203,37 @@ class ExportService {
     'currency': budget.currency,
     'created_at': _instant(budget.createdAt),
     'updated_at': _instant(budget.updatedAt),
+  };
+
+  static Map<String, Object?> _bill(
+    FinanceBill bill,
+    List<FinanceCategory> categories,
+  ) => {
+    'id': bill.id,
+    'name': bill.name,
+    'amount_minor': bill.amountMinor,
+    'currency': bill.currency,
+    // A deleted category is not exported.
+    'category_id': categories.any((item) => item.id == bill.categoryId)
+        ? bill.categoryId
+        : null,
+    'frequency': bill.frequency,
+    'first_due_on': _day(bill.firstDueOn),
+    'next_due_on': _day(bill.nextDueOn),
+    'show_on_calendar': bill.showOnCalendar,
+    'created_at': _instant(bill.createdAt),
+    'updated_at': _instant(bill.updatedAt),
+  };
+
+  static Map<String, Object?> _goal(FinanceGoal goal) => {
+    'id': goal.id,
+    'name': goal.name,
+    'target_minor': goal.targetMinor,
+    'saved_minor': goal.savedMinor,
+    'currency': goal.currency,
+    'target_date': goal.targetDate == null ? null : _day(goal.targetDate!),
+    'created_at': _instant(goal.createdAt),
+    'updated_at': _instant(goal.updatedAt),
   };
 
   static Map<String, Object?> _transaction(FinanceTransaction transaction) => {

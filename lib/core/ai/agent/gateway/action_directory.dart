@@ -59,7 +59,7 @@ class ActionDomain {
 
   /// One line for the system instruction.
   String get summary =>
-      '- $name: $purpose Actions: ${tools.map((tool) => tool.name).join(', ')}';
+      '- $name: $purpose ${tools.map((tool) => tool.name).join(', ')}';
 }
 
 /// The domains the model can open, derived from the catalog and the registry.

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
+import 'package:latentspace/core/finance/bill_schedule.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
@@ -100,6 +101,18 @@ void main() {
     );
     final kept = await finance.createCategory(name: 'Food', kind: 'expense');
     final budget = await budgetFor(kept);
+    final bill = await finance.createBill(
+      name: 'Rent',
+      amountMinor: 100,
+      currency: 'EUR',
+      frequency: BillFrequency.monthly,
+      dueOn: now,
+    );
+    final goal = await finance.createGoal(
+      name: 'Trip',
+      targetMinor: 100,
+      currency: 'EUR',
+    );
     final gone = await finance.createCategory(name: 'Travel', kind: 'expense');
     final fact = await remember('Likes tea');
 
@@ -111,6 +124,8 @@ void main() {
       () => scheduling.deleteList(list.id),
       () => finance.deleteTransaction(transaction.id),
       () => finance.deleteBudget(budget.id),
+      () => finance.deleteBill(bill.id),
+      () => finance.deleteGoal(goal.id),
       () => finance.deleteCategory(gone.id),
       () => memory.softDelete(fact),
     ]) {

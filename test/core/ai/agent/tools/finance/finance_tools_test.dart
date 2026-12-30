@@ -12,6 +12,8 @@ const _readToolNames = [
   'list_transactions',
   'summarize_spending',
   'list_budgets',
+  'list_bills',
+  'list_goals',
 ];
 
 const _writeToolNames = [
@@ -24,17 +26,28 @@ const _writeToolNames = [
   'create_category',
   'update_category',
   'delete_category',
+  'create_bill',
+  'update_bill',
+  'pay_bill',
+  'delete_bill',
+  'create_goal',
+  'update_goal',
+  'add_to_goal',
+  'delete_goal',
 ];
 
 void main() {
   setUp(setUpFinanceTools);
   tearDown(tearDownFinanceTools);
 
-  test('createFinanceTools exposes four safe reads and nine writes', () {
+  test('createFinanceTools exposes six safe reads and seventeen writes', () {
     final tools = createFinanceTools(service);
     final byName = {for (final tool in tools) tool.name: tool};
 
-    expect(byName.keys, [..._readToolNames, ..._writeToolNames]);
+    expect(
+      byName.keys,
+      unorderedEquals([..._readToolNames, ..._writeToolNames]),
+    );
     for (final name in _readToolNames) {
       expect(byName[name]!.risk, ToolRisk.safe, reason: name);
       expect(
@@ -78,8 +91,10 @@ void main() {
     expect(files, isNotEmpty);
 
     const allowedRowTypes = {
+      'FinanceBill',
       'FinanceBudget',
       'FinanceCategory',
+      'FinanceGoal',
       'FinanceTransaction',
     };
 

@@ -25,6 +25,8 @@ enum ApplicationAreaId {
   todos,
   notes,
   finances,
+  bills,
+  goals,
   memory,
   settings,
   taskHistory,

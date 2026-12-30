@@ -18,7 +18,7 @@ class CreateTransactionTool implements AgentTool, FindsCategory {
 
   @override
   String get description =>
-      'Create an income or expense transaction. Amounts are positive integer '
+      'Add an income or an expense. Amounts are positive integer '
       'minor units (for example cents) with a three-letter currency code. '
       'An optional category id must name an active category. The occurrence '
       'date is a calendar date; leave it out for today, never guess it.';

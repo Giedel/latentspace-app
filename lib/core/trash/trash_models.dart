@@ -7,6 +7,8 @@ enum TrashKind {
   todoList,
   transaction,
   budget,
+  bill,
+  goal,
   category,
   memory,
 }

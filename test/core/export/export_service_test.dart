@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/core/finance/bill_schedule.dart';
 import 'package:latentspace/core/database/repositories/settings_repository.dart';
 import 'package:latentspace/core/export/export_service.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
@@ -123,6 +124,31 @@ void main() {
     final todo = (planner['todos'] as List).single as Map;
     expect(todo['completed_at'], isNotNull);
     expect(todo.containsKey('details'), isTrue);
+  });
+
+  test('bills and goals are exported with calendar dates', () async {
+    await finance.createBill(
+      name: 'Rent',
+      amountMinor: 120000,
+      currency: 'USD',
+      frequency: BillFrequency.monthly,
+      dueOn: DateTime.utc(2026, 1, 31),
+    );
+    await finance.createGoal(
+      name: 'Trip',
+      targetMinor: 50000,
+      currency: 'USD',
+      savedMinor: 100,
+    );
+
+    final finances = (await export())['finances'] as Map;
+
+    final bill = (finances['bills'] as List).single as Map;
+    expect(bill['next_due_on'], '2026-01-31');
+    expect(bill['frequency'], 'monthly');
+    final goal = (finances['goals'] as List).single as Map;
+    expect(goal['saved_minor'], 100);
+    expect(goal['target_date'], isNull);
   });
 
   test('a to-do refers to its list, unless the list is deleted', () async {

@@ -1,9 +1,16 @@
 import '../../../../database/app_database.dart'
-    show FinanceBudget, FinanceCategory, FinanceTransaction;
+    show
+        FinanceBill,
+        FinanceBudget,
+        FinanceCategory,
+        FinanceGoal,
+        FinanceTransaction;
+import '../../../../finance/bill_schedule.dart';
 import '../../../../finance/finance_errors.dart';
 import '../../../../finance/finance_service.dart';
 import '../../../../finance/finance_summary.dart';
 import '../../../../finance/money.dart';
+import '../../../../matching/word_matcher.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
@@ -258,6 +265,65 @@ abstract final class FinanceToolSupport {
     'untrusted_content_notice': untrustedContentNotice,
   };
 
+  static final Map<String, Object?> frequencySchema = {
+    'type': 'string',
+    'enum': [for (final frequency in BillFrequency.values) frequency.name],
+  };
+
+  /// Reads the optional frequency of a bill.
+  static BillFrequency? optionalFrequency(Map<String, Object?> arguments) {
+    final name = ToolArguments.optionalString(arguments, 'frequency');
+    if (name == null) return null;
+    return BillFrequency.tryParse(name.trim()) ??
+        (throw const ToolValidationException(
+          'frequency must be weekly, monthly or yearly',
+        ));
+  }
+
+  static TargetMatches billTargets(WordMatches<FinanceBill> found) =>
+      namedTargets(
+        found,
+        (bill) => (
+          id: bill.id,
+          label: '${bill.name}, due ${dateOnly(bill.nextDueOn)}',
+        ),
+      );
+
+  static TargetMatches goalTargets(WordMatches<FinanceGoal> found) =>
+      namedTargets(found, (goal) => (id: goal.id, label: goal.name));
+
+  static Map<String, Object?> billSummary(FinanceBill bill) => {
+    'id': bill.id,
+    'name': bill.name,
+    'amount_minor': bill.amountMinor,
+    'currency': bill.currency,
+    'frequency': bill.frequency,
+    'due_on': dateOnly(bill.nextDueOn),
+    'category_id': bill.categoryId,
+    'show_on_calendar': bill.showOnCalendar,
+  };
+
+  static Map<String, Object?> billListResult(List<FinanceBill> bills) => {
+    'bills': bills.take(maxListLimit).map(billSummary).toList(growable: false),
+    'count': bills.length,
+    'untrusted_content_notice': untrustedContentNotice,
+  };
+
+  static Map<String, Object?> goalSummary(FinanceGoal goal) => {
+    'id': goal.id,
+    'name': goal.name,
+    'saved_minor': goal.savedMinor,
+    'target_minor': goal.targetMinor,
+    'currency': goal.currency,
+    'target_date': goal.targetDate == null ? null : dateOnly(goal.targetDate!),
+  };
+
+  static Map<String, Object?> goalListResult(List<FinanceGoal> goals) => {
+    'goals': goals.take(maxListLimit).map(goalSummary).toList(growable: false),
+    'count': goals.length,
+    'untrusted_content_notice': untrustedContentNotice,
+  };
+
   static Map<String, Object?> deletedResult(String id) => {
     'id': id,
     'deleted': true,
@@ -374,6 +440,7 @@ abstract final class FinanceToolSupport {
   static ToolException _mapFinanceError(FinanceErrorCode code) {
     return switch (code) {
       FinanceErrorCode.invalidCategoryName ||
+      FinanceErrorCode.invalidName ||
       FinanceErrorCode.invalidCategoryKind ||
       FinanceErrorCode.invalidTransactionKind ||
       FinanceErrorCode.invalidAmount ||
@@ -386,8 +453,13 @@ abstract final class FinanceToolSupport {
       ),
       FinanceErrorCode.categoryNotFound ||
       FinanceErrorCode.transactionNotFound ||
-      FinanceErrorCode.budgetNotFound => const ToolExecutionException(
+      FinanceErrorCode.budgetNotFound ||
+      FinanceErrorCode.billNotFound ||
+      FinanceErrorCode.goalNotFound => const ToolExecutionException(
         'The finance record was not found',
+      ),
+      FinanceErrorCode.billAlreadyPaid => const ToolExecutionException(
+        'This payment was already recorded',
       ),
       FinanceErrorCode.budgetAlreadyExists => const ToolExecutionException(
         'A budget already exists for this category',

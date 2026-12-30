@@ -111,6 +111,10 @@ class TrashService {
         case TrashKind.budget:
           await _requireActiveCategory(id);
           await _finance.restoreBudget(id);
+        case TrashKind.bill:
+          await _finance.restoreBill(id);
+        case TrashKind.goal:
+          await _finance.restoreGoal(id);
         case TrashKind.category:
           await _finance.restoreCategory(id);
         case TrashKind.memory:
@@ -153,6 +157,8 @@ class TrashService {
     TrashKind.todoList => _scheduling.eraseList(id),
     TrashKind.transaction => _finance.eraseTransaction(id),
     TrashKind.budget => _finance.eraseBudget(id),
+    TrashKind.bill => _finance.eraseBill(id),
+    TrashKind.goal => _finance.eraseGoal(id),
     TrashKind.category => _finance.eraseCategory(id),
     TrashKind.memory => _memory.purge(id),
   };
@@ -231,6 +237,22 @@ class TrashService {
                   'Budget',
               deletedAt: row.deletedAt!,
             ),
+        ];
+      case TrashKind.bill:
+        final rows = await _database.financeBillDao.getDeletedBills(
+          limit: limit,
+        );
+        return [
+          for (final row in rows)
+            (id: row.id, title: row.name, deletedAt: row.deletedAt!),
+        ];
+      case TrashKind.goal:
+        final rows = await _database.financeGoalDao.getDeletedGoals(
+          limit: limit,
+        );
+        return [
+          for (final row in rows)
+            (id: row.id, title: row.name, deletedAt: row.deletedAt!),
         ];
       case TrashKind.category:
         final rows = await _database.financeCategoryDao.getDeletedCategories(
@@ -324,6 +346,8 @@ class TrashService {
       throw TrashException(switch (error.code) {
         FinanceErrorCode.budgetAlreadyExists => TrashProblem.conflict,
         FinanceErrorCode.budgetNotFound ||
+        FinanceErrorCode.billNotFound ||
+        FinanceErrorCode.goalNotFound ||
         FinanceErrorCode.categoryNotFound ||
         FinanceErrorCode.transactionNotFound => TrashProblem.notInTrash,
         _ => TrashProblem.failed,

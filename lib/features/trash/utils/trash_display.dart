@@ -12,6 +12,8 @@ String trashKindLabel(TrashKind kind) => switch (kind) {
   TrashKind.todoList => 'To-do list',
   TrashKind.transaction => 'Transaction',
   TrashKind.budget => 'Budget',
+  TrashKind.bill => 'Bill',
+  TrashKind.goal => 'Savings goal',
   TrashKind.category => 'Category',
   TrashKind.memory => 'Memory',
 };
@@ -31,6 +33,8 @@ IconData trashKindIcon(TrashKind kind) => switch (kind) {
   TrashKind.todoList => Symbols.list_alt_rounded,
   TrashKind.transaction => Symbols.receipt_long_rounded,
   TrashKind.budget => Symbols.savings_rounded,
+  TrashKind.bill => Symbols.event_repeat_rounded,
+  TrashKind.goal => Symbols.flag_rounded,
   TrashKind.category => Symbols.category_rounded,
   TrashKind.memory => Symbols.psychology_rounded,
 };

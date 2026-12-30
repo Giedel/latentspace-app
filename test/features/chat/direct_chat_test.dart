@@ -465,6 +465,8 @@ void main() {
       'todos',
       'notes',
       'finances',
+      'bills',
+      'goals',
       'memory',
       'research',
     ]);
