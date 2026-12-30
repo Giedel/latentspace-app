@@ -47,13 +47,15 @@ void main() {
 
   group('create_event', () {
     test('creates an event and returns a bounded summary', () async {
-      final result = await CreateEventTool(service)
-          .execute(const ToolContext(), {
-            'title': '  Standup  ',
-            'description': 'Daily sync',
-            'start_at': now.toIso8601String(),
-            'end_at': now.add(const Duration(minutes: 30)).toIso8601String(),
-          });
+      final result = await CreateEventTool(service, notifications).execute(
+        const ToolContext(),
+        {
+          'title': '  Standup  ',
+          'description': 'Daily sync',
+          'start_at': now.toIso8601String(),
+          'end_at': now.add(const Duration(minutes: 30)).toIso8601String(),
+        },
+      );
       final output = result.toJson();
 
       expect(output['id'], isA<String>());
@@ -69,7 +71,7 @@ void main() {
 
     test('rejects dates that do not exist instead of moving them', () async {
       Future<ToolResult> create(String start, String end) =>
-          CreateEventTool(service).execute(const ToolContext(), {
+          CreateEventTool(service, notifications).execute(const ToolContext(), {
             'title': 'Trip',
             'start_at': start,
             'end_at': end,
@@ -87,12 +89,14 @@ void main() {
 
     test('stores instants in UTC', () async {
       final local = DateTime(2026, 3, 1, 9);
-      final result = await CreateEventTool(service)
-          .execute(const ToolContext(), {
-            'title': 'Local',
-            'start_at': local.toIso8601String(),
-            'end_at': local.add(const Duration(hours: 1)).toIso8601String(),
-          });
+      final result = await CreateEventTool(service, notifications).execute(
+        const ToolContext(),
+        {
+          'title': 'Local',
+          'start_at': local.toIso8601String(),
+          'end_at': local.add(const Duration(hours: 1)).toIso8601String(),
+        },
+      );
       final stored = await service.getEvent(result.toJson()['id']! as String);
 
       expect(stored!.startAt, local.toUtc());
@@ -101,7 +105,7 @@ void main() {
 
     test('rejects an end before the start without writing', () async {
       await expectLater(
-        CreateEventTool(service).execute(const ToolContext(), {
+        CreateEventTool(service, notifications).execute(const ToolContext(), {
           'title': 'Backwards',
           'start_at': now.toIso8601String(),
           'end_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
@@ -113,7 +117,7 @@ void main() {
 
     test('rejects an unsupported recurrence rule', () async {
       await expectLater(
-        CreateEventTool(service).execute(const ToolContext(), {
+        CreateEventTool(service, notifications).execute(const ToolContext(), {
           'title': 'Recurring',
           'start_at': now.toIso8601String(),
           'end_at': now.add(const Duration(hours: 1)).toIso8601String(),
@@ -126,7 +130,7 @@ void main() {
 
     test('rejects malformed instants', () async {
       await expectLater(
-        CreateEventTool(service).execute(const ToolContext(), {
+        CreateEventTool(service, notifications).execute(const ToolContext(), {
           'title': 'Bad',
           'start_at': 'tomorrow',
           'end_at': now.toIso8601String(),
@@ -136,7 +140,7 @@ void main() {
     });
 
     test('requires a user permission decision for the write', () async {
-      final tool = CreateEventTool(service);
+      final tool = CreateEventTool(service, notifications);
       final executor = executorWith(tool);
       final arguments = {
         'title': 'Guarded',
@@ -168,11 +172,14 @@ void main() {
       final token = ToolCancellation()..cancel();
 
       await expectLater(
-        CreateEventTool(service).execute(ToolContext(cancellation: token), {
-          'title': 'Cancelled',
-          'start_at': now.toIso8601String(),
-          'end_at': now.add(const Duration(hours: 1)).toIso8601String(),
-        }),
+        CreateEventTool(service, notifications).execute(
+          ToolContext(cancellation: token),
+          {
+            'title': 'Cancelled',
+            'start_at': now.toIso8601String(),
+            'end_at': now.add(const Duration(hours: 1)).toIso8601String(),
+          },
+        ),
         throwsA(isA<ToolCancelledException>()),
       );
       expect(await database.scheduleEventDao.getActiveEvents(), isEmpty);

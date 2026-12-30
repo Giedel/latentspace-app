@@ -22,6 +22,7 @@ enum ApplicationAreaId {
   navigation,
   home,
   calendar,
+  todos,
   notes,
   finances,
   memory,

@@ -5,6 +5,7 @@ import '../finance/finance_service.dart';
 import '../memory/memory_models.dart';
 import '../memory/memory_service.dart';
 import '../notes/notes_service.dart';
+import '../scheduling/event_details.dart';
 import '../scheduling/scheduling_service.dart';
 
 /// A finished export and what it left out.
@@ -25,7 +26,8 @@ class DataExport {
 /// Writes the user's data as JSON that other programs can read.
 ///
 /// Format rules, kept stable within one [formatVersion]:
-/// - times are UTC in ISO 8601; a transaction has a plain date;
+/// - times are UTC in ISO 8601; a transaction has a plain date, and so has an
+///   all-day event, which has no times;
 /// - amounts are whole minor units, such as cents, next to their currency;
 /// - deleted and expired items are left out;
 /// - an unset value is `null`, never missing.
@@ -40,7 +42,7 @@ class ExportService {
   });
 
   static const formatName = 'latentspace-export';
-  static const formatVersion = 1;
+  static const formatVersion = 2;
 
   final AppDatabase _database;
   final NotesService _notes;
@@ -135,8 +137,12 @@ class ExportService {
     'title': event.title,
     'description': event.description,
     'location': event.location,
-    'start_at': _instant(event.startAt),
-    'end_at': _instant(event.endAt),
+    'all_day': event.allDay,
+    'first_day': event.allDay ? _day(event.firstDay) : null,
+    'last_day': event.allDay ? _day(event.lastDay) : null,
+    'start_at': event.allDay ? null : _instant(event.startAt),
+    'end_at': event.allDay ? null : _instant(event.endAt),
+    'color': event.color,
     'recurrence_rule': event.recurrenceRule,
     'created_at': _instant(event.createdAt),
     'updated_at': _instant(event.updatedAt),

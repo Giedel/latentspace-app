@@ -28,7 +28,7 @@ List<AgentTool> createSchedulingTools(
   ReadEventTool(schedulingService),
   ReadReminderTool(schedulingService),
   ReadTodoTool(schedulingService),
-  CreateEventTool(schedulingService),
+  CreateEventTool(schedulingService, notifications),
   UpdateEventTool(schedulingService, notifications),
   DeleteEventTool(schedulingService, notifications),
   CreateReminderTool(schedulingService, notifications),

@@ -6,8 +6,10 @@ import '../../../../database/app_database.dart'
     show Reminder, ScheduleEvent, TodoItem;
 import '../../../../matching/word_matcher.dart';
 import '../../../../notifications/reminder_notification_service.dart'
-    show ReminderAlert;
+    show ReminderAlert, ReminderNotificationService;
+import '../../../../scheduling/event_details.dart';
 import '../../../../scheduling/scheduling_errors.dart';
+import '../../../../scheduling/scheduling_service.dart';
 import '../../../../scheduling/upcoming_agenda.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -65,6 +67,79 @@ abstract final class SchedulingToolSupport {
     }
     return DateTime(end.year, end.month, end.day + 1);
   }
+
+  /// Event properties that creating and updating share.
+  static Map<String, Object?> get eventDetailProperties => {
+    'all_day': {'type': 'boolean'},
+    'color': {
+      'type': 'string',
+      'enum': [for (final color in EventColor.values) color.name],
+    },
+    'remind_minutes_before': {
+      'type': 'integer',
+      'minimum': 0,
+      'maximum': SchedulingService.maxReminderLead.inMinutes,
+    },
+  };
+
+  static bool? optionalAllDay(Map<String, Object?> arguments) =>
+      arguments['all_day'] == null
+      ? null
+      : ToolArguments.optionalBool(arguments, 'all_day');
+
+  static EventColor? optionalColor(Map<String, Object?> arguments) {
+    final name = ToolArguments.optionalString(arguments, 'color');
+    if (name == null) return null;
+    return EventColor.tryParse(name) ??
+        (throw const ToolValidationException('color is not supported'));
+  }
+
+  static Duration? optionalLead(Map<String, Object?> arguments) {
+    final minutes = ToolArguments.optionalInt(
+      arguments,
+      'remind_minutes_before',
+    );
+    return minutes == null ? null : Duration(minutes: minutes);
+  }
+
+  /// The local moment [event] starts; a whole day starts at local midnight.
+  static DateTime localStart(ScheduleEvent event) =>
+      event.allDay ? _localDate(event.firstDay) : event.startAt.toLocal();
+
+  /// The local moment [event] ends, or its last day when it is all-day.
+  static DateTime localEnd(ScheduleEvent event) =>
+      event.allDay ? _localDate(event.lastDay) : event.endAt.toLocal();
+
+  static DateTime _localDate(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  static String _day(DateTime date) => date.toIso8601String().substring(0, 10);
+
+  /// Whole days are given as dates, so no time zone can shift them.
+  static Map<String, Object?> _eventTimes(ScheduleEvent event) => event.allDay
+      ? {
+          'all_day': true,
+          'first_day': _day(event.firstDay),
+          'last_day': _day(event.lastDay),
+        }
+      : {'start_at': _iso(event.startAt), 'end_at': _iso(event.endAt)};
+
+  /// The reminder that was just set on an event, and whether it will alert.
+  static Future<Map<String, Object?>> eventReminderResult(
+    String eventId,
+    SchedulingService scheduling,
+    ReminderNotificationService notifications,
+  ) async {
+    final reminder = await scheduling.nextEventReminder(eventId);
+    if (reminder == null) return const {};
+    final alert = await notify(
+      () => notifications.handleReminderChanged(reminder.id),
+    );
+    return {'reminder_at': _iso(reminder.triggerAt), ...alertNotice(alert)};
+  }
+
+  static bool isDateOnly(Object? value) =>
+      value is String && _dateOnly.hasMatch(value.trim());
 
   static bool isTimeOnly(String value) => _timeOnly.hasMatch(value.trim());
 
@@ -124,9 +199,16 @@ abstract final class SchedulingToolSupport {
           'id': item.sourceId,
           'title': item.title,
           if (item.subtitle != null) 'subtitle': item.subtitle,
-          'at': item.at.toUtc().toIso8601String(),
-          if (item.endAt != null)
-            'end_at': item.endAt!.toUtc().toIso8601String(),
+          if (item.location != null) 'location': item.location,
+          if (item.allDay) ...{
+            'all_day': true,
+            'first_day': _day(item.firstDay!),
+            'last_day': _day(item.lastDay!),
+          } else ...{
+            'at': item.at.toUtc().toIso8601String(),
+            if (item.endAt != null)
+              'end_at': item.endAt!.toUtc().toIso8601String(),
+          },
         },
     ],
     'count': items.length,
@@ -140,8 +222,7 @@ abstract final class SchedulingToolSupport {
   static Map<String, Object?> eventSummary(ScheduleEvent event) => {
     'id': event.id,
     'title': event.title,
-    'start_at': _iso(event.startAt),
-    'end_at': _iso(event.endAt),
+    ..._eventTimes(event),
   };
 
   static Map<String, Object?> createdEventResult(ScheduleEvent event) => {
@@ -169,8 +250,8 @@ abstract final class SchedulingToolSupport {
       'description_truncated': description['truncated'],
       'location': location['text'],
       'location_truncated': location['truncated'],
-      'start_at': _iso(event.startAt),
-      'end_at': _iso(event.endAt),
+      ..._eventTimes(event),
+      'color': event.color,
       'recurrence_rule': event.recurrenceRule,
       'updated_at': _iso(event.updatedAt),
       'untrusted_content_notice': untrustedContentNotice,
@@ -258,8 +339,9 @@ abstract final class SchedulingToolSupport {
   static String describeLocalTime(DateTime value) =>
       DateFormat('EEE d MMM, HH:mm').format(value.toLocal());
 
-  static String eventLabel(ScheduleEvent event) =>
-      '${event.title}, ${describeLocalTime(event.startAt)}';
+  static String eventLabel(ScheduleEvent event) => event.allDay
+      ? '${event.title}, ${DateFormat('EEE d MMM').format(event.firstDay)}'
+      : '${event.title}, ${describeLocalTime(event.startAt)}';
 
   static TargetMatches eventTargets(WordMatches<ScheduleEvent> found) =>
       namedTargets(found, (event) => (id: event.id, label: eventLabel(event)));

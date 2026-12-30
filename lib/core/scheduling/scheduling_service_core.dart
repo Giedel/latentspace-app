@@ -5,6 +5,7 @@ mixin _SchedulingCore {
   ScheduleEventDao get _events;
   ReminderDao get _reminders;
   TodoItemDao get _todos;
+  SchedulingTime get _time;
   Uuid get _uuid;
   DateTime Function() get _clock;
 

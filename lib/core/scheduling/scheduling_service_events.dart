@@ -4,8 +4,13 @@ part of 'scheduling_service.dart';
 mixin _EventOperations on _SchedulingCore {
   /// Creates a validated event and returns the stored row.
   ///
-  /// [startAt] and [endAt] are stored as UTC instants. An end before the start
-  /// and an unsupported [recurrenceRule] are rejected.
+  /// [startAt] and [endAt] are stored as UTC instants. With [allDay] they are
+  /// the first and the last day instead: only their dates count, and both days
+  /// are part of the event. An end before the start and an unsupported
+  /// [recurrenceRule] are rejected.
+  ///
+  /// With [reminderLead] a reminder is added that long before the start; see
+  /// [setEventReminder]. When it cannot be added, neither is the event.
   Future<ScheduleEvent> createEvent({
     required String title,
     String? description,
@@ -13,35 +18,41 @@ mixin _EventOperations on _SchedulingCore {
     required DateTime startAt,
     required DateTime endAt,
     String? recurrenceRule,
+    bool allDay = false,
+    EventColor? color,
+    Duration? reminderLead,
   }) async {
     final resolvedTitle = _validateTitle(title);
-    final start = startAt.toUtc();
-    final end = endAt.toUtc();
-    if (end.isBefore(start)) {
-      throw const SchedulingValidationException(
-        'Event end must not be before its start',
-      );
-    }
+    final (start, end) = allDay
+        ? _wholeDays(startAt, endAt)
+        : (startAt.toUtc(), endAt.toUtc());
+    _requireOrder(start, end);
     if (recurrenceRule != null) {
       RecurrenceRule.parse(recurrenceRule);
     }
 
     final now = _clock();
     final id = _uuid.v4();
-    await _events.insertEvent(
-      ScheduleEventsCompanion.insert(
-        id: id,
-        title: resolvedTitle,
-        description: Value(description),
-        location: Value(location),
-        startAt: start,
-        endAt: end,
-        recurrenceRule: Value(recurrenceRule),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    return _requireEventRow(id);
+    return _events.transaction(() async {
+      await _events.insertEvent(
+        ScheduleEventsCompanion.insert(
+          id: id,
+          title: resolvedTitle,
+          description: Value(description),
+          location: Value(location),
+          startAt: start,
+          endAt: end,
+          recurrenceRule: Value(recurrenceRule),
+          allDay: Value(allDay),
+          color: Value(color?.name),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      final event = await _requireEventRow(id);
+      if (reminderLead != null) await _addEventReminder(event, reminderLead);
+      return event;
+    });
   }
 
   /// Returns the active event, or null when it is missing or deleted.
@@ -65,7 +76,7 @@ mixin _EventOperations on _SchedulingCore {
       await _events.getActiveEvents(),
       words,
       textOf: (event) => '${event.title} ${event.location ?? ''}',
-      dayOf: (event) => event.startAt.toLocal(),
+      dayOf: (event) => event.allDay ? event.startAt : event.startAt.toLocal(),
       today: _clock().toLocal(),
       kindWords: const {'event', 'appointment', 'meeting', 'schedule'},
     );
@@ -73,9 +84,16 @@ mixin _EventOperations on _SchedulingCore {
 
   /// Updates the active event and returns the stored row.
   ///
-  /// A null argument leaves that field unchanged, so this version cannot clear
-  /// an optional field. The resulting start/end pair is validated even when
+  /// A null argument leaves that field unchanged; an empty [description] or
+  /// [location] clears it. The resulting start/end pair is validated even when
   /// only one of them changes.
+  ///
+  /// For an event that is or becomes all-day, [startAt] and [endAt] are its
+  /// first and last day, as in [createEvent]. An all-day event that gets a time
+  /// needs a [startAt] and lasts an hour unless [endAt] is given.
+  ///
+  /// Reminders that did not alert yet move with the start. [reminderLead] sets
+  /// the next one as [setEventReminder] does.
   Future<ScheduleEvent> updateEvent(
     String id, {
     String? title,
@@ -84,45 +102,182 @@ mixin _EventOperations on _SchedulingCore {
     DateTime? startAt,
     DateTime? endAt,
     String? recurrenceRule,
+    bool? allDay,
+    EventColor? color,
+    Duration? reminderLead,
   }) async {
     final event = await _requireActiveEvent(id);
     final resolvedTitle = title == null ? null : _validateTitle(title);
+    final isAllDay = allDay ?? event.allDay;
+    final (start, end) = isAllDay
+        ? _updatedDays(event, startAt, endAt)
+        : _updatedTimes(event, startAt, endAt);
+    _requireOrder(start, end);
+    if (recurrenceRule != null) {
+      RecurrenceRule.parse(recurrenceRule);
+    }
+
+    return _events.transaction(() async {
+      final now = _clock();
+      final rows = await _events.updateEvent(
+        id,
+        title: resolvedTitle == null
+            ? const Value.absent()
+            : Value(resolvedTitle),
+        description: _clearable(description),
+        location: _clearable(location),
+        startAt: Value(start),
+        endAt: Value(end),
+        recurrenceRule: recurrenceRule == null
+            ? const Value.absent()
+            : Value(recurrenceRule),
+        allDay: Value(isAllDay),
+        color: color == null ? const Value.absent() : Value(color.name),
+        updatedAt: now,
+      );
+      if (rows != 1) {
+        throw SchedulingValidationException('Event $id could not be updated');
+      }
+      final updated = await _requireEventRow(id);
+      final shift = _reminderBase(updated).difference(_reminderBase(event));
+      if (shift != Duration.zero) {
+        for (final reminder in await _pendingRemindersOf(id)) {
+          await _reminders.updateReminder(
+            reminder.id,
+            triggerAt: Value(reminder.triggerAt.add(shift)),
+            updatedAt: now,
+          );
+        }
+      }
+      if (reminderLead != null) await setEventReminder(id, reminderLead);
+      return updated;
+    });
+  }
+
+  /// How long before the event its next reminder alerts, or null without one.
+  Future<Duration?> eventReminderLead(String id) async {
+    final event = await _requireActiveEvent(id);
+    final next = await nextEventReminder(id);
+    return next == null
+        ? null
+        : _reminderBase(event).difference(next.triggerAt);
+  }
+
+  /// The event's next reminder that did not alert yet, or null.
+  Future<Reminder?> nextEventReminder(String id) async =>
+      (await _pendingRemindersOf(id)).firstOrNull;
+
+  /// Makes the event alert [lead] before it starts, or not at all when null.
+  ///
+  /// Only the next reminder that did not alert yet is replaced; others the user
+  /// linked to the event stay. An all-day event counts from
+  /// [SchedulingService.allDayReminderHour] on its first day. A series alerts
+  /// for its first occurrence only. Throws [PastReminderException] when that
+  /// moment has passed.
+  Future<void> setEventReminder(String id, Duration? lead) async {
+    final event = await _requireActiveEvent(id);
+    await _events.transaction(() async {
+      final next = await nextEventReminder(id);
+      if (next != null) {
+        if (lead == _reminderBase(event).difference(next.triggerAt)) return;
+        await _reminders.softDeleteReminder(next.id, deletedAt: _clock());
+      }
+      if (lead != null) await _addEventReminder(event, lead);
+    });
+  }
+
+  Future<void> _addEventReminder(ScheduleEvent event, Duration lead) async {
+    if (lead.isNegative || lead > SchedulingService.maxReminderLead) {
+      throw const SchedulingValidationException(
+        'A reminder must be at most 28 days before its event',
+      );
+    }
+    final triggerAt = _reminderBase(event).subtract(lead);
+    final now = _clock();
+    if (!triggerAt.isAfter(now)) throw const PastReminderException();
+    await _reminders.insertReminder(
+      RemindersCompanion.insert(
+        id: _uuid.v4(),
+        triggerAt: triggerAt.toUtc(),
+        eventId: Value(event.id),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  /// Reminders of the event that did not alert yet, soonest first.
+  Future<List<Reminder>> _pendingRemindersOf(String id) async => [
+    for (final reminder in await _reminders.getRemindersForEvent(id))
+      if (reminder.deliveredAt == null) reminder,
+  ]..sort((a, b) => a.triggerAt.compareTo(b.triggerAt));
+
+  DateTime _reminderBase(ScheduleEvent event) => event.allDay
+      ? _time.localDate(
+          event.startAt.year,
+          event.startAt.month,
+          event.startAt.day,
+          SchedulingService.allDayReminderHour,
+          0,
+        )
+      : event.startAt;
+
+  /// First and last day as stored: midnight UTC, with the end exclusive.
+  (DateTime, DateTime) _wholeDays(DateTime first, DateTime last) => (
+    DateTime.utc(first.year, first.month, first.day),
+    DateTime.utc(last.year, last.month, last.day + 1),
+  );
+
+  (DateTime, DateTime) _updatedDays(
+    ScheduleEvent event,
+    DateTime? first,
+    DateTime? last,
+  ) {
+    final (oldStart, oldEnd) = event.allDay
+        ? (event.startAt, event.endAt)
+        : _wholeDays(_time.toLocal(event.startAt), _time.toLocal(event.endAt));
+    final start = first == null ? oldStart : _wholeDays(first, first).$1;
+    // An event that only gets a new first day keeps its length.
+    final end = last == null
+        ? start.add(oldEnd.difference(oldStart))
+        : _wholeDays(last, last).$2;
+    return (start, end);
+  }
+
+  (DateTime, DateTime) _updatedTimes(
+    ScheduleEvent event,
+    DateTime? startAt,
+    DateTime? endAt,
+  ) {
+    if (event.allDay) {
+      if (startAt == null) {
+        throw const SchedulingValidationException(
+          'An event that is no longer all-day needs a start time',
+        );
+      }
+      final start = startAt.toUtc();
+      return (start, endAt?.toUtc() ?? start.add(const Duration(hours: 1)));
+    }
     final start = startAt?.toUtc() ?? event.startAt;
     // An event that only gets a new start keeps its length.
     final end =
         endAt?.toUtc() ?? start.add(event.endAt.difference(event.startAt));
+    return (start, end);
+  }
+
+  void _requireOrder(DateTime start, DateTime end) {
     if (end.isBefore(start)) {
       throw const SchedulingValidationException(
         'Event end must not be before its start',
       );
     }
-    if (recurrenceRule != null) {
-      RecurrenceRule.parse(recurrenceRule);
-    }
-
-    final rows = await _events.updateEvent(
-      id,
-      title: resolvedTitle == null
-          ? const Value.absent()
-          : Value(resolvedTitle),
-      description: description == null
-          ? const Value.absent()
-          : Value(description),
-      location: location == null ? const Value.absent() : Value(location),
-      startAt: startAt == null ? const Value.absent() : Value(start),
-      endAt: startAt == null && endAt == null
-          ? const Value.absent()
-          : Value(end),
-      recurrenceRule: recurrenceRule == null
-          ? const Value.absent()
-          : Value(recurrenceRule),
-      updatedAt: _clock(),
-    );
-    if (rows != 1) {
-      throw SchedulingValidationException('Event $id could not be updated');
-    }
-    return _requireEventRow(id);
   }
+
+  Value<String?> _clearable(String? text) => switch (text) {
+    null => const Value.absent(),
+    _ when text.trim().isEmpty => const Value(null),
+    _ => Value(text),
+  };
 
   /// Soft-deletes the event and its linked active reminders.
   ///

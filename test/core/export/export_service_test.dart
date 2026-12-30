@@ -8,6 +8,7 @@ import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
+import 'package:latentspace/core/scheduling/event_details.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
 
 import '../../helpers/test_database.dart';
@@ -75,7 +76,7 @@ void main() {
     expect(result.fileName, 'latentspace-2026-03-01.json');
     final json = jsonDecode(result.json) as Map<String, dynamic>;
     expect(json['format'], 'latentspace-export');
-    expect(json['version'], 1);
+    expect(json['version'], 2);
     expect(json['exported_at'], '2026-03-01T12:00:00.000Z');
     expect(json['notes'], isEmpty);
     expect(json['planner'], {'events': [], 'todos': [], 'reminders': []});
@@ -117,6 +118,26 @@ void main() {
     final todo = (planner['todos'] as List).single as Map;
     expect(todo['completed_at'], isNotNull);
     expect(todo.containsKey('details'), isTrue);
+  });
+
+  test('an all-day event has dates and no times', () async {
+    await scheduling.createEvent(
+      title: 'Trip',
+      startAt: DateTime(2026, 7, 1),
+      endAt: DateTime(2026, 7, 3),
+      allDay: true,
+      color: EventColor.blue,
+    );
+
+    final events = ((await export())['planner'] as Map)['events'] as List;
+
+    final event = events.single as Map;
+    expect(event['all_day'], isTrue);
+    expect(event['first_day'], '2026-07-01');
+    expect(event['last_day'], '2026-07-03');
+    expect(event['start_at'], isNull);
+    expect(event['end_at'], isNull);
+    expect(event['color'], 'blue');
   });
 
   test('amounts are exact minor units with their currency', () async {

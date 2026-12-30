@@ -471,7 +471,7 @@ void main() {
       request: 'Mark pay rent as done',
       opening: const InferenceToolCall(
         name: ActionDirectory.inspectDomain,
-        arguments: {'domain': 'calendar', 'action': 'change'},
+        arguments: {'domain': 'todos', 'action': 'change'},
       ),
     );
     expect(await planner.listOpenTodos(), isEmpty);
@@ -481,7 +481,7 @@ void main() {
   group('two requests in one message', () {
     const planner = InferenceToolCall(
       name: ActionDirectory.inspectDomain,
-      arguments: {'domain': 'calendar', 'action': 'add'},
+      arguments: {'domain': 'todos', 'action': 'add'},
     );
     const library = InferenceToolCall(
       name: ActionDirectory.inspectDomain,

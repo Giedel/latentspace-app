@@ -99,22 +99,18 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.calendar,
       label: 'Calendar',
-      purpose: 'Manages calendar events, reminders, to-dos, and the upcoming agenda.',
+      purpose: 'Manages calendar events, reminders, and the upcoming agenda.',
       aliases: const [
         'events',
         'calendar',
         'planner',
         'reminders',
-        'todos',
-        'to-dos',
-        'tasks',
         'agenda',
         'schedule',
         'upcoming',
       ],
       limitations: const [
-        'Deleting an event or to-do disables linked active reminders.',
-        'Completing a to-do disables linked reminders.',
+        'Deleting an event disables linked active reminders.',
       ],
       operations: [
         _read(
@@ -123,9 +119,14 @@ abstract final class ApplicationKnowledgeCatalog {
         ),
         _read('read_event', 'Read a calendar event by id.'),
         _read('read_reminder', 'Read a reminder by id.'),
-        _read('read_todo', 'Read a to-do item by id.'),
-        _write('create_event', 'Create a calendar event.'),
-        _write('update_event', 'Update an existing calendar event.'),
+        _write(
+          'create_event',
+          'Create a calendar event, timed or all-day, with a colour, a place and a reminder.',
+        ),
+        _write(
+          'update_event',
+          'Update an existing calendar event, its colour or its reminder.',
+        ),
         _askFirst(
           'delete_event',
           'Soft-delete a calendar event and disable linked reminders.',
@@ -136,6 +137,18 @@ abstract final class ApplicationKnowledgeCatalog {
         ),
         _write('update_reminder', 'Update an existing reminder.'),
         _askFirst('delete_reminder', 'Delete a reminder.'),
+      ],
+    ),
+    _area(
+      id: ApplicationAreaId.todos,
+      label: 'To-dos',
+      purpose: 'Manages to-dos.',
+      aliases: const ['todos', 'to-dos', 'tasks', 'checklist'],
+      limitations: const [
+        'Completing or deleting a to-do disables its linked reminders.',
+      ],
+      operations: [
+        _read('read_todo', 'Read a to-do item by id.'),
         _write(
           'create_todo',
           'Create a to-do item without a due date or with one.',
@@ -351,7 +364,7 @@ abstract final class ApplicationKnowledgeCatalog {
   static const List<ApplicationRelationship> relationships = [
     ApplicationRelationship(
       id: 'scheduling_reminders_to_parents',
-      areaIds: {ApplicationAreaId.calendar},
+      areaIds: {ApplicationAreaId.calendar, ApplicationAreaId.todos},
       summary: 'A reminder can reference one active calendar event or one active to-do item; a reminder cannot link to both. Deleting or completing the parent disables its linked active reminders.',
       limitation: 'Do not treat reminders as linked to multiple parents or to standalone reminders as having a parent.',
     ),

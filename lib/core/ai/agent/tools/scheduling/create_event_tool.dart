@@ -1,3 +1,4 @@
+import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -7,9 +8,10 @@ import 'scheduling_tool_support.dart';
 
 /// Creates an event and returns a bounded summary.
 class CreateEventTool implements AgentTool {
-  CreateEventTool(this._scheduling);
+  CreateEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
+  final ReminderNotificationService _notifications;
 
   @override
   String get name => 'create_event';
@@ -18,7 +20,9 @@ class CreateEventTool implements AgentTool {
   String get description =>
       'Create a calendar event. Instants are ISO-8601 date-times and are '
       'stored in UTC. An optional iCalendar recurrence rule (for example '
-      'FREQ=WEEKLY;BYDAY=MO) repeats it. Returns a bounded summary.';
+      'FREQ=WEEKLY;BYDAY=MO) repeats it. With all_day, start_at and end_at '
+      'are its first and last date. remind_minutes_before adds a reminder; '
+      'for a whole day it counts from 09:00. Returns a bounded summary.';
 
   @override
   String get risk => ToolRisk.change;
@@ -59,6 +63,7 @@ class CreateEventTool implements AgentTool {
         'minLength': 1,
         'maxLength': SchedulingToolSupport.maxRecurrenceRuleLength,
       },
+      ...SchedulingToolSupport.eventDetailProperties,
     },
     'required': ['title', 'start_at', 'end_at'],
     'additionalProperties': false,
@@ -82,6 +87,13 @@ class CreateEventTool implements AgentTool {
       'recurrence_rule',
     );
 
+    final color = SchedulingToolSupport.optionalColor(arguments);
+    final reminderLead = SchedulingToolSupport.optionalLead(arguments);
+    final allDay =
+        SchedulingToolSupport.optionalAllDay(arguments) ??
+        (SchedulingToolSupport.isDateOnly(arguments['start_at']) &&
+            SchedulingToolSupport.isDateOnly(arguments['end_at']));
+
     context.throwIfCancelled();
     final event = await SchedulingToolSupport.guard(
       () => _scheduling.createEvent(
@@ -91,8 +103,19 @@ class CreateEventTool implements AgentTool {
         startAt: startAt,
         endAt: endAt,
         recurrenceRule: recurrenceRule,
+        allDay: allDay,
+        color: color,
+        reminderLead: reminderLead,
       ),
     );
-    return ToolResult(SchedulingToolSupport.createdEventResult(event));
+    return ToolResult({
+      ...SchedulingToolSupport.createdEventResult(event),
+      if (reminderLead != null)
+        ...await SchedulingToolSupport.eventReminderResult(
+          event.id,
+          _scheduling,
+          _notifications,
+        ),
+    });
   }
 }
