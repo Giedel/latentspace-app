@@ -1,3 +1,4 @@
+import '../../../../database/app_database.dart' show TodoItem;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../agent_status.dart';
@@ -20,8 +21,9 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
   @override
   String get description =>
       'Update an active todo by id. Supply at least one field. Omitted fields '
-      'stay unchanged, and the due instant cannot be cleared. list names the '
-      'to-do list to move it to, which is created when it does not exist. '
+      'stay unchanged. list names the to-do list to move it to, which is '
+      'created when it does not exist. remove takes away the due date or the '
+      'list. is_done false makes a completed todo open again. '
       'Returns a bounded summary.';
 
   @override
@@ -58,6 +60,11 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
         'minLength': 1,
         'maxLength': SchedulingService.maxListNameLength,
       },
+      'remove': {
+        'type': 'string',
+        'enum': ['due_at', 'list'],
+      },
+      'is_done': {'type': 'boolean'},
     },
     'required': ['id'],
     'additionalProperties': false,
@@ -79,9 +86,15 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
     final title = ToolArguments.optionalString(arguments, 'title');
     final details = ToolArguments.optionalString(arguments, 'details');
     final dueAt = SchedulingToolSupport.optionalInstant(arguments, 'due_at');
+    final removed = ToolArguments.optionalString(arguments, 'remove');
+    final isDone = arguments['is_done'] == null
+        ? null
+        : ToolArguments.optionalBool(arguments, 'is_done');
     if (title == null &&
         details == null &&
         dueAt == null &&
+        removed == null &&
+        isDone == null &&
         arguments['list'] == null) {
       throw const ToolValidationException(
         'At least one field must be provided',
@@ -95,15 +108,31 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
 
     context.throwIfCancelled();
     final list = await SchedulingToolSupport.listNamed(arguments, _scheduling);
-    final todo = await SchedulingToolSupport.guard(
-      () => _scheduling.updateTodo(
-        id,
-        title: title,
-        details: details,
-        dueAt: dueAt,
-        listId: list?.id,
-      ),
-    );
+    final isChanged =
+        title != null ||
+        details != null ||
+        dueAt != null ||
+        removed != null ||
+        list != null;
+    final todo = await SchedulingToolSupport.guard<TodoItem>(() async {
+      final updated = !isChanged
+          ? existing
+          : await _scheduling.updateTodo(
+              id,
+              title: title,
+              details: details,
+              dueAt: dueAt,
+              clearDueAt: removed == 'due_at',
+              listId: list?.id,
+              clearList: removed == 'list',
+            );
+      // Asking for the state it already has is no error.
+      return switch (isDone) {
+        true when updated.completedAt == null => _scheduling.completeTodo(id),
+        false when updated.completedAt != null => _scheduling.reopenTodo(id),
+        _ => updated,
+      };
+    });
     // A reminder linked to this todo may show the old title, so the platform
     // notifications are re-derived after the update.
     await SchedulingToolSupport.notify(_notifications.reconcile);

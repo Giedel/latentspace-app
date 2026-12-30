@@ -50,18 +50,23 @@ mixin _TodoOperations on _SchedulingCore {
   /// Lists every active todo, done or not.
   Future<List<TodoItem>> listActiveTodos() => _todos.getActiveTodos();
 
-  /// Finds open todos by the words someone used, or by id.
+  /// Finds todos by the words someone used, or by id. Completed ones count only
+  /// when no open one fits.
   Future<WordMatches<TodoItem>> findTodos(String words) async {
     final byId = await getTodo(words.trim());
     if (byId != null) return (items: [byId], isCertain: true);
-    return WordMatcher.find(
-      await listOpenTodos(),
+    WordMatches<TodoItem> find(List<TodoItem> todos) => WordMatcher.find(
+      todos,
       words,
       textOf: (todo) => todo.title,
       dayOf: (todo) => todo.dueAt?.toLocal(),
       today: _clock().toLocal(),
       kindWords: const {'todo', 'todos', 'do', 'dos', 'task', 'list'},
     );
+    final open = find(await listOpenTodos());
+    if (open.isCertain) return open;
+    final all = find(await listActiveTodos());
+    return all.isCertain ? all : open;
   }
 
   /// Updates the active todo and returns the stored row.

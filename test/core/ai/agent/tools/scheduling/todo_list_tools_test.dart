@@ -66,6 +66,36 @@ void main() {
     expect((await service.getTodo(todo.id))!.listId, isNotNull);
   });
 
+  test('a to-do loses its date or list, and opens again', () async {
+    final work = await service.createList('Work');
+    final todo = await service.createTodo(
+      title: 'Report',
+      dueAt: now.add(const Duration(days: 1)),
+      listId: work.id,
+    );
+    final tool = UpdateTodoTool(
+      service,
+      createTestNotificationService(database, clock: () => now),
+    );
+
+    await run(tool, {'id': todo.id, 'remove': 'due_at'});
+    expect((await service.getTodo(todo.id))!.dueAt, isNull);
+    expect((await service.getTodo(todo.id))!.listId, work.id);
+    await run(tool, {'id': todo.id, 'remove': 'list'});
+    expect((await service.getTodo(todo.id))!.listId, isNull);
+
+    await service.completeTodo(todo.id);
+    final found = await tool.findTargets('report');
+    expect(found.items.single.id, todo.id);
+    for (final done in [false, false, true]) {
+      await run(tool, {'id': todo.id, 'is_done': done});
+      expect(
+        (await service.getTodo(todo.id))!.completedAt,
+        done ? isNotNull : isNull,
+      );
+    }
+  });
+
   test('to-dos are listed with their list, or for one list', () async {
     final work = await service.createList('Work');
     await service.createTodo(title: 'Report', listId: work.id);
