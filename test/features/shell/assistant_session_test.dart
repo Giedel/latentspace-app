@@ -11,6 +11,7 @@ import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/home_scroll.dart';
 import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
@@ -106,8 +107,7 @@ void main() {
     _useSurface(tester);
     final container = await _pumpApp(tester, seed: _seedConversation);
 
-    await tester.tap(find.text('Seeded chat'));
-    await tester.pumpAndSettle();
+    await tapOnHome(tester, find.text('Seeded chat'));
     expect(
       container.read(assistantOverlayControllerProvider),
       AssistantOverlayState.open,
@@ -126,6 +126,7 @@ void main() {
       AssistantOverlayState.closed,
     );
 
+    await showNavigationOnHome(tester);
     await _openAssistant(tester);
 
     final chat = container.read(chatControllerProvider);
@@ -147,8 +148,7 @@ void main() {
     _useSurface(tester);
     final container = await _pumpApp(tester, seed: _seedConversation);
 
-    await tester.tap(find.text('Seeded chat'));
-    await tester.pumpAndSettle();
+    await tapOnHome(tester, find.text('Seeded chat'));
 
     // Switching to the wide rail layout rebuilds the shell while the assistant
     // stays open; the loaded conversation must survive that rebuild.
@@ -177,8 +177,7 @@ void main() {
     _useSurface(tester);
     final container = await _pumpApp(tester, seed: _seedConversation);
 
-    await tester.tap(find.text('Seeded chat'));
-    await tester.pumpAndSettle();
+    await tapOnHome(tester, find.text('Seeded chat'));
 
     await tester.timedDrag(
       find.byKey(const Key('assistant-sheet-handle')),

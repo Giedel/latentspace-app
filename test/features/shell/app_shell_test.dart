@@ -16,6 +16,7 @@ import 'package:latentspace/features/shell/widgets/draggable_chat_sheet.dart';
 import 'package:latentspace/features/shell/widgets/floating_navigation_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/home_scroll.dart';
 import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
@@ -209,11 +210,7 @@ void main() {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    final historyAction = find.text(AppStrings.viewAllHistory);
-    await tester.ensureVisible(historyAction);
-    await tester.pumpAndSettle();
-    await tester.tap(historyAction);
-    await tester.pumpAndSettle();
+    await tapOnHome(tester, find.text(AppStrings.viewAllHistory));
 
     expect(find.byType(TaskHistoryPage), findsOneWidget);
 
@@ -262,8 +259,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('Seeded chat'));
-    await tester.pumpAndSettle();
+    await tapOnHome(tester, find.text('Seeded chat'));
 
     expect(
       container.read(assistantOverlayControllerProvider),
