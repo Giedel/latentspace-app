@@ -16,7 +16,7 @@ class CreateNoteTool implements AgentTool {
 
   @override
   String get description =>
-      'Create a new note. The title is optional and is derived from the first '
+      'Create a new note. The content may be Markdown. The title is optional and is derived from the first '
       'content line when omitted. Always creates a new note. Returns a bounded '
       'summary, never the full content.';
 
@@ -57,9 +57,13 @@ class CreateNoteTool implements AgentTool {
 
     return NotesToolSupport.guard(() async {
       context.throwIfCancelled();
+      final (content: text, :richContent) = NotesToolSupport.contentFrom(
+        content,
+      );
       final note = await _notes.createNote(
         title: title,
-        content: content,
+        content: text,
+        richContent: richContent,
         journal: JournalContext(taskId: context.requireTaskId()),
       );
       return ToolResult(NotesToolSupport.createdResult(note));

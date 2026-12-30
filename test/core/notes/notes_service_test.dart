@@ -8,6 +8,7 @@ import 'package:latentspace/core/database/daos/domain_action_journal_dao.dart';
 import 'package:latentspace/core/database/daos/notes_dao.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
+import 'package:latentspace/core/notes/note_document.dart';
 import 'package:latentspace/core/notes/note_state.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 
@@ -40,6 +41,63 @@ void main() {
     expect(note.createdAt.isAtSameMomentAs(now), isTrue);
     expect(note.updatedAt.isAtSameMomentAs(now), isTrue);
     expect(await database.notesDao.findById(note.id), isNotNull);
+  });
+
+  group('formatting', () {
+    final document = NoteDocument.fromMarkdown('# Trip\n**Pack** light');
+
+    Future<Note> create({JournalContext? journal}) => service.createNote(
+      content: document.plainText,
+      richContent: document.toDelta(),
+      journal: journal,
+    );
+
+    test('is stored next to the plain text', () async {
+      final note = await create();
+      expect(note.title, 'Trip');
+      expect(note.content, 'Trip\nPack light');
+      expect(note.richContent, document.toDelta());
+      expect(await service.searchActiveNotes('pack light'), hasLength(1));
+    });
+
+    test('must have the same text and be readable', () async {
+      for (final (content, richContent) in [
+        ('Other', document.toDelta()),
+        ('Trip', 'not a delta'),
+      ]) {
+        await expectLater(
+          service.createNote(content: content, richContent: richContent),
+          throwsArgumentError,
+        );
+      }
+      final note = await create();
+      await expectLater(
+        service.updateNote(note.id, title: 'A', richContent: '[]'),
+        throwsArgumentError,
+      );
+    });
+
+    test('a new title keeps it, new plain text removes it', () async {
+      final note = await create();
+      final renamed = await service.updateNote(note.id, title: 'Journey');
+      expect(renamed.richContent, note.richContent);
+      final plain = await service.updateNote(note.id, content: 'Trip');
+      expect(plain.richContent, isNull);
+    });
+  });
+
+  test('pinning is not an edit', () async {
+    final note = await service.createNote(content: 'Milk');
+    now = now.add(const Duration(days: 1));
+    final pinned = await service.updateNote(note.id, isPinned: true);
+    expect(pinned.pinnedAt!.isAtSameMomentAs(now), isTrue);
+    expect(pinned.updatedAt, note.updatedAt);
+
+    now = now.add(const Duration(days: 1));
+    final again = await service.updateNote(note.id, isPinned: true);
+    expect(again.pinnedAt, pinned.pinnedAt);
+    final unpinned = await service.updateNote(note.id, isPinned: false);
+    expect(unpinned.pinnedAt, isNull);
   });
 
   test('derives the title from the first LF content line', () async {

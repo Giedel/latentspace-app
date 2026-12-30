@@ -224,7 +224,8 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
         saved = await controller.updateNote(
           note.id,
           title: title.isEmpty ? derivedTitle : title,
-          content: content,
+          // Leaving it out keeps the formatting.
+          content: content == _stored?.content ? null : content,
         );
       }
       if (!mounted) return;

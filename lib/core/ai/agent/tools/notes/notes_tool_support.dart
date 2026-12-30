@@ -1,4 +1,5 @@
 import '../../../../database/app_database.dart' show Note;
+import '../../../../notes/note_document.dart';
 import '../tool_exceptions.dart';
 
 /// Shared limits, formatting, and error adaptation for Notes tools.
@@ -23,6 +24,7 @@ abstract final class NotesToolSupport {
   static Map<String, Object?> summary(Note note) => {
     'id': note.id,
     'title': note.title,
+    if (note.pinnedAt != null) 'pinned': true,
     'updated_at': note.updatedAt.toUtc().toIso8601String(),
   };
 
@@ -63,13 +65,32 @@ abstract final class NotesToolSupport {
     'untrusted_content_notice': untrustedContentNotice,
   };
 
+  /// The text of [note] as the model reads it: Markdown when it has formatting.
+  static String readableContent(Note note) {
+    final richContent = note.richContent;
+    if (richContent == null) return note.content;
+    try {
+      return NoteDocument.fromDelta(richContent).toMarkdown();
+    } on FormatException {
+      return note.content;
+    }
+  }
+
+  /// The plain and formatted text for Markdown written by the model.
+  static ({String content, String? richContent}) contentFrom(String markdown) {
+    final document = NoteDocument.fromMarkdown(markdown);
+    return document.isFormatted
+        ? (content: document.plainText, richContent: document.toDelta())
+        : (content: document.plainText, richContent: null);
+  }
+
   /// Whether [detail] returns only the start of [note].
   static bool isTruncated(Note note) =>
-      note.content.length > maxReadContentLength;
+      readableContent(note).length > maxReadContentLength;
 
   static Map<String, Object?> detail(Note note) {
-    final content = note.content;
-    final truncated = isTruncated(note);
+    final content = readableContent(note);
+    final truncated = content.length > maxReadContentLength;
     return {
       ...summary(note),
       'content': truncated

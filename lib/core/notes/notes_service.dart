@@ -9,6 +9,7 @@ import '../database/app_database.dart';
 import '../database/daos/domain_action_journal_dao.dart';
 import '../database/daos/notes_dao.dart';
 import '../matching/word_matcher.dart';
+import 'note_document.dart';
 import 'note_state.dart';
 
 /// Trusted ownership data for journaling a Notes mutation.
@@ -62,12 +63,17 @@ class NotesService {
   final Uuid _uuid;
   final DateTime Function() _clock;
 
+  /// Creates a note of [content].
+  ///
+  /// [richContent] is the same text with its formatting, see [NoteDocument].
   Future<Note> createNote({
     String? title,
     required String content,
+    String? richContent,
     JournalContext? journal,
   }) {
     return _dao.transaction(() async {
+      _validateRichContent(richContent, content);
       final resolvedTitle = _resolveTitle(title, content);
       final now = _clock();
       final id = _uuid.v4();
@@ -76,6 +82,7 @@ class NotesService {
           id: id,
           title: resolvedTitle,
           content: content,
+          richContent: Value(richContent),
           createdAt: now,
           updatedAt: now,
         ),
@@ -89,6 +96,7 @@ class NotesService {
         id: id,
         title: resolvedTitle,
         content: content,
+        richContent: richContent,
         now: now,
       );
       await _recordJournal(
@@ -143,31 +151,49 @@ class NotesService {
     return _dao.searchActiveNotes(term, limit: limit);
   }
 
+  /// Updates the active note and returns the stored row.
+  ///
+  /// A null argument leaves that field unchanged. [content] without
+  /// [richContent] removes the formatting. [isPinned] alone does not count as an
+  /// edit, so the note keeps its place among the others.
   Future<Note> updateNote(
     String id, {
     String? title,
     String? content,
+    String? richContent,
+    bool? isPinned,
     JournalContext? journal,
   }) {
     return _dao.transaction(() async {
-      if (title == null && content == null) {
+      if (title == null && content == null && isPinned == null) {
         throw ArgumentError(
-          'At least one of title or content must be provided',
+          'At least one of title, content or isPinned must be provided',
         );
       }
+      _validateRichContent(richContent, content);
       final note = await _requireNote(id);
       if (note.deletedAt != null) {
         throw StateError('Note $id is deleted');
       }
       final normalizedTitle = title == null ? null : _validateTitle(title);
       final now = _clock();
+      final isEdited = title != null || content != null;
+      final updatedAt = isEdited ? now : note.updatedAt;
+      final pinnedAt = switch (isPinned) {
+        null => note.pinnedAt,
+        true => note.pinnedAt ?? now,
+        false => null,
+      };
+      final expectedRichContent = content == null
+          ? note.richContent
+          : richContent;
       final rows = await _dao.updateNote(
         id,
-        title: normalizedTitle == null
-            ? const Value.absent()
-            : Value(normalizedTitle),
-        content: content == null ? const Value.absent() : Value(content),
-        updatedAt: now,
+        title: Value.absentIfNull(normalizedTitle),
+        content: Value.absentIfNull(content),
+        richContent: Value(expectedRichContent),
+        pinnedAt: Value(pinnedAt),
+        updatedAt: updatedAt,
       );
       if (rows == 0) {
         throw StateError('Note $id could not be updated');
@@ -183,7 +209,9 @@ class NotesService {
         note,
         title: expectedTitle,
         content: expectedContent,
-        now: now,
+        richContent: expectedRichContent,
+        isPinned: pinnedAt != null,
+        updatedAt: updatedAt,
       );
       await _recordJournal(
         journal: journal,
@@ -290,6 +318,8 @@ class NotesService {
         id,
         title: Value(prior.title),
         content: Value(prior.content),
+        richContent: Value(prior.richContent),
+        pinnedAt: Value(prior.pinnedAt),
         updatedAt: prior.updatedAt,
       );
       if (rows != 1) {
@@ -379,11 +409,13 @@ class NotesService {
     required String id,
     required String title,
     required String content,
+    required String? richContent,
     required DateTime now,
   }) {
     if (note.id != id ||
         note.title != title ||
         note.content != content ||
+        note.richContent != richContent ||
         note.deletedAt != null ||
         !_sameStoredInstant(note.createdAt, now) ||
         !_sameStoredInstant(note.updatedAt, now)) {
@@ -396,14 +428,18 @@ class NotesService {
     Note prior, {
     required String title,
     required String content,
-    required DateTime now,
+    required String? richContent,
+    required bool isPinned,
+    required DateTime updatedAt,
   }) {
     if (note.id != prior.id ||
         note.title != title ||
         note.content != content ||
+        note.richContent != richContent ||
+        (note.pinnedAt != null) != isPinned ||
         note.deletedAt != null ||
         !note.createdAt.isAtSameMomentAs(prior.createdAt) ||
-        !_sameStoredInstant(note.updatedAt, now)) {
+        !_sameStoredInstant(note.updatedAt, updatedAt)) {
       throw StateError('Note ${prior.id} failed post-update verification');
     }
   }
@@ -417,6 +453,21 @@ class NotesService {
         !_sameStoredInstant(note.updatedAt, now) ||
         !note.createdAt.isAtSameMomentAs(prior.createdAt)) {
       throw StateError('Note ${prior.id} failed post-delete verification');
+    }
+  }
+
+  /// Search, previews and the assistant use the plain text, so it must be the
+  /// text of the formatted one.
+  void _validateRichContent(String? richContent, String? content) {
+    if (richContent == null) return;
+    final String text;
+    try {
+      text = NoteDocument.fromDelta(richContent).plainText;
+    } on FormatException {
+      throw ArgumentError('The formatted text is not valid');
+    }
+    if (text != content) {
+      throw ArgumentError('The formatted text differs from the plain text');
     }
   }
 

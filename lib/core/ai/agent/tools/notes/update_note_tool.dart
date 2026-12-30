@@ -1,3 +1,4 @@
+import '../../../../database/app_database.dart' show Note;
 import '../../../../notes/notes_service.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
@@ -17,7 +18,8 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
 
   @override
   String get description =>
-      'Update an active note by id. Supply at least one of title or content. '
+      'Update an active note by id. Supply at least one of title, content or '
+      'pinned. The content may be Markdown and replaces the whole text. '
       'Returns a bounded summary, never the full content.';
 
   @override
@@ -44,6 +46,7 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
         'type': 'string',
         'maxLength': NotesToolSupport.maxWriteContentLength,
       },
+      'pinned': {'type': 'boolean'},
     },
     'required': ['id'],
     'additionalProperties': false,
@@ -69,22 +72,38 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
     }
     final title = ToolArguments.optionalString(arguments, 'title');
     final content = ToolArguments.optionalString(arguments, 'content');
-    if (title == null && content == null) {
+    final isPinned = arguments['pinned'] == null
+        ? null
+        : ToolArguments.optionalBool(arguments, 'pinned');
+    if (title == null && content == null && isPinned == null) {
       throw const ToolValidationException(
-        'At least one of title or content must be provided',
+        'At least one of title, content or pinned must be provided',
       );
     }
 
     return NotesToolSupport.guard(() async {
-      if (content != null) await _requireFullyReadable(id);
+      final before = content == null ? null : await _notes.getActiveNote(id);
+      if (before != null) _requireFullyReadable(before);
       context.throwIfCancelled();
+      // Text sent back as it was read keeps its exact formatting.
+      final isSame =
+          before != null && NotesToolSupport.readableContent(before) == content;
+      final written = content == null || isSame
+          ? null
+          : NotesToolSupport.contentFrom(content);
       final note = await _notes.updateNote(
         id,
         title: title,
-        content: content,
+        content: written?.content,
+        richContent: written?.richContent,
+        isPinned: isPinned,
         journal: JournalContext(taskId: context.requireTaskId()),
       );
-      return ToolResult(NotesToolSupport.updatedResult(note));
+      return ToolResult({
+        ...NotesToolSupport.updatedResult(note),
+        if (before?.richContent != null && note.richContent == null)
+          'formatting_removed': true,
+      });
     });
   }
 
@@ -92,9 +111,8 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
   ///
   /// [ReadNoteTool] cuts long notes, so replacing the content of one would
   /// silently drop everything after the cut.
-  Future<void> _requireFullyReadable(String id) async {
-    final note = await _notes.getActiveNote(id);
-    if (note == null || !NotesToolSupport.isTruncated(note)) return;
+  void _requireFullyReadable(Note note) {
+    if (!NotesToolSupport.isTruncated(note)) return;
     throw const ToolValidationException(
       'This note is too long to be read in full, so replacing its content '
       'would lose text. Its title can still be changed. To change the text, '

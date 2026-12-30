@@ -17,6 +17,7 @@ class _FailingCreateNotesService extends NotesService {
   Future<Note> createNote({
     String? title,
     required String content,
+    String? richContent,
     JournalContext? journal,
   }) {
     throw StateError('raw database failure');

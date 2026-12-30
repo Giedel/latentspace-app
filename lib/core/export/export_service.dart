@@ -4,6 +4,7 @@ import '../database/app_database.dart';
 import '../finance/finance_service.dart';
 import '../memory/memory_models.dart';
 import '../memory/memory_service.dart';
+import '../notes/note_document.dart';
 import '../notes/notes_service.dart';
 import '../scheduling/event_details.dart';
 import '../scheduling/scheduling_service.dart';
@@ -138,9 +139,22 @@ class ExportService {
     'id': note.id,
     'title': note.title,
     'content': note.content,
+    'markdown': _markdown(note),
+    'pinned_at': note.pinnedAt == null ? null : _instant(note.pinnedAt!),
     'created_at': _instant(note.createdAt),
     'updated_at': _instant(note.updatedAt),
   };
+
+  /// The formatted text, or null when the note has none.
+  static String? _markdown(Note note) {
+    final richContent = note.richContent;
+    if (richContent == null) return null;
+    try {
+      return NoteDocument.fromDelta(richContent).toMarkdown();
+    } on FormatException {
+      return null;
+    }
+  }
 
   static Map<String, Object?> _event(ScheduleEvent event) => {
     'id': event.id,

@@ -7,6 +7,7 @@ import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/daos/notes_dao.dart';
 import 'package:latentspace/core/database/repositories/agent_task_repository.dart';
 import 'package:latentspace/core/database/repositories/workspace_repository.dart';
+import 'package:latentspace/core/notes/note_document.dart';
 import 'package:latentspace/core/notes/note_state.dart';
 import 'package:latentspace/core/notes/notes_reversal_handler.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
@@ -88,6 +89,32 @@ void main() {
 
   tearDown(() async {
     await database.close();
+  });
+
+  test('undoing an update brings formatting and the pin back', () async {
+    final document = NoteDocument.fromMarkdown('**Pack** light');
+    final note = await seeder.createNote(
+      content: document.plainText,
+      richContent: document.toDelta(),
+    );
+    final pinned = await seeder.updateNote(note.id, isPinned: true);
+    currentTime = currentTime.add(const Duration(minutes: 1));
+    await journalService.updateNote(
+      note.id,
+      content: 'Plain',
+      isPinned: false,
+      journal: JournalContext(taskId: taskId),
+    );
+
+    final entry =
+        (await database.select(database.domainActionJournal).get()).single;
+    final result = await handler.reverse(entry);
+
+    expect(result.outcome, ReversalOutcome.reversed);
+    final restored = (await seeder.getActiveNote(note.id))!;
+    expect(restored.content, 'Pack light');
+    expect(restored.richContent, note.richContent);
+    expect(restored.pinnedAt, pinned.pinnedAt);
   });
 
   void advance() => currentTime = currentTime.add(const Duration(minutes: 1));

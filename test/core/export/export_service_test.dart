@@ -8,6 +8,7 @@ import 'package:latentspace/core/export/export_service.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/memory/memory_models.dart';
 import 'package:latentspace/core/memory/memory_service.dart';
+import 'package:latentspace/core/notes/note_document.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/scheduling/event_details.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
@@ -124,6 +125,28 @@ void main() {
     final todo = (planner['todos'] as List).single as Map;
     expect(todo['completed_at'], isNotNull);
     expect(todo.containsKey('details'), isTrue);
+  });
+
+  test('a formatted note has its plain text and Markdown', () async {
+    final document = NoteDocument.fromMarkdown('# Trip\n- [ ] Pack');
+    final note = await notes.createNote(
+      content: document.plainText,
+      richContent: document.toDelta(),
+    );
+    await notes.updateNote(note.id, isPinned: true);
+    await notes.createNote(content: 'Plain');
+
+    final exported = [
+      for (final note in (await export())['notes'] as List)
+        if (note case final Map<String, Object?> map) map,
+    ];
+    final rich = exported.singleWhere((note) => note['title'] == 'Trip');
+    expect(rich['content'], 'Trip\nPack');
+    expect(rich['markdown'], '# Trip\n- [ ] Pack');
+    expect(rich['pinned_at'], isNotNull);
+    final plain = exported.singleWhere((note) => note['title'] == 'Plain');
+    expect(plain['markdown'], isNull);
+    expect(plain['pinned_at'], isNull);
   });
 
   test('bills and goals are exported with calendar dates', () async {
