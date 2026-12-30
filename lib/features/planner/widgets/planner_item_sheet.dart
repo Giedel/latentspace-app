@@ -15,6 +15,7 @@ import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 import 'planner_date_time_field.dart';
 import 'planner_event_fields.dart';
+import 'planner_list_picker.dart';
 import 'planner_item_fields.dart';
 
 /// Creates or edits one event, reminder or to-do.
@@ -44,6 +45,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   bool _allDay = false;
   EventColor? _color;
   Duration? _reminderLead;
+  String? _listId;
   String? _error;
   bool _saving = false;
 
@@ -74,6 +76,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     _allDay = draft?.allDay ?? false;
     _color = draft?.color;
     _reminderLead = draft?.reminderLead;
+    _listId = draft?.listId;
     _title.addListener(_reportToPane);
     _location.addListener(_reportToPane);
   }
@@ -100,6 +103,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
         _allDay != draft.allDay ||
         _color != draft.color ||
         _reminderLead != draft.reminderLead ||
+        _listId != draft.listId ||
         _at != draft.at ||
         _endAt != draft.endAt;
   }
@@ -247,6 +251,8 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       reminderLead: _isEvent ? _reminderLead : null,
       isReminderChanged:
           _isEvent && (!_isEditing || _reminderLead != _draft?.reminderLead),
+      listId: _kind == UpcomingKind.todo ? _listId : null,
+      isListChanged: _kind == UpcomingKind.todo && _listId != _draft?.listId,
     );
 
     try {
@@ -483,6 +489,10 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
         onChanged: _setStart,
       ),
       const SizedBox(height: AppSpacing.md),
+      PlannerListPicker(
+        value: _listId,
+        onChanged: _saving ? null : (id) => setState(() => _listId = id),
+      ),
     ];
   }
 }

@@ -57,6 +57,7 @@ void main() {
         ApplicationDestinationId.home,
         ApplicationDestinationId.calendar,
         ApplicationDestinationId.notes,
+        ApplicationDestinationId.todos,
         ApplicationDestinationId.finances,
         ApplicationDestinationId.settings,
         ApplicationDestinationId.memory,

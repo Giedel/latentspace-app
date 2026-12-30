@@ -11,6 +11,7 @@ import 'package:latentspace/features/library/pages/library_page.dart';
 import 'package:latentspace/features/memory/pages/memory_page.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
 import 'package:latentspace/features/settings/pages/settings_page.dart';
+import 'package:latentspace/features/todos/pages/todos_page.dart';
 import 'package:latentspace/features/shell/controllers/assistant_overlay_controller.dart';
 import 'package:latentspace/features/shell/widgets/assistant_overlay.dart';
 import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
@@ -183,6 +184,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(gateway.currentView.destination, ApplicationDestinationId.settings);
 
+    await _closeApp(tester);
+  });
+
+  testWidgets('to-dos open from Notes and by the assistant', (tester) async {
+    await _pumpApp(tester);
+    final gateway = _container.read(appNavigationGatewayProvider);
+    await _openDestination(tester, ApplicationDestinationId.notes);
+    await tester.tap(find.byKey(const ValueKey('library-open-todos')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodosPage), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(gateway.currentView.destination, ApplicationDestinationId.todos);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(gateway.currentView.destination, ApplicationDestinationId.notes);
+
+    await _openDestination(tester, ApplicationDestinationId.todos);
+    expect(find.byType(TodosPage), findsOneWidget);
+    await _closeApp(tester);
+  });
+
+  testWidgets('to-dos are a dialog on a large window', (tester) async {
+    await _pumpApp(tester);
+    tester.view.physicalSize = const Size(1200, 900);
+    await tester.pumpAndSettle();
+    final gateway = _container.read(appNavigationGatewayProvider);
+    await _openDestination(tester, ApplicationDestinationId.notes);
+    await _openDestination(tester, ApplicationDestinationId.todos);
+    expect(
+      find.ancestor(of: find.byType(TodosPage), matching: find.byType(Dialog)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(find.byType(TodosPage)).width, lessThan(700));
+    expect(gateway.currentView.destination, ApplicationDestinationId.todos);
+
+    // A question over the dialog leaves the page as it is.
+    await tester.tap(find.byKey(const ValueKey('todo-list-new')));
+    await tester.pumpAndSettle();
+    expect(gateway.currentView.destination, ApplicationDestinationId.todos);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(gateway.currentView.destination, ApplicationDestinationId.todos);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodosPage), findsNothing);
+    expect(gateway.currentView.destination, ApplicationDestinationId.notes);
     await _closeApp(tester);
   });
 }

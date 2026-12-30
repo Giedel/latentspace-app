@@ -31,6 +31,13 @@ abstract final class ApplicationKnowledgeCatalog {
       isPrimaryTab: true,
     ),
     ApplicationDestination(
+      id: ApplicationDestinationId.todos,
+      label: 'To-dos',
+      areaId: ApplicationAreaId.todos,
+      description: 'Open and completed to-dos and their lists.',
+      isPrimaryTab: false,
+    ),
+    ApplicationDestination(
       id: ApplicationDestinationId.finances,
       label: 'Finances',
       areaId: ApplicationAreaId.finances,

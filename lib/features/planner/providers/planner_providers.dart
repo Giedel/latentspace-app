@@ -196,7 +196,11 @@ class PlannerController {
           ),
         );
       case UpcomingKind.todo:
-        await _service.createTodo(title: draft.title, dueAt: draft.at);
+        await _service.createTodo(
+          title: draft.title,
+          dueAt: draft.at,
+          listId: draft.listId,
+        );
     }
     return null;
   }
@@ -237,6 +241,8 @@ class PlannerController {
           title: draft.title,
           dueAt: draft.at,
           clearDueAt: draft.clearDueAt,
+          listId: draft.isListChanged ? draft.listId : null,
+          clearList: draft.isListChanged && draft.listId == null,
         );
         // Linked reminders may show the parent title, so re-derive them.
         await _notify(_notifications.reconcile);
@@ -335,9 +341,14 @@ class PlannerController {
           id: todo.id,
           title: todo.title,
           at: todo.dueAt?.toLocal(),
+          listId: await _activeListId(todo.listId),
         );
     }
   }
+
+  /// Null when the list was deleted, because its to-dos are then in none.
+  Future<String?> _activeListId(String? id) async =>
+      id == null ? null : (await _service.getList(id))?.id;
 
   static DateTime _localDay(DateTime date) =>
       DateTime(date.year, date.month, date.day);

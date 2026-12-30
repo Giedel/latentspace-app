@@ -9,6 +9,8 @@ import 'core/theme/multiplier_text_scaler.dart';
 import 'features/backup/providers/restore_providers.dart';
 import 'features/history/pages/task_detail_page.dart';
 import 'features/history/pages/task_history_page.dart';
+import 'features/todos/pages/todos_page.dart';
+import 'shared/widgets/two_pane_layout.dart';
 import 'features/memory/pages/memory_page.dart';
 import 'features/model_installation/pages/model_installation_gate.dart';
 import 'features/settings/controllers/text_scale_controller.dart';
@@ -59,6 +61,12 @@ class LatentSpaceApp extends ConsumerWidget {
           ApplicationDestinationId.memory => AppPageRoute<void>(
             destination: destination,
             builder: (_) => const MemoryPage(),
+          ),
+          ApplicationDestinationId.todos => todosRoute(
+            isWide: switch (navigation.navigatorKey.currentContext) {
+              final context? => TwoPaneLayout.isWide(context),
+              null => false,
+            },
           ),
           ApplicationDestinationId.taskHistory => AppPageRoute<void>(
             destination: destination,

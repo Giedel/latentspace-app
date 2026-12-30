@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../memory/pages/memory_page.dart';
+import '../../todos/widgets/todos_card.dart';
 import '../providers/library_providers.dart';
 import '../widgets/note_tile.dart';
 import 'note_editor_page.dart';
@@ -165,6 +166,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ],
           ),
         ),
+        if (!isSearching)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              0,
+              AppSpacing.xl,
+              AppSpacing.sm,
+            ),
+            child: TodosCard(),
+          ),
         Expanded(
           child: notes.when(
             skipLoadingOnRefresh: true,

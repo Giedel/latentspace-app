@@ -15,6 +15,7 @@ import '../models/planner_item.dart';
 import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
 import '../utils/calendar_layout.dart';
+import '../utils/complete_todo.dart';
 import '../utils/planner_display.dart';
 import '../widgets/calendar_reminder_panel.dart';
 import '../widgets/calendar_toolbar.dart';
@@ -237,54 +238,13 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
   }
 
   Future<void> _complete(PlannerEntry entry) async {
-    final messenger = ScaffoldMessenger.of(context);
-    // Captured before any await: the undo action may run after this page is
-    // disposed, when `ref` is no longer usable.
-    final controller = ref.read(plannerControllerProvider);
-    try {
-      await controller.completeTodo(entry.sourceId);
-      unawaited(AppHaptics.success());
-      if (!mounted) return;
-      _closeIfOpen(entry);
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('"${entry.title}" marked done.'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              try {
-                await controller.reopenTodo(entry.sourceId);
-                unawaited(AppHaptics.success());
-                if (!mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '"${entry.title}" reopened; its reminders stay '
-                      'disabled.',
-                    ),
-                  ),
-                );
-              } catch (_) {
-                if (!mounted) return;
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('The item could not be reopened.'),
-                  ),
-                );
-              }
-            },
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('The item could not be completed. Nothing changed.'),
-        ),
-      );
-    }
+    final isDone = await completeTodoWithUndo(
+      controller: ref.read(plannerControllerProvider),
+      messenger: ScaffoldMessenger.of(context),
+      id: entry.sourceId,
+      title: entry.title,
+    );
+    if (isDone && mounted) _closeIfOpen(entry);
   }
 
   @override

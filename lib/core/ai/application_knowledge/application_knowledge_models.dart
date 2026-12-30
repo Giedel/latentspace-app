@@ -10,6 +10,7 @@ enum ApplicationDestinationId {
   home,
   calendar,
   notes,
+  todos,
   finances,
   settings,
   memory,

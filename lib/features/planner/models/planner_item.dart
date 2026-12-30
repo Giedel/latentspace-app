@@ -107,6 +107,8 @@ class PlannerDraft {
     this.color,
     this.reminderLead,
     this.isReminderChanged = false,
+    this.listId,
+    this.isListChanged = false,
   });
 
   final UpcomingKind kind;
@@ -133,6 +135,13 @@ class PlannerDraft {
 
   /// The parent item of a linked reminder, for context in the sheet.
   final String? parentTitle;
+
+  /// The list of a to-do, or null for none.
+  final String? listId;
+
+  /// Whether [listId] was chosen anew. Otherwise an existing to-do stays in
+  /// its list.
+  final bool isListChanged;
 
   bool get isEditing => id != null;
 }
