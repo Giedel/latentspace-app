@@ -241,8 +241,8 @@ class DirectChatSession {
     ActionGateway.activityInstruction,
     'To see the schedule, notes, or finances, call the matching function. For '
         'anything else, call inspectDomain first. '
-        'Examples: "Remind me at 8" opens planner, add. "I spent 50 on '
-        'lunch" opens finances, add. "Rename a note" opens library, change. '
+        'Examples: "Remind me at 8" opens calendar, add. "I spent 50 on '
+        'lunch" opens finances, add. "Rename a note" opens notes, change. '
         '"Search the web" opens research, read.',
     'The user does not see results, only your words. Say something was done '
         'only when its result says so.',

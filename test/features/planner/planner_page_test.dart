@@ -283,7 +283,7 @@ void main() {
       ],
     );
 
-    expect(find.text('Your planner could not be loaded'), findsOneWidget);
+    expect(find.text('Your calendar could not be loaded'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.textContaining('raw database failure'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);

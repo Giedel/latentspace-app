@@ -68,8 +68,8 @@ class AppNavigationGateway {
   static bool isPrimaryDestination(ApplicationDestinationId destination) {
     return switch (destination) {
       ApplicationDestinationId.home ||
-      ApplicationDestinationId.planner ||
-      ApplicationDestinationId.library ||
+      ApplicationDestinationId.calendar ||
+      ApplicationDestinationId.notes ||
       ApplicationDestinationId.finances => true,
       _ => false,
     };
@@ -190,8 +190,8 @@ class AppNavigationGateway {
   static String _labelFor(ApplicationDestinationId destination) {
     return switch (destination) {
       ApplicationDestinationId.home => 'Home',
-      ApplicationDestinationId.planner => 'Planner',
-      ApplicationDestinationId.library => 'Library',
+      ApplicationDestinationId.calendar => 'Calendar',
+      ApplicationDestinationId.notes => 'Notes',
       ApplicationDestinationId.finances => 'Finances',
       ApplicationDestinationId.settings => 'Settings',
       ApplicationDestinationId.memory => 'Memory',

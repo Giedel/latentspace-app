@@ -20,13 +20,16 @@ class OpenAppDestinationTool implements AgentTool {
 
   static const Map<String, ApplicationDestinationId> _destinationArgs = {
     'home': ApplicationDestinationId.home,
-    'planner': ApplicationDestinationId.planner,
-    'library': ApplicationDestinationId.library,
+    'calendar': ApplicationDestinationId.calendar,
+    'notes': ApplicationDestinationId.notes,
     'finances': ApplicationDestinationId.finances,
     'settings': ApplicationDestinationId.settings,
     'memory': ApplicationDestinationId.memory,
     'task_history': ApplicationDestinationId.taskHistory,
     'task_detail': ApplicationDestinationId.taskDetail,
+    // Former names, which users and older chats still use.
+    'planner': ApplicationDestinationId.calendar,
+    'library': ApplicationDestinationId.notes,
   };
 
   @override
@@ -34,7 +37,7 @@ class OpenAppDestinationTool implements AgentTool {
 
   @override
   String get description =>
-      'Open a supported application page (Home, Planner, Library, Finances, '
+      'Open a supported application page (Home, Calendar, Notes, Finances, '
       'Settings, Memory, Task History, or Task Detail for an existing task id). '
       'Navigation only changes the visible page; it never edits data.';
 

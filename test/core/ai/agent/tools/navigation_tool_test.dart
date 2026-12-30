@@ -42,13 +42,37 @@ void main() {
     );
 
     final result = await tool.execute(const ToolContext(), {
-      'destination': 'planner',
+      'destination': 'calendar',
     });
 
-    expect(selected, ApplicationDestinationId.planner);
+    expect(selected, ApplicationDestinationId.calendar);
     expect(result.data['opened'], isTrue);
-    expect(result.data['destination'], 'planner');
-    expect(gateway.currentView.destination, ApplicationDestinationId.planner);
+    expect(result.data['destination'], 'calendar');
+    expect(gateway.currentView.destination, ApplicationDestinationId.calendar);
+  });
+
+  test('opens the renamed pages by their former names too', () async {
+    final opened = <ApplicationDestinationId>[];
+    gateway.configure(
+      onPrimarySelected: opened.add,
+      routeBuilder: (_, _) => throw StateError('No pushed route needed'),
+    );
+    final properties = tool.parameterSchema['properties']! as Map;
+    final names = (properties['destination'] as Map)['enum'];
+    for (final (former, current) in [
+      ('planner', 'calendar'),
+      ('library', 'notes'),
+    ]) {
+      expect(names, contains(former));
+      final result = await tool.execute(const ToolContext(), {
+        'destination': former,
+      });
+      expect(result.data['destination'], current);
+    }
+    expect(opened, [
+      ApplicationDestinationId.calendar,
+      ApplicationDestinationId.notes,
+    ]);
   });
 
   test('rejects unknown destinations and misplaced task ids', () async {
@@ -62,7 +86,7 @@ void main() {
     );
     await expectLater(
       tool.execute(const ToolContext(), {
-        'destination': 'library',
+        'destination': 'notes',
         'task_id': 'task-1',
       }),
       throwsA(isA<ToolValidationException>()),

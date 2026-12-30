@@ -37,11 +37,11 @@ class PlannerAgendaView extends ConsumerWidget {
 
     return agenda.when(
       loading: () =>
-          const SkeletonList(leading: true, label: 'Loading planner'),
+          const SkeletonList(leading: true, label: 'Loading calendar'),
       error: (_, _) => _AgendaMessage(
         child: EmptyState(
           icon: Symbols.error_rounded,
-          title: 'Your planner could not be loaded',
+          title: 'Your calendar could not be loaded',
           message:
               'Something went wrong while reading your items. Nothing was '
               'changed.',
@@ -186,11 +186,11 @@ class _PlannerList extends ConsumerWidget {
       key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.xs,
         AppSpacing.xl,
-        AppSpacing.xxxl,
+        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: rows.length,
       itemBuilder: (context, index) => rows[index],
@@ -253,6 +253,7 @@ class _AgendaMessage extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: child,
       ),
     );

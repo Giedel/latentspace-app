@@ -148,7 +148,7 @@ void main() {
   const openPlanner = InferenceToolCallsRequested([
     InferenceToolCall(
       name: 'inspectDomain',
-      arguments: {'domain': 'planner', 'action': 'add'},
+      arguments: {'domain': 'calendar', 'action': 'add'},
     ),
   ]);
 
@@ -461,8 +461,8 @@ void main() {
     final properties = preface.tools.first.parameters['properties']! as Map;
     expect((properties['domain'] as Map)['enum'], [
       'navigation',
-      'planner',
-      'library',
+      'calendar',
+      'notes',
       'finances',
       'memory',
       'research',
@@ -538,10 +538,10 @@ void main() {
     expect(
       DirectChatSession.describeContext(
         now: DateTime(2026, 12, 28, 17, 40),
-        page: ApplicationDestinationId.planner,
+        page: ApplicationDestinationId.calendar,
       ),
       '[It is now Monday, December 28, 2026, 5:40 PM. Last month was 2026-11. '
-      'Current page: Planner.]',
+      'Current page: Calendar.]',
     );
   });
 }

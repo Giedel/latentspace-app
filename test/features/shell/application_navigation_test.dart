@@ -74,15 +74,15 @@ void main() {
     expect(gateway.currentView.destination, ApplicationDestinationId.settings);
 
     // Returning to a primary tab pops pushed pages and restores the shell.
-    await _openDestination(tester, ApplicationDestinationId.planner);
+    await _openDestination(tester, ApplicationDestinationId.calendar);
     expect(find.byType(SettingsPage), findsNothing);
     expect(_selectedTab(tester), 1);
-    expect(gateway.currentView.destination, ApplicationDestinationId.planner);
+    expect(gateway.currentView.destination, ApplicationDestinationId.calendar);
 
-    await _openDestination(tester, ApplicationDestinationId.library);
+    await _openDestination(tester, ApplicationDestinationId.notes);
     expect(_selectedTab(tester), 2);
     expect(find.byType(LibraryPage), findsOneWidget);
-    expect(gateway.currentView.destination, ApplicationDestinationId.library);
+    expect(gateway.currentView.destination, ApplicationDestinationId.notes);
 
     await _openDestination(tester, ApplicationDestinationId.finances);
     expect(_selectedTab(tester), 3);
@@ -133,7 +133,7 @@ void main() {
     );
     expect(find.byType(AssistantOverlay), findsOneWidget);
 
-    await _openDestination(tester, ApplicationDestinationId.planner);
+    await _openDestination(tester, ApplicationDestinationId.calendar);
     expect(_selectedTab(tester), 1);
     expect(find.byType(PlannerPage), findsOneWidget);
     expect(find.byType(AssistantOverlay), findsOneWidget);
@@ -161,9 +161,9 @@ void main() {
     await _pumpApp(tester);
     final gateway = _container.read(appNavigationGatewayProvider);
 
-    await tester.tap(find.byKey(const ValueKey('nav-library')));
+    await tester.tap(find.byKey(const ValueKey('nav-notes')));
     await tester.pumpAndSettle();
-    expect(gateway.currentView.destination, ApplicationDestinationId.library);
+    expect(gateway.currentView.destination, ApplicationDestinationId.notes);
 
     await tester.tap(find.byIcon(Symbols.account_circle_rounded));
     await tester.pumpAndSettle();

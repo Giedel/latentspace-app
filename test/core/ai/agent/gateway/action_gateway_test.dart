@@ -83,17 +83,24 @@ void main() {
       }
       expect(call('list_upcoming'), isA<ActionRequested>());
       expect(reply(call('delete_note', {'id': 'a'}))['status'], 'not_executed');
-      open('planner');
+      open('calendar');
       expect(declared(), isNot(contains('delete_event')));
       expect(declared(), containsAll(['create_reminder', 'list_upcoming']));
-      open('library');
+      open('notes');
       expect(declared(), contains('create_note'));
       expect(declared(), isNot(contains('create_reminder')));
     });
 
+    test('a former page name from an older chat opens the renamed domain', () {
+      expect(open('planner')['status'], 'opened');
+      expect(gateway.openDomain?.name, 'calendar');
+      expect(open('library')['status'], 'opened');
+      expect(gateway.openDomain?.name, 'notes');
+    });
+
     test('tells the model to find the item itself before changing it', () {
-      expect(open('library', 'delete')['next'], contains('find the item'));
-      expect(open('library', 'add')['next'], isNot(contains('find the item')));
+      expect(open('notes', 'delete')['next'], contains('find the item'));
+      expect(open('notes', 'add')['next'], isNot(contains('find the item')));
     });
 
     test('a date range for expenses is offered only for reading them', () {
@@ -113,7 +120,7 @@ void main() {
     });
 
     test('explains the domain, with dates worked out where needed', () {
-      final planner = open('planner');
+      final planner = open('calendar');
       expect(planner['status'], 'opened');
       expect(
         planner['dates'],
@@ -125,7 +132,7 @@ void main() {
         'Last month 2026-11. Write times as local time, e.g. '
         '2026-12-29T09:00.',
       );
-      expect(open('library'), isNot(contains('dates')));
+      expect(open('notes'), isNot(contains('dates')));
     });
 
     test('every tool is reachable through exactly its own action', () {
@@ -137,11 +144,11 @@ void main() {
           expect(declared(), contains(tool.name));
         }
       }
-      expect(open('library', 'other')['error'], contains('read'));
+      expect(open('notes', 'other')['error'], contains('read'));
     });
 
     test('a to-do can also be finished after opening delete', () {
-      open('planner', 'delete');
+      open('calendar', 'delete');
       expect(declared(), containsAll(['delete_todo', 'complete_todo']));
       expect(declared(), isNot(contains('update_todo')));
     });
@@ -154,12 +161,12 @@ void main() {
     test('rejects unknown domains and stops endless inspection', () {
       expect(open('projects')['status'], 'not_executed');
       expect(reply(call('inspectDomain'))['status'], 'not_executed');
-      for (final name in ['planner', 'library', 'planner', 'library']) {
+      for (final name in ['calendar', 'notes', 'calendar', 'notes']) {
         expect(open(name)['status'], 'opened');
       }
-      expect(open('library')['status'], 'opened', reason: 'already open');
+      expect(open('notes')['status'], 'opened', reason: 'already open');
       expect(open('finances')['status'], 'not_executed');
-      expect(gateway.openDomain?.name, 'library');
+      expect(gateway.openDomain?.name, 'notes');
     });
 
     test('every domain fits the budget with room for the conversation', () {
@@ -191,7 +198,7 @@ void main() {
 
   group('actions', () {
     test('passes on a valid call without running it', () async {
-      open('library');
+      open('notes');
       final decision =
           call('create_note', {'content': 'Milk'}) as ActionRequested;
       expect(decision.toolName, 'create_note');
@@ -200,9 +207,9 @@ void main() {
     });
 
     test('names the right domain when the tool is not open', () {
-      expect(reply(call('create_note'))['error'], contains('library'));
-      open('planner');
-      expect(reply(call('create_note'))['error'], contains('library'));
+      expect(reply(call('create_note'))['error'], contains('notes'));
+      open('calendar');
+      expect(reply(call('create_note'))['error'], contains('notes'));
       expect(reply(call('drop_database'))['status'], 'not_executed');
     });
 
@@ -230,7 +237,7 @@ void main() {
         'limit': 5,
       }) as ActionRequested;
       expect(decision.arguments, {'limit': 5});
-      open('library');
+      open('notes');
       for (final tool in gateway.declarations) {
         expect(tool.parameters['required'], contains('step'));
       }

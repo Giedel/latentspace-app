@@ -41,8 +41,8 @@ class LatentSpaceApp extends ConsumerWidget {
       onPrimarySelected: (destination) {
         final tab = switch (destination) {
           ApplicationDestinationId.home => ShellDestination.home,
-          ApplicationDestinationId.planner => ShellDestination.planner,
-          ApplicationDestinationId.library => ShellDestination.library,
+          ApplicationDestinationId.calendar => ShellDestination.calendar,
+          ApplicationDestinationId.notes => ShellDestination.notes,
           ApplicationDestinationId.finances => ShellDestination.finances,
           _ => null,
         };

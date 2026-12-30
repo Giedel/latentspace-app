@@ -170,11 +170,11 @@ class SkeletonList extends StatelessWidget {
       label: label,
       child: ListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.xl,
           AppSpacing.sm,
           AppSpacing.xl,
-          AppSpacing.xxxl,
+          AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           for (var index = 0; index < count; index++)

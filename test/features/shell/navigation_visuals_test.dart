@@ -87,10 +87,10 @@ void main() {
       expect(_iconOf(tester, destination).filled, isFalse);
     }
 
-    await tester.tap(_item(ShellDestination.planner));
+    await tester.tap(_item(ShellDestination.calendar));
     await tester.pumpAndSettle();
 
-    expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.calendar).filled, isTrue);
     expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
 
     await _disposeApp(tester);
@@ -104,8 +104,8 @@ void main() {
       expect(destination.icon.fontPackage, 'material_symbols_icons');
     }
     expect(ShellDestination.home.icon, Symbols.home_rounded);
-    expect(ShellDestination.planner.icon, Symbols.calendar_month_rounded);
-    expect(ShellDestination.library.icon, Symbols.folder_rounded);
+    expect(ShellDestination.calendar.icon, Symbols.calendar_month_rounded);
+    expect(ShellDestination.notes.icon, Symbols.description_rounded);
     expect(
       ShellDestination.finances.icon,
       Symbols.account_balance_wallet_rounded,
@@ -199,11 +199,11 @@ void main() {
     expect(background.duration, greaterThan(Duration.zero));
 
     // The icon switches state on the very next frame and keeps its size.
-    await tester.tap(_item(ShellDestination.planner));
+    await tester.tap(_item(ShellDestination.calendar));
     await tester.pump();
-    expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.calendar).filled, isTrue);
     expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
-    expect(_iconScale(tester, ShellDestination.planner), 1);
+    expect(_iconScale(tester, ShellDestination.calendar), 1);
     expect(_iconScale(tester, ShellDestination.home), 1);
 
     await _disposeApp(tester);
@@ -213,9 +213,9 @@ void main() {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    final planner = _item(ShellDestination.planner);
-    expect(_iconScale(tester, ShellDestination.planner), 1);
-    final restColor = _indicatorOf(tester, ShellDestination.planner).color;
+    final planner = _item(ShellDestination.calendar);
+    expect(_iconScale(tester, ShellDestination.calendar), 1);
+    final restColor = _indicatorOf(tester, ShellDestination.calendar).color;
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
@@ -224,19 +224,19 @@ void main() {
     await tester.pumpAndSettle();
 
     // Hover: the icon grows slightly and the item shows a tinted background.
-    expect(_iconScale(tester, ShellDestination.planner), greaterThan(1));
+    expect(_iconScale(tester, ShellDestination.calendar), greaterThan(1));
     expect(
-      _indicatorOf(tester, ShellDestination.planner).color,
+      _indicatorOf(tester, ShellDestination.calendar).color,
       isNot(restColor),
     );
 
     // Press: the icon compresses and the background strengthens.
-    final hoverColor = _indicatorOf(tester, ShellDestination.planner).color;
+    final hoverColor = _indicatorOf(tester, ShellDestination.calendar).color;
     final press = await tester.startGesture(tester.getCenter(planner));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(_iconScale(tester, ShellDestination.planner), lessThan(1));
+    expect(_iconScale(tester, ShellDestination.calendar), lessThan(1));
     expect(
-      _indicatorOf(tester, ShellDestination.planner).color,
+      _indicatorOf(tester, ShellDestination.calendar).color,
       isNot(hoverColor),
     );
 
@@ -245,18 +245,18 @@ void main() {
 
     // Releasing completes the tap: Planner becomes selected, its icon is
     // filled, and the pointer still hovers it.
-    expect(_iconOf(tester, ShellDestination.planner).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.calendar).filled, isTrue);
     expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
     expect(_iconScale(tester, ShellDestination.home), 1);
-    expect(_iconScale(tester, ShellDestination.planner), greaterThan(1));
+    expect(_iconScale(tester, ShellDestination.calendar), greaterThan(1));
     expect(
-      _indicatorOf(tester, ShellDestination.planner).color,
+      _indicatorOf(tester, ShellDestination.calendar).color,
       isNot(hoverColor),
     );
 
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
-    expect(_iconScale(tester, ShellDestination.planner), 1);
+    expect(_iconScale(tester, ShellDestination.calendar), 1);
 
     await _disposeApp(tester);
   });
@@ -282,14 +282,14 @@ void main() {
 
     // The pill is fully rounded and never reaches into the next destination.
     final pill = tester.getRect(_item(ShellDestination.home));
-    final next = tester.getRect(_item(ShellDestination.planner));
+    final next = tester.getRect(_item(ShellDestination.calendar));
     expect(pill.bottom, lessThanOrEqualTo(next.top));
     expect(pill.width, next.width);
 
-    await tester.tap(_item(ShellDestination.library));
+    await tester.tap(_item(ShellDestination.notes));
     await tester.pumpAndSettle();
 
-    expect(_iconOf(tester, ShellDestination.library).filled, isTrue);
+    expect(_iconOf(tester, ShellDestination.notes).filled, isTrue);
     expect(_iconOf(tester, ShellDestination.home).filled, isFalse);
 
     await _disposeApp(tester);

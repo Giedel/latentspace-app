@@ -34,7 +34,7 @@ document keeps implemented functionality separate from approved future direction
 
 **Implemented today**
 
-- Responsive application shell with four embedded destinations (Home, Planner, Library,
+- Responsive application shell with four embedded destinations (Home, Calendar, Notes,
   Finances), a global Assistant overlay, and Settings (theme, text size, permission
   preset) reached from the account action.
 - Unified text Chat (C4.1): conversations and messages persisted locally, streaming
@@ -753,11 +753,12 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 ## 12. User Interface Architecture & Navigation
 
 **Implemented today:** a responsive shell with four embedded destinations (Home,
-Planner, Library, Finances) on both the phone bottom navigation and the tablet
+Calendar, Notes, Finances) on both the phone bottom navigation and the tablet
 `NavigationRail`, plus a global Assistant overlay triggered from the navigation. Settings
 opens from the account action; Task History and Task Detail open as routes.
-Planner, Library, and Finances are placeholder views until their domain capabilities
-exist.
+Calendar and Notes were called Planner and Library before; their code stays in
+`features/planner` and `features/library`. On phones, page content scrolls behind the
+see-through navigation bar, which hides on scroll down and returns on scroll up.
 
 **C4.1 status:** the Assistant action opens the unified Chat experience for text
 conversations and messages. Human-readable activity, permissions,

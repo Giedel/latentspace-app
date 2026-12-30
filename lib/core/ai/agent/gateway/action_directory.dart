@@ -100,9 +100,13 @@ class ActionDirectory {
 
   final List<ActionDomain> domains;
 
+  /// Names from older conversations, which the model may still repeat.
+  static const _formerNames = {'planner': 'calendar', 'library': 'notes'};
+
   ActionDomain? find(Object? name) {
+    final current = _formerNames[name] ?? name;
     for (final domain in domains) {
-      if (domain.name == name) return domain;
+      if (domain.name == current) return domain;
     }
     return null;
   }

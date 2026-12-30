@@ -98,7 +98,7 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
     throw const ToolValidationException(
       'This note is too long to be read in full, so replacing its content '
       'would lose text. Its title can still be changed. To change the text, '
-      'the user has to edit the note in the Library.',
+      'the user has to edit the note in Notes.',
     );
   }
 }

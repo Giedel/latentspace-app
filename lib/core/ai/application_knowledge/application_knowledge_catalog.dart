@@ -15,17 +15,17 @@ abstract final class ApplicationKnowledgeCatalog {
       isPrimaryTab: true,
     ),
     ApplicationDestination(
-      id: ApplicationDestinationId.planner,
-      label: 'Planner',
-      areaId: ApplicationAreaId.planner,
+      id: ApplicationDestinationId.calendar,
+      label: 'Calendar',
+      areaId: ApplicationAreaId.calendar,
       description:
           'Calendar events, reminders, to-dos, and the upcoming agenda.',
       isPrimaryTab: true,
     ),
     ApplicationDestination(
-      id: ApplicationDestinationId.library,
-      label: 'Library',
-      areaId: ApplicationAreaId.library,
+      id: ApplicationDestinationId.notes,
+      label: 'Notes',
+      areaId: ApplicationAreaId.notes,
       description:
           'Notes, note search, the note editor, and the memory entry point.',
       isPrimaryTab: true,
@@ -97,12 +97,13 @@ abstract final class ApplicationKnowledgeCatalog {
       uiOnly: true,
     ),
     _area(
-      id: ApplicationAreaId.planner,
-      label: 'Planner',
+      id: ApplicationAreaId.calendar,
+      label: 'Calendar',
       purpose: 'Manages calendar events, reminders, to-dos, and the upcoming agenda.',
       aliases: const [
         'events',
         'calendar',
+        'planner',
         'reminders',
         'todos',
         'to-dos',
@@ -151,8 +152,8 @@ abstract final class ApplicationKnowledgeCatalog {
       ],
     ),
     _area(
-      id: ApplicationAreaId.library,
-      label: 'Library',
+      id: ApplicationAreaId.notes,
+      label: 'Notes',
       purpose: 'Stores and searches notes and opens the Memory page as a separate screen.',
       aliases: const ['notes', 'note', 'library', 'editor', 'write'],
       limitations: const [
@@ -350,7 +351,7 @@ abstract final class ApplicationKnowledgeCatalog {
   static const List<ApplicationRelationship> relationships = [
     ApplicationRelationship(
       id: 'scheduling_reminders_to_parents',
-      areaIds: {ApplicationAreaId.planner},
+      areaIds: {ApplicationAreaId.calendar},
       summary: 'A reminder can reference one active calendar event or one active to-do item; a reminder cannot link to both. Deleting or completing the parent disables its linked active reminders.',
       limitation: 'Do not treat reminders as linked to multiple parents or to standalone reminders as having a parent.',
     ),
@@ -362,7 +363,7 @@ abstract final class ApplicationKnowledgeCatalog {
     ),
     ApplicationRelationship(
       id: 'notes_to_memory_source_links',
-      areaIds: {ApplicationAreaId.library, ApplicationAreaId.memory},
+      areaIds: {ApplicationAreaId.notes, ApplicationAreaId.memory},
       summary: 'A memory entry can record notes as a source type or store a generic link target, but there is no automatic note-to-memory linkage or referential integrity, and memory link management is not an agent tool.',
       limitation: 'No automatic note-to-memory update exists; a generic link target is not verified to exist.',
     ),

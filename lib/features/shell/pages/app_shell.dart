@@ -17,6 +17,7 @@ import '../controllers/shell_navigation_controller.dart';
 import '../models/shell_destination.dart';
 import '../widgets/app_navigation_rail.dart';
 import '../widgets/floating_navigation_bar.dart';
+import '../widgets/hide_on_scroll.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -25,11 +26,29 @@ import 'package:material_symbols_icons/symbols.dart';
 /// Compact layouts use a floating bottom navigation bar; wide layouts use a
 /// navigation rail. Only one navigation is ever visible. The assistant is a
 /// global overlay mounted above the shell, not a navigation destination.
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  /// Whether the floating navigation shows; scrolling a page changes it.
+  final ValueNotifier<bool> _barVisible = ValueNotifier(true);
+
+  @override
+  void dispose() {
+    _barVisible.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Also when the assistant opens a page.
+    ref.listen(shellNavigationControllerProvider, (_, _) {
+      _barVisible.value = true;
+    });
     final current = ref.watch(shellNavigationControllerProvider);
     final controller = ref.read(shellNavigationControllerProvider.notifier);
     final overlay = ref.read(assistantOverlayControllerProvider.notifier);
@@ -86,6 +105,9 @@ class AppShell extends ConsumerWidget {
 
     final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
+      // Pages scroll behind the see-through bar and get its height as bottom
+      // padding from MediaQuery.
+      extendBody: !isWide,
       appBar: _ShellAppBar(
         title: current.appBarTitle,
         isHome: current == ShellDestination.home,
@@ -121,13 +143,22 @@ class AppShell extends ConsumerWidget {
                 ),
               ],
             )
-          : content,
+          : HideOnScroll(
+              onChanged: (visible) => _barVisible.value = visible,
+              child: content,
+            ),
       bottomNavigationBar: isWide
           ? null
-          : FloatingNavigationBar(
-              current: current,
-              onSelected: onSelected,
-              onAssistant: toggleAssistant,
+          : ValueListenableBuilder(
+              valueListenable: _barVisible,
+              builder: (context, visible, _) => FloatingNavigationBar(
+                current: current,
+                onSelected: onSelected,
+                onAssistant: toggleAssistant,
+                // A screen reader needs the bar to stay where it was found.
+                visible: visible || MediaQuery.accessibleNavigationOf(context),
+                onFocused: () => _barVisible.value = true,
+              ),
             ),
     );
 

@@ -65,7 +65,7 @@ class NoteEditorPage extends ConsumerWidget {
               child: EmptyState(
                 icon: Symbols.note_stack_rounded,
                 title: 'Note not found',
-                message: 'It may have been deleted from your library.',
+                message: 'It may have been deleted from your notes.',
               ),
             )
           : _NoteEditor(note: note, onSaved: onSaved),
@@ -255,7 +255,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete note?'),
-        content: Text('"${note.title}" will be removed from your library.'),
+        content: Text('"${note.title}" will be removed from your notes.'),
         actions: [
           TextButton(
             key: const ValueKey('note-delete-cancel'),

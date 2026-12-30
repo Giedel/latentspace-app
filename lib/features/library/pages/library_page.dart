@@ -157,6 +157,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             loading: () => const SkeletonList(lines: 3, label: 'Loading notes'),
             error: (_, _) => Center(
               child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 child: EmptyState(
                   icon: Symbols.error_rounded,
                   title: 'Notes are unavailable',
@@ -174,6 +177,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               if (items.isEmpty) {
                 return Center(
                   child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.paddingOf(context).bottom,
+                    ),
                     child: EmptyState(
                       icon: isSearching
                           ? Symbols.search_off_rounded
@@ -200,11 +206,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.xl,
                   AppSpacing.sm,
                   AppSpacing.xl,
-                  AppSpacing.xxxl,
+                  AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
                 ),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
