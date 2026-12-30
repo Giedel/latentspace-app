@@ -4,6 +4,7 @@ enum TrashKind {
   event,
   reminder,
   todo,
+  todoList,
   transaction,
   budget,
   category,

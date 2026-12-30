@@ -5,6 +5,7 @@ mixin _SchedulingCore {
   ScheduleEventDao get _events;
   ReminderDao get _reminders;
   TodoItemDao get _todos;
+  TodoListDao get _lists;
   SchedulingTime get _time;
   Uuid get _uuid;
   DateTime Function() get _clock;
@@ -26,6 +27,13 @@ mixin _SchedulingCore {
       );
     }
   }
+
+  /// The stored value of optional text: null keeps it and blank clears it.
+  Value<String?> _clearable(String? text) => switch (text) {
+    null => const Value.absent(),
+    _ when text.trim().isEmpty => const Value(null),
+    _ => Value(text),
+  };
 
   String? _normalizeOptionalTitle(String? title) {
     if (title == null) return null;
@@ -77,6 +85,14 @@ mixin _SchedulingCore {
       throw SchedulingValidationException('Todo $id was not found');
     }
     return todo;
+  }
+
+  Future<TodoList> _requireActiveList(String id) async {
+    final list = await _lists.findById(id);
+    if (list == null || list.deletedAt != null) {
+      throw SchedulingValidationException('List $id was not found');
+    }
+    return list;
   }
 
   Future<TodoItem> _requireTodoRow(String id) async {

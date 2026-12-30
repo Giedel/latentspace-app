@@ -79,7 +79,12 @@ void main() {
     expect(json['version'], 2);
     expect(json['exported_at'], '2026-03-01T12:00:00.000Z');
     expect(json['notes'], isEmpty);
-    expect(json['planner'], {'events': [], 'todos': [], 'reminders': []});
+    expect(json['planner'], {
+      'events': [],
+      'todo_lists': [],
+      'todos': [],
+      'reminders': [],
+    });
     expect((json['finances'] as Map)['transactions'], isEmpty);
     expect(json['memories'], isEmpty);
   });
@@ -118,6 +123,25 @@ void main() {
     final todo = (planner['todos'] as List).single as Map;
     expect(todo['completed_at'], isNotNull);
     expect(todo.containsKey('details'), isTrue);
+  });
+
+  test('a to-do refers to its list, unless the list is deleted', () async {
+    final work = await scheduling.createList('Work');
+    final gone = await scheduling.createList('Old');
+    await scheduling.createTodo(title: 'A', listId: work.id);
+    await scheduling.createTodo(title: 'B', listId: gone.id);
+    await scheduling.deleteList(gone.id);
+
+    final planner = (await export())['planner'] as Map;
+
+    expect((planner['todo_lists'] as List).single['name'], 'Work');
+    expect(
+      {
+        for (final todo in planner['todos'] as List)
+          todo['title']: todo['list_id'],
+      },
+      {'A': work.id, 'B': null},
+    );
   });
 
   test('an all-day event has dates and no times', () async {

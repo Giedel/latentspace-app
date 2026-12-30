@@ -26,13 +26,17 @@ const _reversibility = <String, ToolReversibility>{
   'create_event': ToolReversibility.conditionallyReversible,
   'create_reminder': ToolReversibility.conditionallyReversible,
   'create_todo': ToolReversibility.conditionallyReversible,
+  'create_todo_list': ToolReversibility.conditionallyReversible,
   'delete_event': ToolReversibility.conditionallyReversible,
   'delete_reminder': ToolReversibility.conditionallyReversible,
   'delete_todo': ToolReversibility.conditionallyReversible,
+  'delete_todo_list': ToolReversibility.conditionallyReversible,
+  'list_todos': ToolReversibility.noSideEffects,
   'list_upcoming': ToolReversibility.noSideEffects,
   'read_event': ToolReversibility.noSideEffects,
   'read_reminder': ToolReversibility.noSideEffects,
   'read_todo': ToolReversibility.noSideEffects,
+  'rename_todo_list': ToolReversibility.irreversible,
   'update_event': ToolReversibility.irreversible,
   'update_reminder': ToolReversibility.irreversible,
   'update_todo': ToolReversibility.irreversible,
@@ -83,6 +87,10 @@ void main() {
       'update_todo',
       'complete_todo',
       'delete_todo',
+      'list_todos',
+      'create_todo_list',
+      'rename_todo_list',
+      'delete_todo_list',
     ]);
   });
 
@@ -95,6 +103,7 @@ void main() {
       'read_event',
       'read_reminder',
       'read_todo',
+      'list_todos',
     ]) {
       expect(byName[name]!.risk, ToolRisk.safe, reason: name);
     }
@@ -109,6 +118,9 @@ void main() {
       'update_todo',
       'complete_todo',
       'delete_todo',
+      'create_todo_list',
+      'rename_todo_list',
+      'delete_todo_list',
     ]) {
       expect(
         byName[name]!.risk,
@@ -160,7 +172,7 @@ void main() {
     expect(registry.contains('list_upcoming'), isTrue);
     expect(registry.contains('create_todo'), isTrue);
     expect(registry.contains('create_note'), isTrue);
-    expect(registry.all, hasLength(14 + 6 + 5));
+    expect(registry.all, hasLength(18 + 6 + 5));
   });
 
   test('the registry rejects a duplicate scheduling tool', () {

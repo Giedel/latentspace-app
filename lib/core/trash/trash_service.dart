@@ -104,6 +104,8 @@ class TrashService {
           await _scheduling.restoreReminder(id);
         case TrashKind.todo:
           await _scheduling.restoreTodo(id);
+        case TrashKind.todoList:
+          await _scheduling.restoreList(id);
         case TrashKind.transaction:
           await _finance.restoreTransaction(id);
         case TrashKind.budget:
@@ -148,6 +150,7 @@ class TrashService {
     TrashKind.event => _scheduling.eraseEvent(id),
     TrashKind.reminder => _scheduling.eraseReminder(id),
     TrashKind.todo => _scheduling.eraseTodo(id),
+    TrashKind.todoList => _scheduling.eraseList(id),
     TrashKind.transaction => _finance.eraseTransaction(id),
     TrashKind.budget => _finance.eraseBudget(id),
     TrashKind.category => _finance.eraseCategory(id),
@@ -190,6 +193,12 @@ class TrashService {
         return [
           for (final row in rows)
             (id: row.id, title: row.title, deletedAt: row.deletedAt!),
+        ];
+      case TrashKind.todoList:
+        final rows = await _database.todoListDao.getDeletedLists(limit: limit);
+        return [
+          for (final row in rows)
+            (id: row.id, title: row.name, deletedAt: row.deletedAt!),
         ];
       case TrashKind.transaction:
         final rows = await _database.financeTransactionDao
@@ -327,6 +336,8 @@ class TrashService {
         MemoryErrorCode.invalidStateTransition => TrashProblem.notInTrash,
         _ => TrashProblem.failed,
       });
+    } on ListNameTakenException {
+      throw const TrashException(TrashProblem.conflict);
     } on SchedulingValidationException {
       throw const TrashException(TrashProblem.notInTrash);
     } on StateError {

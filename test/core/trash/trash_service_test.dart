@@ -90,6 +90,7 @@ void main() {
       triggerAt: futureTrigger,
     );
     final todo = await scheduling.createTodo(title: 'Todo');
+    final list = await scheduling.createList('Work');
     final transaction = await finance.createTransaction(
       kind: 'expense',
       amountMinor: 1250,
@@ -107,6 +108,7 @@ void main() {
       () => scheduling.deleteEvent(event.id),
       () => scheduling.deleteReminder(reminder.id),
       () => scheduling.deleteTodo(todo.id),
+      () => scheduling.deleteList(list.id),
       () => finance.deleteTransaction(transaction.id),
       () => finance.deleteBudget(budget.id),
       () => finance.deleteCategory(gone.id),
@@ -217,6 +219,16 @@ void main() {
       );
       await finance.deleteBudget((await budgetFor(category)).id);
       await budgetFor(category);
+
+      await expectLater(
+        trash.restore(await only()),
+        failsWith(TrashProblem.conflict),
+      );
+    });
+
+    test('reports a conflict with a newer list of the same name', () async {
+      await scheduling.deleteList((await scheduling.createList('Work')).id);
+      await scheduling.createList('work');
 
       await expectLater(
         trash.restore(await only()),

@@ -20,8 +20,9 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
   @override
   String get description =>
       'Update an active todo by id. Supply at least one field. Omitted fields '
-      'stay unchanged, and the due instant cannot be cleared. Returns a '
-      'bounded summary.';
+      'stay unchanged, and the due instant cannot be cleared. list names the '
+      'to-do list to move it to, which is created when it does not exist. '
+      'Returns a bounded summary.';
 
   @override
   String get risk => ToolRisk.change;
@@ -52,6 +53,11 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
         'minLength': 1,
         'maxLength': SchedulingToolSupport.maxInstantLength,
       },
+      'list': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingService.maxListNameLength,
+      },
     },
     'required': ['id'],
     'additionalProperties': false,
@@ -73,7 +79,10 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
     final title = ToolArguments.optionalString(arguments, 'title');
     final details = ToolArguments.optionalString(arguments, 'details');
     final dueAt = SchedulingToolSupport.optionalInstant(arguments, 'due_at');
-    if (title == null && details == null && dueAt == null) {
+    if (title == null &&
+        details == null &&
+        dueAt == null &&
+        arguments['list'] == null) {
       throw const ToolValidationException(
         'At least one field must be provided',
       );
@@ -85,17 +94,22 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
     }
 
     context.throwIfCancelled();
+    final list = await SchedulingToolSupport.listNamed(arguments, _scheduling);
     final todo = await SchedulingToolSupport.guard(
       () => _scheduling.updateTodo(
         id,
         title: title,
         details: details,
         dueAt: dueAt,
+        listId: list?.id,
       ),
     );
     // A reminder linked to this todo may show the old title, so the platform
     // notifications are re-derived after the update.
     await SchedulingToolSupport.notify(_notifications.reconcile);
-    return ToolResult(SchedulingToolSupport.updatedTodoResult(todo));
+    return ToolResult({
+      ...SchedulingToolSupport.updatedTodoResult(todo),
+      'list': ?list?.name,
+    });
   }
 }

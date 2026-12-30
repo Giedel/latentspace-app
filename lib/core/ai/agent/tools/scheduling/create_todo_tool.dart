@@ -17,7 +17,8 @@ class CreateTodoTool implements AgentTool {
   @override
   String get description =>
       'Create a todo with an optional due instant (ISO-8601, stored in UTC). '
-      'Returns a bounded summary.';
+      'list names the to-do list it goes in, which is created when it does '
+      'not exist. Returns a bounded summary.';
 
   @override
   String get risk => ToolRisk.change;
@@ -44,6 +45,11 @@ class CreateTodoTool implements AgentTool {
         'minLength': 1,
         'maxLength': SchedulingToolSupport.maxInstantLength,
       },
+      'list': {
+        'type': 'string',
+        'minLength': 1,
+        'maxLength': SchedulingService.maxListNameLength,
+      },
     },
     'required': ['title'],
     'additionalProperties': false,
@@ -62,10 +68,18 @@ class CreateTodoTool implements AgentTool {
     final dueAt = SchedulingToolSupport.optionalInstant(arguments, 'due_at');
 
     context.throwIfCancelled();
+    final list = await SchedulingToolSupport.listNamed(arguments, _scheduling);
     final todo = await SchedulingToolSupport.guard(
-      () =>
-          _scheduling.createTodo(title: title, details: details, dueAt: dueAt),
+      () => _scheduling.createTodo(
+        title: title,
+        details: details,
+        dueAt: dueAt,
+        listId: list?.id,
+      ),
     );
-    return ToolResult(SchedulingToolSupport.createdTodoResult(todo));
+    return ToolResult({
+      ...SchedulingToolSupport.createdTodoResult(todo),
+      'list': ?list?.name,
+    });
   }
 }

@@ -142,12 +142,14 @@ abstract final class ApplicationKnowledgeCatalog {
     _area(
       id: ApplicationAreaId.todos,
       label: 'To-dos',
-      purpose: 'Manages to-dos.',
+      purpose: 'Manages to-dos and the lists they are in.',
       aliases: const ['todos', 'to-dos', 'tasks', 'checklist'],
       limitations: const [
         'Completing or deleting a to-do disables its linked reminders.',
+        'Deleting a list keeps its to-dos.',
       ],
       operations: [
+        _read('list_todos', 'List to-dos, of one list or of all.'),
         _read('read_todo', 'Read a to-do item by id.'),
         _write(
           'create_todo',
@@ -161,6 +163,12 @@ abstract final class ApplicationKnowledgeCatalog {
         _write(
           'complete_todo',
           'Mark a to-do item complete and disable linked reminders.',
+        ),
+        _write('create_todo_list', 'Create a to-do list.'),
+        _write('rename_todo_list', 'Rename a to-do list.'),
+        _askFirst(
+          'delete_todo_list',
+          'Delete a to-do list and keep its to-dos.',
         ),
       ],
     ),

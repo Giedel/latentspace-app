@@ -13,6 +13,11 @@ class SchedulingValidationException implements Exception {
   String toString() => message;
 }
 
+/// Raised when an active to-do list already has the name.
+class ListNameTakenException extends SchedulingValidationException {
+  const ListNameTakenException() : super('A list with this name exists');
+}
+
 /// Raised when a reminder is set to a time that has already passed, because
 /// it could never alert.
 class PastReminderException extends SchedulingValidationException {

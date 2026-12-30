@@ -273,12 +273,6 @@ mixin _EventOperations on _SchedulingCore {
     }
   }
 
-  Value<String?> _clearable(String? text) => switch (text) {
-    null => const Value.absent(),
-    _ when text.trim().isEmpty => const Value(null),
-    _ => Value(text),
-  };
-
   /// Soft-deletes the event and its linked active reminders.
   ///
   /// Throws [SchedulingValidationException] when the event is missing or

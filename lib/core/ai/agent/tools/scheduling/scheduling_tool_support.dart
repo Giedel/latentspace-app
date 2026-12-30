@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../database/app_database.dart'
-    show Reminder, ScheduleEvent, TodoItem;
+    show Reminder, ScheduleEvent, TodoItem, TodoList;
 import '../../../../matching/word_matcher.dart';
 import '../../../../notifications/reminder_notification_service.dart'
     show ReminderAlert, ReminderNotificationService;
@@ -349,6 +349,9 @@ abstract final class SchedulingToolSupport {
   static TargetMatches todoTargets(WordMatches<TodoItem> found) =>
       namedTargets(found, (todo) => (id: todo.id, label: todo.title));
 
+  static TargetMatches listTargets(WordMatches<TodoList> found) =>
+      namedTargets(found, (list) => (id: list.id, label: list.name));
+
   static TargetMatches reminderTargets(WordMatches<Reminder> found) =>
       namedTargets(
         found,
@@ -375,6 +378,17 @@ abstract final class SchedulingToolSupport {
       debugPrint('Reminder notification update failed: $error\n$stackTrace');
       return null;
     }
+  }
+
+  /// The list named by the `list` argument, created when there is none yet.
+  static Future<TodoList?> listNamed(
+    Map<String, Object?> arguments,
+    SchedulingService scheduling,
+  ) async {
+    final name = ToolArguments.optionalString(arguments, 'list');
+    if (name == null) return null;
+    return await scheduling.findListByName(name) ??
+        await guard(() => scheduling.createList(name));
   }
 
   /// Tells the model when a saved reminder will not alert, so it does not
@@ -409,6 +423,8 @@ abstract final class SchedulingToolSupport {
       throw const ToolValidationException(
         'The reminder time has already passed. Choose a time in the future.',
       );
+    } on ListNameTakenException {
+      throw const ToolValidationException('A list with this name exists');
     } on SchedulingValidationException {
       throw const ToolValidationException(
         'The scheduling request was rejected as invalid',

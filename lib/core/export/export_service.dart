@@ -68,6 +68,7 @@ class ExportService {
             hit,
       ];
       leftOut = memories.length - included.length;
+      final lists = await _scheduling.listTodoLists();
       return {
         'format': formatName,
         'version': formatVersion,
@@ -80,8 +81,10 @@ class ExportService {
             for (final event in await _scheduling.listActiveEvents())
               _event(event),
           ],
+          'todo_lists': [for (final list in lists) _todoList(list)],
           'todos': [
-            for (final todo in await _scheduling.listActiveTodos()) _todo(todo),
+            for (final todo in await _scheduling.listActiveTodos())
+              _todo(todo, lists),
           ],
           'reminders': [
             for (final reminder in await _scheduling.listActiveReminders())
@@ -148,11 +151,20 @@ class ExportService {
     'updated_at': _instant(event.updatedAt),
   };
 
-  static Map<String, Object?> _todo(TodoItem todo) => {
+  static Map<String, Object?> _todoList(TodoList list) => {
+    'id': list.id,
+    'name': list.name,
+    'created_at': _instant(list.createdAt),
+    'updated_at': _instant(list.updatedAt),
+  };
+
+  /// A deleted list is not exported, so nothing refers to it either.
+  static Map<String, Object?> _todo(TodoItem todo, List<TodoList> lists) => {
     'id': todo.id,
     'title': todo.title,
     'details': todo.details,
     'due_at': _instant(todo.dueAt),
+    'list_id': lists.any((list) => list.id == todo.listId) ? todo.listId : null,
     'completed_at': _instant(todo.completedAt),
     'created_at': _instant(todo.createdAt),
     'updated_at': _instant(todo.updatedAt),
