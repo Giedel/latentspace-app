@@ -14,6 +14,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import '../../core/ai/agent/tools/scheduling/notification_test_support.dart';
 import '../../core/notifications/fake_notification_gateway.dart';
 import '../../helpers/test_database.dart';
+import 'agenda_view_override.dart';
 
 void main() {
   late AppDatabase database;
@@ -48,6 +49,7 @@ void main() {
     double textScale = 1,
     bool alwaysUse24HourFormat = true,
   }) async {
+    // These tests are about the agenda; calendar_page_test.dart has the rest.
     tester.view.physicalSize = const Size(520, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -58,6 +60,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
           plannerClockProvider.overrideWithValue(() => now),
+          opensAgendaView,
           ...overrides,
         ],
         child: MaterialApp(
@@ -628,6 +631,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
           plannerClockProvider.overrideWithValue(() => now),
+          opensAgendaView,
         ],
         child: const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
       ),

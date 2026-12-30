@@ -128,7 +128,14 @@ class UpcomingAgenda {
         'Limit must be between 1 and $maxLimit',
       );
     }
-    final start = (from ?? _clock()).toUtc();
+    final items = await buildRange(from ?? _clock(), to);
+    return items.length > limit ? items.sublist(0, limit) : items;
+  }
+
+  /// Everything in `[from, to)`, for a calendar that must not leave out the end
+  /// of a full month. The range is at most [maxDays] days.
+  Future<List<UpcomingItem>> buildRange(DateTime from, [DateTime? to]) async {
+    final start = from.toUtc();
     final horizonEnd = start.add(const Duration(days: maxDays));
     final requestedEnd = to?.toUtc() ?? horizonEnd;
     final end = requestedEnd.isAfter(horizonEnd) ? horizonEnd : requestedEnd;
@@ -139,7 +146,7 @@ class UpcomingAgenda {
     await _addReminders(items, start, end);
     await _addTodos(items, start, end);
     items.sort(_compare);
-    return items.length > limit ? items.sublist(0, limit) : items;
+    return items;
   }
 
   Future<void> _addEvents(
@@ -192,6 +199,14 @@ class UpcomingAgenda {
     }
   }
 
+  /// [instant] without its time zone. A `TZDateTime` keeps its type in `toUtc`,
+  /// and its `toLocal` then ignores the zone of the device.
+  static DateTime _plainUtc(DateTime instant) =>
+      DateTime.fromMicrosecondsSinceEpoch(
+        instant.microsecondsSinceEpoch,
+        isUtc: true,
+      );
+
   /// The instants an event covers here; whole days start at local midnight.
   (DateTime, DateTime) _localRange(ScheduleEvent event) {
     if (!event.allDay) return (event.startAt, event.endAt);
@@ -206,7 +221,7 @@ class UpcomingAgenda {
     DateTime start,
     DateTime end,
   ) {
-    final at = start.toUtc();
+    final at = _plainUtc(start);
     final firstDay = event.allDay
         ? DateTime.utc(start.year, start.month, start.day)
         : null;
@@ -217,7 +232,7 @@ class UpcomingAgenda {
         sourceId: event.id,
         title: event.title,
         at: at,
-        endAt: end.toUtc(),
+        endAt: _plainUtc(end),
         firstDay: firstDay,
         lastDay: firstDay?.add(event.lastDay.difference(event.firstDay)),
         color: EventColor.tryParse(event.color),

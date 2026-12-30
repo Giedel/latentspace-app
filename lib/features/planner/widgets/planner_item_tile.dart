@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/event_colors.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../models/planner_item.dart';
@@ -41,7 +42,7 @@ class PlannerItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final subtitle = entry.subtitle;
+    final subtitle = entry.subtitle ?? entry.location;
     final showSubtitle =
         subtitle != null &&
         subtitle.trim().isNotEmpty &&
@@ -151,6 +152,13 @@ class PlannerItemTile extends StatelessWidget {
   }
 
   String _timeLabel(PlannerEntry entry, {required bool use24HourFormat}) {
+    if (entry.allDay) {
+      return plannerWholeDaysLabel(
+        entry.firstDay!,
+        entry.lastDay!,
+        showDay: showDay,
+      );
+    }
     if (showDay) {
       return plannerDateTimeRangeLabel(
         entry.at!,
@@ -170,7 +178,10 @@ class PlannerItemTile extends StatelessWidget {
     required bool use24HourFormat,
   }) {
     final parts = [plannerKindLabel(entry.kind), entry.title];
-    if (showSubtitle) parts.add('for ${entry.subtitle}');
+    if (entry.subtitle != null && showSubtitle) {
+      parts.add('for ${entry.subtitle}');
+    }
+    if (entry.location case final location?) parts.add('at $location');
     if (entry.at != null) {
       parts.add(_timeLabel(entry, use24HourFormat: use24HourFormat));
     }
@@ -202,7 +213,10 @@ class _Leading extends StatelessWidget {
     }
 
     final (icon, color) = switch (entry.kind) {
-      UpcomingKind.event => (Symbols.event_rounded, colors.primary),
+      UpcomingKind.event => (
+        Symbols.event_rounded,
+        eventColorOf(context, entry.color),
+      ),
       UpcomingKind.reminder => (
         Symbols.notifications_active_rounded,
         colors.tertiary,

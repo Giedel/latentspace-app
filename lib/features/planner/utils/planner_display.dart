@@ -1,6 +1,7 @@
 import '../../../core/notifications/reminder_notification_service.dart'
     show ReminderAlert;
 import '../../../core/scheduling/upcoming_agenda.dart';
+import 'calendar_layout.dart';
 
 /// The visible filter of the Planner list.
 enum PlannerFilter {
@@ -71,6 +72,57 @@ String plannerDayLabel(DateTime day, {required DateTime now}) {
     return '$weekday ${local.day} $month';
   }
   return '$weekday ${local.day} $month ${local.year}';
+}
+
+/// Date label such as `Tue 22 Dec`.
+String plannerDateLabel(DateTime day) =>
+    '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
+
+String plannerWeekday(DateTime day) => _weekdays[day.weekday - 1];
+
+/// An hour such as `09:00` or `9 AM`.
+String plannerHourLabel(int hour, {required bool use24HourFormat}) =>
+    use24HourFormat
+    ? '${_two(hour)}:00'
+    : '${hour % 12 == 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}';
+
+String itemCountLabel(int count) => switch (count) {
+  0 => 'nothing planned',
+  1 => '1 item',
+  _ => '$count items',
+};
+
+/// How [day] fits into a long event: `All day` or `Day 2 of 3`.
+String calendarSpanLabel(UpcomingItem item, DateTime day) {
+  final days = calendarDaysBetween(item.startDay, item.endDay) + 1;
+  if (days == 1) return 'All day';
+  return 'Day ${calendarDaysBetween(item.startDay, day) + 1} of $days';
+}
+
+/// When an all-day event takes place: `All day`, or `Tue 22 Dec – Thu 24 Dec`
+/// for several days. Both dates are UTC midnights.
+String plannerWholeDaysLabel(
+  DateTime firstDay,
+  DateTime lastDay, {
+  bool showDay = false,
+}) {
+  if (lastDay.isAfter(firstDay)) {
+    return '${plannerDateLabel(firstDay)} – ${plannerDateLabel(lastDay)}';
+  }
+  return showDay ? '${plannerDateLabel(firstDay)} · All day' : 'All day';
+}
+
+/// How long before an event its reminder alerts.
+String plannerLeadLabel(Duration lead, {bool allDay = false}) {
+  final minutes = lead.inMinutes;
+  if (minutes == 0) return allDay ? 'On the day at 9:00' : 'At start';
+  final (count, unit) = minutes % 1440 == 0
+      ? (minutes ~/ 1440, 'day')
+      : minutes % 60 == 0
+      ? (minutes ~/ 60, 'hour')
+      : (minutes, 'min');
+  final plural = count == 1 || unit == 'min' ? '' : 's';
+  return '$count $unit$plural before';
 }
 
 /// Date and time label such as `Tue 22 Dec · 09:05`.

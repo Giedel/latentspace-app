@@ -9,15 +9,22 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
+import '../../shell/controllers/shell_navigation_controller.dart';
+import '../../shell/models/shell_destination.dart';
 import '../models/planner_item.dart';
+import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
+import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
+import '../widgets/calendar_reminder_panel.dart';
+import '../widgets/calendar_toolbar.dart';
+import '../widgets/calendar_view_body.dart';
 import '../widgets/planner_agenda_view.dart';
 import '../widgets/planner_item_sheet.dart';
 
-/// Planner: the upcoming agenda of events, reminders and to-dos.
+/// Calendar: a day with its hours, a month, or the agenda of what comes next.
 ///
-/// The list is grouped by day and filtered by kind. Every write goes through
+/// The agenda is grouped by day and filtered by kind. Every write goes through
 /// the scheduling domain service; failures stay one safe sentence.
 class PlannerPage extends ConsumerStatefulWidget {
   const PlannerPage({super.key});
@@ -49,7 +56,9 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   void _refreshQuietly() {
     if (!mounted) return;
-    ref.invalidate(plannerAgendaProvider);
+    ref
+      ..invalidate(plannerAgendaProvider)
+      ..invalidate(calendarDataProvider);
   }
 
   Future<void> _refresh() async {
@@ -61,26 +70,56 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     }
   }
 
-  Future<void> _openCreate() => _openForm();
+  /// The agenda starts with a to-do. The other views start with an event on the
+  /// selected day.
+  Future<void> _openCreate() {
+    final selection = ref.read(calendarSelectionProvider);
+    if (selection.view == CalendarView.agenda) return _openForm();
+    final day = selection.day;
+    final now = ref.read(plannerClockProvider)();
+    return _openCreateAt(
+      DateTime(
+        day.year,
+        day.month,
+        day.day,
+        day == calendarDay(now) ? now.hour + 1 : _defaultHour,
+      ),
+    );
+  }
+
+  static const _defaultHour = 9;
+
+  Future<void> _openCreateAt(DateTime start) => _openForm(
+    draft: PlannerDraft(
+      kind: UpcomingKind.event,
+      title: '',
+      at: start,
+      endAt: start.add(const Duration(hours: 1)),
+    ),
+  );
 
   /// Shows the form in the pane, or in a sheet when there is no room for one.
-  Future<void> _openForm({PlannerDraft? draft, String? entryKey}) async {
+  Future<void> _openForm({PlannerDraft? draft, PlannerEntry? entry}) async {
+    Widget form() => PlannerItemSheet(
+      draft: draft,
+      onDelete: entry == null ? null : () => _delete(entry),
+    );
     if (!TwoPaneLayout.isWide(context)) {
       return showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
-        builder: (_) => PlannerItemSheet(draft: draft),
+        builder: (_) => form(),
       );
     }
     if (!await _pane.canLeave() || !mounted) return;
     _show(
       Scaffold(
         key: UniqueKey(),
-        body: SafeArea(child: PlannerItemSheet(draft: draft)),
+        body: SafeArea(child: form()),
       ),
-      entryKey: entryKey,
+      entryKey: entry?.key,
     );
   }
 
@@ -114,7 +153,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       ref.invalidate(plannerAgendaProvider);
       return;
     }
-    await _openForm(draft: draft, entryKey: entry.key);
+    await _openForm(draft: draft, entry: entry);
   }
 
   /// Whether [entry] belongs to a repeating event series.
@@ -132,9 +171,10 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     }
   }
 
-  Future<void> _delete(PlannerEntry entry) async {
+  /// Asks, then deletes. Returns whether [entry] is gone.
+  Future<bool> _delete(PlannerEntry entry) async {
     final isSeries = await _isSeries(entry);
-    if (!mounted) return;
+    if (!mounted) return false;
     final (title, message, confirmLabel) = switch (isSeries) {
       true => (
         'Delete series?',
@@ -173,19 +213,21 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted) return false;
 
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(plannerControllerProvider).delete(entry);
       unawaited(AppHaptics.deleted());
       if (mounted) _closeIfOpen(entry);
+      return true;
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('The item could not be deleted. Nothing was removed.'),
         ),
       );
+      return false;
     }
   }
 
@@ -247,38 +289,13 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final filter = ref.watch(plannerFilterProvider);
+
+    final selection = ref.watch(calendarSelectionProvider);
+    final isAgenda = selection.view == CalendarView.agenda;
 
     final agenda = Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.lg,
-            AppSpacing.xl,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Upcoming',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineSmall,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              FilledButton.tonalIcon(
-                key: const ValueKey('planner-add'),
-                onPressed: _openCreate,
-                icon: const Icon(Symbols.add_rounded),
-                label: const Text('Add'),
-              ),
-            ],
-          ),
-        ),
         Align(
           alignment: Alignment.centerLeft,
           child: SingleChildScrollView(
@@ -320,14 +337,38 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
     return TwoPaneLayout(
       controller: _pane,
-      list: agenda,
+      isListWide: true,
+      list: Column(
+        children: [
+          CalendarToolbar(onAdd: _openCreate),
+          Expanded(
+            child: isAgenda
+                ? agenda
+                : CalendarViewBody(
+                    onOpen: _openEdit,
+                    onOpenBill: (_) => ref
+                        .read(shellNavigationControllerProvider.notifier)
+                        .selectTab(ShellDestination.finances),
+                    onComplete: _complete,
+                    onCreateAt: _openCreateAt,
+                  ),
+          ),
+        ],
+      ),
       detail: _form,
       onCloseDetail: () => _show(null),
-      placeholder: const EmptyState(
-        icon: Symbols.event_note_rounded,
-        title: 'Select an item',
-        message: 'It opens here, beside your agenda.',
-      ),
+      placeholder: isAgenda
+          ? const EmptyState(
+              icon: Symbols.event_note_rounded,
+              title: 'Select an item',
+              message: 'It opens here, beside your agenda.',
+            )
+          : SingleChildScrollView(
+              child: CalendarReminderPanel(
+                onOpen: _openEdit,
+                onDelete: _delete,
+              ),
+            ),
     );
   }
 }

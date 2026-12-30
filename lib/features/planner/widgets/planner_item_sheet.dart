@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/scheduling/event_details.dart';
 import '../../../core/scheduling/scheduling_errors.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
@@ -10,8 +11,10 @@ import '../../../shared/widgets/discard_dialog.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
+import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 import 'planner_date_time_field.dart';
+import 'planner_event_fields.dart';
 import 'planner_item_fields.dart';
 
 /// Creates or edits one event, reminder or to-do.
@@ -19,10 +22,13 @@ import 'planner_item_fields.dart';
 /// All writes go through [PlannerController]; failures become one safe
 /// sentence, never a raw exception.
 class PlannerItemSheet extends ConsumerStatefulWidget {
-  const PlannerItemSheet({super.key, this.draft});
+  const PlannerItemSheet({super.key, this.draft, this.onDelete});
 
   /// Null creates a new item; otherwise the item to edit.
   final PlannerDraft? draft;
+
+  /// Asks and deletes the item. True means it is gone and the form can close.
+  final Future<bool> Function()? onDelete;
 
   @override
   ConsumerState<PlannerItemSheet> createState() => _PlannerItemSheetState();
@@ -31,9 +37,13 @@ class PlannerItemSheet extends ConsumerStatefulWidget {
 class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   late UpcomingKind _kind;
   late final TextEditingController _title;
+  late final TextEditingController _location;
   DateTime? _at;
   DateTime? _endAt;
   String? _recurrenceRule;
+  bool _allDay = false;
+  EventColor? _color;
+  Duration? _reminderLead;
   String? _error;
   bool _saving = false;
 
@@ -60,7 +70,12 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     _at = draft?.at;
     _endAt = draft?.endAt;
     _recurrenceRule = draft?.recurrenceRule;
+    _location = TextEditingController(text: draft?.location ?? '');
+    _allDay = draft?.allDay ?? false;
+    _color = draft?.color;
+    _reminderLead = draft?.reminderLead;
     _title.addListener(_reportToPane);
+    _location.addListener(_reportToPane);
   }
 
   @override
@@ -77,8 +92,14 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
 
   bool get _hasUnsavedChanges {
     final draft = _draft;
-    if (draft == null) return _title.text.trim().isNotEmpty;
+    if (draft == null) {
+      return _title.text.trim().isNotEmpty || _location.text.trim().isNotEmpty;
+    }
     return _title.text != draft.title ||
+        _location.text != (draft.location ?? '') ||
+        _allDay != draft.allDay ||
+        _color != draft.color ||
+        _reminderLead != draft.reminderLead ||
         _at != draft.at ||
         _endAt != draft.endAt;
   }
@@ -101,6 +122,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _location.dispose();
     super.dispose();
   }
 
@@ -116,6 +138,8 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       _kind = kind;
       _error = null;
       _recurrenceRule = null;
+      _allDay = false;
+      _reminderLead = null;
       switch (kind) {
         case UpcomingKind.event:
           _at = _nextHour();
@@ -138,10 +162,39 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       if (_isEvent && value != null) {
         final end = _endAt;
         if (end == null || end.isBefore(value)) {
-          _endAt = value.add(const Duration(hours: 1));
+          _endAt = _allDay ? value : value.add(const Duration(hours: 1));
         }
       }
     });
+  }
+
+  void _setAllDay(bool allDay) {
+    setState(() {
+      _error = null;
+      _allDay = allDay;
+      final start = _at ?? _nextHour();
+      final end = _endAt ?? start;
+      if (allDay) {
+        _at = calendarDay(start);
+        _endAt = calendarDay(end);
+      } else {
+        final hour = _nextHour().hour;
+        _at = DateTime(start.year, start.month, start.day, hour);
+        _endAt = DateTime(end.year, end.month, end.day, hour + 1);
+      }
+      final lead = _reminderLead;
+      if (lead != null && !plannerLeadOptions(allDay: allDay).contains(lead)) {
+        _reminderLead = Duration.zero;
+      }
+    });
+  }
+
+  Future<void> _delete() async {
+    final delete = widget.onDelete;
+    if (delete == null || _saving) return;
+    if (!await delete() || !mounted) return;
+    final pane = _pane;
+    pane == null ? Navigator.of(context).pop() : pane.onClose();
   }
 
   Future<void> _save() async {
@@ -156,7 +209,13 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       setState(() => _error = 'Choose when it should happen.');
       return;
     }
-    final rangeError = _isEvent ? plannerEventRangeError(_at, _endAt) : null;
+    final rangeError = !_isEvent
+        ? null
+        : _allDay
+        ? (_endAt!.isBefore(_at!)
+              ? 'The last day must not be before the first day.'
+              : null)
+        : plannerEventRangeError(_at, _endAt);
     if (rangeError != null) {
       setState(() => _error = rangeError);
       return;
@@ -180,6 +239,14 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
           _kind == UpcomingKind.todo &&
           _dueAtChanged &&
           _at == null,
+      allDay: _allDay,
+      location: _isEvent && _location.text.trim().isNotEmpty
+          ? _location.text.trim()
+          : null,
+      color: _isEvent ? _color : null,
+      reminderLead: _isEvent ? _reminderLead : null,
+      isReminderChanged:
+          _isEvent && (!_isEditing || _reminderLead != _draft?.reminderLead),
     );
 
     try {
@@ -197,7 +264,10 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'That time has already passed. Choose a later one.';
+        _error = _isEvent
+            ? 'The time for this reminder has already passed. Choose another '
+                  'one or no reminder.'
+            : 'That time has already passed. Choose a later one.';
       });
     } catch (_) {
       if (!mounted) return;
@@ -238,6 +308,13 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
+                if (_isEditing && widget.onDelete != null)
+                  IconButton(
+                    key: const ValueKey('planner-form-delete'),
+                    tooltip: 'Delete',
+                    onPressed: _saving ? null : _delete,
+                    icon: const Icon(Symbols.delete_rounded),
+                  ),
                 IconButton(
                   tooltip: 'Close',
                   onPressed: _saving ? null : _requestClose,
@@ -295,6 +372,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
+            if (_isEvent) ..._eventFields(),
             if (_error != null) ...[
               PlannerFormError(message: _error!),
               const SizedBox(height: AppSpacing.md),
@@ -329,19 +407,55 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     );
   }
 
+  List<Widget> _eventFields() => [
+    TextField(
+      key: const ValueKey('planner-location-field'),
+      controller: _location,
+      enabled: !_saving,
+      textInputAction: TextInputAction.done,
+      decoration: const InputDecoration(
+        labelText: 'Location (optional)',
+        prefixIcon: Icon(Symbols.location_on_rounded),
+      ),
+    ),
+    const SizedBox(height: AppSpacing.md),
+    PlannerLeadPicker(
+      value: _reminderLead,
+      allDay: _allDay,
+      onChanged: _saving
+          ? null
+          : (lead) => setState(() => _reminderLead = lead),
+    ),
+    const SizedBox(height: AppSpacing.md),
+    PlannerColorPicker(
+      value: _color,
+      onChanged: _saving ? null : (color) => setState(() => _color = color),
+    ),
+    const SizedBox(height: AppSpacing.md),
+  ];
+
   List<Widget> _timeFields() {
     if (_isEvent) {
       return [
+        SwitchListTile(
+          key: const ValueKey('planner-all-day'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('All day'),
+          value: _allDay,
+          onChanged: _saving ? null : _setAllDay,
+        ),
         PlannerDateTimeField(
           key: const ValueKey('planner-start-field'),
-          label: 'Starts',
+          label: _allDay ? 'First day' : 'Starts',
+          isDateOnly: _allDay,
           value: _at,
           onChanged: _setStart,
         ),
         const SizedBox(height: AppSpacing.md),
         PlannerDateTimeField(
           key: const ValueKey('planner-end-field'),
-          label: 'Ends',
+          label: _allDay ? 'Last day' : 'Ends',
+          isDateOnly: _allDay,
           value: _endAt,
           onChanged: (value) => setState(() => _endAt = value),
         ),

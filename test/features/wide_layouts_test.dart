@@ -20,6 +20,7 @@ import 'package:latentspace/features/planner/pages/planner_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_database.dart';
+import 'planner/agenda_view_override.dart';
 
 class _FakeRecovery implements TaskRecoveryService {
   String? recovered;
@@ -316,6 +317,7 @@ void main() {
       tester,
       const PlannerPage(),
       width,
+      overrides: [opensAgendaView],
       seed: () async {
         final scheduling = container.read(schedulingServiceProvider);
         await scheduling.createTodo(title: 'Pay rent');

@@ -11,6 +11,12 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../helpers/test_database.dart';
 
 /// Colours, whole days and lead-time reminders of events.
+/// [instant] as a plain UTC time, which is what the agenda gives.
+DateTime plainUtc(DateTime instant) => DateTime.fromMicrosecondsSinceEpoch(
+  instant.microsecondsSinceEpoch,
+  isUtc: true,
+);
+
 void main() {
   late AppDatabase database;
   final now = DateTime.utc(2026, 3, 1, 12);
@@ -76,8 +82,8 @@ void main() {
           expect(item.allDay, isTrue);
           expect(item.firstDay, DateTime.utc(2026, 3, 10), reason: zone);
           expect(item.lastDay, DateTime.utc(2026, 3, 12), reason: zone);
-          expect(item.at, tz.TZDateTime(location, 2026, 3, 10).toUtc());
-          expect(item.endAt, tz.TZDateTime(location, 2026, 3, 13).toUtc());
+          expect(item.at, plainUtc(tz.TZDateTime(location, 2026, 3, 10)));
+          expect(item.endAt, plainUtc(tz.TZDateTime(location, 2026, 3, 13)));
         }
       }
     });
@@ -98,7 +104,7 @@ void main() {
         [(7, 8), (14, 15)],
       );
       expect(items.every((item) => item.isRecurring), isTrue);
-      expect(items.last.at, tz.TZDateTime(location, 2026, 3, 14).toUtc());
+      expect(items.last.at, plainUtc(tz.TZDateTime(location, 2026, 3, 14)));
     });
 
     test('refuse a last day before the first', () async {

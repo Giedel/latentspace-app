@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/notifications/reminder_notification_service.dart';
+import '../../../core/scheduling/event_details.dart';
 import '../../../core/scheduling/scheduling_service.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/services/service_providers.dart';
@@ -172,12 +173,17 @@ class PlannerController {
     switch (draft.kind) {
       case UpcomingKind.event:
         final start = draft.at!;
-        await _service.createEvent(
+        final event = await _service.createEvent(
           title: draft.title,
           startAt: start,
           endAt: draft.endAt ?? start,
           recurrenceRule: draft.recurrenceRule,
+          allDay: draft.allDay,
+          location: draft.location,
+          color: draft.color,
+          reminderLead: draft.reminderLead,
         );
+        if (draft.reminderLead != null) return _alertFor(event.id);
       case UpcomingKind.reminder:
         final reminder = await _service.createReminder(
           title: draft.title,
@@ -204,9 +210,18 @@ class PlannerController {
           title: draft.title,
           startAt: draft.at,
           endAt: draft.endAt,
+          allDay: draft.allDay,
+          location: draft.location ?? '',
+          color: draft.color,
         );
+        if (draft.isReminderChanged) {
+          await _service.setEventReminder(id, draft.reminderLead);
+        }
         // Linked reminders may show the parent title, so re-derive them.
         await _notify(_notifications.reconcile);
+        if (draft.isReminderChanged && draft.reminderLead != null) {
+          return _alertFor(id);
+        }
       case UpcomingKind.reminder:
         await _service.updateReminder(
           id,
@@ -228,6 +243,18 @@ class PlannerController {
     }
     return null;
   }
+
+  /// Schedules the new reminder of an event and says whether it will alert.
+  Future<ReminderAlert?> _alertFor(String eventId) =>
+      _notify<ReminderAlert?>(() async {
+        final reminder = await _service.nextEventReminder(eventId);
+        return reminder == null
+            ? null
+            : await _notifications.handleReminderChanged(
+                reminder.id,
+                userInitiated: true,
+              );
+      });
 
   Future<void> completeTodo(String id) async {
     await _service.completeTodo(id);
@@ -278,9 +305,17 @@ class PlannerController {
           kind: UpcomingKind.event,
           id: event.id,
           title: event.title,
-          at: event.startAt.toLocal(),
-          endAt: event.endAt.toLocal(),
+          at: event.allDay
+              ? _localDay(event.firstDay)
+              : event.startAt.toLocal(),
+          endAt: event.allDay
+              ? _localDay(event.lastDay)
+              : event.endAt.toLocal(),
           recurrenceRule: event.recurrenceRule,
+          allDay: event.allDay,
+          location: event.location,
+          color: EventColor.tryParse(event.color),
+          reminderLead: await _service.eventReminderLead(event.id),
         );
       case UpcomingKind.reminder:
         final reminder = await _service.getReminder(entry.sourceId);
@@ -303,6 +338,9 @@ class PlannerController {
         );
     }
   }
+
+  static DateTime _localDay(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 
   /// Updates the platform notifications without failing the Planner action.
   ///

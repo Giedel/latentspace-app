@@ -18,6 +18,7 @@ class PlannerDateTimeField extends ConsumerWidget {
     required this.onChanged,
     this.allowClear = false,
     this.hint = 'Not set',
+    this.isDateOnly = false,
   });
 
   final String label;
@@ -25,6 +26,9 @@ class PlannerDateTimeField extends ConsumerWidget {
   final ValueChanged<DateTime?> onChanged;
   final bool allowClear;
   final String hint;
+
+  /// Asks for a day without a time.
+  final bool isDateOnly;
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final initial = value ?? ref.read(plannerClockProvider)();
@@ -35,6 +39,7 @@ class PlannerDateTimeField extends ConsumerWidget {
       lastDate: DateTime(2100),
     );
     if (date == null || !context.mounted) return;
+    if (isDateOnly) return onChanged(date);
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
@@ -50,6 +55,8 @@ class PlannerDateTimeField extends ConsumerWidget {
     final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
     final display = value == null
         ? hint
+        : isDateOnly
+        ? plannerDateLabel(value!)
         : plannerDateTimeLabel(value!, use24HourFormat: use24HourFormat);
 
     return InkWell(

@@ -15,7 +15,7 @@ import 'package:latentspace/features/library/providers/library_providers.dart';
 import 'package:latentspace/features/memory/pages/memory_page.dart';
 import 'package:latentspace/features/memory/providers/memory_providers.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
-import 'package:latentspace/features/planner/providers/planner_providers.dart';
+import 'package:latentspace/features/planner/providers/calendar_providers.dart';
 import 'package:latentspace/shared/widgets/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,7 +63,7 @@ void main() {
       (
         'Planner',
         const PlannerPage(),
-        plannerAgendaProvider.overrideWith((ref) => Completer<Never>().future),
+        calendarDataProvider.overrideWith((ref) => Completer<Never>().future),
       ),
       (
         'Finances',

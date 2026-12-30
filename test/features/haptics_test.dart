@@ -11,6 +11,7 @@ import 'package:latentspace/features/planner/pages/planner_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_database.dart';
+import 'planner/agenda_view_override.dart';
 
 const _success = 'HapticFeedbackType.lightImpact';
 const _deleted = 'HapticFeedbackType.mediumImpact';
@@ -39,7 +40,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          opensAgendaView,
+        ],
         child: MaterialApp(home: Scaffold(body: page)),
       ),
     );

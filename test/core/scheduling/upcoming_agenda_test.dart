@@ -3,6 +3,7 @@ import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/core/scheduling/upcoming_agenda.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../helpers/test_database.dart';
 
@@ -188,6 +189,38 @@ void main() {
         to: DateTime.utc(2026, 1, 15),
       );
       expect(again.map((item) => item.key), items.map((item) => item.key));
+    });
+
+    test('gives plain times, so toLocal follows the device', () async {
+      await service.createEvent(
+        title: 'Stand-up',
+        startAt: base,
+        endAt: base.add(const Duration(minutes: 15)),
+        recurrenceRule: 'FREQ=DAILY',
+      );
+
+      for (final item in await service.getUpcoming()) {
+        expect(item.at, isNot(isA<tz.TZDateTime>()));
+        expect(item.endAt, isNot(isA<tz.TZDateTime>()));
+      }
+    });
+
+    test('a calendar range is not cut off', () async {
+      for (var i = 0; i < 4; i++) {
+        await service.createEvent(
+          title: 'Daily $i',
+          startAt: base,
+          endAt: base.add(const Duration(minutes: 15)),
+          recurrenceRule: 'FREQ=DAILY',
+        );
+      }
+
+      final to = base.add(const Duration(days: 60));
+      expect(await service.getCalendar(base, to), hasLength(240));
+      expect(
+        await service.getUpcoming(from: base, to: to, limit: 200),
+        hasLength(200),
+      );
     });
 
     test('respects a recurrence COUNT', () async {
