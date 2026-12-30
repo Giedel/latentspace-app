@@ -75,7 +75,10 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
 
   @override
   Future<TargetMatches> findTargets(String words) async =>
-      SchedulingToolSupport.todoTargets(await _scheduling.findTodos(words));
+      SchedulingToolSupport.todoTargets(
+        // A completed to-do can be opened again.
+        await _scheduling.findTodos(words, orCompleted: true),
+      );
 
   @override
   Future<ToolResult> execute(

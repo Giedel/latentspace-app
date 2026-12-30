@@ -50,9 +50,13 @@ mixin _TodoOperations on _SchedulingCore {
   /// Lists every active todo, done or not.
   Future<List<TodoItem>> listActiveTodos() => _todos.getActiveTodos();
 
-  /// Finds todos by the words someone used, or by id. Completed ones count only
-  /// when no open one fits.
-  Future<WordMatches<TodoItem>> findTodos(String words) async {
+  /// Finds open todos by the words someone used, or by id.
+  ///
+  /// With [orCompleted], completed ones count when no open one fits.
+  Future<WordMatches<TodoItem>> findTodos(
+    String words, {
+    bool orCompleted = false,
+  }) async {
     final byId = await getTodo(words.trim());
     if (byId != null) return (items: [byId], isCertain: true);
     WordMatches<TodoItem> find(List<TodoItem> todos) => WordMatcher.find(
@@ -64,7 +68,7 @@ mixin _TodoOperations on _SchedulingCore {
       kindWords: const {'todo', 'todos', 'do', 'dos', 'task', 'list'},
     );
     final open = find(await listOpenTodos());
-    if (open.isCertain) return open;
+    if (open.isCertain || !orCompleted) return open;
     final all = find(await listActiveTodos());
     return all.isCertain ? all : open;
   }
