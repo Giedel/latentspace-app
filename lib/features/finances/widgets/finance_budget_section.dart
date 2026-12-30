@@ -2,11 +2,13 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/finance/finance_summary.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../utils/finance_display.dart';
+import 'finance_meter.dart';
 
 /// Monthly spending limits with their progress for the selected month.
 ///
@@ -76,11 +78,18 @@ class _BudgetTile extends StatelessWidget {
   final BudgetProgress progress;
   final VoidCallback onTap;
 
+  static const _nearlyUsedPercent = 90;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final over = progress.isOverBudget;
+    final color = over
+        ? colors.error
+        : (progress.percent ?? 0) >= _nearlyUsedPercent
+        ? AppStatusColors.of(context).warning
+        : colors.primary;
     final categoryName = progress.categoryName ?? 'Category unavailable';
 
     return AppSurface(
@@ -100,7 +109,7 @@ class _BudgetTile extends StatelessWidget {
                 icon: Symbols.savings_rounded,
                 size: 36,
                 iconSize: AppSizes.iconSm,
-                color: over ? colors.error : colors.primary,
+                color: color,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -129,19 +138,14 @@ class _BudgetTile extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               _PercentBadge(
                 label: financeBudgetPercentLabel(progress),
-                over: over,
+                color: color,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: LinearProgressIndicator(
-              value: financeBudgetProgressValue(progress),
-              minHeight: 8,
-              color: over ? colors.error : colors.primary,
-              backgroundColor: colors.surfaceContainerHighest,
-            ),
+          FinanceMeter(
+            value: financeBudgetProgressValue(progress),
+            color: color,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -158,16 +162,14 @@ class _BudgetTile extends StatelessWidget {
 }
 
 class _PercentBadge extends StatelessWidget {
-  const _PercentBadge({required this.label, required this.over});
+  const _PercentBadge({required this.label, required this.color});
 
   final String label;
-  final bool over;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final color = over ? colors.error : colors.primary;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,

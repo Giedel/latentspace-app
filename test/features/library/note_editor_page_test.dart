@@ -1,13 +1,18 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart' show ChangeSource;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/notes/note_document.dart';
 import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/library/pages/note_editor_page.dart';
+import 'package:latentspace/features/library/utils/note_editing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/note_text.dart';
 import '../../helpers/test_database.dart';
 
 class _FailingCreateNotesService extends NotesService {
@@ -109,10 +114,7 @@ void main() {
       find.byKey(const ValueKey('note-title-field')),
       '  Shopping  ',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('note-content-field')),
-      'Milk\neggs',
-    );
+    await enterNoteText(tester, 'Milk\neggs');
     await tester.tap(find.byKey(const ValueKey('note-save')));
     await tester.pumpAndSettle();
 
@@ -131,10 +133,7 @@ void main() {
     _useSurface(tester);
     await pumpEditor(tester);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('note-content-field')),
-      'First thought\nmore detail',
-    );
+    await enterNoteText(tester, 'First thought\nmore detail');
     await tester.tap(find.byKey(const ValueKey('note-save')));
     await tester.pumpAndSettle();
 
@@ -167,16 +166,13 @@ void main() {
     await pumpEditor(tester, noteId: note.id);
 
     expect(find.text('Old title'), findsOneWidget);
-    expect(find.text('Old body'), findsOneWidget);
+    expect(findNoteText('Old body'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('note-title-field')),
       'New title',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('note-content-field')),
-      'New body',
-    );
+    await enterNoteText(tester, 'New body');
     await tester.tap(find.byKey(const ValueKey('note-save')));
     await tester.pumpAndSettle();
 
@@ -240,10 +236,7 @@ void main() {
       ],
     );
 
-    await tester.enterText(
-      find.byKey(const ValueKey('note-content-field')),
-      'Something worth keeping',
-    );
+    await enterNoteText(tester, 'Something worth keeping');
     await tester.tap(find.byKey(const ValueKey('note-save')));
     await tester.pumpAndSettle();
 
@@ -292,8 +285,211 @@ void main() {
     await _disposeApp(tester);
   });
 
+  group('formatting', () {
+    Finder format(String name) => find.byKey(ValueKey('note-format-$name'));
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> select(WidgetTester tester, int start, int end) async {
+      noteBody(tester).updateSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+        ChangeSource.local,
+      );
+      await tester.pump();
+    }
+
+    Future<Note> save(WidgetTester tester) async {
+      await tap(tester, find.byKey(const ValueKey('note-save')));
+      return (await notes.listActiveNotes()).single;
+    }
+
+    String markdown(Note note) =>
+        NoteDocument.fromDelta(note.richContent!).toMarkdown();
+
+    testWidgets('each button gives its look, and it is saved', (tester) async {
+      _useSurface(tester);
+      await pumpEditor(tester);
+      await enterNoteText(
+        tester,
+        'bold\nitalic\nunderline\nstrike\nhighlight\n'
+        'checklist\nbullets\nnumbers\nquote',
+      );
+      for (final name in [
+        'bold',
+        'italic',
+        'underline',
+        'strike',
+        'highlight',
+        'checklist',
+        'bullets',
+        'numbers',
+        'quote',
+      ]) {
+        final start = noteBody(tester).document.toPlainText().indexOf(name);
+        await select(tester, start, start + name.length);
+        await tap(tester, format(name));
+      }
+
+      final note = await save(tester);
+      expect(
+        markdown(note),
+        '**bold**\n_italic_\n<u>underline</u>\n~~strike~~\n==highlight==\n'
+        '- [ ] checklist\n- bullets\n1. numbers\n> quote',
+      );
+      expect(note.content, startsWith('bold\nitalic\n'));
+      await _disposeApp(tester);
+    });
+
+    testWidgets('a second tap removes the look, and undo and redo work', (
+      tester,
+    ) async {
+      _useSurface(tester);
+      await pumpEditor(tester);
+      await enterNoteText(tester, 'word');
+      await select(tester, 0, 4);
+      await tap(tester, format('bold'));
+      expect(noteBody(tester).note.toMarkdown(), '**word**');
+      await tap(tester, format('bold'));
+      expect(noteBody(tester).note.isFormatted, isFalse);
+      // Edits in quick succession are one step.
+      await tap(tester, format('undo'));
+      expect(noteBody(tester).note.plainText, isEmpty);
+      await tap(tester, format('redo'));
+      expect(noteBody(tester).note.plainText, 'word');
+      await _disposeApp(tester);
+    });
+
+    testWidgets('the style menu changes whole lines', (tester) async {
+      _useSurface(tester);
+      await pumpEditor(tester);
+      await enterNoteText(tester, 'Trip\nPacking\nfine print');
+      for (final (offset, style) in [
+        (1, 'title'),
+        (6, 'section'),
+        (15, 'small'),
+      ]) {
+        await select(tester, offset, offset);
+        await tap(tester, find.byKey(const ValueKey('note-style')));
+        await tap(tester, find.byKey(ValueKey('note-style-$style')));
+      }
+      expect(
+        noteBody(tester).note.toMarkdown(),
+        '# Trip\n## Packing\n<small>fine print</small>',
+      );
+
+      await select(tester, 1, 1);
+      await tap(tester, find.byKey(const ValueKey('note-style')));
+      await tap(tester, find.byKey(const ValueKey('note-style-normal')));
+      expect(noteBody(tester).note.toMarkdown(), startsWith('Trip\n'));
+      await _disposeApp(tester);
+    });
+
+    testWidgets('a divider gets a line of its own', (tester) async {
+      _useSurface(tester);
+      await pumpEditor(tester);
+      await enterNoteText(tester, 'Before\nAfter');
+      await select(tester, 3, 3);
+      await tap(tester, format('divider'));
+
+      final note = await save(tester);
+      expect(markdown(note), 'Before\n---\n\nAfter');
+      await _disposeApp(tester);
+    });
+
+    testWidgets('changing only the look is a change', (tester) async {
+      _useSurface(tester);
+      final stored = await seedNote('Kept', 'word');
+      await pumpEditor(tester, noteId: stored.id);
+      await select(tester, 0, 4);
+      await tap(tester, format('bold'));
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('note-discard-cancel')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('note-discard-cancel')));
+
+      expect(markdown(await save(tester)), '**word**');
+      await _disposeApp(tester);
+    });
+
+    testWidgets('text that looks like Markdown stays as it was typed', (
+      tester,
+    ) async {
+      _useSurface(tester);
+      final stored = await seedNote('Kept', '# not a title\n* a * b');
+      await pumpEditor(tester, noteId: stored.id);
+      expect(findNoteText('# not a title'), findsOneWidget);
+      await enterNoteText(tester, '# still not');
+
+      final note = await save(tester);
+      expect(note.content, '# still not');
+      expect(note.richContent, isNull);
+      await _disposeApp(tester);
+    });
+
+    testWidgets('a checklist item becomes a to-do, with undo', (tester) async {
+      _useSurface(tester);
+      await pumpEditor(tester);
+      await enterNoteText(tester, 'Buy a tent');
+      await select(tester, 2, 2);
+      expect(tester.widget<IconButton>(format('todo')).onPressed, isNull);
+      await tap(tester, format('checklist'));
+      await tap(tester, format('todo'));
+
+      expect(find.text('"Buy a tent" is now a to-do.'), findsOneWidget);
+      expect(
+        (await database.todoItemDao.getOpenTodos()).single.title,
+        'Buy a tent',
+      );
+      await tap(tester, find.text('Undo'));
+      expect(await database.todoItemDao.getOpenTodos(), isEmpty);
+      await _disposeApp(tester);
+    });
+
+    testWidgets('pinning keeps unsaved text', (tester) async {
+      _useSurface(tester);
+      final stored = await seedNote('Kept', 'Text');
+      await pumpEditor(tester, noteId: stored.id);
+      await enterNoteText(tester, 'Unsaved');
+      final pin = find.byKey(const ValueKey('note-pin'));
+      await tap(tester, pin);
+      expect((await notes.getActiveNote(stored.id))!.pinnedAt, isNotNull);
+      expect(findNoteText('Unsaved'), findsOneWidget);
+      await tap(tester, pin);
+      expect((await notes.getActiveNote(stored.id))!.pinnedAt, isNull);
+      await _disposeApp(tester);
+    });
+
+    testWidgets('the context menu opens', (tester) async {
+      _useSurface(tester);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.hasStrings' ? {'value': true} : null,
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final stored = await seedNote('Kept', 'Several words here');
+      await pumpEditor(tester, noteId: stored.id);
+      final words = tester.getTopLeft(findNoteText('Several words'));
+      await tester.tapAt(words + const Offset(30, 10));
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      await tester.longPressAt(words + const Offset(30, 10));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Copy'), findsOneWidget);
+      await _disposeApp(tester);
+    });
+  });
+
   group('closing the editor', () {
-    final content = find.byKey(const ValueKey('note-content-field'));
     final discard = find.byKey(const ValueKey('note-discard-confirm'));
     final keep = find.byKey(const ValueKey('note-discard-cancel'));
 
@@ -314,13 +510,13 @@ void main() {
       testWidgets('with $name asks before dropping changes', (tester) async {
         _useSurface(tester);
         await pumpEditor(tester);
-        await tester.enterText(content, 'Unsaved thought');
+        await enterNoteText(tester, 'Unsaved thought');
         await tester.pump();
 
         await goBack(tester);
         await tester.tap(keep);
         await tester.pumpAndSettle();
-        expect(find.text('Unsaved thought'), findsOneWidget);
+        expect(findNoteText('Unsaved thought'), findsOneWidget);
 
         await goBack(tester);
         await tester.tap(discard);
@@ -353,7 +549,7 @@ void main() {
         find.byKey(const ValueKey('note-title-field')),
         '',
       );
-      await tester.enterText(content, 'b' * 300);
+      await enterNoteText(tester, 'b' * 300);
 
       await tester.tap(find.byKey(const ValueKey('note-save')));
       await tester.pumpAndSettle();

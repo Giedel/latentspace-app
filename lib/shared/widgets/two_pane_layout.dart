@@ -112,10 +112,15 @@ class TwoPaneLayout extends StatefulWidget {
     required this.detail,
     required this.placeholder,
     required this.onCloseDetail,
+    this.isListWide = false,
   });
 
   final DetailPaneController controller;
   final Widget list;
+
+  /// Gives [list] the free space and the detail a fixed width, for a list that
+  /// is the page itself, such as a calendar.
+  final bool isListWide;
 
   /// The selected item, or null when nothing is selected. Give each item its
   /// own key, so one item's state is not reused for the next.
@@ -227,13 +232,22 @@ class _TwoPaneLayoutState extends State<TwoPaneLayout>
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: AppSizes.listPaneWidth, child: list),
+                  if (widget.isListWide)
+                    Expanded(child: list)
+                  else
+                    SizedBox(width: AppSizes.listPaneWidth, child: list),
                   const VerticalDivider(
                     width: AppSizes.hairline,
                     indent: AppSpacing.xl,
                     endIndent: AppSpacing.xl,
                   ),
-                  Expanded(child: _pane(context, detail)),
+                  if (widget.isListWide)
+                    SizedBox(
+                      width: AppSizes.listPaneWidth,
+                      child: _pane(context, detail),
+                    )
+                  else
+                    Expanded(child: _pane(context, detail)),
                 ],
               )
             : Offstage(offstage: isOpen && _cover.isCompleted, child: list),

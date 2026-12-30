@@ -8,6 +8,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/friendly_time.dart';
+import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -20,20 +21,57 @@ import '../../history/pages/task_history_page.dart';
 import '../../history/providers/history_providers.dart';
 import '../../history/widgets/task_history_tile.dart';
 import '../../shell/controllers/assistant_overlay_controller.dart';
+import '../../planner/providers/planner_providers.dart';
+import '../../todos/providers/todos_providers.dart';
 import '../providers/home_clock_provider.dart';
-import '../widgets/today_focus_section.dart';
+import '../providers/home_providers.dart';
+import '../widgets/attention_section.dart';
+import '../widgets/home_day_cards.dart';
+import '../widgets/home_finance_card.dart';
+import '../widgets/home_notes_section.dart';
+import '../widgets/quick_add_row.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Home dashboard for the application shell.
 ///
-/// Renders only data that already exists: real items from Today's Focus, recent
-/// conversations, and the recent finished tasks from the agent task repository.
-class HomePage extends ConsumerWidget {
+/// Renders only data that already exists: what needs attention, the rest of the
+/// day, open to-dos, the month's spending, notes, chats and finished tasks.
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// What is due, overdue or over changes with the clock, also while the app
+  /// is in the background.
+  void _refresh() {
+    ref
+      ..invalidate(homeTodayProvider)
+      ..invalidate(homeFinanceProvider)
+      ..invalidate(todosProvider)
+      ..invalidate(plannerAgendaProvider);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final recentTasks = ref.watch(terminalTasksProvider);
     final recentConversations = ref.watch(conversationListProvider);
 
@@ -77,15 +115,21 @@ class HomePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        AppReveal(
-          offset: 10,
-          child: const SectionHeader(title: AppStrings.todaysFocusTitle),
-        ),
-        const AppReveal(offset: 18, child: TodayFocusSection()),
+        const AppReveal(offset: 10, child: AttentionSection()),
+        const SizedBox(height: AppSpacing.lg),
+        const AppReveal(offset: 10, child: QuickAddRow()),
+        const SizedBox(height: AppSpacing.lg),
+        const AppReveal(offset: 18, child: _DayCards()),
+        const SizedBox(height: AppSpacing.xxl),
+        const AppReveal(offset: 18, child: HomeNotesSection()),
         const SizedBox(height: AppSpacing.xxl),
         AppReveal(
           offset: 10,
-          child: const SectionHeader(title: AppStrings.recentChatsTitle),
+          child: SectionHeader(
+            title: AppStrings.recentChatsTitle,
+            actionLabel: AppStrings.newChat,
+            onAction: openAssistant,
+          ),
         ),
         recentConversations.when(
           data: (conversations) {
@@ -225,6 +269,35 @@ class HomePage extends ConsumerWidget {
   }
 }
 
+/// Today beside the to-dos when there is room, and the finances below.
+class _DayCards extends StatelessWidget {
+  const _DayCards();
+
+  @override
+  Widget build(BuildContext context) {
+    final isRoomy =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.medium &&
+        !isLargeText(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        if (isRoomy)
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(child: HomeTodayCard()),
+              Expanded(child: HomeTodosCard()),
+            ],
+          )
+        else ...const [HomeTodayCard(), HomeTodosCard()],
+        const HomeFinanceCard(),
+      ],
+    );
+  }
+}
+
 class _WelcomeHeader extends StatelessWidget {
   const _WelcomeHeader({required this.greeting, required this.dateLabel});
 
@@ -247,13 +320,6 @@ class _WelcomeHeader extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text('$greeting.', style: theme.textTheme.displaySmall),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          AppStrings.dashboardWelcome,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
       ],
     );
   }

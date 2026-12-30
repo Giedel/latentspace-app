@@ -1,8 +1,11 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/finance/finance_insights.dart';
 import '../../../core/finance/finance_summary.dart';
+import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../utils/finance_display.dart';
@@ -17,10 +20,12 @@ class FinanceSummarySection extends StatelessWidget {
     super.key,
     required this.summary,
     required this.month,
+    required this.insights,
   });
 
   final FinanceSummary summary;
   final DateTime month;
+  final FinanceInsights insights;
 
   @override
   Widget build(BuildContext context) {
@@ -52,9 +57,16 @@ class FinanceSummarySection extends StatelessWidget {
           )
         else
           for (final total in summary.currencyTotals) ...[
-            _CurrencyCard(total: total),
+            _CurrencyCard(
+              total: total,
+              month: month,
+              change: insights.of(total.currency)?.change,
+            ),
             const SizedBox(height: AppSpacing.sm),
           ],
+        for (final item in insights.currencies)
+          if (item.safeToSpend case final safe?)
+            _SafeToSpendCard(safe: safe, currency: item.currency),
         if (summary.hasMultipleCurrencies) ...[
           const SizedBox(height: AppSpacing.xs),
           const _FinanceNotice(
@@ -81,9 +93,15 @@ class FinanceSummarySection extends StatelessWidget {
 }
 
 class _CurrencyCard extends StatelessWidget {
-  const _CurrencyCard({required this.total});
+  const _CurrencyCard({
+    required this.total,
+    required this.month,
+    required this.change,
+  });
 
   final CurrencySummary total;
+  final DateTime month;
+  final SpendingChange? change;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +177,98 @@ class _CurrencyCard extends StatelessWidget {
               ),
             ],
           ),
+          if (change case final change?) ...[
+            const SizedBox(height: AppSpacing.md),
+            _ChangeLine(change: change, month: month),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _ChangeLine extends StatelessWidget {
+  const _ChangeLine({required this.change, required this.month});
+
+  final SpendingChange change;
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = AppStatusColors.of(context);
+    final (icon, color) = switch (change.percent) {
+      < 0 => (Symbols.trending_down_rounded, status.success),
+      0 => (Symbols.trending_flat_rounded, status.neutral),
+      _ => (Symbols.trending_up_rounded, status.warning),
+    };
+    return Row(
+      children: [
+        Icon(icon, size: AppSizes.iconSm, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            financeChangeLabel(change, month),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What the budgets leave for each day until the month ends.
+class _SafeToSpendCard extends StatelessWidget {
+  const _SafeToSpendCard({required this.safe, required this.currency});
+
+  final SafeToSpend safe;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final days = safe.daysLeft == 1 ? 'today' : 'for ${safe.daysLeft} days';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: AppSurface(
+        key: ValueKey('finances-safe-to-spend-$currency'),
+        tone: AppSurfaceTone.tonal,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Safe to spend today',
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  Text(
+                    financeMoneyLabel(safe.perDayMinor, currency),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    safe.leftMinor == 0
+                        ? 'Your budgets are used up.'
+                        : '${financeMoneyLabel(safe.leftMinor, currency)} '
+                              'left in your budgets $days',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            AppIconBadge(
+              icon: Symbols.savings_rounded,
+              size: AppSizes.minTapTarget,
+              color: theme.colorScheme.primary,
+            ),
+          ],
+        ),
       ),
     );
   }

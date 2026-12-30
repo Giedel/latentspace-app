@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter_quill/flutter_quill.dart'
+    show DocChange, QuillController;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,9 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../providers/library_providers.dart';
 import '../utils/note_display.dart';
+import '../utils/note_editing.dart';
+import '../widgets/note_text_editor.dart';
+import '../widgets/note_toolbar.dart';
 
 /// Creates a new note, or edits and deletes an existing one.
 ///
@@ -103,13 +108,21 @@ class _NoteEditor extends ConsumerStatefulWidget {
 
 class _NoteEditorState extends ConsumerState<_NoteEditor> {
   late final TextEditingController _titleController;
-  late final TextEditingController _contentController;
+  late final QuillController _body;
+  final FocusNode _bodyFocus = FocusNode();
+  final ScrollController _scroll = ScrollController();
+  StreamSubscription<DocChange>? _bodyChanges;
+  late bool _isPinned = widget.note?.pinnedAt != null;
   bool _saving = false;
   bool _deleting = false;
   String? _error;
 
   /// The stored note that the text is compared with.
   Note? _stored;
+
+  /// Whether the text differs from [_stored]. Null after a change, until it is
+  /// asked for, because comparing a long note on each key press is slow.
+  bool? _isBodyChanged = false;
   DetailPane? _pane;
 
   bool get _isEditing => widget.note != null;
@@ -121,12 +134,24 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     super.initState();
     _stored = widget.note;
     _titleController = TextEditingController(text: widget.note?.title ?? '');
-    _contentController = TextEditingController(
-      text: widget.note?.content ?? '',
-    );
+    _body = NoteEditing.create(noteDocumentOf(widget.note));
+    _watchBody();
     _titleController.addListener(_reportToPane);
-    _contentController.addListener(_reportToPane);
+    _body.addListener(_reportToPane);
   }
+
+  /// Each text has its own stream of changes.
+  void _watchBody() {
+    unawaited(_bodyChanges?.cancel());
+    _isBodyChanged = false;
+    _bodyChanges = _body.document.changes.listen((_) {
+      _isBodyChanged = null;
+      _reportToPane();
+    });
+  }
+
+  bool get _hasBodyChanged => _isBodyChanged ??=
+      _body.note.toDelta() != noteDocumentOf(_stored).toDelta();
 
   @override
   void didChangeDependencies() {
@@ -140,6 +165,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     super.didUpdateWidget(oldWidget);
     final note = widget.note;
     if (note == null || note == _stored) return;
+    _isPinned = note.pinnedAt != null;
     if (_blocksLeaving) return;
     _stored = note;
     // After this frame, because the fields may not change while it builds.
@@ -150,21 +176,25 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
 
   void _showText(Note note) {
     if (_titleController.text != note.title) _titleController.text = note.title;
-    if (_contentController.text != note.content) {
-      _contentController.text = note.content;
-    }
+    if (!_hasShown(note)) _body.showNote(noteDocumentOf(note));
+    _watchBody();
   }
+
+  bool _hasShown(Note note) =>
+      _body.note.toDelta() == noteDocumentOf(note).toDelta();
 
   @override
   void dispose() {
+    unawaited(_bodyChanges?.cancel());
     _titleController.dispose();
-    _contentController.dispose();
+    _body.dispose();
+    _bodyFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   bool get _hasUnsavedChanges =>
-      _titleController.text != (_stored?.title ?? '') ||
-      _contentController.text != (_stored?.content ?? '');
+      _titleController.text != (_stored?.title ?? '') || _hasBodyChanged;
 
   bool get _blocksLeaving => _busy || _hasUnsavedChanges;
 
@@ -189,7 +219,9 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     if (_busy) return;
 
     final title = _titleController.text.trim();
-    final content = _contentController.text;
+    final body = _body.note;
+    final content = body.plainText;
+    final richContent = body.isFormatted ? body.toDelta() : null;
     final derivedTitle = NotesService.titleFromContent(content);
 
     if (title.isEmpty && derivedTitle.isEmpty) {
@@ -219,13 +251,14 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
         saved = await controller.createNote(
           title: title.isEmpty ? null : title,
           content: content,
+          richContent: richContent,
         );
       } else {
         saved = await controller.updateNote(
           note.id,
           title: title.isEmpty ? derivedTitle : title,
-          // Leaving it out keeps the formatting.
-          content: content == _stored?.content ? null : content,
+          content: _hasBodyChanged ? content : null,
+          richContent: _hasBodyChanged ? richContent : null,
         );
       }
       if (!mounted) return;
@@ -293,13 +326,76 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     }
   }
 
+  Future<void> _togglePin() async {
+    final note = widget.note;
+    if (note == null || _busy) return;
+    final isPinned = !_isPinned;
+    try {
+      await ref
+          .read(notesLibraryControllerProvider)
+          .setPinned(note.id, isPinned: isPinned);
+      ref.invalidate(noteByIdProvider(note.id));
+      if (mounted) setState(() => _isPinned = isPinned);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _error = isPinned
+            ? 'The note could not be pinned. Nothing was changed.'
+            : 'The note is still pinned. Nothing was changed.',
+      );
+    }
+  }
+
+  Future<void> _createTodo(String title) async {
+    final messenger = _pane?.messenger ?? ScaffoldMessenger.of(context);
+    final controller = ref.read(notesLibraryControllerProvider);
+    try {
+      final todo = await controller.createTodo(title);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('"${todo.title}" is now a to-do.'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => unawaited(
+                controller.deleteTodo(todo.id).catchError((_) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('The to-do could not be removed.'),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('The to-do could not be added. Your note is safe.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final note = widget.note;
+    _body.readOnly = _busy;
+    final isWide = TwoPaneLayout.isWide(context);
+    final toolbar = SafeArea(
+      top: false,
+      child: NoteToolbar(
+        controller: _body,
+        isEnabled: !_busy,
+        onCreateTodo: _createTodo,
+      ),
+    );
 
     return ListenableBuilder(
-      listenable: Listenable.merge([_titleController, _contentController]),
+      listenable: Listenable.merge([_titleController, _body]),
       builder: (context, child) => PopScope(
         // In a pane, the layout around it handles Back.
         canPop: _pane != null || !_blocksLeaving,
@@ -313,13 +409,22 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           leading: DetailPane.leadingOf(context),
           title: Text(_isEditing ? 'Edit note' : 'New note'),
           actions: [
-            if (note != null)
+            if (note != null) ...[
+              IconButton(
+                key: const ValueKey('note-pin'),
+                tooltip: _isPinned ? 'Unpin note' : 'Pin note',
+                isSelected: _isPinned,
+                onPressed: _busy ? null : _togglePin,
+                icon: const Icon(Symbols.keep_rounded),
+                selectedIcon: const Icon(Symbols.keep_rounded, fill: 1),
+              ),
               IconButton(
                 key: const ValueKey('note-delete'),
                 tooltip: 'Delete note',
                 onPressed: _busy ? null : _confirmDelete,
                 icon: const Icon(Symbols.delete_outline_rounded),
               ),
+            ],
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.md),
               child: FilledButton(
@@ -336,54 +441,57 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
             ),
           ],
         ),
-        body: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.lg,
-            AppSpacing.xl,
-            AppSpacing.xxxl,
-          ),
+        body: Column(
           children: [
-            if (note != null) ...[
-              Text(
-                'Updated ${formatNoteUpdatedAt(note.updatedAt)}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            // Above the text beside a list, and above the keyboard on a phone.
+            if (isWide) toolbar,
+            Expanded(
+              key: const ValueKey('note-body'),
+              child: ListView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.xxxl,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            TextField(
-              key: const ValueKey('note-title-field'),
-              controller: _titleController,
-              enabled: !_busy,
-              maxLength: NotesService.maxTitleLength,
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleLarge,
-              decoration: const InputDecoration(
-                hintText: 'Title',
-                counterText: '',
+                children: [
+                  if (note != null) ...[
+                    Text(
+                      'Updated ${formatNoteUpdatedAt(note.updatedAt)}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  TextField(
+                    key: const ValueKey('note-title-field'),
+                    controller: _titleController,
+                    enabled: !_busy,
+                    maxLength: NotesService.maxTitleLength,
+                    textInputAction: TextInputAction.next,
+                    style: theme.textTheme.titleLarge,
+                    decoration: const InputDecoration(
+                      hintText: 'Title',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  NoteTextEditor(
+                    key: const ValueKey('note-content-field'),
+                    controller: _body,
+                    focusNode: _bodyFocus,
+                    scrollController: _scroll,
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _EditorError(message: _error!),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              key: const ValueKey('note-content-field'),
-              controller: _contentController,
-              enabled: !_busy,
-              minLines: 12,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-              decoration: const InputDecoration(
-                hintText: 'Start writing…',
-                alignLabelWithHint: true,
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              _EditorError(message: _error!),
-            ],
+            if (!isWide) toolbar,
           ],
         ),
       ),

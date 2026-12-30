@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/notifications/fake_notification_gateway.dart';
 import '../../core/notifications/notification_service_test_context.dart';
+import 'agenda_view_override.dart';
 
 /// A notification service whose platform updates always fail.
 ///
@@ -54,6 +55,7 @@ void main() {
           service ?? notifications,
         ),
         plannerClockProvider.overrideWithValue(() => now),
+        opensAgendaView,
       ],
     );
     addTearDown(container.dispose);
@@ -288,6 +290,7 @@ void main() {
             _ThrowingNotificationService(),
           ),
           plannerClockProvider.overrideWithValue(() => plannerNow),
+          opensAgendaView,
         ],
         child: MaterialApp(home: Scaffold(body: PlannerPage())),
       ),

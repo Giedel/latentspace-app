@@ -127,11 +127,15 @@ void main() {
 
     await pumpFinances(tester);
 
-    expect(find.text('Income'), findsWidgets);
-    expect(find.text('Expenses'), findsWidgets);
-    expect(find.text(r'$2,500.00'), findsOneWidget);
-    expect(find.text(r'$1,200.00'), findsOneWidget);
-    expect(find.text(r'$1,300.00'), findsOneWidget);
+    Finder inSummary(String text) => find.descendant(
+      of: find.byKey(const ValueKey('finances-summary')),
+      matching: find.text(text),
+    );
+    expect(inSummary('Income'), findsOneWidget);
+    expect(inSummary('Expenses'), findsOneWidget);
+    expect(inSummary(r'$2,500.00'), findsOneWidget);
+    expect(inSummary(r'$1,200.00'), findsOneWidget);
+    expect(inSummary(r'$1,300.00'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -175,8 +179,11 @@ void main() {
     );
 
     await pumpFinances(tester);
+    String? shownMonth() => tester
+        .widget<Text>(find.byKey(const ValueKey('finances-month-label')))
+        .data;
 
-    expect(find.text('December 2026'), findsOneWidget);
+    expect(shownMonth(), 'December 2026');
     expect(find.text('December entry'), findsOneWidget);
     expect(find.text('November entry'), findsNothing);
 
@@ -185,13 +192,13 @@ void main() {
       find.byKey(const ValueKey('finances-month-previous')),
     );
 
-    expect(find.text('November 2026'), findsOneWidget);
+    expect(shownMonth(), 'November 2026');
     expect(find.text('November entry'), findsOneWidget);
     expect(find.text('December entry'), findsNothing);
 
     await tapVisible(tester, find.byKey(const ValueKey('finances-month-next')));
 
-    expect(find.text('December 2026'), findsOneWidget);
+    expect(shownMonth(), 'December 2026');
     expect(find.text('December entry'), findsOneWidget);
 
     await disposeApp(tester);

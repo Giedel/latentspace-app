@@ -22,6 +22,7 @@ class OpenAppDestinationTool implements AgentTool {
     'home': ApplicationDestinationId.home,
     'calendar': ApplicationDestinationId.calendar,
     'notes': ApplicationDestinationId.notes,
+    'todos': ApplicationDestinationId.todos,
     'finances': ApplicationDestinationId.finances,
     'settings': ApplicationDestinationId.settings,
     'memory': ApplicationDestinationId.memory,
@@ -37,7 +38,7 @@ class OpenAppDestinationTool implements AgentTool {
 
   @override
   String get description =>
-      'Open a supported application page (Home, Calendar, Notes, Finances, '
+      'Open a supported application page (Home, Calendar, Notes, To-dos, Finances, '
       'Settings, Memory, Task History, or Task Detail for an existing task id). '
       'Navigation only changes the visible page; it never edits data.';
 

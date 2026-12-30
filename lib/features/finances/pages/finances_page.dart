@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,15 +7,24 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/finance/finance_summary.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
+import '../models/finance_filter.dart';
 import '../models/finance_month_data.dart';
 import '../providers/finance_providers.dart';
+import '../utils/finance_display.dart';
+import '../widgets/finance_bill_sheet.dart';
 import '../widgets/finance_budget_section.dart';
 import '../widgets/finance_budget_sheet.dart';
+import '../widgets/finance_cash_flow_chart.dart';
 import '../widgets/finance_categories_sheet.dart';
+import '../widgets/finance_goal_sheet.dart';
 import '../widgets/finance_month_header.dart';
+import '../widgets/finance_plans_section.dart';
+import '../widgets/finance_sheet_form.dart';
+import '../widgets/finance_spending_chart.dart';
 import '../widgets/finance_summary_section.dart';
 import '../widgets/finance_transaction_section.dart';
 import '../widgets/finance_transaction_sheet.dart';
@@ -35,56 +46,45 @@ class FinancesPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _openSheet(BuildContext context, Widget sheet) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => sheet,
+      );
+
   Future<void> _openTransactionSheet(
     BuildContext context,
     WidgetRef ref,
     FinanceMonthData data, {
     FinanceTransaction? existing,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => FinanceTransactionSheet(
-        existing: existing,
-        categories: data.categories,
-        defaultCurrency: data.defaultCurrency,
-        now: ref.read(financeClockProvider)(),
-      ),
-    );
-  }
+  }) => _openSheet(
+    context,
+    FinanceTransactionSheet(
+      existing: existing,
+      categories: data.categories,
+      defaultCurrency: data.defaultCurrency,
+      now: ref.read(financeClockProvider)(),
+    ),
+  );
 
   Future<void> _openBudgetSheet(
     BuildContext context,
     FinanceMonthData data, {
     BudgetProgress? existing,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => FinanceBudgetSheet(
-        existing: existing,
-        categories: data.categories,
-        budgetedCategoryIds: {
-          for (final item in data.summary.budgetProgress) item.categoryId,
-        },
-        defaultCurrency: data.defaultCurrency,
-      ),
-    );
-  }
-
-  Future<void> _openCategoriesSheet(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const FinanceCategoriesSheet(),
-    );
-  }
+  }) => _openSheet(
+    context,
+    FinanceBudgetSheet(
+      existing: existing,
+      categories: data.categories,
+      budgetedCategoryIds: {
+        for (final item in data.summary.budgetProgress) item.categoryId,
+      },
+      defaultCurrency: data.defaultCurrency,
+    ),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,7 +99,7 @@ class FinancesPage extends ConsumerWidget {
               : () => _openTransactionSheet(context, ref, loaded),
           onManageCategories: loaded == null
               ? null
-              : () => _openCategoriesSheet(context),
+              : () => _openSheet(context, const FinanceCategoriesSheet()),
         ),
         Expanded(
           child: RefreshIndicator(
@@ -160,6 +160,7 @@ class FinancesPage extends ConsumerWidget {
                       onAddBudget: () => _openBudgetSheet(context, data),
                       onOpenBudget: (progress) =>
                           _openBudgetSheet(context, data, existing: progress),
+                      onOpenSheet: (sheet) => _openSheet(context, sheet),
                     ),
             ),
           ),
@@ -169,7 +170,7 @@ class FinancesPage extends ConsumerWidget {
   }
 }
 
-class _FinanceList extends StatelessWidget {
+class _FinanceList extends ConsumerWidget {
   const _FinanceList({
     required this.data,
     required this.now,
@@ -177,6 +178,7 @@ class _FinanceList extends StatelessWidget {
     required this.onOpenTransaction,
     required this.onAddBudget,
     required this.onOpenBudget,
+    required this.onOpenSheet,
   });
 
   final FinanceMonthData data;
@@ -185,20 +187,87 @@ class _FinanceList extends StatelessWidget {
   final ValueChanged<FinanceTransaction> onOpenTransaction;
   final VoidCallback onAddBudget;
   final ValueChanged<BudgetProgress> onOpenBudget;
+  final ValueChanged<Widget> onOpenSheet;
+
+  Future<void> _pay(
+    BuildContext context,
+    WidgetRef ref,
+    FinanceBill bill,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = ref.read(financeControllerProvider);
+    try {
+      final payment = await controller.payBill(bill);
+      unawaited(AppHaptics.success());
+      showFinanceUndo(
+        messenger,
+        message: '"${bill.name}" paid. It was added to your expenses.',
+        undo: () => controller.undoBillPayment(payment),
+        failure: 'The payment could not be undone.',
+      );
+    } catch (error) {
+      if (!messenger.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            financeErrorMessage(
+              error,
+              'The bill could not be marked paid. Nothing was changed.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _openBill([FinanceBill? bill]) => onOpenSheet(
+    FinanceBillSheet(
+      existing: bill,
+      categories: data.categories,
+      defaultCurrency: data.defaultCurrency,
+      now: now,
+    ),
+  );
+
+  void _openGoal([FinanceGoal? goal]) => onOpenSheet(
+    FinanceGoalSheet(
+      existing: goal,
+      defaultCurrency: data.defaultCurrency,
+      now: now,
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slice = ref.watch(
+      financeFilterProvider.select((filter) => filter.slice),
+    );
+    const gap = SizedBox(height: AppSpacing.xl);
     return _FinanceColumns(
       listKey: const ValueKey('finances-list'),
       physics: const AlwaysScrollableScrollPhysics(),
       overview: [
-        FinanceSummarySection(summary: data.summary, month: data.month),
-        const SizedBox(height: AppSpacing.xl),
-        FinanceBudgetSection(
-          progress: data.summary.budgetProgress,
-          onAdd: onAddBudget,
-          onOpen: onOpenBudget,
+        FinanceSummarySection(
+          summary: data.summary,
+          month: data.month,
+          insights: data.insights,
         ),
+        for (final item in data.insights.currencies) ...[
+          if (item.shares.isNotEmpty) ...[
+            gap,
+            FinanceSpendingChart(
+              slices: SpendingSlice.of(item, data.categories),
+              selected: slice?.currency == item.currency ? slice : null,
+              onSelected: ref.read(financeFilterProvider.notifier).showSlice,
+            ),
+          ],
+          if (item.months.any(
+            (flow) => flow.incomeMinor > 0 || flow.expenseMinor > 0,
+          )) ...[
+            gap,
+            FinanceCashFlowChart(insights: item),
+          ],
+        ],
       ],
       activity: [
         FinanceTransactionSection(
@@ -208,6 +277,28 @@ class _FinanceList extends StatelessWidget {
           onAdd: onAddTransaction,
           onOpen: onOpenTransaction,
           truncated: data.transactionsTruncated,
+        ),
+        gap,
+        FinanceBudgetSection(
+          progress: data.summary.budgetProgress,
+          onAdd: onAddBudget,
+          onOpen: onOpenBudget,
+        ),
+        gap,
+        FinanceBillSection(
+          bills: data.bills,
+          now: now,
+          onAdd: _openBill,
+          onOpen: _openBill,
+          onPay: (bill) => _pay(context, ref, bill),
+        ),
+        gap,
+        FinanceGoalSection(
+          goals: data.goals,
+          onAdd: _openGoal,
+          onOpen: _openGoal,
+          onChangeSaved: (goal) =>
+              onOpenSheet(FinanceGoalAmountSheet(goal: goal)),
         ),
       ],
     );
@@ -252,7 +343,9 @@ class _FinanceColumns extends StatelessWidget {
     Key? key,
     bool inRow = false,
   }) {
-    return ListView(
+    // Not a lazy list: the sections are few, and a filter that scrolls out of
+    // view must keep its text.
+    return SingleChildScrollView(
       key: key,
       // Two lists side by side cannot share the page's scroll controller.
       primary: inRow ? false : null,
@@ -264,7 +357,10 @@ class _FinanceColumns extends StatelessWidget {
         AppSpacing.xl,
         AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
       ),
-      children: children,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     );
   }
 }

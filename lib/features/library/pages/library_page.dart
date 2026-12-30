@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../memory/pages/memory_page.dart';
+import '../../todos/widgets/todos_card.dart';
 import '../providers/library_providers.dart';
 import '../widgets/note_tile.dart';
 import 'note_editor_page.dart';
@@ -58,6 +59,21 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (!TwoPaneLayout.isWide(context)) return _show(null);
     if (_editor?.noteId == note.id) return;
     _show(NoteEditorPage(key: UniqueKey(), noteId: note.id, onSaved: _onSaved));
+  }
+
+  Future<void> _togglePin(Note note) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(notesLibraryControllerProvider)
+          .setPinned(note.id, isPinned: note.pinnedAt == null);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('The pin could not be changed. Your note is safe.'),
+        ),
+      );
+    }
   }
 
   void _clearSearch() {
@@ -150,6 +166,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ],
           ),
         ),
+        if (!isSearching)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              0,
+              AppSpacing.xl,
+              AppSpacing.sm,
+            ),
+            child: TodosCard(),
+          ),
         Expanded(
           child: notes.when(
             skipLoadingOnRefresh: true,
@@ -221,6 +247,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       note: note,
                       selected: note.id == openNoteId,
                       onTap: () => _openEditor(noteId: note.id),
+                      onTogglePin: () => _togglePin(note),
                     ),
                   );
                 },

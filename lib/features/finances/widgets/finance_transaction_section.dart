@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,13 +8,18 @@ import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../models/finance_filter.dart';
+import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 
 /// Left inset of a row's text: row padding, badge width and badge gap.
 const double _rowTextInset = AppSpacing.md + 36 + AppSpacing.md;
 
 /// Transactions of the month, grouped by day and newest first.
-class FinanceTransactionSection extends StatelessWidget {
+///
+/// Only the newest ones are shown until all are asked for or a filter is set,
+/// so what follows them on the page stays in reach.
+class FinanceTransactionSection extends ConsumerStatefulWidget {
   const FinanceTransactionSection({
     super.key,
     required this.transactions,
@@ -36,9 +42,40 @@ class FinanceTransactionSection extends StatelessWidget {
   /// Whether older transactions of the month are not listed.
   final bool truncated;
 
+  @override
+  ConsumerState<FinanceTransactionSection> createState() =>
+      _FinanceTransactionSectionState();
+}
+
+class _FinanceTransactionSectionState
+    extends ConsumerState<FinanceTransactionSection> {
+  static const _previewCount = 8;
+
+  late final TextEditingController _search;
+  bool _showsAll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _search = TextEditingController(
+      text: ref.read(financeFilterProvider).query,
+    );
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearFilter() {
+    _search.clear();
+    ref.read(financeFilterProvider.notifier).clear();
+  }
+
   String? _categoryName(String? id) {
     if (id == null) return null;
-    for (final category in categories) {
+    for (final category in widget.categories) {
       if (category.id == id) return category.name;
     }
     return null;
@@ -46,8 +83,13 @@ class FinanceTransactionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final filter = ref.watch(financeFilterProvider);
+    final matching = filter.apply(widget.transactions, widget.categories);
+    final isCut =
+        !_showsAll && !filter.isActive && matching.length > _previewCount;
+    final shown = isCut ? matching.take(_previewCount).toList() : matching;
     final groups = <DateTime, List<FinanceTransaction>>{};
-    for (final transaction in transactions) {
+    for (final transaction in shown) {
       final day = financeDayOf(transaction.occurredAt);
       (groups[day] ??= []).add(transaction);
     }
@@ -57,7 +99,7 @@ class FinanceTransactionSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'Transactions'),
-        if (truncated)
+        if (widget.truncated)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Text(
@@ -66,7 +108,7 @@ class FinanceTransactionSection extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-        if (transactions.isEmpty)
+        if (widget.transactions.isEmpty)
           AppSurface(
             tone: AppSurfaceTone.tonal,
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -86,13 +128,27 @@ class FinanceTransactionSection extends StatelessWidget {
                     ),
                   ),
                 ),
-                TextButton(onPressed: onAdd, child: const Text('Add')),
+                TextButton(onPressed: widget.onAdd, child: const Text('Add')),
               ],
             ),
           )
-        else
+        else ...[
+          _filters(filter),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Column(
+                children: [
+                  const Text('No matching transactions.'),
+                  TextButton(
+                    onPressed: _clearFilter,
+                    child: const Text('Clear filter'),
+                  ),
+                ],
+              ),
+            ),
           for (final group in groups.entries) ...[
-            _DayHeader(label: financeDayLabel(group.key, now: now)),
+            _DayHeader(label: financeDayLabel(group.key, now: widget.now)),
             AppSurface(
               tone: AppSurfaceTone.plain,
               border: true,
@@ -114,7 +170,7 @@ class FinanceTransactionSection extends StatelessWidget {
                       categoryName: _categoryName(
                         group.value[index].categoryId,
                       ),
-                      onTap: () => onOpen(group.value[index]),
+                      onTap: () => widget.onOpen(group.value[index]),
                     ),
                   ],
                 ],
@@ -122,6 +178,74 @@ class FinanceTransactionSection extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
+          if (isCut)
+            TextButton(
+              key: const ValueKey('finances-show-all'),
+              onPressed: () => setState(() => _showsAll = true),
+              child: Text('Show all ${matching.length}'),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _filters(FinanceFilter filter) {
+    final controller = ref.read(financeFilterProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('finances-search'),
+          controller: _search,
+          onChanged: controller.search,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Search transactions',
+            prefixIcon: const Icon(
+              Symbols.search_rounded,
+              size: AppSizes.iconSm,
+            ),
+            suffixIcon: filter.query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _search.clear();
+                      controller.search('');
+                    },
+                    icon: const Icon(
+                      Symbols.close_rounded,
+                      size: AppSizes.iconSm,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final (kind, label) in const [
+              (null, 'All'),
+              ('expense', 'Expenses'),
+              ('income', 'Income'),
+            ])
+              ChoiceChip(
+                key: ValueKey('finances-filter-${kind ?? 'all'}'),
+                label: Text(label),
+                selected: filter.slice == null && filter.kind == kind,
+                onSelected: (_) => controller.showKind(kind),
+              ),
+            if (filter.slice case final slice?)
+              InputChip(
+                key: const ValueKey('finances-filter-slice'),
+                label: Text(slice.label),
+                selected: true,
+                showCheckmark: false,
+                deleteButtonTooltipMessage: 'Remove filter',
+                onDeleted: () => controller.showSlice(null),
+              ),
+          ],
+        ),
       ],
     );
   }

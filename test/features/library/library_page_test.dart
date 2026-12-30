@@ -10,6 +10,7 @@ import 'package:latentspace/features/library/pages/note_editor_page.dart';
 import 'package:latentspace/features/library/widgets/note_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/note_text.dart';
 import '../../helpers/test_database.dart';
 
 class _FailingListNotesService extends NotesService {
@@ -168,6 +169,20 @@ void main() {
     await _disposeApp(tester);
   });
 
+  testWidgets('pinned notes come first', (tester) async {
+    _useSurface(tester);
+    final first = await seedNote('First', 'body');
+    await seedNote('Second', 'body');
+    await pumpLibrary(tester);
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    expect(top('First'), greaterThan(top('Second')));
+
+    await tester.tap(find.byKey(ValueKey('note-pin-${first.id}')));
+    await tester.pumpAndSettle();
+    expect(top('First'), lessThan(top('Second')));
+    await _disposeApp(tester);
+  });
+
   testWidgets('opens an existing note from the list', (tester) async {
     _useSurface(tester);
     await seedNote('Open me', 'Body text');
@@ -178,7 +193,7 @@ void main() {
 
     expect(find.byType(NoteEditorPage), findsOneWidget);
     expect(find.text('Open me'), findsOneWidget);
-    expect(find.text('Body text'), findsOneWidget);
+    expect(findNoteText('Body text'), findsOneWidget);
 
     await _disposeApp(tester);
   });
@@ -198,10 +213,7 @@ void main() {
       find.byKey(const ValueKey('note-title-field')),
       'Shopping',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('note-content-field')),
-      'Milk\neggs',
-    );
+    await enterNoteText(tester, 'Milk\neggs');
     await tester.tap(find.byKey(const ValueKey('note-save')));
     await tester.pumpAndSettle();
 

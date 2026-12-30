@@ -96,6 +96,10 @@ class SchedulingService
     return _agenda.build(from: from, to: to, limit: limit);
   }
 
+  /// Returns every occurrence in `[from, to)`, at most 90 days, past ones too.
+  Future<List<UpcomingItem>> getCalendar(DateTime from, DateTime to) =>
+      _agenda.buildRange(from, to);
+
   /// Returns the reminders that were due by now and never alerted.
   ///
   /// A reminder counts as alerted once it is marked delivered, so settle the

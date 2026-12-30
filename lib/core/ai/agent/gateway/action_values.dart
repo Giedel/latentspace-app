@@ -133,7 +133,11 @@ abstract final class ActionValues {
   static String? _dayOf(Map<Object?, Object?> item, DateTime now) {
     final value = [
       for (final key in const [
-        ...['at', 'start_at', 'first_day', 'trigger_at', 'occurred_on'],
+        'at',
+        'start_at',
+        'first_day',
+        'trigger_at',
+        'occurred_on',
       ])
         if (item[key] case final String text) text,
     ].firstOrNull;

@@ -448,9 +448,9 @@ here instead of being silently assumed:
     but only stop is implemented. Decide whether "continue" resumes a cancelled or failed
     assistant message or starts a new generation from the current context.
 11. **User-facing retry for interrupted tasks:** failed and interrupted tasks are
-    classified as retryable and surfaced in History and Today's Focus, but there is no
-    retry action. Decide whether to add one and what safety checks (fresh approval,
-    attempt counting, permission scope) it requires.
+    classified as retryable and surfaced in History and under "Needs attention" on
+    Home, but there is no retry action. Decide whether to add one and what safety
+    checks (fresh approval, attempt counting, permission scope) it requires.
 
 ---
 

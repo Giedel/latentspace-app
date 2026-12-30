@@ -1,4 +1,6 @@
+import '../../../core/finance/bill_schedule.dart';
 import '../../../core/finance/finance_errors.dart';
+import '../../../core/finance/finance_insights.dart';
 import '../../../core/finance/finance_summary.dart';
 import '../../../core/finance/money.dart';
 
@@ -97,10 +99,7 @@ String financeSignedAmount({
 /// A plain editable amount such as `12.34`, without symbol or grouping.
 String financePlainAmount(int minorUnits, String currency) {
   final digits = Money.decimalDigitsFor(currency);
-  var scale = 1;
-  for (var i = 0; i < digits; i++) {
-    scale *= 10;
-  }
+  final scale = _minorPerUnit(currency);
   final absolute = minorUnits.abs();
   final major = absolute ~/ scale;
   final minor = absolute % scale;
@@ -184,3 +183,58 @@ bool _sameDay(DateTime a, DateTime b) =>
 
 DateTime _addCalendarDays(DateTime day, int days) =>
     DateTime(day.year, day.month, day.day + days);
+
+String financeFrequencyLabel(BillFrequency frequency) => switch (frequency) {
+  BillFrequency.weekly => 'Every week',
+  BillFrequency.monthly => 'Every month',
+  BillFrequency.yearly => 'Every year',
+};
+
+String financeShortMonth(DateTime month) => _shortMonthNames[month.month - 1];
+
+/// How spending compares with the month before, such as
+/// `11% less spent than by this day in November`.
+String financeChangeLabel(SpendingChange change, DateTime month) {
+  final before = _monthNames[(month.month + 10) % 12];
+  final than = change.isSameDays ? 'by this day in $before' : 'in $before';
+  return switch (change.percent) {
+    0 => 'About as much spent as $than',
+    < 0 => '${-change.percent}% less spent than $than',
+    _ => '${change.percent}% more spent than $than',
+  };
+}
+
+/// The top of a chart axis: the first of 1, 2, 2.5, 5 or 10 times a power of
+/// ten, in whole currency units, that is not below [highestMinor].
+int financeAxisTop(int highestMinor, String currency) {
+  final scale = _minorPerUnit(currency);
+  for (var power = scale; ; power *= 10) {
+    for (final step in const [10, 20, 25, 50]) {
+      final top = power * step ~/ 10;
+      if (top % scale == 0 && top >= highestMinor) return top;
+    }
+  }
+}
+
+/// A short amount for a chart axis, such as `$2.5K`.
+String financeCompactLabel(int minorUnits, String currency) {
+  final units = minorUnits / _minorPerUnit(currency);
+  final (value, suffix) = switch (units) {
+    >= 1e9 => (units / 1e9, 'B'),
+    >= 1e6 => (units / 1e6, 'M'),
+    >= 1e3 => (units / 1e3, 'K'),
+    _ => (units, ''),
+  };
+  final number = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
+  return '${Money.symbolFor(currency)}$number$suffix';
+}
+
+int _minorPerUnit(String currency) {
+  var scale = 1;
+  for (var i = 0; i < Money.decimalDigitsFor(currency); i++) {
+    scale *= 10;
+  }
+  return scale;
+}

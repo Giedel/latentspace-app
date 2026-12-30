@@ -63,7 +63,7 @@ Future<void> _insertTask(
 
 void main() {
   testWidgets(
-    'Today\'s Focus lists a real failed task instead of an overview',
+    'Needs attention lists a real failed task instead of an overview',
     (tester) async {
       _useSurface(tester);
       await _pumpHome(
@@ -80,7 +80,7 @@ void main() {
         },
       );
 
-      expect(find.text(AppStrings.todaysFocusTitle), findsOneWidget);
+      expect(find.text('Needs attention (1)'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('today-focus-task-failed')),
@@ -88,7 +88,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('Needs attention'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('today-focus-task-failed')),
+          matching: find.textContaining('Failed'),
+        ),
+        findsOneWidget,
+      );
       // The old dashboard summary is gone entirely.
       expect(find.text('Workspace overview'), findsNothing);
 
@@ -133,12 +139,12 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('Today\'s Focus shows an honest empty state', (tester) async {
+  testWidgets('Needs attention shows an honest empty state', (tester) async {
     _useSurface(tester);
     await _pumpHome(tester, seed: (_) async {});
 
     expect(find.byKey(const ValueKey('today-focus-empty')), findsOneWidget);
-    expect(find.text(AppStrings.todaysFocusEmptyTitle), findsOneWidget);
+    expect(find.text(AppStrings.attentionEmpty), findsOneWidget);
     expect(find.textContaining('Needs attention'), findsNothing);
 
     await _disposeApp(tester);
@@ -173,7 +179,7 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('Today\'s Focus fits a narrow screen without overflow', (
+  testWidgets('Needs attention fits a narrow screen without overflow', (
     tester,
   ) async {
     _useSurface(tester, const Size(320, 900));
@@ -190,7 +196,7 @@ void main() {
       },
     );
 
-    expect(find.text(AppStrings.todaysFocusTitle), findsOneWidget);
+    expect(find.text('Needs attention (1)'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _disposeApp(tester);

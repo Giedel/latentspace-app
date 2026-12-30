@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/application_knowledge/application_knowledge_models.dart';
+import '../theme/app_tokens.dart';
 
 /// Result of a validated application navigation request.
 enum AppNavigationOutcome { opened, invalidTaskId, unavailable }
@@ -17,19 +18,49 @@ class AppNavigationResult {
   bool get isOpened => outcome == AppNavigationOutcome.opened;
 }
 
-/// Page route tagged with the application destination it shows.
+/// Route tagged with the application destination it shows.
 ///
 /// The navigation observer uses this metadata for bounded current-page
 /// awareness. Unknown routes remain unknown rather than being guessed.
-class AppPageRoute<T> extends MaterialPageRoute<T> {
+abstract interface class AppDestinationRoute {
+  ApplicationDestinationId get destination;
+  String? get taskId;
+}
+
+class AppPageRoute<T> extends MaterialPageRoute<T>
+    implements AppDestinationRoute {
   AppPageRoute({
     required this.destination,
     this.taskId,
     required super.builder,
   });
 
+  @override
   final ApplicationDestinationId destination;
+  @override
   final String? taskId;
+}
+
+/// A destination that opens as a dialog over the current page.
+class AppDialogRoute<T> extends RawDialogRoute<T>
+    implements AppDestinationRoute {
+  AppDialogRoute({required this.destination, required WidgetBuilder builder})
+    : super(
+        pageBuilder: (context, _, _) => SafeArea(child: builder(context)),
+        barrierLabel: 'Close',
+        barrierColor: Colors.black54,
+        transitionDuration: AppMotion.fast,
+        transitionBuilder: (context, animation, _, child) =>
+            MediaQuery.disableAnimationsOf(context)
+            ? child
+            : FadeTransition(opacity: animation, child: child),
+      );
+
+  @override
+  final ApplicationDestinationId destination;
+
+  @override
+  String? get taskId => null;
 }
 
 /// Shared navigation bridge between the agent runtime and the UI.
@@ -154,7 +185,7 @@ class AppNavigationGateway {
   }
 
   void _handlePush(Route<dynamic> route) {
-    if (route is PopupRoute) return;
+    if (_isPlainPopup(route)) return;
     _currentView = _viewFor(route);
   }
 
@@ -166,19 +197,24 @@ class AppNavigationGateway {
     _currentView = _viewFor(previousRoute);
   }
 
+  /// A menu, sheet or question, which leaves the page as it is.
+  static bool _isPlainPopup(Route<dynamic> route) =>
+      route is PopupRoute && route is! AppDestinationRoute;
+
   void _handleRemove(Route<dynamic> route) {
-    if (route is PopupRoute) return;
+    if (_isPlainPopup(route)) return;
     final current = _currentView.destination;
-    if (route is AppPageRoute && route.destination == current) {
+    if (route is AppDestinationRoute &&
+        (route as AppDestinationRoute).destination == current) {
       _currentView = ApplicationViewContext(destination: _primaryDestination);
     }
   }
 
   ApplicationViewContext _viewFor(Route<dynamic> route) {
-    if (route is AppPageRoute) {
+    if (route case final AppDestinationRoute tagged) {
       return ApplicationViewContext(
-        destination: route.destination,
-        taskId: route.taskId,
+        destination: tagged.destination,
+        taskId: tagged.taskId,
       );
     }
     if (route.isFirst) {
@@ -192,6 +228,7 @@ class AppNavigationGateway {
       ApplicationDestinationId.home => 'Home',
       ApplicationDestinationId.calendar => 'Calendar',
       ApplicationDestinationId.notes => 'Notes',
+      ApplicationDestinationId.todos => 'To-dos',
       ApplicationDestinationId.finances => 'Finances',
       ApplicationDestinationId.settings => 'Settings',
       ApplicationDestinationId.memory => 'Memory',

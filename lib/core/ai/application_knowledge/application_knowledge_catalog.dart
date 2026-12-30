@@ -11,7 +11,7 @@ abstract final class ApplicationKnowledgeCatalog {
       id: ApplicationDestinationId.home,
       label: 'Home',
       areaId: ApplicationAreaId.home,
-      description: "Today's Focus and a summary of what matters today.",
+      description: 'What needs attention and a summary of today.',
       isPrimaryTab: true,
     ),
     ApplicationDestination(
@@ -29,6 +29,13 @@ abstract final class ApplicationKnowledgeCatalog {
       description:
           'Notes, note search, the note editor, and the memory entry point.',
       isPrimaryTab: true,
+    ),
+    ApplicationDestination(
+      id: ApplicationDestinationId.todos,
+      label: 'To-dos',
+      areaId: ApplicationAreaId.todos,
+      description: 'Open and completed to-dos and their lists.',
+      isPrimaryTab: false,
     ),
     ApplicationDestination(
       id: ApplicationDestinationId.finances,

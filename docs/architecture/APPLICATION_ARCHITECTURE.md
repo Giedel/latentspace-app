@@ -139,7 +139,7 @@ The codebase is organized by business feature rather than technical type.
 
 > **Note:** The tree below is the long-term target layout. The implemented layout today
 > is described in `README.md` §Architecture and uses
-> `lib/features/{shell,home,chat,agent,history,settings,testing,planner,library,finances}`
+> `lib/features/{shell,home,chat,agent,history,settings,testing,planner,library,todos,finances}`
 > plus `lib/core/{ai,database,conversations,filesystem,preferences,services,theme,constants}`.
 
 ```
@@ -737,9 +737,9 @@ Android does not guarantee uniform process lifecycles across device manufacturer
 1. `main()` calls `RecoveryService.recoverInterruptedTasks()` after opening the database and before `runApp`; failures are logged without blocking startup.
 2. Tasks in `queued`, `running`, or `waiting_permission` are transitioned to `interrupted` inside a Drift transaction, only if still active.
 3. A `TASK_INTERRUPTED` event is appended to `agent_events` under the current `attempt_count` with the next sequence number.
-4. Interrupted tasks are classified as retryable and surfaced in History and Today's
-   Focus, but there is no user-facing retry action yet (future enhancement; see
-   `C4_UNIFIED_ASSISTANT.md` §14). The recovery pass is idempotent.
+4. Interrupted tasks are classified as retryable and surfaced in History and under
+   "Needs attention" on Home, but there is no user-facing retry action yet (future
+   enhancement; see `C4_UNIFIED_ASSISTANT.md` §14). The recovery pass is idempotent.
 
 ### 11.3 Strengthened Retry & Idempotency Architecture
 - **In-Place Retry:** The task retains its original `id`. `core_ai_actions.attempt_count` is incremented.
@@ -759,6 +759,22 @@ opens from the account action; Task History and Task Detail open as routes.
 Calendar and Notes were called Planner and Library before; their code stays in
 `features/planner` and `features/library`. On phones, page content scrolls behind the
 see-through navigation bar, which hides on scroll down and returns on scroll up.
+
+**Main pages:**
+
+- **Home** (`features/home`) owns no data. Each card has its own provider, so one that fails
+  leaves the others. Missed reminders and overdue to-dos can be settled in place; stopped
+  agent tasks can be opened. Dated parts are read again when the app returns to the
+  foreground.
+- **Calendar** (`features/planner`) shows the day timeline with a week strip, the month, or
+  the agenda. It also shows the due dates of bills, which stay in the finance tables.
+- **Notes** (`features/library`) edits notes with `flutter_quill`. The editor converts to and
+  from `NoteDocument`, so services, search and agent tools never depend on the package.
+- **To-dos** (`features/todos`) is a page of its own, opened from Notes and Home. In windows
+  of 1000 logical pixels or more it opens as a dialog. The assistant can open it as well.
+- **Finances** (`features/finances`) shows one month. `FinanceService.getInsights` computes
+  the chart figures per currency, for the page, for Home and for the assistant. The chart
+  colours come from `AppCategoryColors.chart`, which stay apart for colour-blind readers.
 
 **C4.1 status:** the Assistant action opens the unified Chat experience for text
 conversations and messages. Human-readable activity, permissions,
