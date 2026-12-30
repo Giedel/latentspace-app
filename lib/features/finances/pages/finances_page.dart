@@ -231,7 +231,7 @@ class _FinanceColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!TwoPaneLayout.isWide(context)) {
-      return _list([
+      return _list(context, [
         ...overview,
         const SizedBox(height: AppSpacing.xl),
         ...activity,
@@ -240,24 +240,29 @@ class _FinanceColumns extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _list(overview, key: listKey, inRow: true)),
-        Expanded(child: _list(activity, inRow: true)),
+        Expanded(child: _list(context, overview, key: listKey, inRow: true)),
+        Expanded(child: _list(context, activity, inRow: true)),
       ],
     );
   }
 
-  Widget _list(List<Widget> children, {Key? key, bool inRow = false}) {
+  Widget _list(
+    BuildContext context,
+    List<Widget> children, {
+    Key? key,
+    bool inRow = false,
+  }) {
     return ListView(
       key: key,
       // Two lists side by side cannot share the page's scroll controller.
       primary: inRow ? false : null,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: physics,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.sm,
         AppSpacing.xl,
-        AppSpacing.xxxl,
+        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
       ),
       children: children,
     );
@@ -275,6 +280,7 @@ class _FinanceMessage extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: child,
       ),
     );

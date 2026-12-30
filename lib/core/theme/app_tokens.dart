@@ -79,6 +79,16 @@ abstract final class AppElevation {
   ];
 }
 
+/// See-through surfaces that float over scrolling content.
+abstract final class AppGlass {
+  /// How strongly the content behind the surface is blurred.
+  static const double blur = 20;
+
+  /// Low enough to see content pass behind, high enough to keep icons clear.
+  static const double lightOpacity = 0.58;
+  static const double darkOpacity = 0.5;
+}
+
 abstract final class AppSizes {
   /// Height of the compact bottom navigation bar row.
   static const double navigationBarHeight = 64;

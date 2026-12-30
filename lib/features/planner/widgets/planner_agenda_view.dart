@@ -186,11 +186,11 @@ class _PlannerList extends ConsumerWidget {
       key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.xs,
         AppSpacing.xl,
-        AppSpacing.xxxl,
+        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: rows.length,
       itemBuilder: (context, index) => rows[index],
@@ -253,6 +253,7 @@ class _AgendaMessage extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: child,
       ),
     );

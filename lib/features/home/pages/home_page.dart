@@ -63,11 +63,11 @@ class HomePage extends ConsumerWidget {
         .clamp(1.0, 1.4);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.xl,
         AppSpacing.sm,
         AppSpacing.xl,
-        AppSpacing.xxl,
+        AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         AppReveal(
