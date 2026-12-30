@@ -11,6 +11,7 @@ import '../database/daos/finance_transaction_dao.dart';
 import '../matching/word_matcher.dart';
 import 'bill_schedule.dart';
 import 'finance_errors.dart';
+import 'finance_insights.dart';
 import 'finance_summary.dart';
 import 'money.dart';
 

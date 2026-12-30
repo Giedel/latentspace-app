@@ -113,4 +113,44 @@ void main() {
       expect(found.items.single, (id: id, label: 'Rent, due 2026-01-31'));
     }
   });
+
+  test('the spending summary says what the figures mean', () async {
+    final category = await service.createCategory(
+      name: 'Food',
+      kind: 'expense',
+    );
+    await service.createBudget(
+      categoryId: category.id,
+      amountMinor: 1850,
+      currency: 'USD',
+    );
+    for (final (amount, day) in [
+      (100, DateTime.utc(2025, 12, 1)),
+      (150, DateTime.utc(2026, 1, 1)),
+    ]) {
+      await service.createTransaction(
+        kind: 'expense',
+        amountMinor: amount,
+        currency: 'USD',
+        categoryId: category.id,
+        occurredAt: day,
+      );
+    }
+
+    final result = await run('summarize_spending', {'month': '2026-01'});
+
+    expect(result['insights'], [
+      {
+        'currency': 'USD',
+        'earlier_months': [
+          {'month': '2025-12', 'income_minor': 0, 'expense_minor': 100},
+        ],
+        'spending_change_percent_vs_same_days_last_month': 50,
+        'safe_to_spend_per_day_minor': 100,
+        'budget_left_minor': 1700,
+        'days_left': 17,
+        'spending_share_percent': {'Food': 100},
+      },
+    ]);
+  });
 }

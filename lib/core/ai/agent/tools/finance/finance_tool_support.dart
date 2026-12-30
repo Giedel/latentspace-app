@@ -7,6 +7,7 @@ import '../../../../database/app_database.dart'
         FinanceTransaction;
 import '../../../../finance/bill_schedule.dart';
 import '../../../../finance/finance_errors.dart';
+import '../../../../finance/finance_insights.dart';
 import '../../../../finance/finance_service.dart';
 import '../../../../finance/finance_summary.dart';
 import '../../../../finance/money.dart';
@@ -386,6 +387,39 @@ abstract final class FinanceToolSupport {
       'untrusted_content_notice': untrustedContentNotice,
     };
   }
+
+  /// The insights of each currency. Months without any money are left out.
+  static List<Map<String, Object?>> insightsResult(FinanceInsights insights) =>
+      [
+        for (final item in insights.currencies.take(maxSummaryCurrencies))
+          {
+            'currency': item.currency,
+            'earlier_months': [
+              for (final flow in item.months.take(item.months.length - 1))
+                if (flow.incomeMinor != 0 || flow.expenseMinor != 0)
+                  {
+                    'month': monthLabel(flow.month),
+                    'income_minor': flow.incomeMinor,
+                    'expense_minor': flow.expenseMinor,
+                  },
+            ],
+            if (item.change case final change?)
+              change.isSameDays
+                      ? 'spending_change_percent_vs_same_days_last_month'
+                      : 'spending_change_percent_vs_last_month':
+                  change.percent,
+            if (item.safeToSpend case final safe?) ...{
+              'safe_to_spend_per_day_minor': safe.perDayMinor,
+              'budget_left_minor': safe.leftMinor,
+              'days_left': safe.daysLeft,
+            },
+            if (item.shares.isNotEmpty)
+              'spending_share_percent': {
+                for (final share in item.shares.take(maxSummaryCategories))
+                  share.categoryName ?? 'Uncategorized': share.percent,
+              },
+          },
+      ];
 
   /// The date of [value] as `YYYY-MM-DD`.
   static String dateOnly(DateTime value) {

@@ -17,7 +17,8 @@ class SummarizeSpendingTool implements AgentTool {
   String get description =>
       'Summarize one month of income, spending and budgets. Gives income, '
       'expense and net per currency, totals per category, and whether '
-      'uncategorized spending or several currencies are present. Give the '
+      'uncategorized spending or several currencies are present. Insights '
+      'compare with earlier months and say what is safe to spend. Give the '
       'month as an ISO-8601 date; any day of the month works. Amounts are '
       'integer minor units and are never converted between currencies.';
 
@@ -53,7 +54,11 @@ class SummarizeSpendingTool implements AgentTool {
 
     return FinanceToolSupport.guard(() async {
       final summary = await _finance.getMonthSummary(month);
-      return ToolResult(FinanceToolSupport.summaryResult(summary));
+      final insights = await _finance.getInsights(month);
+      return ToolResult({
+        ...FinanceToolSupport.summaryResult(summary),
+        'insights': FinanceToolSupport.insightsResult(insights),
+      });
     });
   }
 }
