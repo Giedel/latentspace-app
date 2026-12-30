@@ -15,18 +15,11 @@ abstract final class AppStrings {
   static const String greetingMorning = 'Good morning';
   static const String greetingAfternoon = 'Good afternoon';
   static const String greetingEvening = 'Good evening';
-  static const String dashboardWelcome =
-      'Your on-device agent is ready to help.';
-  static const String todaysFocusTitle = 'Today\'s Focus';
-  static const String todaysFocusEmptyTitle = 'Nothing needs your attention';
-  static const String todaysFocusEmptyMessage =
-      'Failed or interrupted agent tasks appear here. Scheduled tasks and '
-      'reminders will join them once Calendar is available.';
-  static const String todaysFocusUnavailable =
-      'Today\'s Focus is unavailable right now.';
+  static const String attentionTitle = 'Needs attention';
+  static const String attentionEmpty = 'All clear. Nothing needs attention.';
   static const String newChat = 'New chat';
   static const String openChat = 'Open chat';
-  static const String recentChatsTitle = 'Recent chats';
+  static const String recentChatsTitle = 'Chats';
   static const String recentChatsEmptyTitle = 'No chats yet';
   static const String recentChatsEmptyMessage = 'Start a chat to see it here.';
   static const String recentTasksTitle = 'Recent tasks';

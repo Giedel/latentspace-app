@@ -98,7 +98,11 @@ void main() {
     expect(find.text(AppStrings.assistantEntryHint), findsNothing);
 
     final chatEntry = find.text(AppStrings.recentChatsEmptyTitle);
-    await tester.ensureVisible(chatEntry);
+    await tester.scrollUntilVisible(
+      chatEntry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(chatEntry);
     await tester.pumpAndSettle();

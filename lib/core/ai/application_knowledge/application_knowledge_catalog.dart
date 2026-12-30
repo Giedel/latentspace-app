@@ -11,7 +11,7 @@ abstract final class ApplicationKnowledgeCatalog {
       id: ApplicationDestinationId.home,
       label: 'Home',
       areaId: ApplicationAreaId.home,
-      description: "Today's Focus and a summary of what matters today.",
+      description: 'What needs attention and a summary of today.',
       isPrimaryTab: true,
     ),
     ApplicationDestination(

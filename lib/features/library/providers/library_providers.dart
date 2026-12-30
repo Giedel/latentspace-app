@@ -35,11 +35,14 @@ final activeNotesProvider = FutureProvider.autoDispose<List<Note>>((ref) async {
   final notes = query.trim().isEmpty
       ? await service.listActiveNotes()
       : await service.searchActiveNotes(query);
-  return [
-    ...notes.where((note) => note.pinnedAt != null),
-    ...notes.where((note) => note.pinnedAt == null),
-  ];
+  return pinnedFirst(notes);
 });
+
+/// [notes] in their order, but the pinned ones first.
+List<Note> pinnedFirst(List<Note> notes) => [
+  ...notes.where((note) => note.pinnedAt != null),
+  ...notes.where((note) => note.pinnedAt == null),
+];
 
 /// One active note for the editor.
 ///
