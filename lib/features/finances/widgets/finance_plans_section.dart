@@ -10,6 +10,7 @@ import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../utils/finance_display.dart';
 import 'finance_meter.dart';
+import 'finance_summary_section.dart';
 
 /// Bills that come back, with the next date of each.
 class FinanceBillSection extends StatelessWidget {
@@ -159,36 +160,18 @@ class _PlanSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(title: title, actionLabel: actionLabel, onAction: onAdd),
         if (tiles.isEmpty)
-          AppSurface(
-            tone: AppSurfaceTone.tonal,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Icon(
-                  emptyIcon,
-                  size: AppSizes.iconMd,
-                  color: colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    emptyMessage,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
+          FinanceSectionEmptyCard(
+            icon: emptyIcon,
+            message: emptyMessage,
           ),
         for (final tile in tiles)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
             child: tile,
           ),
       ],

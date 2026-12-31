@@ -9,6 +9,7 @@ import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../utils/finance_display.dart';
 import 'finance_meter.dart';
+import 'finance_summary_section.dart';
 
 /// Monthly spending limits with their progress for the selected month.
 ///
@@ -38,28 +39,9 @@ class FinanceBudgetSection extends StatelessWidget {
           onAction: onAdd,
         ),
         if (progress.isEmpty)
-          AppSurface(
-            tone: AppSurfaceTone.tonal,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Icon(
-                  Symbols.savings_rounded,
-                  size: AppSizes.iconMd,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'No budgets yet. Set a monthly limit to watch spending '
-                    'by category.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          const FinanceSectionEmptyCard(
+            icon: Symbols.savings_rounded,
+            message: 'No budgets yet. Set a monthly limit by category.',
           )
         else
           for (final item in progress)

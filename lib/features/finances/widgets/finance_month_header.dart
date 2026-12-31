@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/large_text.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 
@@ -44,8 +45,12 @@ class FinanceMonthHeader extends ConsumerWidget {
     final month = ref.watch(financeSelectedMonthProvider);
     final selected = ref.read(financeSelectedMonthProvider.notifier);
 
+    final compactAction =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.medium ||
+        isLargeText(context);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.sm,
         AppSpacing.md,
         AppSpacing.xl,
@@ -70,7 +75,7 @@ class FinanceMonthHeader extends ConsumerWidget {
                     minHeight: AppSizes.minTapTarget,
                   ),
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(
+                  padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: AppSpacing.xs,
                   ),
                   child: Text(
@@ -100,12 +105,20 @@ class FinanceMonthHeader extends ConsumerWidget {
             icon: const Icon(Symbols.category_rounded),
           ),
           const SizedBox(width: AppSpacing.xs),
-          IconButton.filledTonal(
-            key: const ValueKey('finances-add-transaction'),
-            tooltip: 'Add transaction',
-            onPressed: onAddTransaction,
-            icon: const Icon(Symbols.add_rounded),
-          ),
+          if (compactAction)
+            IconButton.filledTonal(
+              key: const ValueKey('finances-add-transaction'),
+              tooltip: 'Add transaction',
+              onPressed: onAddTransaction,
+              icon: const Icon(Symbols.add_rounded),
+            )
+          else
+            FilledButton.tonalIcon(
+              key: const ValueKey('finances-add-transaction'),
+              onPressed: onAddTransaction,
+              icon: const Icon(Symbols.add_rounded),
+              label: const Text('Transaction'),
+            ),
         ],
       ),
     );

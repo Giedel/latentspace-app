@@ -104,12 +104,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows a friendly empty state when nothing is recorded', (
+  testWidgets('shows centered empty cards for every section when empty', (
     tester,
   ) async {
     await pumpFinances(tester);
 
-    expect(find.text('No finances yet'), findsOneWidget);
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.text('No activity in December 2026.'), findsOneWidget);
+    expect(find.text('Transactions'), findsOneWidget);
+    expect(find.text('No transactions this month.'), findsOneWidget);
+    expect(find.text('Budgets'), findsOneWidget);
+    expect(find.text('Recurring bills'), findsOneWidget);
+    expect(find.text('Savings goals'), findsOneWidget);
     expect(find.text('Add transaction'), findsOneWidget);
 
     await disposeApp(tester);
@@ -367,7 +373,7 @@ void main() {
 
     row = await database.financeTransactionDao.findById(transaction.id);
     expect(row!.deletedAt, isNotNull);
-    expect(find.text('No finances yet'), findsOneWidget);
+    expect(find.text('No transactions this month.'), findsOneWidget);
 
     await disposeApp(tester);
   });
