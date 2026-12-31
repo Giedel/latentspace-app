@@ -169,17 +169,51 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('pinned notes come first', (tester) async {
+  testWidgets('pinned notes come first and show pin badge only when pinned', (
+    tester,
+  ) async {
     _useSurface(tester);
     final first = await seedNote('First', 'body');
-    await seedNote('Second', 'body');
+    final second = await seedNote('Second', 'body');
+    await notes.updateNote(first.id, isPinned: true);
     await pumpLibrary(tester);
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
-    expect(top('First'), greaterThan(top('Second')));
-
-    await tester.tap(find.byKey(ValueKey('note-pin-${first.id}')));
-    await tester.pumpAndSettle();
     expect(top('First'), lessThan(top('Second')));
+    expect(find.byKey(ValueKey('note-pin-${second.id}')), findsNothing);
+    await _disposeApp(tester);
+  });
+
+  testWidgets('segmented tabs switch between All, Notes, and To-dos', (
+    tester,
+  ) async {
+    _useSurface(tester);
+    await seedNote('Alpha', 'Note body');
+    await pumpLibrary(tester);
+
+    expect(find.byKey(const ValueKey('library-tabs')), findsOneWidget);
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('library-todo-quick-input')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('library-todo-quick-input')),
+      'Buy milk',
+    );
+    await tester.tap(find.byKey(const ValueKey('library-todo-quick-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Buy milk'), findsOneWidget);
+
+    await tester.tap(find.text('Notes (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Buy milk'), findsNothing);
+
+    await tester.tap(find.text('To-dos (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha'), findsNothing);
+    expect(find.text('Buy milk'), findsOneWidget);
     await _disposeApp(tester);
   });
 
