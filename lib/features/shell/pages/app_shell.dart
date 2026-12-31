@@ -8,7 +8,11 @@ import '../../finances/pages/finances_page.dart';
 import '../../finances/widgets/finance_categories_sheet.dart';
 import '../../home/pages/home_page.dart';
 import '../../library/pages/library_page.dart';
+import '../../library/providers/notes_view_mode_provider.dart';
 import '../../planner/pages/planner_page.dart';
+import '../../planner/providers/calendar_providers.dart';
+import '../../planner/providers/planner_providers.dart';
+import '../../planner/utils/calendar_layout.dart';
 import '../../settings/pages/settings_page.dart';
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
@@ -111,6 +115,30 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: _ShellAppBar(
         title: current.appBarTitle,
         actions: [
+          if (current == ShellDestination.calendar) ...[
+            if (ref.watch(calendarSelectionProvider).day !=
+                calendarDay(ref.watch(plannerClockProvider)()))
+              TextButton(
+                key: const ValueKey('calendar-today'),
+                onPressed: () => ref
+                    .read(calendarSelectionProvider.notifier)
+                    .selectDay(calendarDay(ref.read(plannerClockProvider)())),
+                child: const Text('Today'),
+              ),
+          ],
+          if (current == ShellDestination.notes)
+            IconButton(
+              key: const ValueKey('library-view-toggle'),
+              tooltip: ref.watch(notesViewModeProvider)
+                  ? 'Row list view'
+                  : 'Bento grid view',
+              onPressed: () => ref.read(notesViewModeProvider.notifier).toggle(),
+              icon: Icon(
+                ref.watch(notesViewModeProvider)
+                    ? Symbols.view_agenda_rounded
+                    : Symbols.grid_view_rounded,
+              ),
+            ),
           if (current == ShellDestination.finances)
             IconButton(
               key: const ValueKey('finances-manage-categories'),

@@ -57,18 +57,19 @@ class HomeNotesSection extends ConsumerWidget {
               final sorted = [...notes]
                 ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
               return SizedBox(
-                height: 172,
+                height: 184,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.xxs,
-                    end: AppSpacing.xxs,
-                    bottom: AppSpacing.sm,
+                    start: AppSpacing.xs,
+                    end: AppSpacing.xs,
+                    top: AppSpacing.xxs,
+                    bottom: AppSpacing.md,
                   ),
                   itemCount: sorted.length,
                   separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.md),
                   itemBuilder: (context, index) => _NoteCard(note: sorted[index]),
                 ),
               );
@@ -87,13 +88,13 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      width: 164,
+      width: 168,
       child: AppSurface(
         key: ValueKey('home-note-${note.id}'),
         tone: AppSurfaceTone.plain,
         elevated: true,
         radius: AppRadius.lg,
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         semanticLabel: 'Note: ${note.title}',
         onTap: () => Navigator.of(context).push(
           AppPageRoute<void>(
@@ -112,7 +113,7 @@ class _NoteCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.md),
             Expanded(
               child: ClipRect(
                 child: NotePreviewContent(note: note, maxLines: 5),

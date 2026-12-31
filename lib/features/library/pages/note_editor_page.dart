@@ -15,7 +15,6 @@ import '../../../shared/widgets/discard_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../providers/library_providers.dart';
-import '../utils/note_display.dart';
 import '../utils/note_editing.dart';
 import '../widgets/note_text_editor.dart';
 import '../widgets/note_toolbar.dart';
@@ -124,8 +123,6 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
   /// asked for, because comparing a long note on each key press is slow.
   bool? _isBodyChanged = false;
   DetailPane? _pane;
-
-  bool get _isEditing => widget.note != null;
 
   bool get _busy => _saving || _deleting;
 
@@ -408,7 +405,6 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       child: Scaffold(
         appBar: AppBar(
           leading: DetailPane.leadingOf(context),
-          title: Text(_isEditing ? 'Edit note' : 'New note'),
           actions: [
             if (note != null) ...[
               IconButton(
@@ -457,15 +453,6 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
                   AppSpacing.xxxl,
                 ),
                 children: [
-                  if (note != null) ...[
-                    Text(
-                      'Updated ${formatNoteUpdatedAt(note.updatedAt)}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
                   TextField(
                     key: const ValueKey('note-title-field'),
                     controller: _titleController,

@@ -4,17 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/finance/exchange_rate_service.dart';
-import '../../../core/finance/finance_insights.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/theme/app_category_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../finances/providers/budget_period_provider.dart';
+import '../../finances/providers/finance_providers.dart';
 import '../../finances/utils/finance_display.dart';
 import '../../settings/controllers/currency_controller.dart';
 import '../providers/home_providers.dart';
 import 'home_card.dart';
 
-/// The month's spending and remaining daily budget in the selected currency.
+/// The month's spending and the sum of each budget's remaining daily share.
 class HomeFinanceCard extends ConsumerWidget {
   const HomeFinanceCard({super.key});
 
@@ -22,6 +23,8 @@ class HomeFinanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final targetCurrency = ref.watch(defaultCurrencyProvider);
     final rates = ref.watch(exchangeRatesProvider).value;
+    final periods = ref.watch(budgetPeriodsProvider);
+    final now = ref.watch(financeClockProvider)();
 
     return HomeCard(
       key: const ValueKey('home-finances'),
@@ -45,100 +48,101 @@ class HomeFinanceCard extends ConsumerWidget {
               what: 'Your finances',
               onRetry: () => ref.invalidate(homeFinanceProvider),
             ),
-            data: (currencies) => _Currency(
-              finance: _combineToCurrency(
-                currencies,
-                targetCurrency: targetCurrency,
-                rates: rates,
-              ),
-            ),
+            data: (currencies) {
+              final (:spentMinor, :remainingPerDayMinor, :hasBudgets) =
+                  _computeTotals(
+                    currencies,
+                    targetCurrency: targetCurrency,
+                    rates: rates,
+                    periods: periods,
+                    month: now,
+                  );
+              return _Currency(
+                currency: targetCurrency,
+                spentMinor: spentMinor,
+                remainingPerDayMinor: remainingPerDayMinor,
+                hasBudgets: hasBudgets,
+              );
+            },
           ),
     );
   }
 
-  static HomeFinance _combineToCurrency(
+  static ({int spentMinor, int remainingPerDayMinor, bool hasBudgets})
+  _computeTotals(
     List<HomeFinance> currencies, {
     required String targetCurrency,
     required ExchangeRatesSnapshot? rates,
+    required Map<String, BudgetPeriod> periods,
+    required DateTime month,
   }) {
-    if (currencies.isEmpty) {
-      return HomeFinance(
-        currency: targetCurrency,
-        spentMinor: 0,
-        budgetSpentMinor: 0,
-        budgetLimitMinor: 0,
-        safeToSpend: null,
-      );
+    int convert(int value, String from) {
+      if (from == targetCurrency) return value;
+      if (rates == null) return 0;
+      return rates.convertMinorUnits(
+            minorUnits: value,
+            fromCurrency: from,
+            toCurrency: targetCurrency,
+          ) ??
+          0;
     }
 
     var spentMinor = 0;
-    var budgetSpentMinor = 0;
-    var budgetLimitMinor = 0;
-    var hasSafe = false;
-    var safeLeft = 0;
-    var daysLeft = 1;
+    var remainingPerDayMinor = 0;
+    var hasBudgets = false;
 
     for (final item in currencies) {
-      int convert(int value) {
-        if (item.currency == targetCurrency) return value;
-        if (rates == null) return 0;
-        return rates.convertMinorUnits(
-              minorUnits: value,
-              fromCurrency: item.currency,
-              toCurrency: targetCurrency,
-            ) ??
-            0;
-      }
-
-      spentMinor += convert(item.spentMinor);
-      budgetSpentMinor += convert(item.budgetSpentMinor);
-      budgetLimitMinor += convert(item.budgetLimitMinor);
-      if (item.safeToSpend case final safe?) {
-        hasSafe = true;
-        safeLeft += convert(safe.leftMinor);
-        daysLeft = safe.daysLeft;
+      spentMinor += convert(item.spentMinor, item.currency);
+      for (final budget in item.budgetProgress) {
+        hasBudgets = true;
+        final period = periods[budget.categoryId] ?? BudgetPeriod.monthly;
+        final remaining = budget.remainingMinor > 0 ? budget.remainingMinor : 0;
+        final dailyInSource = period.dailyMinor(remaining, month: month);
+        remainingPerDayMinor += convert(dailyInSource, budget.currency);
       }
     }
 
-    return HomeFinance(
-      currency: targetCurrency,
+    return (
       spentMinor: spentMinor,
-      budgetSpentMinor: budgetSpentMinor,
-      budgetLimitMinor: budgetLimitMinor,
-      safeToSpend: hasSafe
-          ? SafeToSpend(leftMinor: safeLeft, daysLeft: daysLeft)
-          : null,
+      remainingPerDayMinor: remainingPerDayMinor,
+      hasBudgets: hasBudgets,
     );
   }
 }
 
 class _Currency extends StatelessWidget {
-  const _Currency({required this.finance});
+  const _Currency({
+    required this.currency,
+    required this.spentMinor,
+    required this.remainingPerDayMinor,
+    required this.hasBudgets,
+  });
 
-  final HomeFinance finance;
+  final String currency;
+  final int spentMinor;
+  final int remainingPerDayMinor;
+  final bool hasBudgets;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final HomeFinance(:currency, :safeToSpend, :budgetLimitMinor, :budgetSpentMinor) = finance;
-    final remainingPerDay = safeToSpend?.perDayMinor ??
-        (budgetLimitMinor > budgetSpentMinor ? budgetLimitMinor - budgetSpentMinor : 0);
-    final hasBudget = budgetLimitMinor > 0 || safeToSpend != null;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: _Figure(
             label: 'Spent',
-            value: financeMoneyLabel(finance.spentMinor, currency),
+            value: financeMoneyLabel(spentMinor, currency),
           ),
         ),
         Expanded(
           child: _Figure(
             label: 'Remaining budget',
-            value: financeMoneyLabel(hasBudget ? remainingPerDay : 0, currency),
-            suffix: safeToSpend != null ? '/day' : null,
+            value: financeMoneyLabel(
+              hasBudgets ? remainingPerDayMinor : 0,
+              currency,
+            ),
+            suffix: hasBudgets ? '/day' : null,
             valueColor: colors.primary,
           ),
         ),

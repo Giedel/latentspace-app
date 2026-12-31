@@ -23,6 +23,7 @@ class CalendarDayView extends StatelessWidget {
     required this.onComplete,
     required this.onCreateAt,
     required this.onToggleTodos,
+    this.onCreateRange,
     this.onReschedule,
   });
 
@@ -34,6 +35,9 @@ class CalendarDayView extends StatelessWidget {
   final ValueChanged<PlannerEntry> onComplete;
   final ValueChanged<DateTime> onCreateAt;
   final VoidCallback onToggleTodos;
+
+  /// Called when confirming a highlighted quick-create block with adjusted range.
+  final void Function(DateTime start, DateTime end)? onCreateRange;
 
   /// Called when an event is dragged to a new start/end time.
   final void Function(UpcomingItem item, DateTime start, DateTime end)?
@@ -117,6 +121,7 @@ class CalendarDayView extends StatelessWidget {
           events: timed,
           onOpen: (item) => onOpen(PlannerEntry.fromUpcoming(item)),
           onCreateAt: onCreateAt,
+          onCreateRange: onCreateRange,
           onReschedule: onReschedule,
         ),
       ],

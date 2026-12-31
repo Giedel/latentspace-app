@@ -21,6 +21,7 @@ class CalendarViewBody extends ConsumerWidget {
     required this.onOpenBill,
     required this.onComplete,
     required this.onCreateAt,
+    this.onCreateRange,
     this.onReschedule,
   });
 
@@ -28,6 +29,7 @@ class CalendarViewBody extends ConsumerWidget {
   final ValueChanged<String> onOpenBill;
   final ValueChanged<PlannerEntry> onComplete;
   final ValueChanged<DateTime> onCreateAt;
+  final void Function(DateTime start, DateTime end)? onCreateRange;
   final void Function(UpcomingItem item, DateTime start, DateTime end)?
       onReschedule;
 
@@ -81,6 +83,7 @@ class CalendarViewBody extends ConsumerWidget {
                   onOpenBill: onOpenBill,
                   onComplete: onComplete,
                   onCreateAt: onCreateAt,
+                  onCreateRange: onCreateRange,
                   onToggleTodos: controller.toggleTodos,
                   onReschedule: onReschedule,
                 ),

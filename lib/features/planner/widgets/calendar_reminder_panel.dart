@@ -2,17 +2,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
+import '../../../core/database/app_database.dart' show Note;
+import '../../../core/navigation/app_navigation_gateway.dart';
+import '../../../core/notes/note_document.dart';
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/load_error.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../library/pages/note_editor_page.dart';
+import '../../library/providers/library_providers.dart';
+import '../../library/utils/note_editing.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
 import 'planner_item_tile.dart';
 
-/// The next reminders, beside the calendar on wide windows.
+/// The next reminders, linking directly to matching checklist notes when found.
 class CalendarReminderPanel extends ConsumerWidget {
   const CalendarReminderPanel({
     super.key,
@@ -25,8 +32,40 @@ class CalendarReminderPanel extends ConsumerWidget {
 
   static const _maxShown = 8;
 
+  ({Note note, int done, int total})? _matchingChecklistNote(
+    String reminderTitle,
+    List<Note> notes,
+  ) {
+    final normalized = reminderTitle.trim().toLowerCase();
+    if (normalized.length < 3) return null;
+    for (final note in notes) {
+      final noteTitle = note.title.trim().toLowerCase();
+      if (noteTitle.isEmpty) continue;
+      final matches =
+          noteTitle == normalized ||
+          noteTitle.contains(normalized) ||
+          normalized.contains(noteTitle);
+      if (!matches) continue;
+      final doc = noteDocumentOf(note);
+      var total = 0;
+      var done = 0;
+      for (final line in doc.lines) {
+        if (line.kind == NoteLineKind.todo) total++;
+        if (line.kind == NoteLineKind.done) {
+          total++;
+          done++;
+        }
+      }
+      if (total > 0) return (note: note, done: done, total: total);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final notes = ref.watch(activeNotesProvider).value ?? const <Note>[];
+    final colors = Theme.of(context).colorScheme;
+
     return ref
         .watch(plannerAgendaProvider)
         .when(
@@ -62,11 +101,46 @@ class CalendarReminderPanel extends ConsumerWidget {
                 children: [
                   const SectionHeader(title: 'Reminders'),
                   for (final item in reminders.take(_maxShown))
-                    PlannerItemTile(
-                      entry: PlannerEntry.fromUpcoming(item),
-                      showDay: true,
-                      onTap: () => onOpen(PlannerEntry.fromUpcoming(item)),
-                      onDelete: () => onDelete(PlannerEntry.fromUpcoming(item)),
+                    Builder(
+                      builder: (context) {
+                        final match = _matchingChecklistNote(item.title, notes);
+                        final tile = PlannerItemTile(
+                          entry: PlannerEntry.fromUpcoming(item),
+                          showDay: true,
+                          onTap: () => onOpen(PlannerEntry.fromUpcoming(item)),
+                          onDelete: () =>
+                              onDelete(PlannerEntry.fromUpcoming(item)),
+                        );
+                        if (match == null) return tile;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: AppSpacing.xs,
+                          children: [
+                            tile,
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ActionChip(
+                                avatar: Icon(
+                                  Symbols.checklist_rounded,
+                                  size: AppSizes.iconSm,
+                                  color: colors.primary,
+                                ),
+                                label: Text(
+                                  '${match.note.title} (${match.done}/${match.total})',
+                                ),
+                                onPressed: () => Navigator.of(context).push(
+                                  AppPageRoute<void>(
+                                    destination:
+                                        ApplicationDestinationId.notes,
+                                    builder: (_) =>
+                                        NoteEditorPage(noteId: match.note.id),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                 ],
               ),

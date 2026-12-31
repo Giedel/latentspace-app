@@ -1,12 +1,10 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../core/theme/app_tokens.dart';
 
 /// Reports whether floating controls should show while [child] scrolls.
 ///
-/// Scrolling down asks to hide them and scrolling up asks to show them again.
-/// They always show at the top and when the content fits, because nothing
-/// could be scrolled to bring them back.
+/// Uses [UserScrollNotification] for steady directional changes so slow
+/// upward scrolling never flickers or stalls due to sub-pixel gesture noise.
 class HideOnScroll extends StatefulWidget {
   const HideOnScroll({super.key, required this.onChanged, required this.child});
 
@@ -18,27 +16,31 @@ class HideOnScroll extends StatefulWidget {
 }
 
 class _HideOnScrollState extends State<HideOnScroll> {
-  /// Distance that counts as a scroll, so an unsteady finger changes nothing.
-  static const double _threshold = AppSpacing.sm;
+  bool _visible = true;
 
-  /// How far the content moved in one direction; positive is down.
-  double _travelled = 0;
+  void _setVisible(bool visible) {
+    if (_visible == visible) return;
+    _visible = visible;
+    widget.onChanged(visible);
+  }
 
-  bool _onScroll(ScrollUpdateNotification notification) {
+  bool _onUserScroll(UserScrollNotification notification) {
     final metrics = notification.metrics;
     if (metrics.axis != Axis.vertical) return false;
-    if (metrics.pixels <= metrics.minScrollExtent) {
-      _travelled = 0;
-      widget.onChanged(true);
+    if (metrics.pixels <= metrics.minScrollExtent + 1) {
+      _setVisible(true);
       return false;
     }
-    // Springing back from the end is not a scroll up.
     if (metrics.pixels > metrics.maxScrollExtent) return false;
 
-    final delta = notification.scrollDelta ?? 0;
-    if (delta.sign != _travelled.sign) _travelled = 0;
-    _travelled += delta;
-    if (_travelled.abs() >= _threshold) widget.onChanged(_travelled < 0);
+    switch (notification.direction) {
+      case ScrollDirection.forward:
+        _setVisible(true);
+      case ScrollDirection.reverse:
+        _setVisible(false);
+      case ScrollDirection.idle:
+        break;
+    }
     return false;
   }
 
@@ -46,8 +48,7 @@ class _HideOnScrollState extends State<HideOnScroll> {
     final metrics = notification.metrics;
     if (metrics.axis == Axis.vertical &&
         metrics.maxScrollExtent <= metrics.minScrollExtent) {
-      _travelled = 0;
-      widget.onChanged(true);
+      _setVisible(true);
     }
     return false;
   }
@@ -56,8 +57,8 @@ class _HideOnScrollState extends State<HideOnScroll> {
   Widget build(BuildContext context) {
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: _onMetrics,
-      child: NotificationListener<ScrollUpdateNotification>(
-        onNotification: _onScroll,
+      child: NotificationListener<UserScrollNotification>(
+        onNotification: _onUserScroll,
         child: widget.child,
       ),
     );

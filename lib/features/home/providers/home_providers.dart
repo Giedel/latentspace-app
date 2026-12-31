@@ -46,6 +46,7 @@ class HomeFinance {
     required this.safeToSpend,
     required this.budgetSpentMinor,
     required this.budgetLimitMinor,
+    this.budgetProgress = const [],
   });
 
   final String currency;
@@ -55,6 +56,9 @@ class HomeFinance {
 
   /// Zero without a budget.
   final int budgetLimitMinor;
+
+  /// Individual budgets in [currency], used to divide each by its own period.
+  final List<BudgetProgress> budgetProgress;
 
   static List<HomeFinance> of(
     FinanceSummary summary,
@@ -68,6 +72,10 @@ class HomeFinance {
           safeToSpend: item.safeToSpend,
           budgetSpentMinor: _sum(summary, item.currency, (b) => b.spentMinor),
           budgetLimitMinor: _sum(summary, item.currency, (b) => b.limitMinor),
+          budgetProgress: [
+            for (final budget in summary.budgetProgress)
+              if (budget.currency == item.currency) budget,
+          ],
         ),
   ];
 

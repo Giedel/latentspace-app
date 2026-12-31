@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_segmented_tabs.dart';
 import '../providers/calendar_providers.dart';
-import '../providers/planner_providers.dart';
-import '../utils/calendar_layout.dart';
 
-/// Centered month/date navigation matching Finances, with Today in the header.
+/// Centered month/date navigation matching Finances.
 class CalendarToolbar extends ConsumerWidget {
   const CalendarToolbar({super.key});
 
@@ -28,7 +26,6 @@ class CalendarToolbar extends ConsumerWidget {
     final theme = Theme.of(context);
     final selection = ref.watch(calendarSelectionProvider);
     final controller = ref.read(calendarSelectionProvider.notifier);
-    final today = calendarDay(ref.watch(plannerClockProvider)());
     final unit = selection.view == CalendarView.month ? 'month' : 'week';
     final monthLabel = MaterialLocalizations.of(
       context,
@@ -82,12 +79,6 @@ class CalendarToolbar extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (selection.day != today)
-                TextButton(
-                  key: const ValueKey('calendar-today'),
-                  onPressed: () => controller.selectDay(today),
-                  child: const Text('Today'),
-                ),
               IconButton(
                 key: const ValueKey('calendar-next'),
                 tooltip: 'Next $unit',
