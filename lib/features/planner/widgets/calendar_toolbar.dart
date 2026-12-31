@@ -3,15 +3,14 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/app_segmented_tabs.dart';
 import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
 import '../utils/calendar_layout.dart';
 
-/// The month on screen with its arrows, the add button and the view switch.
+/// Centered month/date navigation matching Finances, plus segmented view tabs.
 class CalendarToolbar extends ConsumerWidget {
-  const CalendarToolbar({super.key, required this.onAdd});
-
-  final VoidCallback onAdd;
+  const CalendarToolbar({super.key});
 
   Future<void> _pickDay(BuildContext context, WidgetRef ref) async {
     final day = await showDatePicker(
@@ -31,12 +30,15 @@ class CalendarToolbar extends ConsumerWidget {
     final controller = ref.read(calendarSelectionProvider.notifier);
     final today = calendarDay(ref.watch(plannerClockProvider)());
     final unit = selection.view == CalendarView.month ? 'month' : 'week';
+    final monthLabel = MaterialLocalizations.of(
+      context,
+    ).formatMonthYear(selection.day);
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.xl,
-        AppSpacing.lg,
-        AppSpacing.xl,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.sm,
       ),
       child: Column(
@@ -45,39 +47,40 @@ class CalendarToolbar extends ConsumerWidget {
         children: [
           Row(
             children: [
-              // Keeps the height of the arrows, so the views do not jump.
-              const SizedBox(height: AppSizes.minTapTarget),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Symbols.arrow_drop_down_rounded),
-                    key: const ValueKey('calendar-pick-day'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: AppSpacing.xs,
-                      ),
-                      foregroundColor: theme.colorScheme.onSurface,
-                      textStyle: theme.textTheme.headlineSmall,
-                    ),
-                    onPressed: () => _pickDay(context, ref),
-                    label: Text(
-                      MaterialLocalizations.of(context)
-                          .formatMonthYear(selection.day),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      semanticsLabel:
-                          '${MaterialLocalizations.of(context).formatMonthYear(selection.day)}, choose a day',
-                    ),
-                  ),
-                ),
-              ),
               IconButton(
                 key: const ValueKey('calendar-previous'),
                 tooltip: 'Previous $unit',
                 onPressed: () => controller.step(-1),
                 icon: const Icon(Symbols.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Tooltip(
+                  message: 'Choose a day',
+                  child: InkWell(
+                    key: const ValueKey('calendar-pick-day'),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    onTap: () => _pickDay(context, ref),
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSizes.minTapTarget,
+                      ),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        monthLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        semanticsLabel: '$monthLabel, choose a day',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               IconButton(
                 key: const ValueKey('calendar-next'),
@@ -87,49 +90,37 @@ class CalendarToolbar extends ConsumerWidget {
               ),
             ],
           ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<CalendarView>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final view in CalendarView.values)
-                      ButtonSegment(
-                        value: view,
-                        label: Text(
-                          view.label,
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.lg,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppSegmentedTabs<CalendarView>(
+                    expanded: true,
+                    segments: [
+                      for (final view in CalendarView.values)
+                        AppTabSegment(
+                          value: view,
+                          label: view.label,
                           key: ValueKey('calendar-view-${view.name}'),
                         ),
-                      ),
-                  ],
-                  selected: {selection.view},
-                  onSelectionChanged: (views) => controller.show(views.single),
+                    ],
+                    selected: selection.view,
+                    onSelected: controller.show,
+                  ),
                 ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selection.day != today)
-                    TextButton(
-                      key: const ValueKey('calendar-today'),
-                      onPressed: () => controller.selectDay(today),
-                      child: const Text('Today'),
-                    ),
+                if (selection.day != today) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('planner-add'),
-                    onPressed: onAdd,
-                    icon: const Icon(Symbols.add_rounded),
-                    label: const Text('Event'),
+                  TextButton(
+                    key: const ValueKey('calendar-today'),
+                    onPressed: () => controller.selectDay(today),
+                    child: const Text('Today'),
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

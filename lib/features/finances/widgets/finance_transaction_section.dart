@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
+import '../../../shared/widgets/app_segmented_tabs.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../models/finance_filter.dart';
@@ -137,7 +138,7 @@ class _FinanceTransactionSectionState
             _DayHeader(label: financeDayLabel(group.key, now: widget.now)),
             AppSurface(
               tone: AppSurfaceTone.plain,
-              border: true,
+              elevated: true,
               radius: AppRadius.lg,
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
@@ -207,58 +208,43 @@ class _FinanceTransactionSectionState
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: 'all',
-                    label: Text(
-                      'All',
-                      key: ValueKey('finances-filter-all'),
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: 'expense',
-                    label: Text(
-                      'Expense',
-                      key: ValueKey('finances-filter-expense'),
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: 'income',
-                    label: Text(
-                      'Income',
-                      key: ValueKey('finances-filter-income'),
-                    ),
-                  ),
-                ],
-                selected: {
-                  if (filter.slice == null) filter.kind ?? 'all' else 'all',
-                },
-                onSelectionChanged: (next) {
-                  final value = next.single;
-                  controller.showKind(value == 'all' ? null : value);
-                },
-              ),
+        AppSegmentedTabs<String>(
+          expanded: true,
+          segments: const [
+            AppTabSegment(
+              value: 'all',
+              label: 'All',
+              key: ValueKey('finances-filter-all'),
             ),
-            if (filter.slice case final slice?)
-              InputChip(
-                key: const ValueKey('finances-filter-slice'),
-                label: Text(slice.label),
-                selected: true,
-                showCheckmark: false,
-                deleteButtonTooltipMessage: 'Remove filter',
-                onDeleted: () => controller.showSlice(null),
-              ),
+            AppTabSegment(
+              value: 'expense',
+              label: 'Expense',
+              key: ValueKey('finances-filter-expense'),
+            ),
+            AppTabSegment(
+              value: 'income',
+              label: 'Income',
+              key: ValueKey('finances-filter-income'),
+            ),
           ],
+          selected: filter.slice == null ? filter.kind ?? 'all' : 'all',
+          onSelected: (value) =>
+              controller.showKind(value == 'all' ? null : value),
         ),
+        if (filter.slice case final slice?) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: InputChip(
+              key: const ValueKey('finances-filter-slice'),
+              label: Text(slice.label),
+              selected: true,
+              showCheckmark: false,
+              deleteButtonTooltipMessage: 'Remove filter',
+              onDeleted: () => controller.showSlice(null),
+            ),
+          ),
+        ],
       ],
     );
   }

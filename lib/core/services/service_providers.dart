@@ -57,6 +57,7 @@ import 'recovery_service.dart';
 import '../speech/speech_service.dart';
 import '../startup/startup_timing.dart';
 import '../trash/trash_service.dart';
+import '../../features/settings/controllers/currency_controller.dart';
 import '../../features/settings/controllers/text_scale_controller.dart';
 import '../../features/settings/controllers/theme_controller.dart';
 
@@ -120,6 +121,9 @@ final startupPreferencesProvider = FutureProvider<void>((ref) async {
   ref
       .read(textScaleControllerProvider.notifier)
       .applyStartupPreference(preferences.textScale);
+  ref
+      .read(defaultCurrencyProvider.notifier)
+      .applyStartupPreference(preferences.defaultCurrency);
   ref.watch(startupTimingProvider).mark('settings.available');
 });
 

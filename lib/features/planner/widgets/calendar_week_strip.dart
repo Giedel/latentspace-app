@@ -6,8 +6,8 @@ import '../providers/calendar_providers.dart';
 import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 
-/// Seven days to choose from. Dots show how much is on each day.
-class CalendarWeekStrip extends StatelessWidget {
+/// Indefinitely swipable seven-day week strip. Dots show items on each day.
+class CalendarWeekStrip extends StatefulWidget {
   const CalendarWeekStrip({
     super.key,
     required this.selection,
@@ -24,20 +24,95 @@ class CalendarWeekStrip extends StatelessWidget {
   final ValueChanged<DateTime> onSelect;
 
   @override
+  State<CalendarWeekStrip> createState() => _CalendarWeekStripState();
+}
+
+class _CalendarWeekStripState extends State<CalendarWeekStrip> {
+  static const int _anchorPage = 10000;
+  late final PageController _pageController;
+  late final DateTime _anchorWeekStart;
+  bool _isSyncingFromSelection = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anchorWeekStart = startOfWeek(widget.selection.day, DateTime.monday);
+    _pageController = PageController(initialPage: _anchorPage);
+  }
+
+  @override
+  void didUpdateWidget(covariant CalendarWeekStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selection.day != widget.selection.day) {
+      final firstWeekday = MaterialLocalizations.of(
+        context,
+      ).firstDayOfWeekIndex;
+      final anchor = startOfWeek(_anchorWeekStart, firstWeekday);
+      final target = startOfWeek(widget.selection.day, firstWeekday);
+      final weekOffset = (target.difference(anchor).inDays / 7).round();
+      final targetPage = _anchorPage + weekOffset;
+      if (_pageController.hasClients &&
+          _pageController.page?.round() != targetPage) {
+        _isSyncingFromSelection = true;
+        _pageController
+            .animateToPage(
+              targetPage,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppMotion.fast,
+              curve: AppMotion.standard,
+            )
+            .whenComplete(() => _isSyncingFromSelection = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final week = startOfWeek(
-      selection.day,
-      MaterialLocalizations.of(context).firstDayOfWeekIndex,
+    final firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+    final anchor = startOfWeek(_anchorWeekStart, firstWeekday);
+
+    final scale = (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(
+      1.0,
+      2.0,
     );
-    return Padding(
-      // Seven touch targets just fit in the narrowest phones.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(child: _day(context, addCalendarDays(week, i))),
-        ],
+
+    return SizedBox(
+      height: 76 * scale,
+      child: PageView.builder(
+        key: const ValueKey('calendar-week-strip-pager'),
+        controller: _pageController,
+        onPageChanged: (page) {
+          if (_isSyncingFromSelection) return;
+          final currentWeek = startOfWeek(widget.selection.day, firstWeekday);
+          final weekdayOffset = widget.selection.day
+              .difference(currentWeek)
+              .inDays;
+          final targetWeek = addCalendarDays(anchor, (page - _anchorPage) * 7);
+          final nextDay = addCalendarDays(targetWeek, weekdayOffset);
+          if (nextDay != widget.selection.day) {
+            widget.onSelect(nextDay);
+          }
+        },
+        itemBuilder: (context, index) {
+          final weekStart = addCalendarDays(anchor, (index - _anchorPage) * 7);
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(child: _day(context, addCalendarDays(weekStart, i))),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -45,9 +120,11 @@ class CalendarWeekStrip extends StatelessWidget {
   Widget _day(BuildContext context, DateTime day) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isSelected = day == selection.day;
-    final isToday = day == today;
-    final items = data?.on(day, withTodos: selection.showsTodos) ?? const [];
+    final isSelected = day == widget.selection.day;
+    final isToday = day == widget.today;
+    final items =
+        widget.data?.on(day, withTodos: widget.selection.showsTodos) ??
+        const [];
     final foreground = isSelected
         ? colors.onPrimary
         : isToday
@@ -62,7 +139,7 @@ class CalendarWeekStrip extends StatelessWidget {
         if (isToday) 'today',
         itemCountLabel(items.length),
       ].join(', '),
-      onTap: () => onSelect(day),
+      onTap: () => widget.onSelect(day),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
         child: Material(
@@ -71,7 +148,7 @@ class CalendarWeekStrip extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('calendar-day-${day.month}-${day.day}'),
-            onTap: () => onSelect(day),
+            onTap: () => widget.onSelect(day),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: AppSizes.minTapTarget,

@@ -10,7 +10,9 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
+import '../../settings/controllers/currency_controller.dart';
 import '../models/finance_filter.dart';
 import '../models/finance_month_data.dart';
 import '../providers/finance_providers.dart';
@@ -65,13 +67,14 @@ class FinancesPage extends ConsumerWidget {
     FinanceTransactionSheet(
       existing: existing,
       categories: data.categories,
-      defaultCurrency: data.defaultCurrency,
+      defaultCurrency: ref.read(defaultCurrencyProvider),
       now: ref.read(financeClockProvider)(),
     ),
   );
 
   Future<void> _openBudgetSheet(
     BuildContext context,
+    WidgetRef ref,
     FinanceMonthData data, {
     BudgetProgress? existing,
   }) => _openSheet(
@@ -82,7 +85,35 @@ class FinancesPage extends ConsumerWidget {
       budgetedCategoryIds: {
         for (final item in data.summary.budgetProgress) item.categoryId,
       },
-      defaultCurrency: data.defaultCurrency,
+      defaultCurrency: ref.read(defaultCurrencyProvider),
+    ),
+  );
+
+  Future<void> _openBillSheet(
+    BuildContext context,
+    WidgetRef ref,
+    FinanceMonthData data, {
+    FinanceBill? existing,
+  }) => _openSheet(
+    context,
+    FinanceBillSheet(
+      existing: existing,
+      categories: data.categories,
+      defaultCurrency: ref.read(defaultCurrencyProvider),
+      now: ref.read(financeClockProvider)(),
+    ),
+  );
+
+  Future<void> _openGoalSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    FinanceGoal? existing,
+  }) => _openSheet(
+    context,
+    FinanceGoalSheet(
+      existing: existing,
+      defaultCurrency: ref.read(defaultCurrencyProvider),
+      now: ref.read(financeClockProvider)(),
     ),
   );
 
@@ -91,55 +122,92 @@ class FinancesPage extends ConsumerWidget {
     final data = ref.watch(financeMonthDataProvider);
     final loaded = data.value;
 
-    return Column(
+    return Stack(
       children: [
-        FinanceMonthHeader(
-          onAddTransaction: loaded == null
-              ? null
-              : () => _openTransactionSheet(context, ref, loaded),
-          onManageCategories: loaded == null
-              ? null
-              : () => _openSheet(context, const FinanceCategoriesSheet()),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refresh(ref),
-            child: data.when(
-              skipLoadingOnRefresh: true,
-              skipLoadingOnReload: true,
-              loading: () => const _FinanceLoading(),
-              error: (_, _) => _FinanceMessage(
-                child: EmptyState(
-                  icon: Symbols.error_rounded,
-                  title: 'Your finances could not be loaded',
-                  message:
-                      'Something went wrong while reading your finances. '
-                      'Nothing was changed.',
-                  action: TextButton(
-                    onPressed: () => ref.invalidate(financeMonthDataProvider),
-                    child: const Text('Try again'),
+        Column(
+          children: [
+            FinanceMonthHeader(
+              onManageCategories: loaded == null
+                  ? null
+                  : () => _openSheet(context, const FinanceCategoriesSheet()),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _refresh(ref),
+                child: data.when(
+                  skipLoadingOnRefresh: true,
+                  skipLoadingOnReload: true,
+                  loading: () => const _FinanceLoading(),
+                  error: (_, _) => _FinanceMessage(
+                    child: EmptyState(
+                      icon: Symbols.error_rounded,
+                      title: 'Your finances could not be loaded',
+                      message:
+                          'Something went wrong while reading your finances. '
+                          'Nothing was changed.',
+                      action: TextButton(
+                        onPressed: () =>
+                            ref.invalidate(financeMonthDataProvider),
+                        child: const Text('Try again'),
+                      ),
+                    ),
+                  ),
+                  data: (data) => _FinanceList(
+                    data: data,
+                    now: ref.read(financeClockProvider)(),
+                    onAddTransaction: () =>
+                        _openTransactionSheet(context, ref, data),
+                    onOpenTransaction: (transaction) => _openTransactionSheet(
+                      context,
+                      ref,
+                      data,
+                      existing: transaction,
+                    ),
+                    onAddBudget: () => _openBudgetSheet(context, ref, data),
+                    onOpenBudget: (progress) => _openBudgetSheet(
+                      context,
+                      ref,
+                      data,
+                      existing: progress,
+                    ),
+                    onOpenSheet: (sheet) => _openSheet(context, sheet),
                   ),
                 ),
               ),
-              data: (data) => _FinanceList(
-                data: data,
-                now: ref.read(financeClockProvider)(),
-                onAddTransaction: () =>
-                    _openTransactionSheet(context, ref, data),
-                onOpenTransaction: (transaction) => _openTransactionSheet(
-                  context,
-                  ref,
-                  data,
-                  existing: transaction,
-                ),
-                onAddBudget: () => _openBudgetSheet(context, data),
-                onOpenBudget: (progress) =>
-                    _openBudgetSheet(context, data, existing: progress),
-                onOpenSheet: (sheet) => _openSheet(context, sheet),
-              ),
             ),
-          ),
+          ],
         ),
+        if (loaded != null)
+          SectionFab(
+            fabKey: const ValueKey('finances-add-fab'),
+            tooltip: 'Add to finances',
+            actions: [
+              SectionFabAction(
+                key: const ValueKey('finances-add-transaction'),
+                icon: Symbols.receipt_long_rounded,
+                label: 'Transaction',
+                onPressed: () => _openTransactionSheet(context, ref, loaded),
+              ),
+              SectionFabAction(
+                key: const ValueKey('finances-add-budget'),
+                icon: Symbols.savings_rounded,
+                label: 'Budget',
+                onPressed: () => _openBudgetSheet(context, ref, loaded),
+              ),
+              SectionFabAction(
+                key: const ValueKey('finances-add-bill'),
+                icon: Symbols.event_repeat_rounded,
+                label: 'Bill',
+                onPressed: () => _openBillSheet(context, ref, loaded),
+              ),
+              SectionFabAction(
+                key: const ValueKey('finances-add-goal'),
+                icon: Symbols.flag_rounded,
+                label: 'Goal',
+                onPressed: () => _openGoalSheet(context, ref),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -330,7 +398,7 @@ class _FinanceColumns extends StatelessWidget {
         AppSpacing.xl,
         AppSpacing.sm,
         AppSpacing.xl,
-        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+        AppSpacing.xxxl + AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -3,20 +3,15 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/large_text.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 
-/// Month switcher and the Finances page actions.
+/// Month switcher and category management action for Finances.
 class FinanceMonthHeader extends ConsumerWidget {
   const FinanceMonthHeader({
     super.key,
-    this.onAddTransaction,
     this.onManageCategories,
   });
-
-  /// Null while the month is loading or failed, so the action is disabled.
-  final VoidCallback? onAddTransaction;
 
   /// Null while the month is loading or failed, so the action is disabled.
   final VoidCallback? onManageCategories;
@@ -45,15 +40,11 @@ class FinanceMonthHeader extends ConsumerWidget {
     final month = ref.watch(financeSelectedMonthProvider);
     final selected = ref.read(financeSelectedMonthProvider.notifier);
 
-    final compactAction =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.medium ||
-        isLargeText(context);
-
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.sm,
         AppSpacing.md,
-        AppSpacing.xl,
+        AppSpacing.sm,
         AppSpacing.xs,
       ),
       child: Row(
@@ -104,21 +95,6 @@ class FinanceMonthHeader extends ConsumerWidget {
             onPressed: onManageCategories,
             icon: const Icon(Symbols.category_rounded),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          if (compactAction)
-            IconButton.filledTonal(
-              key: const ValueKey('finances-add-transaction'),
-              tooltip: 'Add transaction',
-              onPressed: onAddTransaction,
-              icon: const Icon(Symbols.add_rounded),
-            )
-          else
-            FilledButton.tonalIcon(
-              key: const ValueKey('finances-add-transaction'),
-              onPressed: onAddTransaction,
-              icon: const Icon(Symbols.add_rounded),
-              label: const Text('Transaction'),
-            ),
         ],
       ),
     );

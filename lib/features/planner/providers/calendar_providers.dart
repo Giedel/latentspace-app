@@ -145,33 +145,38 @@ extension CalendarBill on UpcomingItem {
   );
 }
 
+final calendarRangeDataProvider = FutureProvider.autoDispose
+    .family<CalendarData, CalendarRange>((ref, range) async {
+      ref.reloadWhenChanged(
+        (database) => [
+          database.scheduleEvents,
+          database.todoItems,
+          database.reminders,
+          database.financeBills,
+        ],
+      );
+      final (:from, :to) = range;
+      final finance = ref.watch(financeServiceProvider);
+      final items = await ref
+          .watch(schedulingServiceProvider)
+          .getCalendar(from, to);
+      final bills = [
+        for (final bill in await finance.listActiveBills())
+          if (bill.showOnCalendar)
+            for (final dueOn in finance.billDueDates(bill, from, to))
+              CalendarBill.from(bill, dueOn),
+      ];
+      return CalendarData(
+        [...items, ...bills]..sort((a, b) => a.at.compareTo(b.at)),
+        range: range,
+      );
+    });
+
 final calendarDataProvider = FutureProvider.autoDispose<CalendarData>((
   ref,
 ) async {
-  ref.reloadWhenChanged(
-    (database) => [
-      database.scheduleEvents,
-      database.todoItems,
-      database.reminders,
-      database.financeBills,
-    ],
-  );
   final range = ref.watch(
     calendarSelectionProvider.select((selection) => selection.range),
   );
-  final (:from, :to) = range;
-  final finance = ref.watch(financeServiceProvider);
-  final items = await ref
-      .watch(schedulingServiceProvider)
-      .getCalendar(from, to);
-  final bills = [
-    for (final bill in await finance.listActiveBills())
-      if (bill.showOnCalendar)
-        for (final dueOn in finance.billDueDates(bill, from, to))
-          CalendarBill.from(bill, dueOn),
-  ];
-  return CalendarData(
-    [...items, ...bills]..sort((a, b) => a.at.compareTo(b.at)),
-    range: range,
-  );
+  return ref.watch(calendarRangeDataProvider(range).future);
 });

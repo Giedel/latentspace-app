@@ -1,18 +1,18 @@
 import 'dart:async';
 
-import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
-import '../../../core/navigation/app_navigation_gateway.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/large_text.dart';
+import '../../../shared/widgets/app_segmented_tabs.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../memory/pages/memory_page.dart';
@@ -28,8 +28,8 @@ enum _NotesSectionTab { all, notes, todos }
 
 /// Notes: personal notes and inline to-dos stored on this device.
 ///
-/// Offers All, Notes, and To-dos tabs with search, inline quick-add to-dos,
-/// and the rich-text note editor.
+/// Offers All, Notes, and To-dos tabs with search, a floating `+` menu for
+/// adding notes or to-dos, and the rich-text note editor.
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
@@ -39,10 +39,8 @@ class LibraryPage extends ConsumerStatefulWidget {
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _todoQuickController = TextEditingController();
   final DetailPaneController _pane = DetailPaneController();
   _NotesSectionTab _tab = _NotesSectionTab.all;
-  bool _addingTodo = false;
 
   /// The open editor, or null while only the list is shown.
   NoteEditorPage? _editor;
@@ -50,7 +48,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   @override
   void dispose() {
     _searchController.dispose();
-    _todoQuickController.dispose();
     _pane.dispose();
     super.dispose();
   }
@@ -74,18 +71,24 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     _show(NoteEditorPage(key: UniqueKey(), noteId: note.id, onSaved: _onSaved));
   }
 
-  Future<void> _addQuickTodo() async {
-    final title = _todoQuickController.text.trim();
-    if (title.isEmpty || _addingTodo) return;
-    setState(() => _addingTodo = true);
+  Future<void> _openAddTodo() async {
+    final title = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _AddTodoSheet(),
+    );
+    if (title == null || title.trim().isEmpty || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(notesLibraryControllerProvider).createTodo(title);
+      await ref.read(notesLibraryControllerProvider).createTodo(title.trim());
       if (!mounted) return;
-      _todoQuickController.clear();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Added "$title" to To-dos.')));
+        ..showSnackBar(
+          SnackBar(content: Text('Added "${title.trim()}" to To-dos.')),
+        );
     } catch (_) {
       if (!mounted) return;
       messenger.showSnackBar(
@@ -93,8 +96,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           content: Text('The to-do could not be added. Nothing was changed.'),
         ),
       );
-    } finally {
-      if (mounted) setState(() => _addingTodo = false);
     }
   }
 
@@ -146,6 +147,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         _tab == _NotesSectionTab.all || _tab == _NotesSectionTab.todos;
     final showNotes =
         _tab == _NotesSectionTab.all || _tab == _NotesSectionTab.notes;
+    final colors = Theme.of(context).colorScheme;
 
     final list = Column(
       children: [
@@ -168,7 +170,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: 'Search…',
-                    prefixIcon: Icon(
+                    prefixIcon: const Icon(
                       Symbols.search_rounded,
                       size: AppSizes.iconSm,
                     ),
@@ -177,7 +179,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             key: const ValueKey('library-search-clear'),
                             tooltip: 'Clear search',
                             onPressed: _clearSearch,
-                            icon: Icon(
+                            icon: const Icon(
                               Symbols.close_rounded,
                               size: AppSizes.iconSm,
                             ),
@@ -198,21 +200,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 ),
                 icon: const Icon(Symbols.psychology_rounded),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              if (TwoPaneLayout.isWide(context) || isLargeText(context))
-                IconButton.filledTonal(
-                  key: const ValueKey('library-new-note'),
-                  tooltip: 'New note',
-                  onPressed: () => _openEditor(),
-                  icon: const Icon(Symbols.add_rounded),
-                )
-              else
-                FilledButton.tonalIcon(
-                  key: const ValueKey('library-new-note'),
-                  onPressed: () => _openEditor(),
-                  icon: const Icon(Symbols.add_rounded),
-                  label: const Text('Note'),
-                ),
             ],
           ),
         ),
@@ -223,28 +210,22 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             AppSpacing.xl,
             AppSpacing.sm,
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<_NotesSectionTab>(
-              key: const ValueKey('library-tabs'),
-              showSelectedIcon: false,
-              segments: [
-                const ButtonSegment(
-                  value: _NotesSectionTab.all,
-                  label: Text('All'),
-                ),
-                ButtonSegment(
-                  value: _NotesSectionTab.notes,
-                  label: Text('Notes (${allNotes.length})'),
-                ),
-                ButtonSegment(
-                  value: _NotesSectionTab.todos,
-                  label: Text('To-dos (${todosData?.open.length ?? 0})'),
-                ),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (next) => setState(() => _tab = next.single),
-            ),
+          child: AppSegmentedTabs<_NotesSectionTab>(
+            key: const ValueKey('library-tabs'),
+            expanded: true,
+            segments: [
+              const AppTabSegment(value: _NotesSectionTab.all, label: 'All'),
+              AppTabSegment(
+                value: _NotesSectionTab.notes,
+                label: 'Notes (${allNotes.length})',
+              ),
+              AppTabSegment(
+                value: _NotesSectionTab.todos,
+                label: 'To-dos (${todosData?.open.length ?? 0})',
+              ),
+            ],
+            selected: _tab,
+            onSelected: (next) => setState(() => _tab = next),
           ),
         ),
         Expanded(
@@ -255,36 +236,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               AppSpacing.xl,
               AppSpacing.sm,
               AppSpacing.xl,
-              AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+              AppSpacing.xxxl +
+                  AppSpacing.xl +
+                  MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               if (showTodos) ...[
                 SectionHeader(title: 'To-dos (${activeTodos.length})'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('library-todo-quick-input'),
-                        controller: _todoQuickController,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => unawaited(_addQuickTodo()),
-                        decoration: const InputDecoration(
-                          hintText: 'Add a to-do…',
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    FilledButton.tonal(
-                      key: const ValueKey('library-todo-quick-add'),
-                      onPressed: _addingTodo
-                          ? null
-                          : () => unawaited(_addQuickTodo()),
-                      child: const Text('Add'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
                 if (todos.isLoading && todosData == null)
                   const AppSkeleton(
                     label: 'Loading to-dos',
@@ -292,8 +250,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   )
                 else if (todos.hasError)
                   AppSurface(
-                    tone: AppSurfaceTone.plain,
-                    border: true,
+                    tone: AppSurfaceTone.tonal,
                     radius: AppRadius.lg,
                     padding: const EdgeInsetsDirectional.all(AppSpacing.md),
                     child: Row(
@@ -310,69 +267,100 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   )
                 else if (activeTodos.isEmpty &&
                     (_tab != _NotesSectionTab.todos || completedTodos.isEmpty))
-                  AppSurface(
-                    tone: AppSurfaceTone.plain,
-                    border: true,
-                    radius: AppRadius.lg,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
-                      child: Center(
-                        child: Text(
-                          isSearching ? 'No matching to-dos.' : 'No open to-dos.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      vertical: AppSpacing.lg,
+                    ),
+                    child: Center(
+                      child: Text(
+                        isSearching ? 'No matching to-dos.' : 'No open to-dos.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ),
                   )
-                else
-                  for (final todo in activeTodos)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: AppSpacing.xs,
-                      ),
-                      child: _InlineTodoRow(
-                        key: ValueKey('library-todo-${todo.id}'),
-                        todo: todo,
-                        data: todosData!,
-                        isDone: false,
-                        onToggle: () => unawaited(
-                          completeTodoWithUndo(
-                            controller: ref.read(plannerControllerProvider),
-                            messenger: ScaffoldMessenger.of(context),
-                            id: todo.id,
-                            title: todo.title,
-                          ),
-                        ),
-                      ),
+                else if (activeTodos.isNotEmpty)
+                  AppSurface(
+                    tone: AppSurfaceTone.plain,
+                    elevated: true,
+                    radius: AppRadius.lg,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      vertical: AppSpacing.xs,
                     ),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < activeTodos.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: AppSizes.hairline,
+                              thickness: AppSizes.hairline,
+                              indent: 52,
+                              color: colors.outlineVariant.withValues(
+                                alpha: 0.4,
+                              ),
+                            ),
+                          _InlineTodoRow(
+                            key: ValueKey('library-todo-${activeTodos[i].id}'),
+                            todo: activeTodos[i],
+                            data: todosData!,
+                            isDone: false,
+                            onToggle: () => unawaited(
+                              completeTodoWithUndo(
+                                controller: ref.read(plannerControllerProvider),
+                                messenger: ScaffoldMessenger.of(context),
+                                id: activeTodos[i].id,
+                                title: activeTodos[i].title,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 if (_tab == _NotesSectionTab.todos &&
                     completedTodos.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Completed (${completedTodos.length})',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  for (final todo in completedTodos)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: AppSpacing.xs,
-                      ),
-                      child: _InlineTodoRow(
-                        key: ValueKey('library-todo-done-${todo.id}'),
-                        todo: todo,
-                        data: todosData!,
-                        isDone: true,
-                        onToggle: () => unawaited(_reopenTodo(todo)),
-                      ),
+                  AppSurface(
+                    tone: AppSurfaceTone.tonal,
+                    radius: AppRadius.lg,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      vertical: AppSpacing.xs,
                     ),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < completedTodos.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: AppSizes.hairline,
+                              thickness: AppSizes.hairline,
+                              indent: 52,
+                              color: colors.outlineVariant.withValues(
+                                alpha: 0.35,
+                              ),
+                            ),
+                          _InlineTodoRow(
+                            key: ValueKey(
+                              'library-todo-done-${completedTodos[i].id}',
+                            ),
+                            todo: completedTodos[i],
+                            data: todosData!,
+                            isDone: true,
+                            onToggle: () =>
+                                unawaited(_reopenTodo(completedTodos[i])),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
                 if (showNotes) const SizedBox(height: AppSpacing.xl),
               ],
@@ -444,16 +432,38 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ],
     );
 
-    return TwoPaneLayout(
-      controller: _pane,
-      list: list,
-      detail: _editor,
-      onCloseDetail: () => _show(null),
-      placeholder: const EmptyState(
-        icon: Symbols.edit_note_rounded,
-        title: 'Select a note',
-        message: 'It opens here, beside your list.',
-      ),
+    return Stack(
+      children: [
+        TwoPaneLayout(
+          controller: _pane,
+          list: list,
+          detail: _editor,
+          onCloseDetail: () => _show(null),
+          placeholder: const EmptyState(
+            icon: Symbols.edit_note_rounded,
+            title: 'Select a note',
+            message: 'It opens here, beside your list.',
+          ),
+        ),
+        SectionFab(
+          fabKey: const ValueKey('library-add-fab'),
+          tooltip: 'Add to notes',
+          actions: [
+            SectionFabAction(
+              key: const ValueKey('library-new-note'),
+              icon: Symbols.edit_note_rounded,
+              label: 'Note',
+              onPressed: () => unawaited(_openEditor()),
+            ),
+            SectionFabAction(
+              key: const ValueKey('library-new-todo'),
+              icon: Symbols.check_box_rounded,
+              label: 'To-do',
+              onPressed: () => unawaited(_openAddTodo()),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -489,10 +499,7 @@ class _InlineTodoRow extends StatelessWidget {
       ?listName,
     ].join(' · ');
 
-    return AppSurface(
-      tone: AppSurfaceTone.plain,
-      border: true,
-      radius: AppRadius.md,
+    return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.xs,
         AppSpacing.xxs,
@@ -533,6 +540,67 @@ class _InlineTodoRow extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddTodoSheet extends StatefulWidget {
+  const _AddTodoSheet();
+
+  @override
+  State<_AddTodoSheet> createState() => _AddTodoSheetState();
+}
+
+class _AddTodoSheetState extends State<_AddTodoSheet> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _controller.text.trim();
+    if (title.isEmpty) return;
+    Navigator.of(context).pop(title);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.xl,
+        0,
+        AppSpacing.xl,
+        AppSpacing.xl + viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('New to-do', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            key: const ValueKey('library-todo-quick-input'),
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(hintText: 'What needs doing?'),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton(
+              key: const ValueKey('library-todo-quick-add'),
+              onPressed: _submit,
+              child: const Text('Add'),
             ),
           ),
         ],

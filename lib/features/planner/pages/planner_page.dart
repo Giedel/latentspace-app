@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../shell/controllers/shell_navigation_controller.dart';
 import '../../shell/models/shell_destination.dart';
@@ -94,6 +96,25 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       endAt: start.add(const Duration(hours: 1)),
     ),
   );
+
+  Future<void> _openCreateReminder() {
+    final selection = ref.read(calendarSelectionProvider);
+    final day = selection.day;
+    final now = ref.read(plannerClockProvider)();
+    final at = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      day == calendarDay(now) ? now.hour + 1 : _defaultHour,
+    );
+    return _openForm(
+      draft: PlannerDraft(
+        kind: UpcomingKind.reminder,
+        title: '',
+        at: at,
+      ),
+    );
+  }
 
   /// Shows the form in the pane, or in a sheet when there is no room for one.
   Future<void> _openForm({PlannerDraft? draft, PlannerEntry? entry}) async {
@@ -282,29 +303,51 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       ],
     );
 
-    return TwoPaneLayout(
-      controller: _pane,
-      isListWide: true,
-      list: Column(
-        children: [
-          CalendarToolbar(onAdd: _openCreate),
-          Expanded(
-            child: isAgenda
-                ? agenda
-                : CalendarViewBody(
-                    onOpen: _openEdit,
-                    onOpenBill: (_) => ref
-                        .read(shellNavigationControllerProvider.notifier)
-                        .selectTab(ShellDestination.finances),
-                    onComplete: _complete,
-                    onCreateAt: _openCreateAt,
-                  ),
+    return Stack(
+      children: [
+        TwoPaneLayout(
+          controller: _pane,
+          isListWide: true,
+          list: Column(
+            children: [
+              const CalendarToolbar(),
+              Expanded(
+                child: isAgenda
+                    ? agenda
+                    : CalendarViewBody(
+                        onOpen: _openEdit,
+                        onOpenBill: (_) => ref
+                            .read(shellNavigationControllerProvider.notifier)
+                            .selectTab(ShellDestination.finances),
+                        onComplete: _complete,
+                        onCreateAt: _openCreateAt,
+                      ),
+              ),
+            ],
           ),
-        ],
-      ),
-      detail: _form,
-      onCloseDetail: () => _show(null),
-      placeholder: SingleChildScrollView(child: reminders),
+          detail: _form,
+          onCloseDetail: () => _show(null),
+          placeholder: SingleChildScrollView(child: reminders),
+        ),
+        SectionFab(
+          fabKey: const ValueKey('planner-add'),
+          tooltip: 'Add to calendar',
+          actions: [
+            SectionFabAction(
+              key: const ValueKey('planner-add-event'),
+              icon: Symbols.event_rounded,
+              label: 'Event',
+              onPressed: _openCreate,
+            ),
+            SectionFabAction(
+              key: const ValueKey('planner-add-reminder'),
+              icon: Symbols.notifications_rounded,
+              label: 'Reminder',
+              onPressed: _openCreateReminder,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -269,9 +269,9 @@ class _ConversationCard extends StatelessWidget {
       width: 238,
       child: AppSurface(
         tone: AppSurfaceTone.plain,
+        elevated: true,
         radius: AppRadius.lg,
         padding: const EdgeInsets.all(AppSpacing.lg),
-        border: true,
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,9 +331,8 @@ class _QuietEmptyCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return AppSurface(
-      tone: AppSurfaceTone.plain,
+      tone: AppSurfaceTone.tonal,
       radius: AppRadius.lg,
-      border: true,
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 132),

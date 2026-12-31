@@ -30,7 +30,7 @@ class NoteTile extends StatelessWidget {
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
-      border: true,
+      elevated: true,
       selected: selected,
       radius: AppRadius.lg,
       padding: const EdgeInsetsDirectional.all(AppSpacing.lg),

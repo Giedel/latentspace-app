@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
+import '../../../core/finance/exchange_rate_service.dart';
+import '../../../core/finance/finance_insights.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/theme/app_category_colors.dart';
 import '../../../core/theme/app_status_colors.dart';
@@ -11,49 +13,106 @@ import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../finances/utils/finance_display.dart';
 import '../../finances/widgets/finance_meter.dart';
+import '../../settings/controllers/currency_controller.dart';
 import '../providers/home_providers.dart';
 import 'home_card.dart';
 
-/// The month's spending in a few figures, each currency on its own.
+/// The month's spending in the selected display currency.
 class HomeFinanceCard extends ConsumerWidget {
   const HomeFinanceCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => HomeCard(
-    key: const ValueKey('home-finances'),
-    icon: Symbols.account_balance_wallet_rounded,
-    color: AppCategoryColors.of(context).amber,
-    title: 'Finances',
-    actionLabel: 'Details',
-    onOpen: () => ref
-        .read(appNavigationGatewayProvider)
-        .openDestination(ApplicationDestinationId.finances),
-    child: ref
-        .watch(homeFinanceProvider)
-        .when(
-          skipLoadingOnRefresh: true,
-          skipLoadingOnReload: true,
-          loading: () => const AppSkeleton(
-            label: 'Loading finances',
-            child: SkeletonTile(),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final targetCurrency = ref.watch(defaultCurrencyProvider);
+    final rates = ref.watch(exchangeRatesProvider).value;
+
+    return HomeCard(
+      key: const ValueKey('home-finances'),
+      icon: Symbols.account_balance_wallet_rounded,
+      color: AppCategoryColors.of(context).amber,
+      title: 'Finances',
+      actionLabel: 'Details',
+      onOpen: () => ref
+          .read(appNavigationGatewayProvider)
+          .openDestination(ApplicationDestinationId.finances),
+      child: ref
+          .watch(homeFinanceProvider)
+          .when(
+            skipLoadingOnRefresh: true,
+            skipLoadingOnReload: true,
+            loading: () => const AppSkeleton(
+              label: 'Loading finances',
+              child: SkeletonTile(),
+            ),
+            error: (_, _) => HomeCardError(
+              what: 'Your finances',
+              onRetry: () => ref.invalidate(homeFinanceProvider),
+            ),
+            data: (currencies) => _Currency(
+              finance: _combineToCurrency(
+                currencies,
+                targetCurrency: targetCurrency,
+                rates: rates,
+              ),
+            ),
           ),
-          error: (_, _) => HomeCardError(
-            what: 'Your finances',
-            onRetry: () => ref.invalidate(homeFinanceProvider),
-          ),
-          data: (currencies) => currencies.isEmpty
-              ? const HomeCardMessage(
-                  icon: Symbols.savings_rounded,
-                  text: 'No spending tracked this month.',
-                )
-              : Column(
-                  spacing: AppSpacing.md,
-                  children: [
-                    for (final item in currencies) _Currency(finance: item),
-                  ],
-                ),
-        ),
-  );
+    );
+  }
+
+  static HomeFinance _combineToCurrency(
+    List<HomeFinance> currencies, {
+    required String targetCurrency,
+    required ExchangeRatesSnapshot? rates,
+  }) {
+    if (currencies.isEmpty) {
+      return HomeFinance(
+        currency: targetCurrency,
+        spentMinor: 0,
+        budgetSpentMinor: 0,
+        budgetLimitMinor: 0,
+        safeToSpend: null,
+      );
+    }
+
+    var spentMinor = 0;
+    var budgetSpentMinor = 0;
+    var budgetLimitMinor = 0;
+    var hasSafe = false;
+    var safeLeft = 0;
+    var daysLeft = 1;
+
+    for (final item in currencies) {
+      int convert(int value) {
+        if (item.currency == targetCurrency) return value;
+        if (rates == null) return 0;
+        return rates.convertMinorUnits(
+              minorUnits: value,
+              fromCurrency: item.currency,
+              toCurrency: targetCurrency,
+            ) ??
+            0;
+      }
+
+      spentMinor += convert(item.spentMinor);
+      budgetSpentMinor += convert(item.budgetSpentMinor);
+      budgetLimitMinor += convert(item.budgetLimitMinor);
+      if (item.safeToSpend case final safe?) {
+        hasSafe = true;
+        safeLeft += convert(safe.leftMinor);
+        daysLeft = safe.daysLeft;
+      }
+    }
+
+    return HomeFinance(
+      currency: targetCurrency,
+      spentMinor: spentMinor,
+      budgetSpentMinor: budgetSpentMinor,
+      budgetLimitMinor: budgetLimitMinor,
+      safeToSpend: hasSafe
+          ? SafeToSpend(leftMinor: safeLeft, daysLeft: daysLeft)
+          : null,
+    );
+  }
 }
 
 class _Currency extends StatelessWidget {

@@ -87,7 +87,7 @@ class FinanceSpendingChart extends StatelessWidget {
         ),
         AppSurface(
           tone: AppSurfaceTone.plain,
-          border: true,
+          elevated: true,
           radius: AppRadius.lg,
           padding: const EdgeInsets.all(AppSpacing.md),
           child: LayoutBuilder(
