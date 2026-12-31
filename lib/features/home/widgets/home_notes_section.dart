@@ -10,11 +10,11 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../library/pages/note_editor_page.dart';
-import '../../library/utils/note_display.dart';
+import '../../library/widgets/note_preview_content.dart';
 import '../providers/home_providers.dart';
 import 'home_card.dart';
 
-/// Pinned and recent notes, side by side when there is room.
+/// Recent notes rendered as squared, horizontally scrollable Keep-style cards.
 class HomeNotesSection extends ConsumerWidget {
   const HomeNotesSection({super.key});
 
@@ -43,36 +43,39 @@ class HomeNotesSection extends ConsumerWidget {
               what: 'Your notes',
               onRetry: () => ref.invalidate(homeNotesProvider),
             ),
-            data: (notes) => notes.isEmpty
-                ? const AppSurface(
-                    tone: AppSurfaceTone.tonal,
-                    radius: AppRadius.lg,
-                    child: HomeCardMessage(
-                      icon: Symbols.note_stack_rounded,
-                      text: 'Your notes appear here.',
-                    ),
-                  )
-                : _cards(context, notes),
+            data: (notes) {
+              if (notes.isEmpty) {
+                return const AppSurface(
+                  tone: AppSurfaceTone.tonal,
+                  radius: AppRadius.lg,
+                  child: HomeCardMessage(
+                    icon: Symbols.note_stack_rounded,
+                    text: 'Your notes appear here.',
+                  ),
+                );
+              }
+              final sorted = [...notes]
+                ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+              return SizedBox(
+                height: 172,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.xxs,
+                    end: AppSpacing.xxs,
+                    bottom: AppSpacing.sm,
+                  ),
+                  itemCount: sorted.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: AppSpacing.sm),
+                  itemBuilder: (context, index) => _NoteCard(note: sorted[index]),
+                ),
+              );
+            },
           ),
     ],
   );
-
-  Widget _cards(BuildContext context, List<Note> notes) {
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.medium) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.sm,
-        children: [for (final note in notes) _NoteCard(note: note)],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.sm,
-      children: [
-        for (final note in notes) Expanded(child: _NoteCard(note: note)),
-      ],
-    );
-  }
 }
 
 class _NoteCard extends StatelessWidget {
@@ -83,57 +86,40 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final isPinned = note.pinnedAt != null;
-    final updated = formatNoteUpdatedAt(note.updatedAt);
-    return AppSurface(
-      key: ValueKey('home-note-${note.id}'),
-      tone: AppSurfaceTone.plain,
-      elevated: true,
-      radius: AppRadius.lg,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      semanticLabel:
-          '${isPinned ? 'Pinned note' : 'Note'}: ${note.title}, $updated',
-      onTap: () => Navigator.of(context).push(
-        AppPageRoute<void>(
-          destination: ApplicationDestinationId.notes,
-          builder: (_) => NoteEditorPage(noteId: note.id),
+    return SizedBox(
+      width: 164,
+      child: AppSurface(
+        key: ValueKey('home-note-${note.id}'),
+        tone: AppSurfaceTone.plain,
+        elevated: true,
+        radius: AppRadius.lg,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        semanticLabel: 'Note: ${note.title}',
+        onTap: () => Navigator.of(context).push(
+          AppPageRoute<void>(
+            destination: ApplicationDestinationId.notes,
+            builder: (_) => NoteEditorPage(noteId: note.id),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  isPinned ? Symbols.keep_rounded : Symbols.description_rounded,
-                  fill: isPinned ? 1 : 0,
-                  size: AppSizes.iconSm,
-                  color: isPinned ? colors.primary : colors.onSurfaceVariant,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              note.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  updated,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Expanded(
+              child: ClipRect(
+                child: NotePreviewContent(note: note, maxLines: 5),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            note.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall,
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

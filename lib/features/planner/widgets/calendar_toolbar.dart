@@ -8,7 +8,7 @@ import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
 import '../utils/calendar_layout.dart';
 
-/// Centered month/date navigation matching Finances, plus segmented view tabs.
+/// Centered month/date navigation matching Finances, with Today in the header.
 class CalendarToolbar extends ConsumerWidget {
   const CalendarToolbar({super.key});
 
@@ -82,6 +82,12 @@ class CalendarToolbar extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (selection.day != today)
+                TextButton(
+                  key: const ValueKey('calendar-today'),
+                  onPressed: () => controller.selectDay(today),
+                  child: const Text('Today'),
+                ),
               IconButton(
                 key: const ValueKey('calendar-next'),
                 tooltip: 'Next $unit',
@@ -94,32 +100,18 @@ class CalendarToolbar extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.symmetric(
               horizontal: AppSpacing.lg,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppSegmentedTabs<CalendarView>(
-                    expanded: true,
-                    segments: [
-                      for (final view in CalendarView.values)
-                        AppTabSegment(
-                          value: view,
-                          label: view.label,
-                          key: ValueKey('calendar-view-${view.name}'),
-                        ),
-                    ],
-                    selected: selection.view,
-                    onSelected: controller.show,
+            child: AppSegmentedTabs<CalendarView>(
+              expanded: true,
+              segments: [
+                for (final view in CalendarView.values)
+                  AppTabSegment(
+                    value: view,
+                    label: view.label,
+                    key: ValueKey('calendar-view-${view.name}'),
                   ),
-                ),
-                if (selection.day != today) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  TextButton(
-                    key: const ValueKey('calendar-today'),
-                    onPressed: () => controller.selectDay(today),
-                    child: const Text('Today'),
-                  ),
-                ],
               ],
+              selected: selection.view,
+              onSelected: controller.show,
             ),
           ),
         ],

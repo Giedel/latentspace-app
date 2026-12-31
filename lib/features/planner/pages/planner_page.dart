@@ -116,6 +116,43 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     );
   }
 
+  Future<void> _reschedule(
+    UpcomingItem item,
+    DateTime start,
+    DateTime end,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = ref.read(plannerControllerProvider);
+    try {
+      final entry = PlannerEntry.fromUpcoming(item);
+      final draft = await controller.loadDraft(entry);
+      if (draft == null) return;
+      await controller.save(
+        PlannerDraft(
+          kind: draft.kind,
+          id: draft.id,
+          title: draft.title,
+          at: start,
+          endAt: end,
+          allDay: draft.allDay,
+          location: draft.location,
+          color: draft.color,
+          reminderLead: draft.reminderLead,
+          recurrenceRule: draft.recurrenceRule,
+          parentTitle: draft.parentTitle,
+          listId: draft.listId,
+        ),
+      );
+      unawaited(AppHaptics.success());
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('The event could not be moved. Nothing was changed.'),
+        ),
+      );
+    }
+  }
+
   /// Shows the form in the pane, or in a sheet when there is no room for one.
   Future<void> _openForm({PlannerDraft? draft, PlannerEntry? entry}) async {
     Widget form() => PlannerItemSheet(
@@ -321,6 +358,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
                             .selectTab(ShellDestination.finances),
                         onComplete: _complete,
                         onCreateAt: _openCreateAt,
+                        onReschedule: _reschedule,
                       ),
               ),
             ],

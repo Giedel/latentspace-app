@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/load_error.dart';
@@ -20,12 +21,15 @@ class CalendarViewBody extends ConsumerWidget {
     required this.onOpenBill,
     required this.onComplete,
     required this.onCreateAt,
+    this.onReschedule,
   });
 
   final ValueChanged<PlannerEntry> onOpen;
   final ValueChanged<String> onOpenBill;
   final ValueChanged<PlannerEntry> onComplete;
   final ValueChanged<DateTime> onCreateAt;
+  final void Function(UpcomingItem item, DateTime start, DateTime end)?
+      onReschedule;
 
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(calendarDataProvider);
@@ -78,6 +82,7 @@ class CalendarViewBody extends ConsumerWidget {
                   onComplete: onComplete,
                   onCreateAt: onCreateAt,
                   onToggleTodos: controller.toggleTodos,
+                  onReschedule: onReschedule,
                 ),
         );
       },

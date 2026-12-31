@@ -7,17 +7,14 @@ import '../../../core/finance/exchange_rate_service.dart';
 import '../../../core/finance/finance_insights.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/theme/app_category_colors.dart';
-import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../finances/utils/finance_display.dart';
-import '../../finances/widgets/finance_meter.dart';
 import '../../settings/controllers/currency_controller.dart';
 import '../providers/home_providers.dart';
 import 'home_card.dart';
 
-/// The month's spending in the selected display currency.
+/// The month's spending and remaining daily budget in the selected currency.
 class HomeFinanceCard extends ConsumerWidget {
   const HomeFinanceCard({super.key});
 
@@ -120,125 +117,29 @@ class _Currency extends StatelessWidget {
 
   final HomeFinance finance;
 
-  static const _nearlyUsedPercent = 90;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final HomeFinance(
-      :currency,
-      :safeToSpend,
-      budgetSpentMinor: spent,
-      budgetLimitMinor: limit,
-    ) = finance;
-    final percent = limit == 0 ? 0 : spent * 100 ~/ limit;
-    final useColumns =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.medium &&
-        !isLargeText(context);
+    final colors = Theme.of(context).colorScheme;
+    final HomeFinance(:currency, :safeToSpend, :budgetLimitMinor, :budgetSpentMinor) = finance;
+    final remainingPerDay = safeToSpend?.perDayMinor ??
+        (budgetLimitMinor > budgetSpentMinor ? budgetLimitMinor - budgetSpentMinor : 0);
+    final hasBudget = budgetLimitMinor > 0 || safeToSpend != null;
 
-    final spentFigure = _Figure(
-      label: 'Spent',
-      value: financeMoneyLabel(finance.spentMinor, currency),
-    );
-    final safeFigure = safeToSpend == null
-        ? null
-        : _Figure(
-            label: 'Safe to spend',
-            value: financeMoneyLabel(safeToSpend.perDayMinor, currency),
-            suffix: '/day',
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _Figure(
+            label: 'Spent',
+            value: financeMoneyLabel(finance.spentMinor, currency),
+          ),
+        ),
+        Expanded(
+          child: _Figure(
+            label: 'Remaining budget',
+            value: financeMoneyLabel(hasBudget ? remainingPerDay : 0, currency),
+            suffix: safeToSpend != null ? '/day' : null,
             valueColor: colors.primary,
-          );
-    final budgetMeter = limit > 0
-        ? _BudgetPace(
-            spentLabel: financeMoneyLabel(spent, currency),
-            limitLabel: financeMoneyLabel(limit, currency),
-            percent: percent,
-            value: (spent / limit).clamp(0.0, 1.0),
-            color: spent > limit
-                ? colors.error
-                : percent >= _nearlyUsedPercent
-                ? AppStatusColors.of(context).warning
-                : colors.primary,
-          )
-        : null;
-
-    if (useColumns) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.xl,
-        children: [
-          spentFigure,
-          ?safeFigure,
-          if (budgetMeter != null) Expanded(child: budgetMeter),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: AppSpacing.xxl,
-          runSpacing: AppSpacing.sm,
-          children: [spentFigure, ?safeFigure],
-        ),
-        if (budgetMeter != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          budgetMeter,
-        ],
-      ],
-    );
-  }
-}
-
-class _BudgetPace extends StatelessWidget {
-  const _BudgetPace({
-    required this.spentLabel,
-    required this.limitLabel,
-    required this.percent,
-    required this.value,
-    required this.color,
-  });
-
-  final String spentLabel;
-  final String limitLabel;
-  final int percent;
-  final double value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              'Budgets',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '$percent%',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        FinanceMeter(value: value, color: color),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          '$spentLabel of $limitLabel',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
           ),
         ),
       ],
@@ -272,6 +173,7 @@ class _Figure extends StatelessWidget {
             color: colors.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: AppSpacing.xxs),
         Text.rich(
           TextSpan(
             text: value,

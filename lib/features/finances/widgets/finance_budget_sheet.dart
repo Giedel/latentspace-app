@@ -9,7 +9,9 @@ import '../../../core/finance/finance_summary.dart';
 import '../../../core/finance/money.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
+import '../../../shared/widgets/app_segmented_tabs.dart';
 import '../models/finance_drafts.dart';
+import '../providers/budget_period_provider.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 import 'finance_form_fields.dart';
@@ -44,6 +46,7 @@ class _FinanceBudgetSheetState extends ConsumerState<FinanceBudgetSheet> {
   late final TextEditingController _amount;
   late final TextEditingController _currency;
   String? _categoryId;
+  BudgetPeriod _period = BudgetPeriod.monthly;
   String? _error;
   bool _saving = false;
   bool _deleting = false;
@@ -64,6 +67,11 @@ class _FinanceBudgetSheetState extends ConsumerState<FinanceBudgetSheet> {
     super.initState();
     final existing = widget.existing;
     _categoryId = existing?.categoryId;
+    if (existing != null) {
+      _period =
+          ref.read(budgetPeriodsProvider)[existing.categoryId] ??
+          BudgetPeriod.monthly;
+    }
     _amount = TextEditingController(
       text: existing == null
           ? ''
@@ -116,16 +124,20 @@ class _FinanceBudgetSheetState extends ConsumerState<FinanceBudgetSheet> {
     });
 
     try {
+      final resolvedCategoryId = categoryId ?? widget.existing!.categoryId;
       await ref
           .read(financeControllerProvider)
           .saveBudget(
             FinanceBudgetDraft(
               id: widget.existing?.budgetId,
-              categoryId: categoryId ?? widget.existing!.categoryId,
+              categoryId: resolvedCategoryId,
               amountMinor: parsed.money.minorUnits,
               currency: currency,
             ),
           );
+      await ref
+          .read(budgetPeriodsProvider.notifier)
+          .setPeriod(resolvedCategoryId, _period);
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (error) {
@@ -211,6 +223,24 @@ class _FinanceBudgetSheetState extends ConsumerState<FinanceBudgetSheet> {
               title: _isEditing ? 'Edit budget' : 'New budget',
               enabled: !_busy,
               onClose: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppSegmentedTabs<BudgetPeriod>(
+              expanded: true,
+              segments: const [
+                AppTabSegment(
+                  value: BudgetPeriod.weekly,
+                  label: 'Weekly',
+                  key: ValueKey('finance-budget-period-weekly'),
+                ),
+                AppTabSegment(
+                  value: BudgetPeriod.monthly,
+                  label: 'Monthly',
+                  key: ValueKey('finance-budget-period-monthly'),
+                ),
+              ],
+              selected: _period,
+              onSelected: (next) => setState(() => _period = next),
             ),
             const SizedBox(height: AppSpacing.sm),
             if (!_hasCategoryChoice)
