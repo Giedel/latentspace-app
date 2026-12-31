@@ -76,17 +76,38 @@ ChatController ─► AgentCoordinator ─► AgentRunner  (the only loop)
 - There is no planner or verifier model call, no new memory layer and no event sourcing. The
   plan is the model's own sequence of calls, limited and informed by results.
 
+### What the user intended
+
+The app records what the model says it is going to do, before anything happens. It never reads
+this from the user's message or from the assistant's text.
+
+| Intent | Expressed by |
+|---|---|
+| **read** | A lookup, or opening an area with the action `read` |
+| **change**, with its area and operation: add, change or delete | Opening an area with that action, or calling a changing function |
+| **navigate** | Calling the function that opens a page |
+
+- **Intent is not evidence.** Opening an area shows that a change was intended. It is never a
+  change, and never counts as one that is confirmed.
+- **A lookup never satisfies an intended change.** Neither does opening a page.
+- A change intent stays for the rest of the request. A confirmed change of the same area and
+  operation fulfils it, and nothing else does.
+
 ### When a task record exists
 
 | The model… | Record |
 |---|---|
-| answers with text only | No |
-| only opens an area with `inspectDomain`, then answers or asks a question | No |
+| answers with text only, including a clarifying question | No |
+| only opens an area to read, then answers or asks a question | No |
 | asks for an unavailable area and explains that | No |
+| opens an area to add, change or delete | **Yes, from then on** |
 | calls any other function, even one that is then refused or denied | **Yes, from that call on** |
 
-Conversation stays conversation. The record starts when the model asks the app to do or look
-up something, not when it learns what is possible.
+Conversation stays conversation. One case needs care: the model opens an area to add something
+and then asks "What time?". The app cannot tell this question from a false "I have added it"
+without judging the text, so both get the same neutral line, "Nothing changed yet". It is true
+in both cases. The question itself is unchanged, the user answers as usual, nothing is shown as
+an error, and the record does not appear in Task History or on Home.
 
 ### Three separate results
 
@@ -102,7 +123,8 @@ the same database update as the status, so no completed task can be without one.
 
 ## Execution outcomes
 
-Every call the model makes, apart from `inspectDomain`, ends in exactly one of these. Refused
+Every call the model makes, apart from `inspectDomain`, ends in exactly one of these. Opening an
+area is recorded as an intent instead, because it does nothing to the user's data. Refused
 calls use the same type and get the same audit row and event as calls that ran.
 
 | Outcome | Meaning | Could data have changed? |
@@ -141,8 +163,9 @@ their writes and keep doing so. A tool that forgets to confirm can never lead to
 
 ## Goal outcome
 
-`TaskEvidence` calculates it from the outcomes above and how the task ended. It never reads
-the assistant's text.
+`TaskEvidence` calculates it from the intents, the outcomes above and how the task ended. It
+never reads the assistant's text. The question is whether the **intended** operation is backed
+by evidence, not whether some function ran.
 
 First, a failed attempt is **settled** when a later attempt made up for it. Only these count:
 
@@ -156,23 +179,31 @@ First, a failed attempt is **settled** when a later attempt made up for it. Only
 A success with another item or other values settles nothing. Deleting note B does not make up
 for failing to delete note A. `already_done` is ignored, and a denial is never settled.
 
-Then the first matching row applies. If the task tried any change, lookups are ignored.
+Then the first matching row applies. If a change was intended, only changing calls count.
+Lookups and opened pages are ignored.
 
-| Goal outcome | Evidence, for changes |
+| Goal outcome | Evidence, when a change was intended |
 |---|---|
 | `unverified` | Any change is `outcome_unknown` and not settled, or succeeded `unconfirmed` |
-| `not_achieved` | No change is `confirmed` or `incomplete` |
-| `partial` | Something changed, and: a change is `incomplete`, an attempt is not settled, or the task ended before the assistant finished |
-| `achieved` | Every change is `confirmed` or settled, and the assistant finished |
+| `no_change` | No changing function was called at all |
+| `not_achieved` | Changing functions were called, but no change is `confirmed` or `incomplete` |
+| `partial` | Something changed, and: a change is `incomplete`, an attempt is not settled, an intended change has no confirmed change of its area and operation, or the task ended before the assistant finished |
+| `achieved` | Every intended change is fulfilled, every changing call is `confirmed` or settled, and the assistant finished |
 
-| Goal outcome | Evidence, when there were only lookups |
+| Goal outcome | Evidence, when no change was intended |
 |---|---|
-| `achieved` | Every lookup returned its data or was settled, and the assistant finished. An empty list is data |
+| `achieved` | A page was opened, confirmed by the navigation result, and every lookup returned its data |
+| `looked_up` | There were only lookups, every one returned its data or was settled, and the assistant finished. An empty list is data |
 | `partial` | Some did |
 | `not_achieved` | None did, or the assistant never answered |
 
+- `looked_up` is separate from `achieved`, because the user may have asked for a change that the
+  model never expressed. It says only what is known: something was looked up.
 - `unverified` comes first, so a possible change is never hidden behind another label.
-- Opening a page counts as a change that is confirmed by the navigation result.
+- Opening a page is not a change. It fulfils only the request to open that page.
+- If the model opens the wrong area first, that intent stays unfulfilled and the result is
+  `partial` even if the right change follows. This errs on the safe side. The evaluation shows
+  how often it happens.
 - Cancelled and interrupted tasks get no goal outcome (null). Undo changes the data after a
   Stop, and its own report says what is left.
 - Tasks from before this column stay null. They are not judged afterwards.
@@ -232,10 +263,13 @@ applies, and every combination has one:
 | cancelled | any | Stopped | Cancelled | neutral |
 | interrupted | any | Interrupted | Interrupted | warning |
 | completed | `achieved` | Worked for 8s | Done | success |
+| completed | `looked_up` | Looked up in 8s | Looked up | neutral |
+| completed | `no_change` | Nothing changed yet | not listed | neutral |
+| failed | `no_change` | Not finished | Failed | as today |
 | completed, failed | `partial` | Partly done | Partly done | warning |
 | completed, failed | `not_achieved` | Not done | Not done | danger |
 | completed, failed | `unverified` | Could not be confirmed | Could not be confirmed | warning |
-| failed | `achieved` (contradiction, never written) | Could not be confirmed | Could not be confirmed | warning |
+| failed | `achieved` or `looked_up` (contradiction, never written) | Could not be confirmed | Could not be confirmed | warning |
 | completed, failed | a value this version does not know | Could not be confirmed | Could not be confirmed | warning |
 | completed | null, a step was denied | Skipped | Completed | as today |
 | completed | null | Worked for 8s, or Done without a time | Completed | as today |
@@ -260,12 +294,13 @@ a review of the whole diff before it is merged. The next phase starts after that
 
 | Phase | Changes | Accepted when |
 |---|---|---|
-| **E-0** Baseline | This document, characterization tests, measurements. No code under `lib/` | The baseline below is recorded |
+| **E-0** Baseline | This document, characterization tests, measurements. No code under `lib/` | The baseline below is recorded and the full gate passes |
+| **Experiment** | Direct access to a few functions, on its own branch that is not merged. See below | The results are reported and the owner has decided |
 | **E-1** One loop | `ActionSession` is split into the runner, `AgentConversation` and `ActionGateway`; status transitions are enforced | Only `AgentRunner` runs model turns for a task; invalid transitions are refused |
 | **E-2** Opening turn | The runner also runs the first turn; one way to stop | `ChatController` runs no model turn; plain answers create no task |
 | **E-3** Capabilities | Tools declare area, operation and what a repeat does | No meaning is read from a name; unavailable areas are reported as such |
 | **E-4** Execution outcomes | One outcome type for run and refused calls; `confirmed`, `incomplete` or `unconfirmed` for each changing tool; audit rows for refusals | Every outcome has a test, and every changing tool has one for its confirmation |
-| **E-5** Goal and recovery | `TaskEvidence`, `goal_outcome` (schema 11, only adds a column), retry and dependency rules, record rule, **chat line labels** | Every row of the goal, retry and label tables has a test |
+| **E-5** Goal and recovery | Recorded intents, `TaskEvidence`, `goal_outcome` (schema 11, only adds a column), retry and dependency rules, record rule, **chat line labels** | Every row of the goal, retry and label tables has a test |
 | **E-6** Context | Real token counts, room for the answer, trimming that keeps what was changed | The same input gives the same request; critical results survive trimming |
 | **E-7** Task History and steps | Labels in Task History, the step list, large text, light and dark | Widget tests for each label and for older tasks |
 | **E-8** Evaluation | Second measurement, architecture documents, remaining limits | Compared with the baseline, with differences reported |
@@ -314,25 +349,40 @@ Both runs used the same debug build of `main` on one phone, with the made-up dat
 
 **The 148 failures are not in the engine.** They are in 26 files with user interface tests. On
 `4f772ae`, before pull requests #159 to #166, the same 26 files pass completely (261 tests).
-Those pull requests changed the pages and say that older widget tests were not updated. Which
-failures are outdated tests and which are real layout errors has not been examined.
+Those pull requests changed the pages and say that older widget tests were not updated. Some of
+the failures were real defects. They are repaired in a separate pull request.
 
 **The model often stops after opening an area.** Of the 41 failed requests for an action in
 both runs, 28 opened an area with `inspectDomain` and then ended with text such as "I will add
 it now", without calling any function. Of the 12 false claims, 7 came without any operation
 and 5 after only a lookup.
 
-### Open decision before E-1
+**What the rules above would have shown** for these 12 false claims, worked out by hand from the
+recorded calls:
 
-The rules above do not cover this, the most common failure:
+| What the model did before the claim | Claims | Shown |
+|---|---|---|
+| Opened an area to add or delete, then called nothing | 6 | Nothing changed yet |
+| Only ran a lookup, and never expressed a change | 5 | Looked up in 8s |
+| Opened an area to read, then called nothing | 1 | No line |
 
-- A request that only opened an area gets no record, so nothing contradicts "I have deleted
-  your note".
-- A request that only ran a lookup is judged by that lookup. "Your reminder has been set" after
-  `list_upcoming` would be `achieved` and show "Worked for 8s".
+In 2 of the first 6 the request was to open a page, and the model opened an area to add
+something. The line is true there too, but the intent was the wrong one.
 
-Opening an area to add, change or delete is evidence that a change was intended. Whether it
-counts, and whether the two-step way to reach a function stays, is for the owner to decide.
+## Experiment before E-1: direct access
+
+Labels make a failure visible. They do not prevent it. The most common failure is that the
+model opens an area and stops, so the experiment removes that step for a few functions.
+
+- **Compared:** opening an area first, as today, and the same with a few common functions for
+  notes, to-dos and reminders declared from the start.
+- **Same for both:** the 41 requests, the data, the model, the phone and the permission rules.
+  Two runs each. The two baseline runs count for today's way, because it is unchanged.
+- **Measured:** right results, false claims (counted by hand), unasked changes, first words,
+  time to finish, and how much longer the text is that the model reads.
+- **Isolated:** its own branch and test build. It is not merged, and it is not part of E-0.
+- **Afterwards:** the results and a recommendation go to the owner, who decides whether and how
+  a phase includes it.
 
 ## Risks and limits
 
@@ -340,6 +390,9 @@ counts, and whether the two-step way to reach a function stays, is for the owner
 - **The model may react differently** to new wording in results. Only the device runs show it.
 - **More "Could not be confirmed" at first** is possible, if a tool confirms too little. That
   is the safe direction. It is fixed in the tool, never by relaxing the rule.
-- **Not detected:** a claim made without calling a function, a part of the request that was
-  never tried, and a misunderstood request. The baseline shows that the first is common.
+- **A claim without any expressed intent is not detected.** If the model writes "I have deleted
+  it" without opening an area or calling a function, there is no record and no line. After only
+  a lookup, the line says "Looked up", which is true but does not contradict the claim. The app
+  could notice this only by judging the text, which PR #155 decided against.
+- **Also not detected:** a part of the request that was never tried, and a misunderstood request.
 - **The GitHub check** only scans for secrets. Tests and analysis run locally.
