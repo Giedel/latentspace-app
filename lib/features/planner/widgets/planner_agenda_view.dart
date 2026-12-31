@@ -41,8 +41,9 @@ class PlannerAgendaView extends ConsumerWidget {
     return agenda.when(
       loading: () =>
           const SkeletonList(leading: true, label: 'Loading calendar'),
+      // Without the footer: the reminders come from the same data and would
+      // repeat this message.
       error: (_, _) => _AgendaMessage(
-        footer: footer,
         child: EmptyState(
           icon: Symbols.error_rounded,
           title: 'Your calendar could not be loaded',
@@ -89,7 +90,8 @@ class _EventAgendaList extends ConsumerWidget {
         if (item.kind == UpcomingKind.event) PlannerEntry.fromUpcoming(item),
     ]..sort((a, b) => (a.at ?? now).compareTo(b.at ?? now));
 
-    final bottomPadding = AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom;
+    final bottomPadding =
+        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom;
 
     if (events.isEmpty) {
       return _AgendaMessage(
@@ -111,7 +113,7 @@ class _EventAgendaList extends ConsumerWidget {
       );
     }
 
-    return ListView(
+    return ListView.builder(
       key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const AlwaysScrollableScrollPhysics(),
@@ -121,32 +123,38 @@ class _EventAgendaList extends ConsumerWidget {
         AppSpacing.xl,
         bottomPadding,
       ),
-      children: [
-        for (var i = 0; i < events.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.sm),
-          AppSurface(
-            key: ValueKey('planner-item-${events[i].key}'),
+      itemCount: events.length + (footer == null ? 0 : 1),
+      itemBuilder: (context, index) {
+        if (index == events.length) {
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpacing.xl),
+            child: footer,
+          );
+        }
+        final entry = events[index];
+        return Padding(
+          padding: EdgeInsetsDirectional.only(
+            top: index == 0 ? 0 : AppSpacing.sm,
+          ),
+          child: AppSurface(
+            key: ValueKey('planner-item-${entry.key}'),
             tone: AppSurfaceTone.plain,
             elevated: true,
-            selected: events[i].key == selectedKey,
+            selected: entry.key == selectedKey,
             radius: AppRadius.lg,
             padding: const EdgeInsetsDirectional.symmetric(
               horizontal: AppSpacing.sm,
               vertical: AppSpacing.xs,
             ),
             child: _AgendaEventRow(
-              entry: events[i],
+              entry: entry,
               now: now,
-              selected: events[i].key == selectedKey,
-              onTap: () => onOpen(events[i]),
+              selected: entry.key == selectedKey,
+              onTap: () => onOpen(entry),
             ),
           ),
-        ],
-        if (footer != null) ...[
-          const SizedBox(height: AppSpacing.xl),
-          footer!,
-        ],
-      ],
+        );
+      },
     );
   }
 }
@@ -187,9 +195,7 @@ class _AgendaEventRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ExcludeSemantics(
-                  child: Container(width: 4, color: accent),
-                ),
+                ExcludeSemantics(child: Container(width: 4, color: accent)),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(
@@ -232,7 +238,8 @@ class _AgendaEventRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: AppSpacing.xs,
                       children: [
-                        if (multiDays != null) _MetaBadge(label: '${multiDays}d'),
+                        if (multiDays != null)
+                          _MetaBadge(label: '${multiDays}d'),
                         if (entry.isRecurring)
                           const _MetaBadge(label: 'Repeats'),
                       ],
@@ -329,10 +336,7 @@ class _AgendaMessage extends StatelessWidget {
       ),
       children: [
         child,
-        if (footer != null) ...[
-          const SizedBox(height: AppSpacing.xl),
-          footer!,
-        ],
+        if (footer != null) ...[const SizedBox(height: AppSpacing.xl), footer!],
       ],
     );
   }

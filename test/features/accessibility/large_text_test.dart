@@ -90,24 +90,34 @@ void main() {
     }
   }
 
-  // The forms that open over a page.
-  for (final (name, page, button) in [
-    ('Planner form', const PlannerPage(), 'planner-add'),
-    ('Transaction form', const FinancesPage(), 'finances-add-transaction'),
-    ('Categories', const FinancesPage(), 'finances-manage-categories'),
+  // The menus and forms that open over a page.
+  for (final (name, page, buttons) in [
+    ('Planner menu', const PlannerPage(), ['planner-add']),
+    ('Planner form', const PlannerPage(), ['planner-add', 'planner-add-event']),
+    (
+      'Transaction form',
+      const FinancesPage(),
+      ['finances-add-fab', 'finances-add-transaction'],
+    ),
+    ('Categories', null, ['nav-finances', 'finances-manage-categories']),
   ]) {
     testWidgets('$name at 200% text', (tester) async {
       final semantics = tester.ensureSemantics();
       await pump(
         tester,
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: Scaffold(body: page),
-        ),
+        // Without a page, the button is in the header of the app.
+        page == null
+            ? const LatentSpaceApp()
+            : MaterialApp(
+                theme: AppTheme.lightTheme,
+                home: Scaffold(body: page),
+              ),
         360,
       );
-      await tester.tap(find.byKey(ValueKey(button)));
-      await tester.pumpAndSettle();
+      for (final button in buttons) {
+        await tester.tap(find.byKey(ValueKey(button)));
+        await tester.pumpAndSettle();
+      }
       await check(tester);
       await close(tester);
       semantics.dispose();

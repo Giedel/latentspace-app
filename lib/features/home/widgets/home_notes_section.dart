@@ -18,6 +18,8 @@ import 'home_card.dart';
 class HomeNotesSection extends ConsumerWidget {
   const HomeNotesSection({super.key});
 
+  static const _cardHeight = 184.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => Column(
     key: const ValueKey('home-notes'),
@@ -57,7 +59,8 @@ class HomeNotesSection extends ConsumerWidget {
               final sorted = [...notes]
                 ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
               return SizedBox(
-                height: 184,
+                // Grows with the text, so that large text still shows a preview.
+                height: MediaQuery.textScalerOf(context).scale(_cardHeight),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -70,7 +73,8 @@ class HomeNotesSection extends ConsumerWidget {
                   itemCount: sorted.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(width: AppSpacing.md),
-                  itemBuilder: (context, index) => _NoteCard(note: sorted[index]),
+                  itemBuilder: (context, index) =>
+                      _NoteCard(note: sorted[index]),
                 ),
               );
             },
@@ -115,8 +119,13 @@ class _NoteCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
+              // Cuts off what does not fit. The card opens the whole note.
               child: ClipRect(
-                child: NotePreviewContent(note: note, maxLines: 5),
+                child: OverflowBox(
+                  alignment: AlignmentDirectional.topStart,
+                  maxHeight: double.infinity,
+                  child: NotePreviewContent(note: note, maxLines: 5),
+                ),
               ),
             ),
           ],

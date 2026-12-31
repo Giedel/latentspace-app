@@ -123,14 +123,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                 child: FilledButton.tonal(
                   key: const ValueKey('calendar-today'),
                   style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, AppSizes.minTapTarget),
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: AppSpacing.md,
                     ),
                     shape: const StadiumBorder(),
-                    textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    textStyle: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => ref
                       .read(calendarSelectionProvider.notifier)
@@ -145,7 +144,8 @@ class _AppShellState extends ConsumerState<AppShell> {
               tooltip: ref.watch(notesViewModeProvider)
                   ? 'Row list view'
                   : 'Bento grid view',
-              onPressed: () => ref.read(notesViewModeProvider.notifier).toggle(),
+              onPressed: () =>
+                  ref.read(notesViewModeProvider.notifier).toggle(),
               icon: Icon(
                 ref.watch(notesViewModeProvider)
                     ? Symbols.view_agenda_rounded
@@ -259,10 +259,7 @@ class _SingleColumn extends StatelessWidget {
 }
 
 class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _ShellAppBar({
-    required this.title,
-    required this.actions,
-  });
+  const _ShellAppBar({required this.title, required this.actions});
 
   final String title;
   final List<Widget> actions;

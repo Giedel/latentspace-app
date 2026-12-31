@@ -9,6 +9,7 @@ import 'package:latentspace/features/finances/providers/finance_providers.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
 import 'package:latentspace/features/home/providers/home_clock_provider.dart';
 import 'package:latentspace/features/planner/providers/planner_providers.dart';
+import 'package:latentspace/features/settings/controllers/currency_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
@@ -66,6 +67,10 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              // The currency of the sample data.
+              defaultCurrencyProvider.overrideWith(
+                () => CurrencyController(initial: 'EUR'),
+              ),
               ...readyAppOverrides(database),
               schedulingServiceProvider.overrideWithValue(scheduling),
               financeServiceProvider.overrideWithValue(finance),

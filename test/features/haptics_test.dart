@@ -8,10 +8,10 @@ import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/features/finances/pages/finances_page.dart';
 import 'package:latentspace/features/library/pages/note_editor_page.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
+import 'package:latentspace/features/planner/providers/planner_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_database.dart';
-import 'planner/agenda_view_override.dart';
 
 const _success = 'HapticFeedbackType.lightImpact';
 const _deleted = 'HapticFeedbackType.mediumImpact';
@@ -19,6 +19,7 @@ const _deleted = 'HapticFeedbackType.mediumImpact';
 void main() {
   late AppDatabase database;
   late List<Object?> felt;
+  final now = DateTime(2026, 12, 22, 10);
 
   setUp(() {
     database = createTestDatabase();
@@ -42,7 +43,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
-          opensAgendaView,
+          plannerClockProvider.overrideWithValue(() => now),
         ],
         child: MaterialApp(home: Scaffold(body: page)),
       ),
@@ -64,13 +65,16 @@ void main() {
     events: database.scheduleEventDao,
     reminders: database.reminderDao,
     todos: database.todoItemDao,
-  ).createTodo(title: 'Buy milk');
+  ).createTodo(title: 'Buy milk', dueAt: now);
 
   testWidgets('completing a to-do and undoing it', (tester) async {
     final todo = await seedTodo();
     await pump(tester, const PlannerPage());
 
-    await tap(tester, find.byKey(ValueKey('planner-complete-todo:${todo.id}')));
+    await tap(
+      tester,
+      find.byKey(ValueKey('calendar-complete-todo:${todo.id}')),
+    );
     expect(felt, [_success]);
 
     await tap(tester, find.text('Undo'));
@@ -82,12 +86,12 @@ void main() {
     final todo = await seedTodo();
     await pump(tester, const PlannerPage());
 
+    await tap(tester, find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     for (final (answer, expected) in [
       ('cancel', <String>[]),
       ('confirm', [_deleted]),
     ]) {
-      await tap(tester, find.byKey(ValueKey('planner-menu-todo:${todo.id}')));
-      await tap(tester, find.text('Delete').last);
+      await tap(tester, find.byKey(const ValueKey('planner-form-delete')));
       await tap(tester, find.byKey(ValueKey('planner-delete-$answer')));
       expect(felt, expected);
     }
@@ -109,6 +113,7 @@ void main() {
   testWidgets('saving a transaction', (tester) async {
     await pump(tester, const FinancesPage());
 
+    await tap(tester, find.byKey(const ValueKey('finances-add-fab')));
     await tap(tester, find.byKey(const ValueKey('finances-add-transaction')));
     await tester.enterText(
       find.byKey(const ValueKey('finance-amount-field')),

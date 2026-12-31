@@ -107,6 +107,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(_isShown(tester), isTrue);
 
+    await _scroll(tester, -400);
+    expect(_isShown(tester), isFalse);
+
     await _dispose(tester);
   });
 

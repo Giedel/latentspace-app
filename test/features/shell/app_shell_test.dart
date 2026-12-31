@@ -206,11 +206,24 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('History is reachable from the Home dashboard', (tester) async {
+  testWidgets('History is reachable from Settings', (tester) async {
     _useSurface(tester, const Size(420, 900));
     await _pumpApp(tester);
 
-    await tapOnHome(tester, find.text(AppStrings.viewAllHistory));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(AppStrings.taskHistory),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    await tester.tap(find.text(AppStrings.taskHistory));
+    await tester.pumpAndSettle();
 
     expect(find.byType(TaskHistoryPage), findsOneWidget);
 

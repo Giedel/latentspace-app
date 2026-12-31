@@ -49,19 +49,27 @@ class HomeFinanceCard extends ConsumerWidget {
               onRetry: () => ref.invalidate(homeFinanceProvider),
             ),
             data: (currencies) {
-              final (:spentMinor, :remainingPerDayMinor, :hasBudgets) =
-                  _computeTotals(
-                    currencies,
-                    targetCurrency: targetCurrency,
-                    rates: rates,
-                    periods: periods,
-                    month: now,
-                  );
+              final (
+                :spentMinor,
+                :remainingPerDayMinor,
+                :hasBudgets,
+              ) = _computeTotals(
+                currencies,
+                targetCurrency: targetCurrency,
+                rates: rates,
+                periods: periods,
+                month: now,
+              );
               return _Currency(
                 currency: targetCurrency,
                 spentMinor: spentMinor,
                 remainingPerDayMinor: remainingPerDayMinor,
                 hasBudgets: hasBudgets,
+                leftOut: financeLeftOutNotice(
+                  [for (final item in currencies) item.currency],
+                  target: targetCurrency,
+                  rates: rates,
+                ),
               );
             },
           ),
@@ -116,6 +124,7 @@ class _Currency extends StatelessWidget {
     required this.spentMinor,
     required this.remainingPerDayMinor,
     required this.hasBudgets,
+    required this.leftOut,
   });
 
   final String currency;
@@ -123,10 +132,14 @@ class _Currency extends StatelessWidget {
   final int remainingPerDayMinor;
   final bool hasBudgets;
 
+  /// Says which amounts the figures leave out, if any.
+  final String? leftOut;
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final figures = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -144,6 +157,20 @@ class _Currency extends StatelessWidget {
             ),
             suffix: hasBudgets ? '/day' : null,
             valueColor: colors.primary,
+          ),
+        ),
+      ],
+    );
+    if (leftOut == null) return figures;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        figures,
+        Text(
+          leftOut!,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
           ),
         ),
       ],

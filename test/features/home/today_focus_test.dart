@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/app.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
-import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/features/history/pages/task_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,12 +138,13 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('Needs attention shows an honest empty state', (tester) async {
+  testWidgets('Needs attention is not there when nothing needs it', (
+    tester,
+  ) async {
     _useSurface(tester);
     await _pumpHome(tester, seed: (_) async {});
 
-    expect(find.byKey(const ValueKey('today-focus-empty')), findsOneWidget);
-    expect(find.text(AppStrings.attentionEmpty), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-card')), findsNothing);
     expect(find.textContaining('Needs attention'), findsNothing);
 
     await _disposeApp(tester);

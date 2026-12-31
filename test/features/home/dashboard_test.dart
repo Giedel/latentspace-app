@@ -5,6 +5,7 @@ import 'package:latentspace/app.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/constants/app_strings.dart';
 import 'package:latentspace/core/database/app_database.dart';
+import 'package:latentspace/shared/widgets/empty_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/ready_app.dart';
@@ -43,7 +44,9 @@ void main() {
     await _disposeApp(tester);
   });
 
-  testWidgets('dashboard shows a real finished task', (tester) async {
+  testWidgets('a finished task is under Assistant activity, not on Home', (
+    tester,
+  ) async {
     _useSurface(tester);
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -68,12 +71,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Dashboard Seed Task'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(AppStrings.taskHistory));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.taskHistory));
+    await tester.pumpAndSettle();
     expect(find.text('Dashboard Seed Task'), findsOneWidget);
 
     await _disposeApp(tester);
   });
 
-  testWidgets('dashboard shows an empty state without finished tasks', (
+  testWidgets('Assistant activity has an empty state without finished tasks', (
     tester,
   ) async {
     _useSurface(tester);
@@ -88,7 +98,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.recentTasksEmptyTitle), findsOneWidget);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(AppStrings.taskHistory));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.taskHistory));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyState), findsOneWidget);
 
     await _disposeApp(tester);
   });

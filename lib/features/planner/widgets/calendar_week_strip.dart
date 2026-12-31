@@ -30,13 +30,16 @@ class CalendarWeekStrip extends StatefulWidget {
 class _CalendarWeekStripState extends State<CalendarWeekStrip> {
   static const int _anchorPage = 10000;
   late final PageController _pageController;
-  late final DateTime _anchorWeekStart;
+
+  /// A day in the week of [_anchorPage]. Which day starts that week depends on
+  /// the locale, so it is worked out later.
+  late final DateTime _anchorDay;
   bool _isSyncingFromSelection = false;
 
   @override
   void initState() {
     super.initState();
-    _anchorWeekStart = startOfWeek(widget.selection.day, DateTime.monday);
+    _anchorDay = widget.selection.day;
     _pageController = PageController(initialPage: _anchorPage);
   }
 
@@ -44,10 +47,9 @@ class _CalendarWeekStripState extends State<CalendarWeekStrip> {
   void didUpdateWidget(covariant CalendarWeekStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selection.day != widget.selection.day) {
-      final firstWeekday = MaterialLocalizations.of(
-        context,
-      ).firstDayOfWeekIndex;
-      final anchor = startOfWeek(_anchorWeekStart, firstWeekday);
+      final firstWeekday = MaterialLocalizations.of(context)
+          .firstDayOfWeekIndex;
+      final anchor = startOfWeek(_anchorDay, firstWeekday);
       final target = startOfWeek(widget.selection.day, firstWeekday);
       final weekOffset = (target.difference(anchor).inDays / 7).round();
       final targetPage = _anchorPage + weekOffset;
@@ -76,7 +78,7 @@ class _CalendarWeekStripState extends State<CalendarWeekStrip> {
   @override
   Widget build(BuildContext context) {
     final firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
-    final anchor = startOfWeek(_anchorWeekStart, firstWeekday);
+    final anchor = startOfWeek(_anchorDay, firstWeekday);
 
     final scale = (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(
       1.0,
