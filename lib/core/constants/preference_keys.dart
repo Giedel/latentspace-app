@@ -8,4 +8,5 @@ abstract final class PreferenceKeys {
   static const String notesViewMode = 'notes_view_mode';
   static const String financeBudgetPeriods = 'finance_budget_periods';
   static const String notesTodoOrder = 'notes_todo_order';
+  static const String reminderNoteLinks = 'planner_note_links';
 }

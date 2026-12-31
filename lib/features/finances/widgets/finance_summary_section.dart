@@ -11,6 +11,7 @@ import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../settings/controllers/currency_controller.dart';
+import '../providers/budget_period_provider.dart';
 import '../utils/finance_display.dart';
 
 /// Income, expense and net for the selected month in the user's chosen currency.
@@ -33,15 +34,18 @@ class FinanceSummarySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final targetCurrency = ref.watch(defaultCurrencyProvider);
     final rates = ref.watch(exchangeRatesProvider).value;
+    final periods = ref.watch(budgetPeriodsProvider);
     final combined = _combineToCurrency(
       summary.currencyTotals,
       targetCurrency: targetCurrency,
       rates: rates,
     );
-    final safe = _combineSafeToSpend(
-      insights.currencies,
+    final dailyRemaining = _dailyRemainingBudget(
+      summary.budgetProgress,
       targetCurrency: targetCurrency,
       rates: rates,
+      periods: periods,
+      month: month,
     );
 
     return Column(
@@ -54,9 +58,12 @@ class FinanceSummarySection extends ConsumerWidget {
           month: month,
           change: insights.of(targetCurrency)?.change,
         ),
-        if (safe != null) ...[
+        if (dailyRemaining != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          _SafeToSpendCard(safe: safe, currency: targetCurrency),
+          _SafeToSpendCard(
+            perDayMinor: dailyRemaining,
+            currency: targetCurrency,
+          ),
         ],
         if (summary.hasUncategorizedSpending) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -106,38 +113,35 @@ class FinanceSummarySection extends ConsumerWidget {
     );
   }
 
-  static SafeToSpend? _combineSafeToSpend(
-    List<CurrencyInsights> currencies, {
+  /// Sums each budget's remaining amount divided by its own period
+  /// (`7` days for weekly, days-in-month for monthly), converted to
+  /// [targetCurrency].
+  static int? _dailyRemainingBudget(
+    List<BudgetProgress> budgets, {
     required String targetCurrency,
     required ExchangeRatesSnapshot? rates,
+    required Map<String, BudgetPeriod> periods,
+    required DateTime month,
   }) {
-    var hasSafe = false;
-    var leftMinor = 0;
-    var daysLeft = 1;
-    for (final item in currencies) {
-      final safe = item.safeToSpend;
-      if (safe == null) continue;
-      if (item.currency == targetCurrency) {
-        hasSafe = true;
-        leftMinor += safe.leftMinor;
-        daysLeft = safe.daysLeft;
+    if (budgets.isEmpty) return null;
+    var totalDaily = 0;
+    for (final budget in budgets) {
+      final period = periods[budget.categoryId] ?? BudgetPeriod.monthly;
+      final remaining = budget.remainingMinor > 0 ? budget.remainingMinor : 0;
+      final dailyInSource = period.dailyMinor(remaining, month: month);
+      if (budget.currency == targetCurrency) {
+        totalDaily += dailyInSource;
         continue;
       }
       if (rates == null) continue;
       final converted = rates.convertMinorUnits(
-        minorUnits: safe.leftMinor,
-        fromCurrency: item.currency,
+        minorUnits: dailyInSource,
+        fromCurrency: budget.currency,
         toCurrency: targetCurrency,
       );
-      if (converted != null) {
-        hasSafe = true;
-        leftMinor += converted;
-        daysLeft = safe.daysLeft;
-      }
+      if (converted != null) totalDaily += converted;
     }
-    return hasSafe
-        ? SafeToSpend(leftMinor: leftMinor, daysLeft: daysLeft)
-        : null;
+    return totalDaily;
   }
 }
 
@@ -266,16 +270,20 @@ class _ChangeLine extends StatelessWidget {
   }
 }
 
-/// What the budgets leave for each day until the month ends.
+/// Sum of each budget's remaining daily allowance.
 class _SafeToSpendCard extends StatelessWidget {
-  const _SafeToSpendCard({required this.safe, required this.currency});
+  const _SafeToSpendCard({
+    required this.perDayMinor,
+    required this.currency,
+  });
 
-  final SafeToSpend safe;
+  final int perDayMinor;
   final String currency;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return AppSurface(
       key: ValueKey('finances-safe-to-spend-$currency'),
       tone: AppSurfaceTone.tonal,
@@ -290,10 +298,20 @@ class _SafeToSpendCard extends StatelessWidget {
                   'Remaining budget',
                   style: theme.textTheme.labelMedium,
                 ),
-                Text(
-                  financeMoneyLabel(safe.perDayMinor, currency),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Text.rich(
+                  TextSpan(
+                    text: financeMoneyLabel(perDayMinor, currency),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '/day',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -303,7 +321,7 @@ class _SafeToSpendCard extends StatelessWidget {
           AppIconBadge(
             icon: Symbols.savings_rounded,
             size: AppSizes.minTapTarget,
-            color: theme.colorScheme.primary,
+            color: colors.primary,
           ),
         ],
       ),

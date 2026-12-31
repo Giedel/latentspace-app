@@ -122,14 +122,13 @@ class _HomePageState extends ConsumerState<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < shown.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: AppSizes.hairline,
-                      thickness: AppSizes.hairline,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.4),
-                    ),
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
                   _ConversationRow(
                     conversation: shown[i],
                     onTap: () => openAssistant(shown[i].id),

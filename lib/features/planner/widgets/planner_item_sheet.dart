@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/database/app_database.dart' show Note;
 import '../../../core/scheduling/event_details.dart';
 import '../../../core/scheduling/scheduling_errors.dart';
 import '../../../core/scheduling/scheduling_service.dart';
@@ -9,8 +10,10 @@ import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/discard_dialog.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
+import '../../library/providers/library_providers.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
+import '../providers/reminder_note_links_provider.dart';
 import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 import 'planner_date_time_field.dart';
@@ -46,6 +49,7 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
   EventColor? _color;
   Duration? _reminderLead;
   String? _listId;
+  String? _linkedNoteId;
   String? _error;
   bool _saving = false;
 
@@ -77,6 +81,10 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     _color = draft?.color;
     _reminderLead = draft?.reminderLead;
     _listId = draft?.listId;
+    if (draft?.id case final id?) {
+      final key = '${draft!.kind.name}:$id';
+      _linkedNoteId = ref.read(reminderNoteLinksProvider)[key];
+    }
     _title.addListener(_reportToPane);
     _location.addListener(_reportToPane);
   }
@@ -256,9 +264,17 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
     );
 
     try {
-      final alert = await ref.read(plannerControllerProvider).save(draft);
+      final result = await ref
+          .read(plannerControllerProvider)
+          .saveWithId(draft);
+      if (_kind != UpcomingKind.event && result.id != null) {
+        final key = '${_kind.name}:${result.id}';
+        await ref
+            .read(reminderNoteLinksProvider.notifier)
+            .setLink(key, _linkedNoteId);
+      }
       if (!mounted) return;
-      final notice = plannerAlertNotice(alert);
+      final notice = plannerAlertNotice(result.alert);
       if (notice != null) {
         (_pane?.messenger ?? ScaffoldMessenger.of(context)).showSnackBar(
           SnackBar(content: Text(notice)),
@@ -477,6 +493,8 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
           onChanged: _setStart,
         ),
         const SizedBox(height: AppSpacing.md),
+        _checklistNotePicker(),
+        const SizedBox(height: AppSpacing.md),
       ];
     }
     return [
@@ -493,6 +511,47 @@ class _PlannerItemSheetState extends ConsumerState<PlannerItemSheet> {
         value: _listId,
         onChanged: _saving ? null : (id) => setState(() => _listId = id),
       ),
+      const SizedBox(height: AppSpacing.md),
+      _checklistNotePicker(),
+      const SizedBox(height: AppSpacing.md),
     ];
+  }
+
+  Widget _checklistNotePicker() {
+    final notes = ref.watch(activeNotesProvider).value ?? const <Note>[];
+    final checklistNotes = [
+      for (final note in notes)
+        if (ReminderNoteLinksController.checklistProgress(note).total > 0) note,
+    ];
+    final options = checklistNotes.isNotEmpty ? checklistNotes : notes;
+    final hasSelected =
+        _linkedNoteId != null &&
+        options.any((note) => note.id == _linkedNoteId);
+
+    return DropdownButtonFormField<String>(
+      key: const ValueKey('planner-linked-note'),
+      initialValue: hasSelected ? _linkedNoteId : '',
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Checklist note (optional)',
+        helperText: 'Auto-completes when all checkboxes are done',
+        prefixIcon: Icon(Symbols.checklist_rounded),
+      ),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('None')),
+        for (final note in options)
+          DropdownMenuItem(
+            value: note.id,
+            child: Text(note.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: _saving
+          ? null
+          : (value) => setState(
+              () => _linkedNoteId = (value == null || value.isEmpty)
+                  ? null
+                  : value,
+            ),
+    );
   }
 }
