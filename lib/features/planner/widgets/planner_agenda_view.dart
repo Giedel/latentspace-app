@@ -95,8 +95,7 @@ class _EventAgendaList extends ConsumerWidget {
       return _AgendaMessage(
         footer: footer,
         child: AppSurface(
-          tone: AppSurfaceTone.plain,
-          border: true,
+          tone: AppSurfaceTone.tonal,
           radius: AppRadius.lg,
           padding: const EdgeInsetsDirectional.all(AppSpacing.xl),
           child: EmptyState(
@@ -126,7 +125,7 @@ class _EventAgendaList extends ConsumerWidget {
       children: [
         AppSurface(
           tone: AppSurfaceTone.plain,
-          border: true,
+          elevated: true,
           radius: AppRadius.lg,
           padding: const EdgeInsetsDirectional.all(AppSpacing.md),
           child: Column(

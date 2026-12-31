@@ -204,7 +204,7 @@ class _PlanTile extends StatelessWidget {
     final theme = Theme.of(context);
     return AppSurface(
       tone: AppSurfaceTone.plain,
-      border: true,
+      elevated: true,
       radius: AppRadius.lg,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,

@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/finance/exchange_rate_service.dart';
 import '../../../core/finance/finance_insights.dart';
 import '../../../core/finance/finance_summary.dart';
 import '../../../core/theme/app_status_colors.dart';
@@ -8,14 +10,14 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../settings/controllers/currency_controller.dart';
 import '../utils/finance_display.dart';
 
-/// Income, expense and net per currency for the selected month.
+/// Income, expense and net for the selected month in the user's chosen currency.
 ///
-/// Currencies are never converted into each other, so each one gets its own
-/// card and a notice explains why there is no single total. The
-/// incomplete-data flags from [FinanceSummary] are shown as plain sentences.
-class FinanceSummarySection extends StatelessWidget {
+/// Amounts recorded in other currencies are converted using live cached rates
+/// from [exchangeRatesProvider] so only the selected display currency is shown.
+class FinanceSummarySection extends ConsumerWidget {
   const FinanceSummarySection({
     super.key,
     required this.summary,
@@ -28,39 +30,33 @@ class FinanceSummarySection extends StatelessWidget {
   final FinanceInsights insights;
 
   @override
-  Widget build(BuildContext context) {
-    final hasTotals = summary.currencyTotals.isNotEmpty;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final targetCurrency = ref.watch(defaultCurrencyProvider);
+    final rates = ref.watch(exchangeRatesProvider).value;
+    final combined = _combineToCurrency(
+      summary.currencyTotals,
+      targetCurrency: targetCurrency,
+      rates: rates,
+    );
+    final safe = _combineSafeToSpend(
+      insights.currencies,
+      targetCurrency: targetCurrency,
+      rates: rates,
+    );
+
     return Column(
       key: const ValueKey('finances-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'Summary'),
-        if (!hasTotals)
-          FinanceSectionEmptyCard(
-            icon: Symbols.receipt_long_rounded,
-            message: 'No activity in ${financeMonthLabel(month)}.',
-          )
-        else
-          for (final total in summary.currencyTotals) ...[
-            _CurrencyCard(
-              total: total,
-              month: month,
-              change: insights.of(total.currency)?.change,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-        for (final item in insights.currencies)
-          if (item.safeToSpend case final safe?)
-            _SafeToSpendCard(safe: safe, currency: item.currency),
-        if (summary.hasMultipleCurrencies) ...[
-          const SizedBox(height: AppSpacing.xs),
-          const _FinanceNotice(
-            key: ValueKey('finances-multi-currency'),
-            icon: Symbols.currency_exchange_rounded,
-            message:
-                'Amounts in different currencies are shown separately; there '
-                'is no single total.',
-          ),
+        _CurrencyCard(
+          total: combined,
+          month: month,
+          change: insights.of(targetCurrency)?.change,
+        ),
+        if (safe != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _SafeToSpendCard(safe: safe, currency: targetCurrency),
         ],
         if (summary.hasUncategorizedSpending) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -74,6 +70,74 @@ class FinanceSummarySection extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  static CurrencySummary _combineToCurrency(
+    List<CurrencySummary> totals, {
+    required String targetCurrency,
+    required ExchangeRatesSnapshot? rates,
+  }) {
+    var incomeMinor = 0;
+    var expenseMinor = 0;
+    for (final total in totals) {
+      if (total.currency == targetCurrency) {
+        incomeMinor += total.incomeMinor;
+        expenseMinor += total.expenseMinor;
+        continue;
+      }
+      if (rates == null) continue;
+      final convertedIncome = rates.convertMinorUnits(
+        minorUnits: total.incomeMinor,
+        fromCurrency: total.currency,
+        toCurrency: targetCurrency,
+      );
+      final convertedExpense = rates.convertMinorUnits(
+        minorUnits: total.expenseMinor,
+        fromCurrency: total.currency,
+        toCurrency: targetCurrency,
+      );
+      if (convertedIncome != null) incomeMinor += convertedIncome;
+      if (convertedExpense != null) expenseMinor += convertedExpense;
+    }
+    return CurrencySummary(
+      currency: targetCurrency,
+      incomeMinor: incomeMinor,
+      expenseMinor: expenseMinor,
+    );
+  }
+
+  static SafeToSpend? _combineSafeToSpend(
+    List<CurrencyInsights> currencies, {
+    required String targetCurrency,
+    required ExchangeRatesSnapshot? rates,
+  }) {
+    var hasSafe = false;
+    var leftMinor = 0;
+    var daysLeft = 1;
+    for (final item in currencies) {
+      final safe = item.safeToSpend;
+      if (safe == null) continue;
+      if (item.currency == targetCurrency) {
+        hasSafe = true;
+        leftMinor += safe.leftMinor;
+        daysLeft = safe.daysLeft;
+        continue;
+      }
+      if (rates == null) continue;
+      final converted = rates.convertMinorUnits(
+        minorUnits: safe.leftMinor,
+        fromCurrency: item.currency,
+        toCurrency: targetCurrency,
+      );
+      if (converted != null) {
+        hasSafe = true;
+        leftMinor += converted;
+        daysLeft = safe.daysLeft;
+      }
+    }
+    return hasSafe
+        ? SafeToSpend(leftMinor: leftMinor, daysLeft: daysLeft)
+        : null;
   }
 }
 
@@ -95,7 +159,8 @@ class _CurrencyCard extends StatelessWidget {
     final net = total.netMinor;
 
     return AppSurface(
-      tone: AppSurfaceTone.raised,
+      tone: AppSurfaceTone.plain,
+      elevated: true,
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,48 +277,45 @@ class _SafeToSpendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final days = safe.daysLeft == 1 ? 'today' : 'for ${safe.daysLeft} days';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: AppSurface(
-        key: ValueKey('finances-safe-to-spend-$currency'),
-        tone: AppSurfaceTone.tonal,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Safe to spend today',
-                    style: theme.textTheme.labelMedium,
+    return AppSurface(
+      key: ValueKey('finances-safe-to-spend-$currency'),
+      tone: AppSurfaceTone.tonal,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Safe to spend today',
+                  style: theme.textTheme.labelMedium,
+                ),
+                Text(
+                  financeMoneyLabel(safe.perDayMinor, currency),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    financeMoneyLabel(safe.perDayMinor, currency),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                ),
+                Text(
+                  safe.leftMinor == 0
+                      ? 'Your budgets are used up.'
+                      : '${financeMoneyLabel(safe.leftMinor, currency)} '
+                            'left in your budgets $days',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  Text(
-                    safe.leftMinor == 0
-                        ? 'Your budgets are used up.'
-                        : '${financeMoneyLabel(safe.leftMinor, currency)} '
-                              'left in your budgets $days',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.md),
-            AppIconBadge(
-              icon: Symbols.savings_rounded,
-              size: AppSizes.minTapTarget,
-              color: theme.colorScheme.primary,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          AppIconBadge(
+            icon: Symbols.savings_rounded,
+            size: AppSizes.minTapTarget,
+            color: theme.colorScheme.primary,
+          ),
+        ],
       ),
     );
   }
@@ -308,7 +370,7 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// Centered bordered empty-state card reused across Finances sections.
+/// Centered quiet empty-state surface reused across Finances sections.
 class FinanceSectionEmptyCard extends StatelessWidget {
   const FinanceSectionEmptyCard({
     super.key,
@@ -326,8 +388,7 @@ class FinanceSectionEmptyCard extends StatelessWidget {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return AppSurface(
-      tone: AppSurfaceTone.plain,
-      border: true,
+      tone: AppSurfaceTone.tonal,
       radius: AppRadius.lg,
       padding: EdgeInsetsDirectional.zero,
       child: ConstrainedBox(

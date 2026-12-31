@@ -72,7 +72,7 @@ class _FinanceCashFlowChartState extends State<FinanceCashFlowChart> {
         const SectionHeader(title: 'Last six months'),
         AppSurface(
           tone: AppSurfaceTone.plain,
-          border: true,
+          elevated: true,
           radius: AppRadius.lg,
           // Narrow at the sides, so each month is wide enough to tap.
           padding: const EdgeInsets.symmetric(

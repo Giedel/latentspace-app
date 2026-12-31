@@ -1,5 +1,4 @@
-import 'dart:math' as math;
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_category_colors.dart';
@@ -9,10 +8,11 @@ import '../providers/calendar_providers.dart';
 import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 
-/// A month of days. Longer events are bars across the days they cover.
+/// Indefinitely vertically scrollable month calendar.
 ///
-/// Bars are too small to tap on a phone, so a tap anywhere opens the day.
-class CalendarMonthGrid extends StatelessWidget {
+/// Uses a centered [CustomScrollView] so users can scroll seamlessly into both
+/// past and future months without hitting a boundary.
+class CalendarMonthGrid extends ConsumerStatefulWidget {
   const CalendarMonthGrid({
     super.key,
     required this.selection,
@@ -26,25 +26,43 @@ class CalendarMonthGrid extends StatelessWidget {
   final CalendarData data;
   final ValueChanged<DateTime> onOpenDay;
 
-  static const double _barHeight = 20;
-  static const double _numberHeight = 28;
+  @override
+  ConsumerState<CalendarMonthGrid> createState() => _CalendarMonthGridState();
+}
+
+class _CalendarMonthGridState extends ConsumerState<CalendarMonthGrid> {
+  static const Key _centerKey = ValueKey('calendar-month-center');
+  late DateTime _anchorMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _anchorMonth = DateTime(
+      widget.selection.day.year,
+      widget.selection.day.month,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant CalendarMonthGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldM = DateTime(oldWidget.selection.day.year, oldWidget.selection.day.month);
+    final newM = DateTime(widget.selection.day.year, widget.selection.day.month);
+    if (oldM != newM) {
+      _anchorMonth = newM;
+    }
+  }
+
+  DateTime _monthAt(int offset) =>
+      DateTime(_anchorMonth.year, _anchorMonth.month + offset);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
-    final weeks = weeksOfMonth(selection.day, firstWeekday);
-    final items = [
-      for (final item in data.items)
-        if (data.isShown(item, withTodos: selection.showsTodos)) item,
-    ];
-    final scale = (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(
-      1.0,
-      2.0,
-    );
-    final barHeight = _barHeight * scale;
-    final numberHeight = _numberHeight * scale;
-    final bottomInset = AppSpacing.lg + MediaQuery.paddingOf(context).bottom;
+    final sampleWeeks = weeksOfMonth(_anchorMonth, firstWeekday);
+    final bottomInset =
+        AppSpacing.xxxl + AppSpacing.xl + MediaQuery.paddingOf(context).bottom;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -62,7 +80,7 @@ class CalendarMonthGrid extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          plannerWeekday(addCalendarDays(weeks.first, i)),
+                          plannerWeekday(addCalendarDays(sampleWeeks.first, i)),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -74,42 +92,141 @@ class CalendarMonthGrid extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // Two bars and "+2 more" always fit; a tall window has room
-                // for more.
-                final free =
-                    (constraints.maxHeight - bottomInset) / weeks.length;
-                final height = math.max(numberHeight + 3 * barHeight, free);
-                final rows = (height - numberHeight) ~/ barHeight - 1;
-                return ListView(
-                  key: const ValueKey('calendar-month-view'),
-                  physics: const AlwaysScrollableScrollPhysics(),
+            child: CustomScrollView(
+              key: ValueKey('calendar-month-view-${_anchorMonth.year}-${_anchorMonth.month}'),
+              center: _centerKey,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverList.builder(
+                  itemBuilder: (context, index) {
+                    final month = _monthAt(-(index + 1));
+                    return _MonthSection(
+                      month: month,
+                      selection: widget.selection,
+                      today: widget.today,
+                      fallbackData: widget.data,
+                      onOpenDay: widget.onOpenDay,
+                    );
+                  },
+                ),
+                SliverToBoxAdapter(
+                  key: _centerKey,
+                  child: _MonthSection(
+                    month: _anchorMonth,
+                    selection: widget.selection,
+                    today: widget.today,
+                    fallbackData: widget.data,
+                    onOpenDay: widget.onOpenDay,
+                    showHeader: false,
+                  ),
+                ),
+                SliverList.builder(
+                  itemBuilder: (context, index) {
+                    final month = _monthAt(index + 1);
+                    return _MonthSection(
+                      month: month,
+                      selection: widget.selection,
+                      today: widget.today,
+                      fallbackData: widget.data,
+                      onOpenDay: widget.onOpenDay,
+                    );
+                  },
+                ),
+                SliverPadding(
                   padding: EdgeInsets.only(bottom: bottomInset),
-                  children: [
-                    for (final week in weeks)
-                      SizedBox(
-                        height: height,
-                        child: _week(
-                          context,
-                          week,
-                          layoutMonthWeek(items, week, maxRows: rows),
-                          barHeight: barHeight,
-                          numberHeight: numberHeight,
-                        ),
-                      ),
-                  ],
-                );
-              },
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _MonthSection extends ConsumerWidget {
+  const _MonthSection({
+    required this.month,
+    required this.selection,
+    required this.today,
+    required this.fallbackData,
+    required this.onOpenDay,
+    this.showHeader = true,
+  });
+
+  final DateTime month;
+  final CalendarSelection selection;
+  final DateTime today;
+  final CalendarData fallbackData;
+  final ValueChanged<DateTime> onOpenDay;
+  final bool showHeader;
+
+  static const double _barHeight = 20;
+  static const double _numberHeight = 28;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final firstWeekday = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+    final weeks = weeksOfMonth(month, firstWeekday);
+    final range = (
+      from: DateTime(month.year, month.month, -5),
+      to: DateTime(month.year, month.month + 1, 7),
+    );
+    final loadedData = ref.watch(calendarRangeDataProvider(range)).value;
+    final data = loadedData ??
+        (fallbackData.range == range ? fallbackData : CalendarData(const [], range: range));
+    final items = [
+      for (final item in data.items)
+        if (data.isShown(item, withTodos: selection.showsTodos)) item,
+    ];
+    final scale = (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(
+      1.0,
+      2.0,
+    );
+    final barHeight = _barHeight * scale;
+    final numberHeight = _numberHeight * scale;
+    final weekHeight = numberHeight + 3 * barHeight;
+    final rows = ((weekHeight - numberHeight) ~/ barHeight) - 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showHeader)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              MaterialLocalizations.of(context).formatMonthYear(month),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        for (final week in weeks)
+          SizedBox(
+            height: weekHeight,
+            child: _week(
+              context,
+              data,
+              week,
+              layoutMonthWeek(items, week, maxRows: rows),
+              barHeight: barHeight,
+              numberHeight: numberHeight,
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget _week(
     BuildContext context,
+    CalendarData data,
     DateTime week,
     ({List<MonthBar> bars, List<int> hidden}) layout, {
     required double barHeight,
@@ -128,6 +245,7 @@ class CalendarMonthGrid extends StatelessWidget {
                 bottom: 0,
                 child: _day(
                   context,
+                  data,
                   addCalendarDays(week, i),
                   hidden: layout.hidden[i],
                   numberHeight: numberHeight,
@@ -192,6 +310,7 @@ class CalendarMonthGrid extends StatelessWidget {
 
   Widget _day(
     BuildContext context,
+    CalendarData data,
     DateTime day, {
     required int hidden,
     required double numberHeight,
@@ -200,7 +319,7 @@ class CalendarMonthGrid extends StatelessWidget {
     final colors = theme.colorScheme;
     final isToday = day == today;
     final isSelected = day == selection.day;
-    final isOtherMonth = day.month != selection.day.month;
+    final isOtherMonth = day.month != month.month;
     final count = data.on(day, withTodos: selection.showsTodos).length;
 
     return Semantics(
@@ -214,7 +333,9 @@ class CalendarMonthGrid extends StatelessWidget {
       ].join(', '),
       onTap: () => onOpenDay(day),
       child: InkWell(
-        key: ValueKey('calendar-month-day-${day.month}-${day.day}'),
+        key: isOtherMonth
+            ? null
+            : ValueKey('calendar-month-day-${day.month}-${day.day}'),
         onTap: () => onOpenDay(day),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -223,7 +344,7 @@ class CalendarMonthGrid extends StatelessWidget {
                 : Colors.transparent,
             border: Border(
               top: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.5),
+                color: colors.outlineVariant.withValues(alpha: 0.4),
               ),
             ),
           ),
@@ -253,7 +374,7 @@ class CalendarMonthGrid extends StatelessWidget {
                         color: isToday
                             ? colors.onPrimary
                             : isOtherMonth
-                            ? colors.onSurfaceVariant
+                            ? colors.onSurfaceVariant.withValues(alpha: 0.45)
                             : colors.onSurface,
                         fontWeight: isToday ? FontWeight.w700 : null,
                       ),

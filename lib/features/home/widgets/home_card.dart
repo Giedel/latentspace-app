@@ -26,7 +26,7 @@ class HomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppSurface(
     tone: AppSurfaceTone.plain,
-    border: true,
+    elevated: true,
     radius: AppRadius.lg,
     padding: const EdgeInsetsDirectional.fromSTEB(
       AppSpacing.lg,

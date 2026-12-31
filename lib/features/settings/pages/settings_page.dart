@@ -17,6 +17,7 @@ import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
 import '../controllers/voice_command_controller.dart';
 import '../models/permission_preset.dart';
+import '../widgets/currency_setting.dart';
 import '../widgets/permission_preset_setting.dart';
 import '../widgets/settings_row.dart';
 import '../widgets/settings_search_field.dart';
@@ -155,6 +156,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           onPreview: textScaleController.previewScale,
           onCommit: textScaleController.commitScale,
         ),
+      ),
+      _SettingEntry(
+        area: _SettingsArea.tools,
+        keywords: 'currency money exchange rate conversion finances',
+        child: const CurrencySetting(),
       ),
       _SettingEntry(
         area: _SettingsArea.tools,

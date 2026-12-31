@@ -104,7 +104,8 @@ class _AppSurfaceState extends State<AppSurface> {
     );
   }
 
-  List<BoxShadow>? _shadow() {
+  List<BoxShadow>? _shadow(Brightness brightness) {
+    if (brightness == Brightness.dark) return null;
     final lifted = _interactive && (_hovered || _focused);
     if (lifted) return AppElevation.hover;
     if (widget.elevated) return AppElevation.soft;
@@ -113,7 +114,8 @@ class _AppSurfaceState extends State<AppSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final borderRadius = BorderRadius.circular(widget.radius);
     final animationsDisabled = MediaQuery.disableAnimationsOf(context);
     final duration = animationsDisabled ? Duration.zero : AppMotion.fast;
@@ -129,7 +131,7 @@ class _AppSurfaceState extends State<AppSurface> {
         gradient: widget.gradient,
         borderRadius: borderRadius,
         border: _border(colors),
-        boxShadow: _shadow(),
+        boxShadow: _shadow(theme.brightness),
       ),
       clipBehavior: Clip.antiAlias,
       child: _interactive

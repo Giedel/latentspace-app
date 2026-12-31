@@ -139,7 +139,7 @@ class HomeTodosCard extends ConsumerWidget {
       key: const ValueKey('home-todos'),
       icon: Symbols.checklist_rounded,
       color: AppCategoryColors.of(context).teal,
-      title: count == 0 ? 'To-dos' : 'To-dos ($count)',
+      title: 'To-dos ($count)',
       onOpen: () => openTodosPage(context),
       child: todos.when(
         skipLoadingOnRefresh: true,

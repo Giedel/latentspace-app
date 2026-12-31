@@ -45,8 +45,7 @@ class HomeNotesSection extends ConsumerWidget {
             ),
             data: (notes) => notes.isEmpty
                 ? const AppSurface(
-                    tone: AppSurfaceTone.plain,
-                    border: true,
+                    tone: AppSurfaceTone.tonal,
                     radius: AppRadius.lg,
                     child: HomeCardMessage(
                       icon: Symbols.note_stack_rounded,
@@ -90,7 +89,7 @@ class _NoteCard extends StatelessWidget {
     return AppSurface(
       key: ValueKey('home-note-${note.id}'),
       tone: AppSurfaceTone.plain,
-      border: true,
+      elevated: true,
       radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.md),
       semanticLabel:
