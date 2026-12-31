@@ -1,35 +1,38 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/event_colors.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../models/planner_item.dart';
 import '../providers/planner_providers.dart';
 import '../utils/planner_display.dart';
-import 'planner_item_tile.dart';
 
-/// The Planner list: overdue to-dos, the upcoming agenda grouped by day, and
-/// undated to-dos under "Anytime", with loading, empty and safe error states.
+/// Events-only Agenda list inside a single surface card with colored left
+/// accent bars, matching the redesign prototype.
 class PlannerAgendaView extends ConsumerWidget {
   const PlannerAgendaView({
     super.key,
     required this.onCreate,
     required this.onOpen,
     required this.onDelete,
-    required this.onComplete,
     this.selectedKey,
+    this.footer,
   });
 
   final VoidCallback onCreate;
   final ValueChanged<PlannerEntry> onOpen;
   final ValueChanged<PlannerEntry> onDelete;
-  final ValueChanged<PlannerEntry> onComplete;
 
   /// Key of the entry that is open beside the agenda, if any.
   final String? selectedKey;
+
+  /// Optional widget rendered below the agenda card (e.g. Reminders on phones).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,11 +42,12 @@ class PlannerAgendaView extends ConsumerWidget {
       loading: () =>
           const SkeletonList(leading: true, label: 'Loading calendar'),
       error: (_, _) => _AgendaMessage(
+        footer: footer,
         child: EmptyState(
           icon: Symbols.error_rounded,
           title: 'Your calendar could not be loaded',
           message:
-              'Something went wrong while reading your items. Nothing was '
+              'Something went wrong while reading your events. Nothing was '
               'changed.',
           action: TextButton(
             onPressed: () => ref.invalidate(plannerAgendaProvider),
@@ -51,191 +55,264 @@ class PlannerAgendaView extends ConsumerWidget {
           ),
         ),
       ),
-      data: (data) => _PlannerList(
+      data: (data) => _EventAgendaList(
         data: data,
         onCreate: onCreate,
         onOpen: onOpen,
-        onDelete: onDelete,
-        onComplete: onComplete,
         selectedKey: selectedKey,
+        footer: footer,
       ),
     );
   }
 }
 
-class _PlannerList extends ConsumerWidget {
-  const _PlannerList({
+class _EventAgendaList extends ConsumerWidget {
+  const _EventAgendaList({
     required this.data,
     required this.onCreate,
     required this.onOpen,
-    required this.onDelete,
-    required this.onComplete,
     this.selectedKey,
+    this.footer,
   });
 
   final PlannerAgendaData data;
   final VoidCallback onCreate;
   final ValueChanged<PlannerEntry> onOpen;
-  final ValueChanged<PlannerEntry> onDelete;
-  final ValueChanged<PlannerEntry> onComplete;
-
-  /// Key of the entry that is open beside the agenda, if any.
   final String? selectedKey;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filter = ref.watch(plannerFilterProvider);
     final now = ref.watch(plannerClockProvider)();
+    final events = [
+      for (final item in data.upcoming)
+        if (item.kind == UpcomingKind.event) PlannerEntry.fromUpcoming(item),
+    ]..sort((a, b) => (a.at ?? now).compareTo(b.at ?? now));
 
-    final upcoming = data.upcoming
-        .where((item) => filter.matches(item.kind))
-        .map(PlannerEntry.fromUpcoming);
-    final showTodos =
-        filter == PlannerFilter.all || filter == PlannerFilter.todos;
-    final overdueList = showTodos
-        ? data.overdueTodos.map(PlannerEntry.fromTodo).toList()
-        : const <PlannerEntry>[];
-    final laterList = showTodos
-        ? data.laterTodos.map(PlannerEntry.fromTodo).toList()
-        : const <PlannerEntry>[];
-    final undatedList = showTodos
-        ? data.undatedTodos.map(PlannerEntry.fromTodo).toList()
-        : const <PlannerEntry>[];
+    final bottomPadding = AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom;
 
-    final missedList =
-        filter == PlannerFilter.all || filter == PlannerFilter.reminders
-        ? data.missedReminders.map(PlannerEntry.fromUpcoming).toList()
-        : const <PlannerEntry>[];
-
-    final groups = <DateTime, List<PlannerEntry>>{};
-    for (final entry in upcoming) {
-      final local = entry.at!.toLocal();
-      final day = DateTime(local.year, local.month, local.day);
-      (groups[day] ??= []).add(entry);
-    }
-
-    if (groups.isEmpty &&
-        missedList.isEmpty &&
-        overdueList.isEmpty &&
-        laterList.isEmpty &&
-        undatedList.isEmpty) {
+    if (events.isEmpty) {
       return _AgendaMessage(
-        child: EmptyState(
-          icon: _filterIcon(filter),
-          title: _emptyTitle(filter),
-          message: filter == PlannerFilter.all
-              ? 'Events, reminders and to-dos you add appear here, grouped '
-                    'by day.'
-              : 'Nothing matches this filter right now.',
-          action: filter == PlannerFilter.all
-              ? FilledButton(
-                  onPressed: onCreate,
-                  child: const Text('Add your first item'),
-                )
-              : TextButton(
-                  onPressed: () => ref
-                      .read(plannerFilterProvider.notifier)
-                      .select(PlannerFilter.all),
-                  child: const Text('Show all'),
-                ),
+        footer: footer,
+        child: AppSurface(
+          tone: AppSurfaceTone.plain,
+          border: true,
+          radius: AppRadius.lg,
+          padding: const EdgeInsetsDirectional.all(AppSpacing.xl),
+          child: EmptyState(
+            icon: Symbols.calendar_month_rounded,
+            title: 'No upcoming events',
+            message: 'Events you add appear here in chronological order.',
+            action: FilledButton(
+              onPressed: onCreate,
+              child: const Text('Add event'),
+            ),
+          ),
         ),
       );
     }
 
-    Widget tile(PlannerEntry entry, {bool showDay = false}) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: PlannerItemTile(
-          key: ValueKey('planner-item-${entry.key}'),
-          entry: entry,
-          showDay: showDay,
-          selected: entry.key == selectedKey,
-          onTap: () => onOpen(entry),
-          onDelete: () => onDelete(entry),
-          onComplete: entry.kind == UpcomingKind.todo
-              ? () => onComplete(entry)
-              : null,
-        ),
-      );
-    }
-
-    final rows = <Widget>[
-      if (missedList.isNotEmpty) ...[
-        const _DayHeader(label: 'Missed'),
-        for (final entry in missedList) tile(entry, showDay: true),
-      ],
-      if (overdueList.isNotEmpty) ...[
-        const _DayHeader(label: 'Overdue'),
-        for (final entry in overdueList) tile(entry, showDay: true),
-      ],
-      for (final group in groups.entries) ...[
-        _DayHeader(label: plannerDayLabel(group.key, now: now)),
-        for (final entry in group.value) tile(entry),
-      ],
-      if (laterList.isNotEmpty) ...[
-        const _DayHeader(label: 'Later'),
-        for (final entry in laterList) tile(entry, showDay: true),
-      ],
-      if (undatedList.isNotEmpty) ...[
-        const _DayHeader(label: 'Anytime'),
-        for (final entry in undatedList) tile(entry),
-      ],
-    ];
-
-    return ListView.builder(
+    final colors = Theme.of(context).colorScheme;
+    return ListView(
       key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.xl,
         AppSpacing.xs,
         AppSpacing.xl,
-        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+        bottomPadding,
       ),
-      itemCount: rows.length,
-      itemBuilder: (context, index) => rows[index],
+      children: [
+        AppSurface(
+          tone: AppSurfaceTone.plain,
+          border: true,
+          radius: AppRadius.lg,
+          padding: const EdgeInsetsDirectional.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < events.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: colors.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                _AgendaEventRow(
+                  key: ValueKey('planner-item-${events[i].key}'),
+                  entry: events[i],
+                  now: now,
+                  selected: events[i].key == selectedKey,
+                  onTap: () => onOpen(events[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (footer != null) ...[
+          const SizedBox(height: AppSpacing.xl),
+          footer!,
+        ],
+      ],
     );
-  }
-
-  static IconData _filterIcon(PlannerFilter filter) {
-    return switch (filter) {
-      PlannerFilter.all => Symbols.calendar_month_rounded,
-      PlannerFilter.events => Symbols.event_rounded,
-      PlannerFilter.reminders => Symbols.notifications_active_rounded,
-      PlannerFilter.todos => Symbols.checklist_rounded,
-    };
-  }
-
-  static String _emptyTitle(PlannerFilter filter) {
-    return switch (filter) {
-      PlannerFilter.all => 'Nothing planned yet',
-      PlannerFilter.events => 'No events coming up',
-      PlannerFilter.reminders => 'No reminders coming up',
-      PlannerFilter.todos => 'No to-dos coming up',
-    };
   }
 }
 
-class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.label});
+class _AgendaEventRow extends StatelessWidget {
+  const _AgendaEventRow({
+    super.key,
+    required this.entry,
+    required this.now,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PlannerEntry entry;
+  final DateTime now;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = eventColorOf(context, entry.color);
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
+    final meta = _metaLabel(use24HourFormat: use24HourFormat);
+    final multiDays = _multiDayCount();
+
+    return Material(
+      color: selected
+          ? colors.primaryContainer.withValues(alpha: 0.35)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExcludeSemantics(
+                  child: Container(width: 4, color: accent),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          entry.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (meta.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            meta,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (multiDays != null || entry.isRecurring)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppSpacing.xs,
+                      children: [
+                        if (multiDays != null) _MetaBadge(label: '${multiDays}d'),
+                        if (entry.isRecurring)
+                          const _MetaBadge(label: 'Repeats'),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  int? _multiDayCount() {
+    if (!entry.allDay || entry.firstDay == null || entry.lastDay == null) {
+      return null;
+    }
+    final days = entry.lastDay!.difference(entry.firstDay!).inDays + 1;
+    return days > 1 ? days : null;
+  }
+
+  String _metaLabel({required bool use24HourFormat}) {
+    final parts = <String>[];
+    if (entry.allDay && entry.firstDay != null && entry.lastDay != null) {
+      parts.add(
+        plannerWholeDaysLabel(entry.firstDay!, entry.lastDay!, showDay: true),
+      );
+    } else if (entry.at != null) {
+      final local = entry.at!.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      final dayText = plannerDayLabel(day, now: now);
+      final timeText = plannerTimeRangeLabel(
+        entry.at!,
+        entry.endAt,
+        use24HourFormat: use24HourFormat,
+      );
+      parts.add('$dayText · $timeText');
+    }
+    final location = entry.location?.trim();
+    if (location != null && location.isNotEmpty) {
+      parts.add(location);
+    }
+    return parts.join(' · ');
+  }
+}
+
+class _MetaBadge extends StatelessWidget {
+  const _MetaBadge({required this.label});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.sm,
+    final colors = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Text(
-        label,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xxs,
+        ),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -244,18 +321,28 @@ class _DayHeader extends StatelessWidget {
 
 /// Centers a message and keeps it scrollable on small or large-text screens.
 class _AgendaMessage extends StatelessWidget {
-  const _AgendaMessage({required this.child});
+  const _AgendaMessage({required this.child, this.footer});
 
   final Widget child;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: child,
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.xl,
+        AppSpacing.md,
+        AppSpacing.xl,
+        AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
       ),
+      children: [
+        child,
+        if (footer != null) ...[
+          const SizedBox(height: AppSpacing.xl),
+          footer!,
+        ],
+      ],
     );
   }
 }

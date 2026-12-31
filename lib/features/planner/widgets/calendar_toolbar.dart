@@ -30,11 +30,10 @@ class CalendarToolbar extends ConsumerWidget {
     final selection = ref.watch(calendarSelectionProvider);
     final controller = ref.read(calendarSelectionProvider.notifier);
     final today = calendarDay(ref.watch(plannerClockProvider)());
-    final isAgenda = selection.view == CalendarView.agenda;
     final unit = selection.view == CalendarView.month ? 'month' : 'week';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.xl,
         AppSpacing.lg,
         AppSpacing.xl,
@@ -49,52 +48,43 @@ class CalendarToolbar extends ConsumerWidget {
               // Keeps the height of the arrows, so the views do not jump.
               const SizedBox(height: AppSizes.minTapTarget),
               Expanded(
-                child: isAgenda
-                    ? Text(
-                        'Upcoming',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.headlineSmall,
-                      )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          iconAlignment: IconAlignment.end,
-                          icon: const Icon(Symbols.arrow_drop_down_rounded),
-                          key: const ValueKey('calendar-pick-day'),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
-                            ),
-                            foregroundColor: theme.colorScheme.onSurface,
-                            textStyle: theme.textTheme.headlineSmall,
-                          ),
-                          onPressed: () => _pickDay(context, ref),
-                          label: Text(
-                            MaterialLocalizations.of(context)
-                                .formatMonthYear(selection.day),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            semanticsLabel:
-                                '${MaterialLocalizations.of(context).formatMonthYear(selection.day)}, choose a day',
-                          ),
-                        ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Symbols.arrow_drop_down_rounded),
+                    key: const ValueKey('calendar-pick-day'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: AppSpacing.xs,
                       ),
+                      foregroundColor: theme.colorScheme.onSurface,
+                      textStyle: theme.textTheme.headlineSmall,
+                    ),
+                    onPressed: () => _pickDay(context, ref),
+                    label: Text(
+                      MaterialLocalizations.of(context)
+                          .formatMonthYear(selection.day),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      semanticsLabel:
+                          '${MaterialLocalizations.of(context).formatMonthYear(selection.day)}, choose a day',
+                    ),
+                  ),
+                ),
               ),
-              if (!isAgenda) ...[
-                IconButton(
-                  key: const ValueKey('calendar-previous'),
-                  tooltip: 'Previous $unit',
-                  onPressed: () => controller.step(-1),
-                  icon: const Icon(Symbols.chevron_left_rounded),
-                ),
-                IconButton(
-                  key: const ValueKey('calendar-next'),
-                  tooltip: 'Next $unit',
-                  onPressed: () => controller.step(1),
-                  icon: const Icon(Symbols.chevron_right_rounded),
-                ),
-              ],
+              IconButton(
+                key: const ValueKey('calendar-previous'),
+                tooltip: 'Previous $unit',
+                onPressed: () => controller.step(-1),
+                icon: const Icon(Symbols.chevron_left_rounded),
+              ),
+              IconButton(
+                key: const ValueKey('calendar-next'),
+                tooltip: 'Next $unit',
+                onPressed: () => controller.step(1),
+                icon: const Icon(Symbols.chevron_right_rounded),
+              ),
             ],
           ),
           Wrap(
@@ -124,7 +114,7 @@ class CalendarToolbar extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!isAgenda && selection.day != today)
+                  if (selection.day != today)
                     TextButton(
                       key: const ValueKey('calendar-today'),
                       onPressed: () => controller.selectDay(today),
@@ -135,7 +125,7 @@ class CalendarToolbar extends ConsumerWidget {
                     key: const ValueKey('planner-add'),
                     onPressed: onAdd,
                     icon: const Icon(Symbols.add_rounded),
-                    label: Text(isAgenda ? 'Add' : 'Event'),
+                    label: const Text('Event'),
                   ),
                 ],
               ),
