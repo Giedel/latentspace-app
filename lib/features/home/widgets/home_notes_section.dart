@@ -44,9 +44,14 @@ class HomeNotesSection extends ConsumerWidget {
               onRetry: () => ref.invalidate(homeNotesProvider),
             ),
             data: (notes) => notes.isEmpty
-                ? const HomeCardMessage(
-                    icon: Symbols.note_stack_rounded,
-                    text: 'Your notes appear here.',
+                ? const AppSurface(
+                    tone: AppSurfaceTone.plain,
+                    border: true,
+                    radius: AppRadius.lg,
+                    child: HomeCardMessage(
+                      icon: Symbols.note_stack_rounded,
+                      text: 'Your notes appear here.',
+                    ),
                   )
                 : _cards(context, notes),
           ),
@@ -96,33 +101,38 @@ class _NoteCard extends StatelessWidget {
           builder: (_) => NoteEditorPage(noteId: note.id),
         ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            isPinned ? Symbols.keep_rounded : Symbols.description_rounded,
-            fill: isPinned ? 1 : 0,
-            size: AppSizes.iconMd,
-            color: isPinned ? colors.primary : colors.onSurfaceVariant,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  note.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall,
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  isPinned ? Symbols.keep_rounded : Symbols.description_rounded,
+                  fill: isPinned ? 1 : 0,
+                  size: AppSizes.iconSm,
+                  color: isPinned ? colors.primary : colors.onSurfaceVariant,
                 ),
-                Text(
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
                   updated,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            note.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall,
           ),
         ],
       ),

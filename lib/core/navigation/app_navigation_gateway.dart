@@ -232,7 +232,7 @@ class AppNavigationGateway {
       ApplicationDestinationId.finances => 'Finances',
       ApplicationDestinationId.settings => 'Settings',
       ApplicationDestinationId.memory => 'Memory',
-      ApplicationDestinationId.taskHistory => 'Task History',
+      ApplicationDestinationId.taskHistory => 'Assistant activity',
       ApplicationDestinationId.taskDetail => 'Task Detail',
     };
   }

@@ -13,6 +13,7 @@ class HomeCard extends StatelessWidget {
     required this.title,
     required this.onOpen,
     required this.child,
+    this.actionLabel = 'See all',
   });
 
   final IconData icon;
@@ -20,13 +21,14 @@ class HomeCard extends StatelessWidget {
   final String title;
   final VoidCallback onOpen;
   final Widget child;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) => AppSurface(
     tone: AppSurfaceTone.plain,
     border: true,
     radius: AppRadius.lg,
-    padding: const EdgeInsets.fromLTRB(
+    padding: const EdgeInsetsDirectional.fromSTEB(
       AppSpacing.lg,
       AppSpacing.xs,
       AppSpacing.xs,
@@ -37,19 +39,19 @@ class HomeCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: AppSizes.iconMd, color: color),
+            ExcludeSemantics(child: Icon(icon, size: AppSizes.iconMd, color: color)),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(title, style: Theme.of(context).textTheme.titleSmall),
             ),
             TextButton(
               onPressed: onOpen,
-              child: Text('See all', semanticsLabel: 'See all: $title'),
+              child: Text(actionLabel, semanticsLabel: '$actionLabel: $title'),
             ),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.md),
+          padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
           child: child,
         ),
       ],
@@ -57,7 +59,7 @@ class HomeCard extends StatelessWidget {
   );
 }
 
-/// A quiet line for a card without content.
+/// A centered empty-state message for a card without content.
 class HomeCardMessage extends StatelessWidget {
   const HomeCardMessage({super.key, required this.icon, required this.text});
 
@@ -68,19 +70,29 @@ class HomeCardMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          Icon(icon, size: AppSizes.iconMd, color: color),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(color: color),
-            ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 112),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.lg,
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(icon, size: AppSizes.iconLg, color: color),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

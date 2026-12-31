@@ -61,7 +61,7 @@ abstract final class ApplicationKnowledgeCatalog {
     ),
     ApplicationDestination(
       id: ApplicationDestinationId.taskHistory,
-      label: 'Task History',
+      label: 'Assistant activity',
       areaId: ApplicationAreaId.taskHistory,
       description: 'List of past assistant agent tasks.',
       isPrimaryTab: false,
@@ -320,7 +320,7 @@ abstract final class ApplicationKnowledgeCatalog {
     ),
     _area(
       id: ApplicationAreaId.taskHistory,
-      label: 'Task History',
+      label: 'Assistant activity',
       purpose: 'Lists past assistant agent tasks and opens their details.',
       aliases: const ['history', 'agent tasks', 'past tasks', 'audit'],
       limitations: const [
