@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../shell/controllers/shell_navigation_controller.dart';
 import '../../shell/models/shell_destination.dart';
@@ -16,10 +14,10 @@ import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
 import '../utils/calendar_layout.dart';
 import '../utils/complete_todo.dart';
-import '../utils/planner_display.dart';
 import '../widgets/calendar_reminder_panel.dart';
 import '../widgets/calendar_toolbar.dart';
 import '../widgets/calendar_view_body.dart';
+import '../widgets/calendar_week_strip.dart';
 import '../widgets/planner_agenda_view.dart';
 import '../widgets/planner_item_sheet.dart';
 
@@ -71,11 +69,9 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
     }
   }
 
-  /// The agenda starts with a to-do. The other views start with an event on the
-  /// selected day.
+  /// Starts creating an event on the selected day.
   Future<void> _openCreate() {
     final selection = ref.read(calendarSelectionProvider);
-    if (selection.view == CalendarView.agenda) return _openForm();
     final day = selection.day;
     final now = ref.read(plannerClockProvider)();
     return _openCreateAt(
@@ -249,35 +245,26 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final filter = ref.watch(plannerFilterProvider);
-
     final selection = ref.watch(calendarSelectionProvider);
+    final controller = ref.read(calendarSelectionProvider.notifier);
+    final today = calendarDay(ref.watch(plannerClockProvider)());
     final isAgenda = selection.view == CalendarView.agenda;
+    final isWide = TwoPaneLayout.isWide(context);
+    final reminders = CalendarReminderPanel(
+      onOpen: _openEdit,
+      onDelete: _delete,
+    );
+    final agendaCalendar = ref.watch(calendarDataProvider).value;
 
     final agenda = Column(
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: Row(
-              children: [
-                for (final option in PlannerFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: ChoiceChip(
-                      key: ValueKey('planner-filter-${option.name}'),
-                      label: Text(option.label),
-                      selected: filter == option,
-                      onSelected: (_) => ref
-                          .read(plannerFilterProvider.notifier)
-                          .select(option),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        CalendarWeekStrip(
+          selection: selection,
+          today: today,
+          data: agendaCalendar?.range == selection.range
+              ? agendaCalendar
+              : null,
+          onSelect: controller.selectDay,
         ),
         const SizedBox(height: AppSpacing.sm),
         Expanded(
@@ -287,8 +274,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
               onCreate: _openCreate,
               onOpen: _openEdit,
               onDelete: _delete,
-              onComplete: _complete,
               selectedKey: _openKey,
+              footer: isWide ? null : reminders,
             ),
           ),
         ),
@@ -317,18 +304,7 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
       ),
       detail: _form,
       onCloseDetail: () => _show(null),
-      placeholder: isAgenda
-          ? const EmptyState(
-              icon: Symbols.event_note_rounded,
-              title: 'Select an item',
-              message: 'It opens here, beside your agenda.',
-            )
-          : SingleChildScrollView(
-              child: CalendarReminderPanel(
-                onOpen: _openEdit,
-                onDelete: _delete,
-              ),
-            ),
+      placeholder: SingleChildScrollView(child: reminders),
     );
   }
 }
