@@ -118,12 +118,25 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (current == ShellDestination.calendar) ...[
             if (ref.watch(calendarSelectionProvider).day !=
                 calendarDay(ref.watch(plannerClockProvider)()))
-              TextButton(
-                key: const ValueKey('calendar-today'),
-                onPressed: () => ref
-                    .read(calendarSelectionProvider.notifier)
-                    .selectDay(calendarDay(ref.read(plannerClockProvider)())),
-                child: const Text('Today'),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                child: FilledButton.tonal(
+                  key: const ValueKey('calendar-today'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    shape: const StadiumBorder(),
+                    textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () => ref
+                      .read(calendarSelectionProvider.notifier)
+                      .selectDay(calendarDay(ref.read(plannerClockProvider)())),
+                  child: const Text('Today'),
+                ),
               ),
           ],
           if (current == ShellDestination.notes)

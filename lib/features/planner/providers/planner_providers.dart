@@ -163,13 +163,24 @@ class PlannerController {
   ///
   /// For a reminder, returns whether it will alert, or null when that could
   /// not be found out.
-  Future<ReminderAlert?> save(PlannerDraft draft) async {
-    final alert = draft.isEditing ? await _update(draft) : await _create(draft);
+  /// Saves [draft] and also returns the saved record id so callers can link it
+  /// to a checklist note.
+  Future<({ReminderAlert? alert, String? id})> saveWithId(
+    PlannerDraft draft,
+  ) async {
+    final result = draft.isEditing
+        ? (alert: await _update(draft), id: draft.id)
+        : await _createWithId(draft);
     _refresh();
-    return alert;
+    return result;
   }
 
-  Future<ReminderAlert?> _create(PlannerDraft draft) async {
+  Future<ReminderAlert?> save(PlannerDraft draft) async =>
+      (await saveWithId(draft)).alert;
+
+  Future<({ReminderAlert? alert, String? id})> _createWithId(
+    PlannerDraft draft,
+  ) async {
     switch (draft.kind) {
       case UpcomingKind.event:
         final start = draft.at!;
@@ -183,26 +194,32 @@ class PlannerController {
           color: draft.color,
           reminderLead: draft.reminderLead,
         );
-        if (draft.reminderLead != null) return _alertFor(event.id);
+        return (
+          alert: draft.reminderLead != null ? await _alertFor(event.id) : null,
+          id: event.id,
+        );
       case UpcomingKind.reminder:
         final reminder = await _service.createReminder(
           title: draft.title,
           triggerAt: draft.at!,
         );
-        return _notify(
-          () => _notifications.handleReminderChanged(
-            reminder.id,
-            userInitiated: true,
+        return (
+          alert: await _notify(
+            () => _notifications.handleReminderChanged(
+              reminder.id,
+              userInitiated: true,
+            ),
           ),
+          id: reminder.id,
         );
       case UpcomingKind.todo:
-        await _service.createTodo(
+        final todo = await _service.createTodo(
           title: draft.title,
           dueAt: draft.at,
           listId: draft.listId,
         );
+        return (alert: null, id: todo.id);
     }
-    return null;
   }
 
   Future<ReminderAlert?> _update(PlannerDraft draft) async {

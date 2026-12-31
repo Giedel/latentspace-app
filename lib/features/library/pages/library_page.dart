@@ -18,6 +18,7 @@ import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../planner/providers/planner_providers.dart';
+import '../../planner/providers/reminder_note_links_provider.dart';
 import '../../planner/utils/complete_todo.dart';
 import '../../todos/providers/todos_providers.dart';
 import '../providers/library_providers.dart';
@@ -170,13 +171,27 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         indent: current.indent,
       );
       final updated = NoteDocument(lines);
-      await ref
+      final savedNote = await ref
           .read(notesLibraryControllerProvider)
           .updateNote(
             note.id,
             content: updated.plainText,
             richContent: updated.toDelta(),
           );
+      final completedCount = await ref
+          .read(reminderNoteLinksProvider.notifier)
+          .completeLinkedItemsIfAllDone(savedNote);
+      if (completedCount > 0 && mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Completed $completedCount linked item${completedCount == 1 ? '' : 's'} for "${savedNote.title}".',
+              ),
+            ),
+          );
+      }
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(

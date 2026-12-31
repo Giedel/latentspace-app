@@ -14,6 +14,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/discard_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
+import '../../planner/providers/reminder_note_links_provider.dart';
 import '../providers/library_providers.dart';
 import '../utils/note_editing.dart';
 import '../widgets/note_text_editor.dart';
@@ -256,6 +257,18 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
           title: title.isEmpty ? derivedTitle : title,
           content: _hasBodyChanged ? content : null,
           richContent: _hasBodyChanged ? richContent : null,
+        );
+      }
+      final completedCount = await ref
+          .read(reminderNoteLinksProvider.notifier)
+          .completeLinkedItemsIfAllDone(saved);
+      if (completedCount > 0 && mounted) {
+        (_pane?.messenger ?? ScaffoldMessenger.of(context)).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Completed $completedCount linked item${completedCount == 1 ? '' : 's'} for "${saved.title}".',
+            ),
+          ),
         );
       }
       if (!mounted) return;
