@@ -86,6 +86,10 @@ class NoteTextEditor extends StatelessWidget {
     return DefaultStyles(
       paragraph: block(body),
       placeHolder: block(body.copyWith(color: colors.onSurfaceVariant)),
+      bold: const TextStyle(fontWeight: FontWeight.w700),
+      italic: const TextStyle(fontStyle: FontStyle.italic),
+      underline: const TextStyle(decoration: TextDecoration.underline),
+      strikeThrough: const TextStyle(decoration: TextDecoration.lineThrough),
       h1: block(theme.textTheme.headlineSmall!, AppSpacing.lg),
       h2: block(theme.textTheme.titleLarge!, AppSpacing.md),
       h3: block(theme.textTheme.titleMedium!, AppSpacing.sm),

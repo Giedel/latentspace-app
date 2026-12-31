@@ -13,10 +13,14 @@ class NoteToolbar extends StatelessWidget {
     required this.controller,
     required this.isEnabled,
     required this.onCreateTodo,
+    this.editorFocusNode,
   });
 
   final QuillController controller;
   final bool isEnabled;
+
+  /// Keeps the keyboard open on the note body after tapping a toolbar button.
+  final FocusNode? editorFocusNode;
 
   /// Makes a to-do of the checklist item with the cursor.
   final ValueChanged<String> onCreateTodo;
@@ -103,6 +107,21 @@ class NoteToolbar extends StatelessWidget {
     ];
   }
 
+  void _runAndKeepFocus(VoidCallback action) {
+    final focus = editorFocusNode;
+    if (focus != null && !focus.hasFocus) {
+      focus.requestFocus();
+    }
+    action();
+    if (focus != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!focus.hasFocus && focus.canRequestFocus) {
+          focus.requestFocus();
+        }
+      });
+    }
+  }
+
   Widget _button(
     String name,
     String label,
@@ -118,7 +137,9 @@ class NoteToolbar extends StatelessWidget {
       style: isSelected ?? false
           ? null
           : IconButton.styleFrom(backgroundColor: Colors.transparent),
-      onPressed: isEnabled ? onPressed : null,
+      onPressed: isEnabled && onPressed != null
+          ? () => _runAndKeepFocus(onPressed)
+          : null,
       icon: Icon(icon),
     ),
   );
@@ -147,7 +168,8 @@ class NoteToolbar extends StatelessWidget {
               Symbols.check_rounded,
               color: style == current ? null : Colors.transparent,
             ),
-            onPressed: () => controller.applyTextStyle(style),
+            onPressed: () =>
+                _runAndKeepFocus(() => controller.applyTextStyle(style)),
             child: Text(style.label),
           ),
       ],

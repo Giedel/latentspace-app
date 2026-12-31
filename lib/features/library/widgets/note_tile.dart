@@ -6,19 +6,19 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../utils/note_display.dart';
 
-/// One note in the Library list: title, content preview, and updated time.
+/// One note in the Notes list: title, optional pin badge, preview, and time.
 class NoteTile extends StatelessWidget {
   const NoteTile({
     super.key,
     required this.note,
     required this.onTap,
-    required this.onTogglePin,
+    this.onTogglePin,
     this.selected = false,
   });
 
   final Note note;
   final VoidCallback onTap;
-  final VoidCallback onTogglePin;
+  final VoidCallback? onTogglePin;
   final bool selected;
 
   @override
@@ -33,63 +33,69 @@ class NoteTile extends StatelessWidget {
       border: true,
       selected: selected,
       radius: AppRadius.lg,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
       onTap: onTap,
       semanticLabel: '${isPinned ? 'Pinned note' : 'Note'}: ${note.title}',
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                   note.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall,
-                ),
-                if (preview.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    preview,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      height: 1.4,
-                    ),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Icon(
-                      Symbols.schedule_rounded,
-                      size: AppSizes.iconSm,
-                      color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(
-                      child: Text(
-                        formatNoteUpdatedAt(note.updatedAt),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
+                ),
+              ),
+              if (isPinned) ...[
+                const SizedBox(width: AppSpacing.sm),
+                ExcludeSemantics(
+                  child: Icon(
+                    Symbols.keep_rounded,
+                    fill: 1,
+                    size: AppSizes.iconSm,
+                    color: colors.primary,
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
-          IconButton(
-            key: ValueKey('note-pin-${note.id}'),
-            tooltip: isPinned ? 'Unpin ${note.title}' : 'Pin ${note.title}',
-            isSelected: isPinned,
-            onPressed: onTogglePin,
-            icon: const Icon(Symbols.keep_rounded),
-            selectedIcon: const Icon(Symbols.keep_rounded, fill: 1),
+          if (preview.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Symbols.schedule_rounded,
+                  size: AppSizes.iconSm,
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  formatNoteUpdatedAt(note.updatedAt),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

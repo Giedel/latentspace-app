@@ -390,6 +390,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
       child: NoteToolbar(
         controller: _body,
         isEnabled: !_busy,
+        editorFocusNode: _bodyFocus,
         onCreateTodo: _createTodo,
       ),
     );
@@ -471,10 +472,21 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
                     enabled: !_busy,
                     maxLength: NotesService.maxTitleLength,
                     textInputAction: TextInputAction.next,
-                    style: theme.textTheme.titleLarge,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                     decoration: const InputDecoration(
-                      hintText: 'Title',
+                      hintText: 'Note title',
                       counterText: '',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      filled: false,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsetsDirectional.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
