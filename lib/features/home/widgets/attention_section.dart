@@ -298,9 +298,7 @@ class _AttentionSectionState extends ConsumerState<AttentionSection> {
               ..invalidate(todayFocusProvider)
               ..invalidate(homeTodayProvider)
               ..invalidate(homeAttentionBillsProvider),
-          )
-        else if (rows.isEmpty)
-          const _AllClearBanner(key: ValueKey('today-focus-empty')),
+          ),
       ],
     );
   }
@@ -350,49 +348,6 @@ class _AttentionHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AllClearBanner extends StatelessWidget {
-  const _AllClearBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final status = AppStatusColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: status.success.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: Icon(
-                Symbols.task_alt_rounded,
-                size: AppSizes.iconMd,
-                color: status.success,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                AppStrings.attentionEmpty,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: status.success,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

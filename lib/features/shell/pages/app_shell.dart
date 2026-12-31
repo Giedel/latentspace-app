@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../../finances/pages/finances_page.dart';
+import '../../finances/widgets/finance_categories_sheet.dart';
 import '../../home/pages/home_page.dart';
 import '../../library/pages/library_page.dart';
 import '../../planner/pages/planner_page.dart';
@@ -110,8 +110,20 @@ class _AppShellState extends ConsumerState<AppShell> {
       extendBody: !isWide,
       appBar: _ShellAppBar(
         title: current.appBarTitle,
-        isHome: current == ShellDestination.home,
         actions: [
+          if (current == ShellDestination.finances)
+            IconButton(
+              key: const ValueKey('finances-manage-categories'),
+              tooltip: 'Manage categories',
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (_) => const FinanceCategoriesSheet(),
+              ),
+              icon: const Icon(Symbols.category_rounded),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.md),
             child: _AccountAction(onPressed: openSettings),
@@ -208,12 +220,10 @@ class _SingleColumn extends StatelessWidget {
 class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _ShellAppBar({
     required this.title,
-    required this.isHome,
     required this.actions,
   });
 
   final String title;
-  final bool isHome;
   final List<Widget> actions;
 
   @override
@@ -221,7 +231,7 @@ class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return AppBar(
       backgroundColor: Colors.transparent,
       title: AnimatedSwitcher(
@@ -242,29 +252,14 @@ class _ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           );
         },
-        child: Row(
+        child: Text(
+          title,
           key: ValueKey(title),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isHome) ...[
-              AssistantBadge(
-                size: 18,
-                iconSize: 11,
-                borderRadius: BorderRadius.circular(AppRadius.xs),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: 0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-            Flexible(
-              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       actions: actions,

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../providers/budget_period_provider.dart';
+import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 import 'finance_meter.dart';
 import 'finance_summary_section.dart';
@@ -54,7 +57,7 @@ class FinanceBudgetSection extends StatelessWidget {
   }
 }
 
-class _BudgetTile extends StatelessWidget {
+class _BudgetTile extends ConsumerWidget {
   const _BudgetTile({required this.progress, required this.onTap});
 
   final BudgetProgress progress;
@@ -63,9 +66,13 @@ class _BudgetTile extends StatelessWidget {
   static const _nearlyUsedPercent = 90;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final periods = ref.watch(budgetPeriodsProvider);
+    final period = periods[progress.categoryId] ?? BudgetPeriod.monthly;
+    final month = ref.watch(financeSelectedMonthProvider);
+    final perDay = period.dailyMinor(progress.limitMinor, month: month);
     final over = progress.isOverBudget;
     final color = over
         ? colors.error
@@ -107,7 +114,8 @@ class _BudgetTile extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
                       '${financeMoneyLabel(progress.spentMinor, progress.currency)} '
-                      'of ${financeMoneyLabel(progress.limitMinor, progress.currency)}',
+                      'of ${financeMoneyLabel(progress.limitMinor, progress.currency)} · '
+                      '${period.label} (${financeMoneyLabel(perDay, progress.currency)}/day)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(

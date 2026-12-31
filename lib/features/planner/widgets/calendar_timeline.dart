@@ -9,6 +9,7 @@ import '../../../core/scheduling/upcoming_agenda.dart';
 import '../../../core/theme/app_category_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/event_colors.dart';
+import '../providers/calendar_providers.dart';
 import '../utils/calendar_layout.dart';
 import '../utils/planner_display.dart';
 
@@ -24,6 +25,7 @@ class CalendarTimeline extends StatelessWidget {
     required this.events,
     required this.onOpen,
     required this.onCreateAt,
+    this.onReschedule,
   });
 
   final DateTime day;
@@ -31,6 +33,10 @@ class CalendarTimeline extends StatelessWidget {
   final List<UpcomingItem> events;
   final ValueChanged<UpcomingItem> onOpen;
   final ValueChanged<DateTime> onCreateAt;
+
+  /// Called after dragging or resizing an event block (snapped to 15 minutes).
+  final void Function(UpcomingItem item, DateTime start, DateTime end)?
+      onReschedule;
 
   static const _firstHour = 7;
   static const _lastHour = 21;
@@ -121,7 +127,11 @@ class CalendarTimeline extends StatelessWidget {
                   child: _EventBlock(
                     key: ValueKey('calendar-event-${block.item.key}'),
                     item: block.item,
+                    hourHeight: hourHeight,
                     onTap: () => onOpen(block.item),
+                    onReschedule: onReschedule == null || block.item.isBill
+                        ? null
+                        : (start, end) => onReschedule!(block.item, start, end),
                   ),
                 ),
               _NowLine(
@@ -189,14 +199,59 @@ class _HourRow extends StatelessWidget {
   }
 }
 
-class _EventBlock extends StatelessWidget {
-  const _EventBlock({super.key, required this.item, required this.onTap});
+class _EventBlock extends StatefulWidget {
+  const _EventBlock({
+    super.key,
+    required this.item,
+    required this.hourHeight,
+    required this.onTap,
+    this.onReschedule,
+  });
 
   final UpcomingItem item;
+  final double hourHeight;
   final VoidCallback onTap;
+  final void Function(DateTime start, DateTime end)? onReschedule;
+
+  @override
+  State<_EventBlock> createState() => _EventBlockState();
+}
+
+class _EventBlockState extends State<_EventBlock> {
+  double _moveDeltaPx = 0;
+  double _resizeDeltaPx = 0;
+
+  void _commitMove() {
+    final cb = widget.onReschedule;
+    final rawMinutes = (_moveDeltaPx / widget.hourHeight * 60).round();
+    final snappedMinutes = (rawMinutes / 15).round() * 15;
+    setState(() => _moveDeltaPx = 0);
+    if (cb == null || snappedMinutes == 0) return;
+    final start = widget.item.at.toLocal().add(Duration(minutes: snappedMinutes));
+    final end = (widget.item.endAt ?? widget.item.at.add(const Duration(hours: 1)))
+        .toLocal()
+        .add(Duration(minutes: snappedMinutes));
+    cb(start, end);
+  }
+
+  void _commitResize() {
+    final cb = widget.onReschedule;
+    final rawMinutes = (_resizeDeltaPx / widget.hourHeight * 60).round();
+    final snappedMinutes = (rawMinutes / 15).round() * 15;
+    setState(() => _resizeDeltaPx = 0);
+    if (cb == null || snappedMinutes == 0) return;
+    final start = widget.item.at.toLocal();
+    final origEnd =
+        (widget.item.endAt ?? widget.item.at.add(const Duration(hours: 1)))
+            .toLocal();
+    final minEnd = start.add(const Duration(minutes: 30));
+    final candidate = origEnd.add(Duration(minutes: snappedMinutes));
+    cb(start, candidate.isBefore(minEnd) ? minEnd : candidate);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final color = eventColorOf(context, item.color);
@@ -207,7 +262,7 @@ class _EventBlock extends StatelessWidget {
     );
     final detail = [time, ?item.location].join(' · ');
 
-    return Semantics(
+    final block = Semantics(
       button: true,
       excludeSemantics: true,
       label: [
@@ -216,70 +271,117 @@ class _EventBlock extends StatelessWidget {
         if (item.location case final location?) 'at $location',
         if (item.isRecurring) 'repeats',
       ].join(', '),
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Material(
         color: Color.alphaBlend(AppCategoryColors.tint(color), colors.surface),
         borderRadius: BorderRadius.circular(AppRadius.xs),
+        elevation: _moveDeltaPx != 0 || _resizeDeltaPx != 0 ? 4 : 0,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: color, width: AppSpacing.xs),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final line = MediaQuery.textScalerOf(context)
-                      .scale(AppSizes.iconMd);
-                  final lines = constraints.maxHeight ~/ line;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          item.title,
-                          maxLines: lines > 2 ? lines - 1 : 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      if (lines > 1)
-                        Row(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InkWell(
+                onTap: widget.onTap,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: color, width: AppSpacing.xs),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final line = MediaQuery.textScalerOf(context)
+                            .scale(AppSizes.iconMd);
+                        final lines = constraints.maxHeight ~/ line;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Flexible(
                               child: Text(
-                                detail,
-                                maxLines: 1,
+                                item.title,
+                                maxLines: lines > 2 ? lines - 1 : 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
+                                style: theme.textTheme.titleSmall,
                               ),
                             ),
-                            if (item.isRecurring) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Icon(
-                                Symbols.repeat_rounded,
-                                size: AppSizes.iconSm,
-                                color: colors.onSurfaceVariant,
+                            if (lines > 1)
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      detail,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                  if (item.isRecurring) ...[
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Icon(
+                                      Symbols.repeat_rounded,
+                                      size: AppSizes.iconSm,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ],
                           ],
-                        ),
-                    ],
-                  );
-                },
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            if (widget.onReschedule != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 14,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) => setState(
+                    () => _resizeDeltaPx += details.delta.dy,
+                  ),
+                  onVerticalDragEnd: (_) => _commitResize(),
+                  onVerticalDragCancel: () => setState(() => _resizeDeltaPx = 0),
+                  child: Center(
+                    child: Container(
+                      width: 28,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
+      ),
+    );
+
+    if (widget.onReschedule == null) return block;
+
+    return Transform.translate(
+      offset: Offset(0, _moveDeltaPx),
+      child: GestureDetector(
+        onLongPressMoveUpdate: (details) => setState(
+          () => _moveDeltaPx = details.localOffsetFromOrigin.dy,
+        ),
+        onLongPressEnd: (_) => _commitMove(),
+        onLongPressCancel: () => setState(() => _moveDeltaPx = 0),
+        child: block,
       ),
     );
   }

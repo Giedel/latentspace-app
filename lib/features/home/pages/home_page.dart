@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/friendly_time.dart';
 import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -19,6 +18,7 @@ import '../../todos/providers/todos_providers.dart';
 import '../providers/home_clock_provider.dart';
 import '../providers/home_providers.dart';
 import '../widgets/attention_section.dart';
+import '../widgets/getting_started_card.dart';
 import '../widgets/home_day_cards.dart';
 import '../widgets/home_finance_card.dart';
 import '../widgets/home_notes_section.dart';
@@ -76,10 +76,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final now = ref.watch(homeClockProvider)();
-    // Cards grow with the user's text size so two-line titles never clip.
-    final cardScale = MediaQuery.textScalerOf(context)
-        .scale(1.0)
-        .clamp(1.0, 1.4);
 
     return ListView(
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -96,6 +92,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
+        const AppReveal(offset: 10, child: GettingStartedCard()),
         const AppReveal(offset: 10, child: AttentionSection()),
         const SizedBox(height: AppSpacing.lg),
         const AppReveal(offset: 18, child: _DayCards()),
@@ -112,7 +109,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         recentConversations.when(
           data: (conversations) {
-            final shown = conversations.take(4).toList();
+            final shown = conversations.take(5).toList();
             if (shown.isEmpty) {
               return _QuietEmptyCard(
                 icon: Symbols.forum_rounded,
@@ -121,27 +118,24 @@ class _HomePageState extends ConsumerState<HomePage> {
                 onTap: () => openAssistant(),
               );
             }
-            return SizedBox(
-              height: 116 * cardScale,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.xs,
-                  end: AppSpacing.xs,
-                  bottom: AppSpacing.xs,
-                ),
-                itemCount: shown.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (context, index) {
-                  final conversation = shown[index];
-                  return _ConversationCard(
-                    conversation: conversation,
-                    onTap: () => openAssistant(conversation.id),
-                  );
-                },
-              ),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < shown.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: AppSizes.hairline,
+                      thickness: AppSizes.hairline,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  _ConversationRow(
+                    conversation: shown[i],
+                    onTap: () => openAssistant(shown[i].id),
+                  ),
+                ],
+              ],
             );
           },
           loading: () => const AppSkeleton(
@@ -251,8 +245,8 @@ class _WelcomeHeader extends StatelessWidget {
   }
 }
 
-class _ConversationCard extends StatelessWidget {
-  const _ConversationCard({required this.conversation, required this.onTap});
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({required this.conversation, required this.onTap});
 
   final Conversation conversation;
   final VoidCallback onTap;
@@ -260,53 +254,29 @@ class _ConversationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final title = conversation.title?.trim().isNotEmpty == true
         ? conversation.title!.trim()
         : AppStrings.newChat;
 
-    return SizedBox(
-      width: 238,
-      child: AppSurface(
-        tone: AppSurfaceTone.plain,
-        elevated: true,
-        radius: AppRadius.lg,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Symbols.chat_bubble_outline_rounded,
-                  size: AppSizes.iconSm,
-                  color: colors.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    friendlyTimestamp(conversation.updatedAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Symbols.north_east_rounded,
-                  size: 13,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
-              ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.xxs,
+              vertical: AppSpacing.sm,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
+            child: Text(
               title,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
+              style: theme.textTheme.bodyLarge,
             ),
-          ],
+          ),
         ),
       ),
     );

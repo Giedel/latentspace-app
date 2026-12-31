@@ -89,12 +89,6 @@ class FinanceMonthHeader extends ConsumerWidget {
             onPressed: selected.next,
             icon: const Icon(Symbols.chevron_right_rounded),
           ),
-          IconButton(
-            key: const ValueKey('finances-manage-categories'),
-            tooltip: 'Manage categories',
-            onPressed: onManageCategories,
-            icon: const Icon(Symbols.category_rounded),
-          ),
         ],
       ),
     );

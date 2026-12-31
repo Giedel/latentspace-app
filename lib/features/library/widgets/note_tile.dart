@@ -5,8 +5,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../utils/note_display.dart';
+import 'note_preview_content.dart';
 
-/// One note in the Notes list: title, optional pin badge, preview, and time.
+/// One note in the Notes list or bento grid with Google Keep–style preview.
 class NoteTile extends StatelessWidget {
   const NoteTile({
     super.key,
@@ -14,18 +15,19 @@ class NoteTile extends StatelessWidget {
     required this.onTap,
     this.onTogglePin,
     this.selected = false,
+    this.isGrid = false,
   });
 
   final Note note;
   final VoidCallback onTap;
   final VoidCallback? onTogglePin;
   final bool selected;
+  final bool isGrid;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final preview = notePreview(note.content);
     final isPinned = note.pinnedAt != null;
 
     return AppSurface(
@@ -33,11 +35,12 @@ class NoteTile extends StatelessWidget {
       elevated: true,
       selected: selected,
       radius: AppRadius.lg,
-      padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
+      padding: EdgeInsetsDirectional.all(isGrid ? AppSpacing.md : AppSpacing.lg),
       onTap: onTap,
       semanticLabel: '${isPinned ? 'Pinned note' : 'Note'}: ${note.title}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -52,7 +55,7 @@ class NoteTile extends StatelessWidget {
                 ),
               ),
               if (isPinned) ...[
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xs),
                 ExcludeSemantics(
                   child: Icon(
                     Symbols.keep_rounded,
@@ -64,39 +67,31 @@ class NoteTile extends StatelessWidget {
               ],
             ],
           ),
-          if (preview.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              preview,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  Symbols.schedule_rounded,
-                  size: AppSizes.iconSm,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  formatNoteUpdatedAt(note.updatedAt),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+          const SizedBox(height: AppSpacing.xs),
+          NotePreviewContent(note: note, maxLines: isGrid ? 6 : 4),
+          if (!isGrid) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Symbols.schedule_rounded,
+                    size: AppSizes.iconSm,
+                    color: colors.onSurfaceVariant.withValues(alpha: 0.7),
                   ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    formatNoteUpdatedAt(note.updatedAt),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

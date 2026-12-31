@@ -23,6 +23,7 @@ class CalendarDayView extends StatelessWidget {
     required this.onComplete,
     required this.onCreateAt,
     required this.onToggleTodos,
+    this.onReschedule,
   });
 
   final CalendarSelection selection;
@@ -33,6 +34,10 @@ class CalendarDayView extends StatelessWidget {
   final ValueChanged<PlannerEntry> onComplete;
   final ValueChanged<DateTime> onCreateAt;
   final VoidCallback onToggleTodos;
+
+  /// Called when an event is dragged to a new start/end time.
+  final void Function(UpcomingItem item, DateTime start, DateTime end)?
+      onReschedule;
 
   @override
   Widget build(BuildContext context) {
@@ -105,25 +110,6 @@ class CalendarDayView extends StatelessWidget {
                   : null,
             ),
           ),
-        if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Your day is wide open',
-                  style: theme.textTheme.titleSmall,
-                ),
-                Text(
-                  'Tap an hour to plan something.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
         const SizedBox(height: AppSpacing.sm),
         CalendarTimeline(
           day: day,
@@ -131,6 +117,7 @@ class CalendarDayView extends StatelessWidget {
           events: timed,
           onOpen: (item) => onOpen(PlannerEntry.fromUpcoming(item)),
           onCreateAt: onCreateAt,
+          onReschedule: onReschedule,
         ),
       ],
     );
@@ -177,7 +164,7 @@ class CalendarLaneRow extends StatelessWidget {
       UpcomingKind.todo => (
         Symbols.checklist_rounded,
         palette.slate,
-        'Due $time',
+        '',
       ),
     };
 

@@ -4,4 +4,8 @@ abstract final class PreferenceKeys {
   static const String textScale = 'ui_text_scale';
   static const String defaultCurrency = 'finance_default_currency';
   static const String exchangeRatesCache = 'finance_exchange_rates_cache';
+  static const String gettingStartedDismissed = 'home_getting_started_dismissed';
+  static const String notesViewMode = 'notes_view_mode';
+  static const String financeBudgetPeriods = 'finance_budget_periods';
+  static const String notesTodoOrder = 'notes_todo_order';
 }
