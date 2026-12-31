@@ -15,9 +15,10 @@ import '../utils/planner_display.dart';
 
 /// The hours of one day with its events. Overlapping events sit side by side.
 ///
-/// It shows the usual waking hours, and more when an event needs them. Tapping
-/// a free hour creates an event there.
-class CalendarTimeline extends StatelessWidget {
+/// Tapping a free hour highlights a quick-create block with top and bottom
+/// handles so the user can adjust the time before opening the form. Existing
+/// events also have top and bottom resize handles and can be dragged to move.
+class CalendarTimeline extends StatefulWidget {
   const CalendarTimeline({
     super.key,
     required this.day,
@@ -25,6 +26,7 @@ class CalendarTimeline extends StatelessWidget {
     required this.events,
     required this.onOpen,
     required this.onCreateAt,
+    this.onCreateRange,
     this.onReschedule,
   });
 
@@ -34,9 +36,12 @@ class CalendarTimeline extends StatelessWidget {
   final ValueChanged<UpcomingItem> onOpen;
   final ValueChanged<DateTime> onCreateAt;
 
+  /// Called when the user confirms a highlighted quick-create block.
+  final void Function(DateTime start, DateTime end)? onCreateRange;
+
   /// Called after dragging or resizing an event block (snapped to 15 minutes).
   final void Function(UpcomingItem item, DateTime start, DateTime end)?
-      onReschedule;
+  onReschedule;
 
   static const _firstHour = 7;
   static const _lastHour = 21;
@@ -47,7 +52,50 @@ class CalendarTimeline extends StatelessWidget {
   static const _minMinutes = 40;
 
   @override
+  State<CalendarTimeline> createState() => _CalendarTimelineState();
+}
+
+class _CalendarTimelineState extends State<CalendarTimeline> {
+  int? _draftStartMinute;
+  int? _draftEndMinute;
+
+  void _selectHour(int hour) {
+    setState(() {
+      _draftStartMinute = hour * 60;
+      _draftEndMinute = (hour + 1) * 60;
+    });
+  }
+
+  void _confirmDraft() {
+    final startM = _draftStartMinute;
+    final endM = _draftEndMinute;
+    if (startM == null || endM == null) return;
+    final day = widget.day;
+    final start = DateTime(day.year, day.month, day.day, 0, startM);
+    final end = DateTime(day.year, day.month, day.day, 0, endM);
+    setState(() {
+      _draftStartMinute = null;
+      _draftEndMinute = null;
+    });
+    if (widget.onCreateRange case final cb?) {
+      cb(start, end);
+    } else {
+      widget.onCreateAt(start);
+    }
+  }
+
+  void _updateDraft(int startMinute, int endMinute) {
+    final clampedStart = startMinute.clamp(0, 23 * 60 + 30);
+    final clampedEnd = endMinute.clamp(clampedStart + 30, 24 * 60);
+    setState(() {
+      _draftStartMinute = clampedStart;
+      _draftEndMinute = clampedEnd;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final day = widget.day;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
@@ -56,16 +104,27 @@ class CalendarTimeline extends StatelessWidget {
       1.0,
       2.0,
     );
-    final hourHeight = _hourHeight * scale;
-    final labelWidth = _labelWidth * scale;
+    final hourHeight = CalendarTimeline._hourHeight * scale;
+    final labelWidth = CalendarTimeline._labelWidth * scale;
 
-    final blocks = layoutTimeline(events, day, minMinutes: _minMinutes);
-    var first = _firstHour;
-    var last = _lastHour;
+    final blocks = layoutTimeline(
+      widget.events,
+      day,
+      minMinutes: CalendarTimeline._minMinutes,
+    );
+    var first = CalendarTimeline._firstHour;
+    var last = CalendarTimeline._lastHour;
     for (final block in blocks) {
       first = math.min(first, block.startMinute ~/ 60);
-      final end = math.max(block.endMinute, block.startMinute + _minMinutes);
+      final end = math.max(
+        block.endMinute,
+        block.startMinute + CalendarTimeline._minMinutes,
+      );
       last = math.max(last, (end / 60).ceil());
+    }
+    if (_draftStartMinute != null && _draftEndMinute != null) {
+      first = math.min(first, _draftStartMinute! ~/ 60);
+      last = math.max(last, (_draftEndMinute! / 60).ceil());
     }
     double top(int minute) => (minute / 60 - first) * hourHeight;
 
@@ -89,9 +148,7 @@ class CalendarTimeline extends StatelessWidget {
                       use24HourFormat: use24HourFormat,
                     ),
                     labelWidth: labelWidth,
-                    onTap: () => onCreateAt(
-                      DateTime(day.year, day.month, day.day, hour),
-                    ),
+                    onTap: () => _selectHour(hour),
                   ),
                 ),
               for (final gap in timelineGaps(blocks))
@@ -119,7 +176,7 @@ class CalendarTimeline extends StatelessWidget {
                   height:
                       math.max(
                             block.endMinute - block.startMinute,
-                            _minMinutes,
+                            CalendarTimeline._minMinutes,
                           ) /
                           60 *
                           hourHeight -
@@ -128,15 +185,43 @@ class CalendarTimeline extends StatelessWidget {
                     key: ValueKey('calendar-event-${block.item.key}'),
                     item: block.item,
                     hourHeight: hourHeight,
-                    onTap: () => onOpen(block.item),
-                    onReschedule: onReschedule == null || block.item.isBill
+                    onTap: () => widget.onOpen(block.item),
+                    onReschedule: widget.onReschedule == null || block.item.isBill
                         ? null
-                        : (start, end) => onReschedule!(block.item, start, end),
+                        : (start, end) =>
+                              widget.onReschedule!(block.item, start, end),
+                  ),
+                ),
+              if (_draftStartMinute != null && _draftEndMinute != null)
+                Positioned(
+                  top: top(_draftStartMinute!) + AppSizes.hairline,
+                  left: labelWidth,
+                  width: width,
+                  height:
+                      math.max(
+                            _draftEndMinute! - _draftStartMinute!,
+                            CalendarTimeline._minMinutes,
+                          ) /
+                          60 *
+                          hourHeight -
+                      AppSpacing.xxs,
+                  child: _QuickCreateBlock(
+                    day: day,
+                    startMinute: _draftStartMinute!,
+                    endMinute: _draftEndMinute!,
+                    hourHeight: hourHeight,
+                    use24HourFormat: use24HourFormat,
+                    onTap: _confirmDraft,
+                    onDismiss: () => setState(() {
+                      _draftStartMinute = null;
+                      _draftEndMinute = null;
+                    }),
+                    onAdjust: _updateDraft,
                   ),
                 ),
               _NowLine(
                 day: day,
-                clock: clock,
+                clock: widget.clock,
                 left: labelWidth,
                 topOf: top,
                 height: (last - first) * hourHeight,
@@ -219,7 +304,8 @@ class _EventBlock extends StatefulWidget {
 
 class _EventBlockState extends State<_EventBlock> {
   double _moveDeltaPx = 0;
-  double _resizeDeltaPx = 0;
+  double _topResizeDeltaPx = 0;
+  double _bottomResizeDeltaPx = 0;
 
   void _commitMove() {
     final cb = widget.onReschedule;
@@ -227,18 +313,36 @@ class _EventBlockState extends State<_EventBlock> {
     final snappedMinutes = (rawMinutes / 15).round() * 15;
     setState(() => _moveDeltaPx = 0);
     if (cb == null || snappedMinutes == 0) return;
-    final start = widget.item.at.toLocal().add(Duration(minutes: snappedMinutes));
-    final end = (widget.item.endAt ?? widget.item.at.add(const Duration(hours: 1)))
-        .toLocal()
-        .add(Duration(minutes: snappedMinutes));
+    final start = widget.item.at.toLocal().add(
+      Duration(minutes: snappedMinutes),
+    );
+    final end =
+        (widget.item.endAt ?? widget.item.at.add(const Duration(hours: 1)))
+            .toLocal()
+            .add(Duration(minutes: snappedMinutes));
     cb(start, end);
   }
 
-  void _commitResize() {
+  void _commitTopResize() {
     final cb = widget.onReschedule;
-    final rawMinutes = (_resizeDeltaPx / widget.hourHeight * 60).round();
+    final rawMinutes = (_topResizeDeltaPx / widget.hourHeight * 60).round();
     final snappedMinutes = (rawMinutes / 15).round() * 15;
-    setState(() => _resizeDeltaPx = 0);
+    setState(() => _topResizeDeltaPx = 0);
+    if (cb == null || snappedMinutes == 0) return;
+    final origStart = widget.item.at.toLocal();
+    final end =
+        (widget.item.endAt ?? widget.item.at.add(const Duration(hours: 1)))
+            .toLocal();
+    final maxStart = end.subtract(const Duration(minutes: 30));
+    final candidate = origStart.add(Duration(minutes: snappedMinutes));
+    cb(candidate.isAfter(maxStart) ? maxStart : candidate, end);
+  }
+
+  void _commitBottomResize() {
+    final cb = widget.onReschedule;
+    final rawMinutes = (_bottomResizeDeltaPx / widget.hourHeight * 60).round();
+    final snappedMinutes = (rawMinutes / 15).round() * 15;
+    setState(() => _bottomResizeDeltaPx = 0);
     if (cb == null || snappedMinutes == 0) return;
     final start = widget.item.at.toLocal();
     final origEnd =
@@ -275,7 +379,12 @@ class _EventBlockState extends State<_EventBlock> {
       child: Material(
         color: Color.alphaBlend(AppCategoryColors.tint(color), colors.surface),
         borderRadius: BorderRadius.circular(AppRadius.xs),
-        elevation: _moveDeltaPx != 0 || _resizeDeltaPx != 0 ? 4 : 0,
+        elevation:
+            _moveDeltaPx != 0 ||
+                _topResizeDeltaPx != 0 ||
+                _bottomResizeDeltaPx != 0
+            ? 4
+            : 0,
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
@@ -341,7 +450,32 @@ class _EventBlockState extends State<_EventBlock> {
                 ),
               ),
             ),
-            if (widget.onReschedule != null)
+            if (widget.onReschedule != null) ...[
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 14,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) => setState(
+                    () => _topResizeDeltaPx += details.delta.dy,
+                  ),
+                  onVerticalDragEnd: (_) => _commitTopResize(),
+                  onVerticalDragCancel: () =>
+                      setState(() => _topResizeDeltaPx = 0),
+                  child: Center(
+                    child: Container(
+                      width: 28,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -350,22 +484,24 @@ class _EventBlockState extends State<_EventBlock> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onVerticalDragUpdate: (details) => setState(
-                    () => _resizeDeltaPx += details.delta.dy,
+                    () => _bottomResizeDeltaPx += details.delta.dy,
                   ),
-                  onVerticalDragEnd: (_) => _commitResize(),
-                  onVerticalDragCancel: () => setState(() => _resizeDeltaPx = 0),
+                  onVerticalDragEnd: (_) => _commitBottomResize(),
+                  onVerticalDragCancel: () =>
+                      setState(() => _bottomResizeDeltaPx = 0),
                   child: Center(
                     child: Container(
                       width: 28,
                       height: 3,
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.45),
+                        color: color.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                     ),
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ),
@@ -382,6 +518,175 @@ class _EventBlockState extends State<_EventBlock> {
         onLongPressEnd: (_) => _commitMove(),
         onLongPressCancel: () => setState(() => _moveDeltaPx = 0),
         child: block,
+      ),
+    );
+  }
+}
+
+/// Highlighted quick-create block with top and bottom drag handles.
+class _QuickCreateBlock extends StatefulWidget {
+  const _QuickCreateBlock({
+    required this.day,
+    required this.startMinute,
+    required this.endMinute,
+    required this.hourHeight,
+    required this.use24HourFormat,
+    required this.onTap,
+    required this.onDismiss,
+    required this.onAdjust,
+  });
+
+  final DateTime day;
+  final int startMinute;
+  final int endMinute;
+  final double hourHeight;
+  final bool use24HourFormat;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+  final void Function(int startMinute, int endMinute) onAdjust;
+
+  @override
+  State<_QuickCreateBlock> createState() => _QuickCreateBlockState();
+}
+
+class _QuickCreateBlockState extends State<_QuickCreateBlock> {
+  double _topPx = 0;
+  double _bottomPx = 0;
+
+  void _commitTop() {
+    final delta = ((_topPx / widget.hourHeight * 60) / 15).round() * 15;
+    _topPx = 0;
+    if (delta != 0) widget.onAdjust(widget.startMinute + delta, widget.endMinute);
+  }
+
+  void _commitBottom() {
+    final delta = ((_bottomPx / widget.hourHeight * 60) / 15).round() * 15;
+    _bottomPx = 0;
+    if (delta != 0) widget.onAdjust(widget.startMinute, widget.endMinute + delta);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final start = DateTime(
+      widget.day.year,
+      widget.day.month,
+      widget.day.day,
+      0,
+      widget.startMinute,
+    );
+    final end = DateTime(
+      widget.day.year,
+      widget.day.month,
+      widget.day.day,
+      0,
+      widget.endMinute,
+    );
+    final time = plannerTimeRangeLabel(
+      start,
+      end,
+      use24HourFormat: widget.use24HourFormat,
+    );
+
+    return Material(
+      color: colors.primaryContainer.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InkWell(
+              onTap: widget.onTap,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.primary, width: 1.5),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'New event · $time',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onPrimaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        tooltip: 'Cancel',
+                        onPressed: widget.onDismiss,
+                        icon: Icon(
+                          Symbols.close_rounded,
+                          size: 16,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 14,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragUpdate: (d) => _topPx += d.delta.dy,
+              onVerticalDragEnd: (_) => _commitTop(),
+              onVerticalDragCancel: () => _topPx = 0,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 14,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragUpdate: (d) => _bottomPx += d.delta.dy,
+              onVerticalDragEnd: (_) => _commitBottom(),
+              onVerticalDragCancel: () => _bottomPx = 0,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

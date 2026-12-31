@@ -276,7 +276,6 @@ class _SafeToSpendCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final days = safe.daysLeft == 1 ? 'today' : 'for ${safe.daysLeft} days';
     return AppSurface(
       key: ValueKey('finances-safe-to-spend-$currency'),
       tone: AppSurfaceTone.tonal,
@@ -288,22 +287,13 @@ class _SafeToSpendCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Safe to spend today',
+                  'Remaining budget',
                   style: theme.textTheme.labelMedium,
                 ),
                 Text(
                   financeMoneyLabel(safe.perDayMinor, currency),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  safe.leftMinor == 0
-                      ? 'Your budgets are used up.'
-                      : '${financeMoneyLabel(safe.leftMinor, currency)} '
-                            'left in your budgets $days',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

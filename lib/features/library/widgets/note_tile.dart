@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_surface.dart';
-import '../utils/note_display.dart';
 import 'note_preview_content.dart';
 
 /// One note in the Notes list or bento grid with Google Keep–style preview.
@@ -69,29 +68,6 @@ class NoteTile extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           NotePreviewContent(note: note, maxLines: isGrid ? 6 : 4),
-          if (!isGrid) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    Symbols.schedule_rounded,
-                    size: AppSizes.iconSm,
-                    color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Flexible(
-                  child: Text(
-                    formatNoteUpdatedAt(note.updatedAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

@@ -54,7 +54,7 @@ class PlannerItemTile extends StatelessWidget {
 
     return AppSurface(
       tone: AppSurfaceTone.plain,
-      border: true,
+      elevated: true,
       radius: AppRadius.lg,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.sm,

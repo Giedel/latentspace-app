@@ -111,7 +111,6 @@ class _EventAgendaList extends ConsumerWidget {
       );
     }
 
-    final colors = Theme.of(context).colorScheme;
     return ListView(
       key: const ValueKey('planner-agenda-list'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -123,32 +122,26 @@ class _EventAgendaList extends ConsumerWidget {
         bottomPadding,
       ),
       children: [
-        AppSurface(
-          tone: AppSurfaceTone.plain,
-          elevated: true,
-          radius: AppRadius.lg,
-          padding: const EdgeInsetsDirectional.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < events.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: AppSizes.hairline,
-                    thickness: AppSizes.hairline,
-                    color: colors.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                _AgendaEventRow(
-                  key: ValueKey('planner-item-${events[i].key}'),
-                  entry: events[i],
-                  now: now,
-                  selected: events[i].key == selectedKey,
-                  onTap: () => onOpen(events[i]),
-                ),
-              ],
-            ],
+        for (var i = 0; i < events.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          AppSurface(
+            key: ValueKey('planner-item-${events[i].key}'),
+            tone: AppSurfaceTone.plain,
+            elevated: true,
+            selected: events[i].key == selectedKey,
+            radius: AppRadius.lg,
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            child: _AgendaEventRow(
+              entry: events[i],
+              now: now,
+              selected: events[i].key == selectedKey,
+              onTap: () => onOpen(events[i]),
+            ),
           ),
-        ),
+        ],
         if (footer != null) ...[
           const SizedBox(height: AppSpacing.xl),
           footer!,
@@ -160,7 +153,6 @@ class _EventAgendaList extends ConsumerWidget {
 
 class _AgendaEventRow extends StatelessWidget {
   const _AgendaEventRow({
-    super.key,
     required this.entry,
     required this.now,
     required this.selected,

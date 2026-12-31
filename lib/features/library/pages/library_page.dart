@@ -21,6 +21,7 @@ import '../../planner/providers/planner_providers.dart';
 import '../../planner/utils/complete_todo.dart';
 import '../../todos/providers/todos_providers.dart';
 import '../providers/library_providers.dart';
+import '../providers/notes_view_mode_provider.dart';
 import '../utils/note_editing.dart';
 import '../widgets/note_tile.dart';
 import 'note_editor_page.dart';
@@ -59,7 +60,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   final TextEditingController _searchController = TextEditingController();
   final DetailPaneController _pane = DetailPaneController();
   _NotesSectionTab _tab = _NotesSectionTab.all;
-  bool _isGridView = false;
   List<String> _todoOrder = const [];
 
   /// The open editor, or null while only the list is shown.
@@ -81,7 +81,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Future<void> _loadViewPreferences() async {
     try {
       final settings = ref.read(settingsRepositoryProvider);
-      final mode = await settings.getString(PreferenceKeys.notesViewMode);
       final rawOrder = await settings.getString(PreferenceKeys.notesTodoOrder);
       List<String> order = const [];
       if (rawOrder != null && rawOrder.isNotEmpty) {
@@ -91,24 +90,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         }
       }
       if (!mounted) return;
-      setState(() {
-        _isGridView = mode == 'grid';
-        _todoOrder = order;
-      });
+      setState(() => _todoOrder = order);
     } catch (_) {
-      // Keep default list layout.
-    }
-  }
-
-  Future<void> _toggleViewMode() async {
-    final next = !_isGridView;
-    setState(() => _isGridView = next);
-    try {
-      await ref
-          .read(settingsRepositoryProvider)
-          .setString(PreferenceKeys.notesViewMode, next ? 'grid' : 'list');
-    } catch (_) {
-      // Non-blocking UI preference.
+      // Keep default order.
     }
   }
 
@@ -297,6 +281,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final todos = ref.watch(todosProvider);
     final query = ref.watch(notesSearchQueryProvider).trim().toLowerCase();
     final isSearching = query.isNotEmpty;
+    final isGridView = ref.watch(notesViewModeProvider);
     final openNoteId = TwoPaneLayout.isWide(context) ? _editor?.noteId : null;
     ref.listen(activeNotesProvider, (_, next) {
       final noteId = _editor?.noteId;
@@ -344,48 +329,29 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             AppSpacing.xl,
             AppSpacing.sm,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('library-search'),
-                  controller: _searchController,
-                  onChanged: ref
-                      .read(notesSearchQueryProvider.notifier)
-                      .setQuery,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search…',
-                    prefixIcon: const Icon(
-                      Symbols.search_rounded,
-                      size: AppSizes.iconSm,
-                    ),
-                    suffixIcon: isSearching
-                        ? IconButton(
-                            key: const ValueKey('library-search-clear'),
-                            tooltip: 'Clear search',
-                            onPressed: _clearSearch,
-                            icon: const Icon(
-                              Symbols.close_rounded,
-                              size: AppSizes.iconSm,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
+          child: TextField(
+            key: const ValueKey('library-search'),
+            controller: _searchController,
+            onChanged: ref.read(notesSearchQueryProvider.notifier).setQuery,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search…',
+              prefixIcon: const Icon(
+                Symbols.search_rounded,
+                size: AppSizes.iconSm,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              IconButton(
-                key: const ValueKey('library-view-toggle'),
-                tooltip: _isGridView ? 'Row list view' : 'Bento grid view',
-                onPressed: _toggleViewMode,
-                icon: Icon(
-                  _isGridView
-                      ? Symbols.view_agenda_rounded
-                      : Symbols.grid_view_rounded,
-                ),
-              ),
-            ],
+              suffixIcon: isSearching
+                  ? IconButton(
+                      key: const ValueKey('library-search-clear'),
+                      tooltip: 'Clear search',
+                      onPressed: _clearSearch,
+                      icon: const Icon(
+                        Symbols.close_rounded,
+                        size: AppSizes.iconSm,
+                      ),
+                    )
+                  : null,
+            ),
           ),
         ),
         Padding(
@@ -603,7 +569,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                               ),
                       );
                     }
-                    if (_isGridView) {
+                    if (isGridView) {
                       return _BentoNotesGrid(
                         notes: items,
                         openNoteId: openNoteId,

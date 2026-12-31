@@ -88,12 +88,12 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
 
   static const _defaultHour = 9;
 
-  Future<void> _openCreateAt(DateTime start) => _openForm(
+  Future<void> _openCreateAt(DateTime start, {DateTime? end}) => _openForm(
     draft: PlannerDraft(
       kind: UpcomingKind.event,
       title: '',
       at: start,
-      endAt: start.add(const Duration(hours: 1)),
+      endAt: end ?? start.add(const Duration(hours: 1)),
     ),
   );
 
@@ -358,6 +358,8 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
                             .selectTab(ShellDestination.finances),
                         onComplete: _complete,
                         onCreateAt: _openCreateAt,
+                        onCreateRange: (start, end) =>
+                            _openCreateAt(start, end: end),
                         onReschedule: _reschedule,
                       ),
               ),
