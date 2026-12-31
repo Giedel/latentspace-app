@@ -80,6 +80,21 @@ class HomeFinance {
       .fold(0, (sum, budget) => sum + amount(budget));
 }
 
+/// Active bills that are overdue or due today (UTC calendar-date compare).
+final homeAttentionBillsProvider = FutureProvider.autoDispose<List<FinanceBill>>(
+  (ref) async {
+    ref.reloadWhenChanged((database) => [database.financeBills]);
+    final service = ref.watch(financeServiceProvider);
+    final now = ref.watch(financeClockProvider)();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final bills = await service.listActiveBills();
+    return [
+      for (final bill in bills)
+        if (!bill.nextDueOn.isAfter(today)) bill,
+    ]..sort((a, b) => a.nextDueOn.compareTo(b.nextDueOn));
+  },
+);
+
 /// What was spent in the current month, whatever month Finances shows.
 final homeFinanceProvider = FutureProvider.autoDispose<List<HomeFinance>>((
   ref,

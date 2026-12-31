@@ -42,7 +42,7 @@ class _TaskHistoryPageState extends ConsumerState<TaskHistoryPage> {
   Widget build(BuildContext context) {
     final openTaskId = _openTaskId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Task History')),
+      appBar: AppBar(title: const Text('Assistant activity')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppSizes.maxTwoPaneWidth),
@@ -74,7 +74,7 @@ class _TaskHistoryPageState extends ConsumerState<TaskHistoryPage> {
           loading: () =>
               const SkeletonList(leading: true, label: 'Loading tasks'),
           error: (_, _) => LoadError(
-            title: 'Task history is unavailable',
+            title: 'Assistant activity is unavailable',
             message:
                 'Something went wrong while loading your finished tasks. '
                 'Nothing was changed.',

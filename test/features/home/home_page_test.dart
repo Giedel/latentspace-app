@@ -8,13 +8,11 @@ import 'package:latentspace/core/notes/notes_service.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/finances/providers/finance_providers.dart';
-import 'package:latentspace/features/finances/widgets/finance_transaction_sheet.dart';
 import 'package:latentspace/features/home/pages/home_page.dart';
 import 'package:latentspace/features/home/providers/home_clock_provider.dart';
 import 'package:latentspace/features/home/providers/home_providers.dart';
 import 'package:latentspace/features/library/pages/note_editor_page.dart';
 import 'package:latentspace/features/planner/providers/planner_providers.dart';
-import 'package:latentspace/features/planner/widgets/planner_item_sheet.dart';
 import 'package:latentspace/features/todos/pages/todos_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -108,10 +106,10 @@ void main() {
     await pump(tester);
 
     expect(find.text('Good morning.'), findsOneWidget);
-    expect(find.text('All clear. Nothing needs attention.'), findsOneWidget);
+    expect(find.text('All clear'), findsOneWidget);
     expect(find.text('Nothing more today.'), findsOneWidget);
     expect(find.text('No open to-dos.'), findsOneWidget);
-    expect(find.text('No spending recorded this month.'), findsOneWidget);
+    expect(find.text('No spending tracked this month.'), findsOneWidget);
     expect(find.text('Your notes appear here.'), findsOneWidget);
     await close(tester);
   });
@@ -124,7 +122,8 @@ void main() {
       dueAt: DateTime(2026, 5, 5, 9),
     );
     await pump(tester);
-    expect(find.text('Needs attention (1)'), findsOneWidget);
+    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-card')), findsOneWidget);
 
     await tap(
       tester,
@@ -134,11 +133,11 @@ void main() {
       ),
     );
     expect((await scheduling.listOpenTodos()), isEmpty);
-    expect(find.text('All clear. Nothing needs attention.'), findsOneWidget);
+    expect(find.text('All clear'), findsOneWidget);
 
     await tap(tester, find.text('Undo'));
     expect((await scheduling.listOpenTodos()).single.id, todo.id);
-    expect(find.text('Needs attention (1)'), findsOneWidget);
+    expect(find.text('Needs attention'), findsOneWidget);
     await close(tester);
   });
 
@@ -278,15 +277,13 @@ void main() {
     );
     await pump(tester);
 
-    expect(
-      within('home-finances', find.text('Spent this month')),
-      findsNWidgets(2),
-    );
+    expect(within('home-finances', find.text('Spent')), findsNWidgets(2));
     expect(within('home-finances', find.textContaining('40%')), findsOneWidget);
     expect(
-      within('home-finances', find.text('Safe to spend a day')),
+      within('home-finances', find.text('Safe to spend')),
       findsWidgets,
     );
+    expect(within('home-finances', find.text('Details')), findsOneWidget);
     await close(tester);
   });
 
@@ -313,19 +310,55 @@ void main() {
     await close(tester);
   });
 
-  for (final (name, type) in [
-    ('event', PlannerItemSheet),
-    ('todo', PlannerItemSheet),
-    ('note', NoteEditorPage),
-    ('expense', FinanceTransactionSheet),
-  ]) {
-    testWidgets('quick add opens the form for a new $name', (tester) async {
-      await pump(tester);
-      await tap(tester, find.byKey(ValueKey('home-add-$name')));
-      expect(find.byType(type), findsOneWidget);
-      await close(tester);
-    });
-  }
+  testWidgets('quick add pills and recent tasks are removed from Home', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.byKey(const ValueKey('home-add-event')), findsNothing);
+    expect(find.byKey(const ValueKey('home-add-todo')), findsNothing);
+    expect(find.byKey(const ValueKey('home-add-note')), findsNothing);
+    expect(find.byKey(const ValueKey('home-add-expense')), findsNothing);
+    expect(find.text('Recent tasks'), findsNothing);
+    expect(find.text('View all history'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('attention includes starting-soon events and due bills', (
+    tester,
+  ) async {
+    await scheduling.createEvent(
+      title: 'Team standup',
+      startAt: now.add(const Duration(minutes: 30)),
+      endAt: now.add(const Duration(hours: 1)),
+    );
+    await pump(
+      tester,
+      overrides: [
+        homeAttentionBillsProvider.overrideWith(
+          (_) async => [
+            FinanceBill(
+              id: 'bill-1',
+              name: 'Internet',
+              amountMinor: 150000,
+              currency: 'PHP',
+              frequency: 'monthly',
+              firstDueOn: DateTime.utc(2026, 4, 6),
+              nextDueOn: DateTime.utc(2026, 5, 6),
+              showOnCalendar: true,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    expect(within('attention-card', find.text('Team standup')), findsOneWidget);
+    expect(find.textContaining('Starting soon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-bill:bill-1')), findsOneWidget);
+    expect(find.textContaining('Bill due today'), findsOneWidget);
+    await close(tester);
+  });
 
   testWidgets('one part that fails leaves the others, and can be retried', (
     tester,
@@ -350,7 +383,7 @@ void main() {
 
     fails = false;
     await tap(tester, find.text('Try again'));
-    expect(find.text('No spending recorded this month.'), findsOneWidget);
+    expect(find.text('No spending tracked this month.'), findsOneWidget);
     await close(tester);
   });
 

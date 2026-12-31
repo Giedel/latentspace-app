@@ -1,7 +1,5 @@
-import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
-import '../../../core/navigation/app_navigation_gateway.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_strings.dart';
@@ -9,19 +7,14 @@ import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/friendly_time.dart';
 import '../../../shared/large_text.dart';
-import '../../../shared/widgets/app_icon_badge.dart';
 import '../../../shared/widgets/app_reveal.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_surface.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../chat/controllers/chat_controller.dart';
-import '../../history/pages/task_detail_page.dart';
-import '../../history/pages/task_history_page.dart';
-import '../../history/providers/history_providers.dart';
-import '../../history/widgets/task_history_tile.dart';
-import '../../shell/controllers/assistant_overlay_controller.dart';
 import '../../planner/providers/planner_providers.dart';
+import '../../shell/controllers/assistant_overlay_controller.dart';
 import '../../todos/providers/todos_providers.dart';
 import '../providers/home_clock_provider.dart';
 import '../providers/home_providers.dart';
@@ -29,14 +22,11 @@ import '../widgets/attention_section.dart';
 import '../widgets/home_day_cards.dart';
 import '../widgets/home_finance_card.dart';
 import '../widgets/home_notes_section.dart';
-import '../widgets/quick_add_row.dart';
-
-import 'package:material_symbols_icons/symbols.dart';
 
 /// Home dashboard for the application shell.
 ///
 /// Renders only data that already exists: what needs attention, the rest of the
-/// day, open to-dos, the month's spending, notes, chats and finished tasks.
+/// day, open to-dos, the month's spending, notes, and recent chats.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -65,6 +55,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     ref
       ..invalidate(homeTodayProvider)
       ..invalidate(homeFinanceProvider)
+      ..invalidate(homeAttentionBillsProvider)
       ..invalidate(todosProvider)
       ..invalidate(plannerAgendaProvider);
     setState(() {});
@@ -72,7 +63,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final recentTasks = ref.watch(terminalTasksProvider);
     final recentConversations = ref.watch(conversationListProvider);
 
     void openAssistant([String? conversationId]) {
@@ -85,15 +75,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       ref.read(assistantOverlayControllerProvider.notifier).open();
     }
 
-    void openHistory() {
-      Navigator.of(context).push(
-        AppPageRoute<void>(
-          destination: ApplicationDestinationId.taskHistory,
-          builder: (_) => const TaskHistoryPage(),
-        ),
-      );
-    }
-
     final now = ref.watch(homeClockProvider)();
     // Cards grow with the user's text size so two-line titles never clip.
     final cardScale = MediaQuery.textScalerOf(context)
@@ -101,7 +82,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         .clamp(1.0, 1.4);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.xl,
         AppSpacing.sm,
         AppSpacing.xl,
@@ -116,8 +97,6 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         const SizedBox(height: AppSpacing.xl),
         const AppReveal(offset: 10, child: AttentionSection()),
-        const SizedBox(height: AppSpacing.lg),
-        const AppReveal(offset: 10, child: QuickAddRow()),
         const SizedBox(height: AppSpacing.lg),
         const AppReveal(offset: 18, child: _DayCards()),
         const SizedBox(height: AppSpacing.xxl),
@@ -135,7 +114,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           data: (conversations) {
             final shown = conversations.take(4).toList();
             if (shown.isEmpty) {
-              return _QuietEmptyRow(
+              return _QuietEmptyCard(
                 icon: Symbols.forum_rounded,
                 title: AppStrings.recentChatsEmptyTitle,
                 message: AppStrings.recentChatsEmptyMessage,
@@ -147,9 +126,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.xs,
-                  right: AppSpacing.xs,
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.xs,
+                  end: AppSpacing.xs,
                   bottom: AppSpacing.xs,
                 ),
                 itemCount: shown.length,
@@ -169,63 +148,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             label: 'Loading recent chats',
             child: SkeletonTile(),
           ),
-          error: (_, _) => AppSurface(
+          error: (_, _) => const AppSurface(
             child: EmptyState(
               icon: Symbols.cloud_off_rounded,
-              title: AppStrings.recentTasksUnavailable,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-        AppReveal(
-          offset: 10,
-          child: SectionHeader(
-            title: AppStrings.recentTasksTitle,
-            actionLabel: AppStrings.viewAllHistory,
-            onAction: openHistory,
-          ),
-        ),
-        recentTasks.when(
-          data: (tasks) {
-            final shown = tasks.take(AppSizes.recentTaskLimit).toList();
-            if (shown.isEmpty) {
-              return AppSurface(
-                child: EmptyState(
-                  icon: Symbols.check_circle_outline_rounded,
-                  title: AppStrings.recentTasksEmptyTitle,
-                  message: AppStrings.recentTasksEmptyMessage,
-                ),
-              );
-            }
-            return Column(
-              children: [
-                for (final task in shown)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: TaskHistoryTile(
-                      task: task,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          AppPageRoute<void>(
-                            destination: ApplicationDestinationId.taskDetail,
-                            taskId: task.id,
-                            builder: (_) => TaskDetailPage(taskId: task.id),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            );
-          },
-          loading: () => const AppSkeleton(
-            label: 'Loading recent tasks',
-            child: SkeletonTile(leading: true),
-          ),
-          error: (_, _) => AppSurface(
-            child: EmptyState(
-              icon: Symbols.cloud_off_rounded,
-              title: AppStrings.recentTasksUnavailable,
+              title: 'Chats are unavailable right now.',
             ),
           ),
         ),
@@ -387,8 +313,8 @@ class _ConversationCard extends StatelessWidget {
   }
 }
 
-class _QuietEmptyRow extends StatelessWidget {
-  const _QuietEmptyRow({
+class _QuietEmptyCard extends StatelessWidget {
+  const _QuietEmptyCard({
     required this.icon,
     required this.title,
     required this.message,
@@ -403,39 +329,45 @@ class _QuietEmptyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return AppSurface(
       tone: AppSurfaceTone.plain,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      radius: AppRadius.lg,
       border: true,
       onTap: onTap,
-      child: Row(
-        children: [
-          AppIconBadge(
-            icon: icon,
-            background: theme.colorScheme.primary.withValues(alpha: 0.08),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 132),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(AppSpacing.lg),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: theme.textTheme.titleSmall),
+                ExcludeSemantics(
+                  child: Icon(
+                    icon,
+                    size: AppSizes.iconLg,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   message,
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
-          Icon(
-            Symbols.arrow_forward_rounded,
-            size: AppSizes.iconSm,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ],
+        ),
       ),
     );
   }

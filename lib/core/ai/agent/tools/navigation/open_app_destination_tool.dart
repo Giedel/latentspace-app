@@ -39,7 +39,7 @@ class OpenAppDestinationTool implements AgentTool {
   @override
   String get description =>
       'Open a supported application page (Home, Calendar, Notes, To-dos, Finances, '
-      'Settings, Memory, Task History, or Task Detail for an existing task id). '
+      'Settings, Memory, Assistant activity, or Task Detail for an existing task id). '
       'Navigation only changes the visible page; it never edits data.';
 
   @override

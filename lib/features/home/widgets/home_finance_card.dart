@@ -7,6 +7,7 @@ import '../../../core/navigation/app_navigation_gateway.dart';
 import '../../../core/theme/app_category_colors.dart';
 import '../../../core/theme/app_status_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/large_text.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../finances/utils/finance_display.dart';
 import '../../finances/widgets/finance_meter.dart';
@@ -23,6 +24,7 @@ class HomeFinanceCard extends ConsumerWidget {
     icon: Symbols.account_balance_wallet_rounded,
     color: AppCategoryColors.of(context).amber,
     title: 'Finances',
+    actionLabel: 'Details',
     onOpen: () => ref
         .read(appNavigationGatewayProvider)
         .openDestination(ApplicationDestinationId.finances),
@@ -42,7 +44,7 @@ class HomeFinanceCard extends ConsumerWidget {
           data: (currencies) => currencies.isEmpty
               ? const HomeCardMessage(
                   icon: Symbols.savings_rounded,
-                  text: 'No spending recorded this month.',
+                  text: 'No spending tracked this month.',
                 )
               : Column(
                   spacing: AppSpacing.md,
@@ -72,70 +74,161 @@ class _Currency extends StatelessWidget {
       budgetLimitMinor: limit,
     ) = finance;
     final percent = limit == 0 ? 0 : spent * 100 ~/ limit;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: AppSpacing.xxl,
-          runSpacing: AppSpacing.sm,
-          children: [
-            _Figure(
-              label: 'Spent this month',
-              value: financeMoneyLabel(finance.spentMinor, currency),
-            ),
-            if (safeToSpend != null)
-              _Figure(
-                label: 'Safe to spend a day',
-                value: financeMoneyLabel(safeToSpend.perDayMinor, currency),
-              ),
-          ],
-        ),
-        if (limit > 0) ...[
-          const SizedBox(height: AppSpacing.md),
-          FinanceMeter(
+    final useColumns =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.medium &&
+        !isLargeText(context);
+
+    final spentFigure = _Figure(
+      label: 'Spent',
+      value: financeMoneyLabel(finance.spentMinor, currency),
+    );
+    final safeFigure = safeToSpend == null
+        ? null
+        : _Figure(
+            label: 'Safe to spend',
+            value: financeMoneyLabel(safeToSpend.perDayMinor, currency),
+            suffix: '/day',
+            valueColor: colors.primary,
+          );
+    final budgetMeter = limit > 0
+        ? _BudgetPace(
+            spentLabel: financeMoneyLabel(spent, currency),
+            limitLabel: financeMoneyLabel(limit, currency),
+            percent: percent,
             value: (spent / limit).clamp(0.0, 1.0),
             color: spent > limit
                 ? colors.error
                 : percent >= _nearlyUsedPercent
                 ? AppStatusColors.of(context).warning
                 : colors.primary,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Budgets: ${financeMoneyLabel(spent, currency)} of '
-            '${financeMoneyLabel(limit, currency)} ($percent%)',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
+          )
+        : null;
+
+    if (useColumns) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.xl,
+        children: [
+          spentFigure,
+          ?safeFigure,
+          if (budgetMeter != null) Expanded(child: budgetMeter),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpacing.xxl,
+          runSpacing: AppSpacing.sm,
+          children: [spentFigure, ?safeFigure],
+        ),
+        if (budgetMeter != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          budgetMeter,
         ],
       ],
     );
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value});
+class _BudgetPace extends StatelessWidget {
+  const _BudgetPace({
+    required this.spentLabel,
+    required this.limitLabel,
+    required this.percent,
+    required this.value,
+    required this.color,
+  });
 
-  final String label;
-  final String value;
+  final String spentLabel;
+  final String limitLabel;
+  final int percent;
+  final double value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Budgets',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$percent%',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        FinanceMeter(value: value, color: color),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '$spentLabel of $limitLabel',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  const _Figure({
+    required this.label,
+    required this.value,
+    this.suffix,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final String? suffix;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: colors.onSurfaceVariant,
           ),
         ),
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
+        Text.rich(
+          TextSpan(
+            text: value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: valueColor ?? colors.onSurface,
+            ),
+            children: [
+              if (suffix != null)
+                TextSpan(
+                  text: suffix,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+            ],
           ),
         ),
       ],

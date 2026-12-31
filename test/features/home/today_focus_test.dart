@@ -80,7 +80,7 @@ void main() {
         },
       );
 
-      expect(find.text('Needs attention (1)'), findsOneWidget);
+      expect(find.text('Needs attention'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('today-focus-task-failed')),
@@ -196,7 +196,7 @@ void main() {
       },
     );
 
-    expect(find.text('Needs attention (1)'), findsOneWidget);
+    expect(find.text('Needs attention'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _disposeApp(tester);
