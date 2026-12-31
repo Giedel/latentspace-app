@@ -36,24 +36,9 @@ class FinanceSummarySection extends StatelessWidget {
       children: [
         const SectionHeader(title: 'Summary'),
         if (!hasTotals)
-          AppSurface(
-            tone: AppSurfaceTone.tonal,
-            child: Row(
-              children: [
-                Icon(
-                  Symbols.receipt_long_rounded,
-                  size: AppSizes.iconMd,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'No activity in ${financeMonthLabel(month)}.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
+          FinanceSectionEmptyCard(
+            icon: Symbols.receipt_long_rounded,
+            message: 'No activity in ${financeMonthLabel(month)}.',
           )
         else
           for (final total in summary.currencyTotals) ...[
@@ -319,6 +304,61 @@ class _Figure extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Centered bordered empty-state card reused across Finances sections.
+class FinanceSectionEmptyCard extends StatelessWidget {
+  const FinanceSectionEmptyCard({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return AppSurface(
+      tone: AppSurfaceTone.plain,
+      border: true,
+      radius: AppRadius.lg,
+      padding: EdgeInsetsDirectional.zero,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 112),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(icon, size: AppSizes.iconLg, color: color),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: color),
+                ),
+                if (action case final action?) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  action,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -121,47 +121,22 @@ class FinancesPage extends ConsumerWidget {
                   ),
                 ),
               ),
-              data: (data) => data.isEmpty
-                  ? _FinanceMessage(
-                      child: EmptyState(
-                        icon: Symbols.account_balance_wallet_rounded,
-                        title: 'No finances yet',
-                        message:
-                            'Record income and expenses to see your month at '
-                            'a glance.',
-                        action: Wrap(
-                          spacing: AppSpacing.sm,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            FilledButton(
-                              onPressed: () =>
-                                  _openTransactionSheet(context, ref, data),
-                              child: const Text('Add transaction'),
-                            ),
-                            TextButton(
-                              onPressed: () => _openBudgetSheet(context, data),
-                              child: const Text('Add budget'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : _FinanceList(
-                      data: data,
-                      now: ref.read(financeClockProvider)(),
-                      onAddTransaction: () =>
-                          _openTransactionSheet(context, ref, data),
-                      onOpenTransaction: (transaction) => _openTransactionSheet(
-                        context,
-                        ref,
-                        data,
-                        existing: transaction,
-                      ),
-                      onAddBudget: () => _openBudgetSheet(context, data),
-                      onOpenBudget: (progress) =>
-                          _openBudgetSheet(context, data, existing: progress),
-                      onOpenSheet: (sheet) => _openSheet(context, sheet),
-                    ),
+              data: (data) => _FinanceList(
+                data: data,
+                now: ref.read(financeClockProvider)(),
+                onAddTransaction: () =>
+                    _openTransactionSheet(context, ref, data),
+                onOpenTransaction: (transaction) => _openTransactionSheet(
+                  context,
+                  ref,
+                  data,
+                  existing: transaction,
+                ),
+                onAddBudget: () => _openBudgetSheet(context, data),
+                onOpenBudget: (progress) =>
+                    _openBudgetSheet(context, data, existing: progress),
+                onOpenSheet: (sheet) => _openSheet(context, sheet),
+              ),
             ),
           ),
         ),

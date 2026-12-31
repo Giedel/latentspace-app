@@ -132,6 +132,8 @@ void main() {
 
     // The ring starts at the top with the largest part, so left of the top is
     // the last one.
+    await tester.ensureVisible(key('finances-donut'));
+    await tester.pumpAndSettle();
     final ring = tester.getRect(key('finances-donut'));
     await tester.tapAt(ring.topCenter + const Offset(-20, 12));
     await tester.pumpAndSettle();

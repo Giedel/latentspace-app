@@ -11,6 +11,7 @@ import '../../../shared/widgets/section_header.dart';
 import '../models/finance_filter.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
+import 'finance_summary_section.dart';
 
 /// Left inset of a row's text: row padding, badge width and badge gap.
 const double _rowTextInset = AppSpacing.md + 36 + AppSpacing.md;
@@ -109,27 +110,12 @@ class _FinanceTransactionSectionState
             ),
           ),
         if (widget.transactions.isEmpty)
-          AppSurface(
-            tone: AppSurfaceTone.tonal,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Icon(
-                  Symbols.receipt_long_rounded,
-                  size: AppSizes.iconMd,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'No transactions this month.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                TextButton(onPressed: widget.onAdd, child: const Text('Add')),
-              ],
+          FinanceSectionEmptyCard(
+            icon: Symbols.receipt_long_rounded,
+            message: 'No transactions this month.',
+            action: TextButton(
+              onPressed: widget.onAdd,
+              child: const Text('Add transaction'),
             ),
           )
         else ...[
@@ -223,18 +209,45 @@ class _FinanceTransactionSectionState
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final (kind, label) in const [
-              (null, 'All'),
-              ('expense', 'Expenses'),
-              ('income', 'Income'),
-            ])
-              ChoiceChip(
-                key: ValueKey('finances-filter-${kind ?? 'all'}'),
-                label: Text(label),
-                selected: filter.slice == null && filter.kind == kind,
-                onSelected: (_) => controller.showKind(kind),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: 'all',
+                    label: Text(
+                      'All',
+                      key: ValueKey('finances-filter-all'),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: 'expense',
+                    label: Text(
+                      'Expense',
+                      key: ValueKey('finances-filter-expense'),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: 'income',
+                    label: Text(
+                      'Income',
+                      key: ValueKey('finances-filter-income'),
+                    ),
+                  ),
+                ],
+                selected: {
+                  if (filter.slice == null) filter.kind ?? 'all' else 'all',
+                },
+                onSelectionChanged: (next) {
+                  final value = next.single;
+                  controller.showKind(value == 'all' ? null : value);
+                },
               ),
+            ),
             if (filter.slice case final slice?)
               InputChip(
                 key: const ValueKey('finances-filter-slice'),
