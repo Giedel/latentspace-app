@@ -1,5 +1,6 @@
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_exceptions.dart';
@@ -23,6 +24,13 @@ class CompleteTodoTool implements AgentTool, FindsTarget {
 
   @override
   String get risk => ToolRisk.change;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.todos,
+    ToolOperation.complete,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility =>

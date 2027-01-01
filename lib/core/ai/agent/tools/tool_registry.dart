@@ -21,7 +21,7 @@ class ToolRegistry {
   /// is satisfied by [environment].
   ToolRegistry availableIn(ToolEnvironment environment) {
     final filtered = ToolRegistry();
-    for (final tool in all) {
+    for (final tool in inOrder) {
       if (tool.availability.isSatisfiedBy(environment)) {
         filtered.register(tool);
       }
@@ -35,13 +35,16 @@ class ToolRegistry {
   /// the existing filesystem toolset.
   ToolRegistry excluding(Set<String> names) {
     final filtered = ToolRegistry();
-    for (final tool in all) {
+    for (final tool in inOrder) {
       if (!names.contains(tool.name)) {
         filtered.register(tool);
       }
     }
     return filtered;
   }
+
+  /// Every tool as registered. The model is shown them in this order.
+  Iterable<AgentTool> get inOrder => _tools.values;
 
   List<AgentTool> get all {
     final tools = _tools.values.toList()

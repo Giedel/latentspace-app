@@ -1,4 +1,5 @@
 import '../../../../memory/memory_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_exceptions.dart';
@@ -21,6 +22,13 @@ class ReadMemoryTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.memory,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

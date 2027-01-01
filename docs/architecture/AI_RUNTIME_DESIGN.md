@@ -502,8 +502,12 @@ fixed rule looks at the user's words, before or after the model does:
 
 ### 13.6 Action directory and gateway
 
-- `ActionDirectory` groups the available registry tools by `ApplicationKnowledgeCatalog`
-  area. Direct chat takes its domain list and `inspectDomain` declaration from it.
+- Each tool states in `AgentTool.behavior` its area, its operation, and what running it twice
+  does. Nothing of this is read from its name. `ApplicationKnowledgeCatalog` keeps only the
+  areas and pages.
+- `ActionDirectory` groups the tools that are available now by area. Direct chat takes its
+  domain list and `inspectDomain` declaration from it. An area or function that exists but
+  cannot be used now is answered with `unavailable` and the reason, not as unknown.
 - `ActionGateway` starts with the common lookups. `inspectDomain(domain, action)` replaces
   them with the domain's lookups plus the tools for one action: `read`, `add`, `change`,
   or `delete`. Opening another closes the first. There is no limit on areas; each opening costs a

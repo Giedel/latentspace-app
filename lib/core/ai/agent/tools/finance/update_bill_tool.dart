@@ -1,4 +1,5 @@
 import '../../../../finance/finance_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -22,6 +23,13 @@ class UpdateBillTool implements AgentTool, FindsTarget, FindsCategory {
 
   @override
   String get risk => ToolRisk.change;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.bills,
+    ToolOperation.change,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

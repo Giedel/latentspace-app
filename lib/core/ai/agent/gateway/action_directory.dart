@@ -1,7 +1,6 @@
 import '../../application_knowledge/application_knowledge_catalog.dart';
 import '../../application_knowledge/application_knowledge_models.dart';
 import '../../runtime/interfaces/inference_turn.dart';
-import '../agent_status.dart';
 import '../tools/agent_tool.dart';
 import '../tools/tool_registry.dart';
 
@@ -13,14 +12,11 @@ enum DomainAction {
   change,
   delete;
 
-  static DomainAction of(AgentTool tool) => switch (tool.risk) {
-    ToolRisk.change || ToolRisk.destructive =>
-      tool.name.startsWith('delete_')
-          ? delete
-          : tool.name.startsWith('create_') || tool.name.startsWith('save_')
-          ? add
-          : change,
-    _ => read,
+  static DomainAction of(AgentTool tool) => switch (tool.behavior.operation) {
+    ToolOperation.find || ToolOperation.read || ToolOperation.navigate => read,
+    ToolOperation.add => add,
+    ToolOperation.change || ToolOperation.complete => change,
+    ToolOperation.delete => delete,
   };
 }
 
@@ -45,13 +41,11 @@ class ActionDomain {
   List<AgentTool> toolsFor(DomainAction action) => [
     for (final tool in tools)
       if (DomainAction.of(tool) == action ||
-          _isLookup(tool) ||
-          action == DomainAction.delete && tool.name.startsWith('complete_'))
+          tool.behavior.operation == ToolOperation.find ||
+          action == DomainAction.delete &&
+              tool.behavior.operation == ToolOperation.complete)
         tool,
   ];
-
-  bool _isLookup(AgentTool tool) =>
-      tool.name.startsWith('list_') || tool.name.startsWith('search_');
 
   Set<DomainAction> get actions => {
     for (final tool in tools) DomainAction.of(tool),
@@ -64,38 +58,33 @@ class ActionDomain {
 
 /// The domains the model can open, derived from the catalog and the registry.
 ///
-/// Grouping comes from [ApplicationKnowledgeCatalog]; tools, schemas, and
-/// availability come from the registry. Nothing is listed by hand.
+/// The areas come from [ApplicationKnowledgeCatalog]. Each tool says itself
+/// which area it belongs to, what it does and what it needs.
 class ActionDirectory {
-  ActionDirectory(ToolRegistry available)
-    : domains = List.unmodifiable([
-        for (final area in ApplicationKnowledgeCatalog.areas)
-          if (_toolsOf(area, available) case final tools when tools.isNotEmpty)
-            ActionDomain(
-              name: area.id.name,
-              purpose: area.purpose,
-              limitations: area.limitations,
-              tools: tools,
-            ),
-      ]);
+  ActionDirectory(
+    this._registry, {
+    ToolEnvironment environment = const ToolEnvironment(),
+  }) : domains = List.unmodifiable([
+         for (final area in ApplicationKnowledgeCatalog.areas)
+           if (_toolsOf(area, _registry.availableIn(environment))
+               case final tools when tools.isNotEmpty)
+             ActionDomain(
+               name: area.id.name,
+               purpose: area.purpose,
+               limitations: area.limitations,
+               tools: tools,
+             ),
+       ]);
 
   static const inspectDomain = 'inspectDomain';
 
-  /// Common lookups that are declared without opening a domain, so most
-  /// questions about the user's data need no extra step.
-  static const _directLookups = {
-    'list_upcoming',
-    'list_notes',
-    'search_notes',
-    'list_transactions',
-    'list_budgets',
-    'summarize_spending',
-  };
+  final ToolRegistry _registry;
 
+  /// Lookups that are declared without opening a domain.
   late final List<AgentTool> directLookups = [
     for (final domain in domains)
       for (final tool in domain.tools)
-        if (_directLookups.contains(tool.name)) tool,
+        if (tool.behavior.isCommon) tool,
   ];
 
   final List<ActionDomain> domains;
@@ -109,6 +98,30 @@ class ActionDirectory {
       if (domain.name == current) return domain;
     }
     return null;
+  }
+
+  /// Why an area the app knows cannot be used now, or null if it can or if there
+  /// is no such area.
+  String? whyUnavailable(Object? name) {
+    final area = ApplicationAreaId.values
+        .asNameMap()[_formerNames[name] ?? name];
+    if (area == null || find(area.name) != null) return null;
+    final known = ApplicationKnowledgeCatalog.areaById(area)!;
+    return switch (known.access) {
+      ApplicationAreaAccess.assistant =>
+        '${known.label} cannot be used for this request. '
+            '${known.limitations.first}',
+      ApplicationAreaAccess.userOnly =>
+        'Only the user can use ${known.label}, on its page in the app.',
+      ApplicationAreaAccess.unavailable =>
+        'This app has no ${known.label.toLowerCase()}.',
+    };
+  }
+
+  /// The same for a function.
+  String? whyToolUnavailable(String toolName) {
+    final tool = _registry.find(toolName);
+    return tool == null ? null : whyUnavailable(tool.behavior.area.name);
   }
 
   ActionDomain? ownerOf(String toolName) {
@@ -142,6 +155,7 @@ class ActionDirectory {
       );
 
   static List<AgentTool> _toolsOf(ApplicationArea area, ToolRegistry tools) => [
-    for (final operation in area.operations) ?tools.find(operation.toolName),
+    for (final tool in tools.inOrder)
+      if (tool.behavior.area == area.id) tool,
   ];
 }

@@ -1,5 +1,6 @@
 import '../../../../database/app_database.dart' show Note;
 import '../../../../notes/notes_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -24,6 +25,13 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
 
   @override
   String get risk => ToolRisk.change;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.change,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.reversible;

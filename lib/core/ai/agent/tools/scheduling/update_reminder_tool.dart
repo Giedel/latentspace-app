@@ -1,5 +1,6 @@
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -8,7 +9,7 @@ import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active reminder and returns a bounded summary.
-class UpdateReminderTool implements AgentTool, FindsTarget {
+class UpdateReminderTool implements AgentTool, FindsTarget, KeepsDay {
   UpdateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -24,6 +25,13 @@ class UpdateReminderTool implements AgentTool, FindsTarget {
 
   @override
   String get risk => ToolRisk.change;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.calendar,
+    ToolOperation.change,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

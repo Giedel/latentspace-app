@@ -1,4 +1,5 @@
 import '../../../matching/word_matcher.dart';
+import '../../application_knowledge/application_knowledge_models.dart';
 import '../../../filesystem/filesystem_action_journal.dart';
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/file_snapshot_service.dart';
@@ -122,6 +123,62 @@ class ToolResult {
   Map<String, Object?> toJson() => data;
 }
 
+/// What a tool does, as far as the engine needs to know.
+enum ToolOperation {
+  /// Lists or searches items. Offered with every action, because a change needs
+  /// to know the item first.
+  find,
+
+  /// Reads one item, a page or a summary.
+  read,
+  add,
+  change,
+
+  /// Marks an item as done. A change, also offered for deleting, because the
+  /// model confuses the two.
+  complete,
+  delete,
+
+  /// Opens a page. Nothing is read or changed.
+  navigate;
+
+  /// Whether the tool only looks something up.
+  bool get isLookup => this == find || this == read;
+
+  /// Whether the tool changes the user's data.
+  bool get isChange => !isLookup && this != navigate;
+}
+
+/// What happens when the same call runs a second time.
+enum RepeatEffect {
+  /// Nothing, because it changes nothing.
+  reads,
+
+  /// The same state again.
+  sets,
+
+  /// The same thing a second time.
+  adds,
+}
+
+/// What a tool says about itself. Nothing of this is read from its name.
+class ToolBehavior {
+  const ToolBehavior(
+    this.area,
+    this.operation,
+    this.repeat, {
+    this.isCommon = false,
+  });
+
+  final ApplicationAreaId area;
+  final ToolOperation operation;
+  final RepeatEffect repeat;
+
+  /// A lookup that is offered before an area is opened, so most questions about
+  /// the user's data need no extra step.
+  final bool isCommon;
+}
+
 /// Contract implemented by every agent tool.
 abstract interface class AgentTool {
   /// Stable identifier used by the model and registry (`snake_case`).
@@ -131,6 +188,11 @@ abstract interface class AgentTool {
 
   /// One of the values in `ToolRisk`.
   String get risk;
+
+  /// Its area, its operation and what a repeat does.
+  ///
+  /// There is deliberately no default: every tool must decide explicitly.
+  ToolBehavior get behavior;
 
   /// How this tool's completed actions can be undone after cancellation.
   ///
@@ -166,6 +228,10 @@ abstract interface class AgentTool {
 abstract interface class NamesTarget {
   Future<String?> targetName(Map<String, Object?> arguments);
 }
+
+/// A tool that changes a time of an item. Given only a time, such as "16:00", the
+/// item keeps its day. Elsewhere a time without a date is refused.
+abstract interface class KeepsDay {}
 
 /// Items that fit the words a user used. When not [isCertain], or when there
 /// is more than one, the user has to choose.

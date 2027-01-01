@@ -1,6 +1,6 @@
-import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../../../database/repositories/agent_task_repository.dart';
 import '../../../../navigation/app_navigation_gateway.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
@@ -44,6 +44,13 @@ class OpenAppDestinationTool implements AgentTool {
 
   @override
   String get risk => 'safe';
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.navigation,
+    ToolOperation.navigate,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

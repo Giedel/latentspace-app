@@ -20,9 +20,9 @@ const filesystemToolNames = <String>{
 ToolRegistry createFilesystemToolRegistry() {
   final registry = ToolRegistry()
     ..register(ReadFileTool())
+    ..register(SearchFilesTool())
     ..register(CreateFileTool())
     ..register(EditFileTool())
-    ..register(OrganizeFilesTool())
-    ..register(SearchFilesTool());
+    ..register(OrganizeFilesTool());
   return registry;
 }

@@ -30,6 +30,9 @@ class _FailsAfterSaving implements AgentTool {
   String get risk => _tool.risk;
 
   @override
+  ToolBehavior get behavior => _tool.behavior;
+
+  @override
   ToolReversibility get reversibility => _tool.reversibility;
 
   @override

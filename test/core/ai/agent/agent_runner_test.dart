@@ -17,6 +17,7 @@ import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
 import 'package:latentspace/core/ai/runtime/inference_failure.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
@@ -96,6 +97,13 @@ class _SensitiveTool implements AgentTool {
   String get risk => ToolRisk.sensitive;
 
   @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
+
+  @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
@@ -126,6 +134,13 @@ class _ExternalTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.external;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
@@ -161,6 +176,13 @@ class _DelayedTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
@@ -202,6 +224,13 @@ class _TokenProbeTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
@@ -246,6 +275,13 @@ class _CooperativeTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
+
+  @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
@@ -284,6 +320,13 @@ class _SpuriousCancellationTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
+
+  @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
@@ -317,6 +360,13 @@ class _DelayedFailingTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
@@ -359,6 +409,13 @@ class _FailingTool implements AgentTool {
   String get risk => ToolRisk.safe;
 
   @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
+
+  @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 
   @override
@@ -389,6 +446,13 @@ class _WorkspaceFreeTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

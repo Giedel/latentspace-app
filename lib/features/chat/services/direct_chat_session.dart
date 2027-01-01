@@ -21,9 +21,7 @@ import '../../../core/services/service_providers.dart';
 final directChatSessionProvider = Provider<DirectChatSession>(
   (ref) => DirectChatSession(
     inference: ref.watch(inferenceCoordinatorProvider),
-    directory: ActionDirectory(
-      ref.watch(toolRegistryProvider).availableIn(const ToolEnvironment()),
-    ),
+    directory: ActionDirectory(ref.watch(toolRegistryProvider)),
   ),
 );
 
@@ -33,11 +31,10 @@ final fileChatSessionProvider = Provider<DirectChatSession>(
   (ref) => DirectChatSession(
     inference: ref.watch(inferenceCoordinatorProvider),
     directory: ActionDirectory(
-      ref
-          .watch(toolRegistryProvider)
-          .availableIn(
-            const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
-          ),
+      ref.watch(toolRegistryProvider),
+      environment: const ToolEnvironment(
+        capabilities: {ToolCapability.fileSystem},
+      ),
     ),
   ),
 );
@@ -212,9 +209,7 @@ class DirectChatSession {
     for (final domain in _directory.domains) domain.summary,
     'Pages only the user can use, with no domain:',
     for (final area in ApplicationKnowledgeCatalog.areas)
-      if (area.capabilityKinds.contains(
-        ApplicationCapabilityKind.uiOnlyFeature,
-      ))
+      if (area.access == ApplicationAreaAccess.userOnly)
         '- ${area.label}: ${area.purpose}',
   ].join('\n');
 
