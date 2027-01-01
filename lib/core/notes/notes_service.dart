@@ -66,7 +66,9 @@ class NotesService {
   /// Creates a note of [content].
   ///
   /// [richContent] is the same text with its formatting, see [NoteDocument].
+  /// With [id], a caller that got an error can look up whether it was saved.
   Future<Note> createNote({
+    String? id,
     String? title,
     required String content,
     String? richContent,
@@ -76,10 +78,10 @@ class NotesService {
       _validateRichContent(richContent, content);
       final resolvedTitle = _resolveTitle(title, content);
       final now = _clock();
-      final id = _uuid.v4();
+      final newId = id ?? _uuid.v4();
       await _dao.insertNote(
         NotesCompanion.insert(
-          id: id,
+          id: newId,
           title: resolvedTitle,
           content: content,
           richContent: Value(richContent),
@@ -87,13 +89,13 @@ class NotesService {
           updatedAt: now,
         ),
       );
-      final created = await _dao.findById(id);
+      final created = await _dao.findById(newId);
       if (created == null) {
-        throw StateError('Failed to read back created note $id');
+        throw StateError('Failed to read back created note $newId');
       }
       _verifyCreated(
         created,
-        id: id,
+        id: newId,
         title: resolvedTitle,
         content: content,
         richContent: richContent,
@@ -102,7 +104,7 @@ class NotesService {
       await _recordJournal(
         journal: journal,
         action: 'create',
-        targetId: id,
+        targetId: newId,
         priorState: null,
         expectedState: _stateOf(created),
         now: now,

@@ -8,6 +8,7 @@ mixin _ReminderOperations on _SchedulingCore {
   /// [triggerAt] is stored as a UTC instant. Throws [PastReminderException]
   /// when it is not in the future.
   Future<Reminder> createReminder({
+    String? id,
     String? title,
     required DateTime triggerAt,
     String? eventId,
@@ -22,19 +23,21 @@ mixin _ReminderOperations on _SchedulingCore {
 
     final now = _clock();
     if (!triggerAt.isAfter(now)) throw const PastReminderException();
-    final id = _uuid.v4();
-    await _reminders.insertReminder(
-      RemindersCompanion.insert(
-        id: id,
-        title: Value(resolvedTitle),
-        triggerAt: triggerAt.toUtc(),
-        eventId: Value(eventId),
-        todoId: Value(todoId),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    return _requireReminderRow(id);
+    final newId = id ?? _uuid.v4();
+    return _reminders.transaction(() async {
+      await _reminders.insertReminder(
+        RemindersCompanion.insert(
+          id: newId,
+          title: Value(resolvedTitle),
+          triggerAt: triggerAt.toUtc(),
+          eventId: Value(eventId),
+          todoId: Value(todoId),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      return _requireReminderRow(newId);
+    });
   }
 
   /// Returns the active reminder, or null when it is missing or deleted.
@@ -101,20 +104,24 @@ mixin _ReminderOperations on _SchedulingCore {
       );
     }
 
-    final rows = await _reminders.updateReminder(
-      id,
-      title: title == null ? const Value.absent() : Value(resolvedTitle),
-      triggerAt: triggerAt == null
-          ? const Value.absent()
-          : Value(triggerAt.toUtc()),
-      eventId: eventId == null ? const Value.absent() : Value(eventId),
-      todoId: todoId == null ? const Value.absent() : Value(todoId),
-      updatedAt: now,
-    );
-    if (rows != 1) {
-      throw SchedulingValidationException('Reminder $id could not be updated');
-    }
-    return _requireReminderRow(id);
+    return _reminders.transaction(() async {
+      final rows = await _reminders.updateReminder(
+        id,
+        title: title == null ? const Value.absent() : Value(resolvedTitle),
+        triggerAt: triggerAt == null
+            ? const Value.absent()
+            : Value(triggerAt.toUtc()),
+        eventId: eventId == null ? const Value.absent() : Value(eventId),
+        todoId: todoId == null ? const Value.absent() : Value(todoId),
+        updatedAt: now,
+      );
+      if (rows != 1) {
+        throw SchedulingValidationException(
+          'Reminder $id could not be updated',
+        );
+      }
+      return _requireReminderRow(id);
+    });
   }
 
   /// Lists every active reminder: those still to alert, then those that did.

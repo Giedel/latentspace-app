@@ -22,6 +22,7 @@ class BillPayment {
 mixin _BillOperations on _FinanceCore, _TransactionOperations {
   /// Creates a bill that is first due on the date of [dueOn].
   Future<FinanceBill> createBill({
+    String? id,
     required String name,
     required int amountMinor,
     required String currency,
@@ -36,25 +37,27 @@ mixin _BillOperations on _FinanceCore, _TransactionOperations {
     if (categoryId != null) await _requireActiveCategory(categoryId);
     final due = _normalizeDate(dueOn);
     final now = _clock();
-    final id = _uuid.v4();
-    return _runWrite(() async {
-      await _bills.insertBill(
-        FinanceBillsCompanion.insert(
-          id: id,
-          name: resolvedName,
-          amountMinor: amountMinor,
-          currency: currency,
-          categoryId: Value(categoryId),
-          frequency: frequency.name,
-          firstDueOn: due,
-          nextDueOn: due,
-          showOnCalendar: Value(showOnCalendar),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-      return _requireActiveBill(id);
-    });
+    final newId = id ?? _uuid.v4();
+    return _runWrite(
+      () => _bills.transaction(() async {
+        await _bills.insertBill(
+          FinanceBillsCompanion.insert(
+            id: newId,
+            name: resolvedName,
+            amountMinor: amountMinor,
+            currency: currency,
+            categoryId: Value(categoryId),
+            frequency: frequency.name,
+            firstDueOn: due,
+            nextDueOn: due,
+            showOnCalendar: Value(showOnCalendar),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+        return _requireActiveBill(newId);
+      }),
+    );
   }
 
   /// Returns the active bill, or null when it is missing or deleted.
@@ -110,34 +113,38 @@ mixin _BillOperations on _FinanceCore, _TransactionOperations {
     final restarts =
         due != bill.nextDueOn ||
         (frequency != null && frequency.name != bill.frequency);
-    return _runWrite(() async {
-      await _bills.updateBill(
-        id,
-        FinanceBillsCompanion(
-          name: Value.absentIfNull(resolvedName),
-          amountMinor: Value.absentIfNull(amountMinor),
-          currency: Value.absentIfNull(currency),
-          frequency: Value.absentIfNull(frequency?.name),
-          firstDueOn: restarts ? Value(due) : const Value.absent(),
-          nextDueOn: Value(due),
-          categoryId: clearCategory
-              ? const Value(null)
-              : Value.absentIfNull(categoryId),
-          showOnCalendar: Value.absentIfNull(showOnCalendar),
-          updatedAt: Value(_clock()),
-        ),
-      );
-      return _requireActiveBill(id);
-    });
+    return _runWrite(
+      () => _bills.transaction(() async {
+        await _bills.updateBill(
+          id,
+          FinanceBillsCompanion(
+            name: Value.absentIfNull(resolvedName),
+            amountMinor: Value.absentIfNull(amountMinor),
+            currency: Value.absentIfNull(currency),
+            frequency: Value.absentIfNull(frequency?.name),
+            firstDueOn: restarts ? Value(due) : const Value.absent(),
+            nextDueOn: Value(due),
+            categoryId: clearCategory
+                ? const Value(null)
+                : Value.absentIfNull(categoryId),
+            showOnCalendar: Value.absentIfNull(showOnCalendar),
+            updatedAt: Value(_clock()),
+          ),
+        );
+        return _requireActiveBill(id);
+      }),
+    );
   }
 
   /// Pays the bill once: adds its expense and moves the due date on.
   ///
   /// The expense is dated [paidOn], or today. Both changes succeed or fail
   /// together. With [expectedDueOn] the payment is refused when that date was
-  /// already paid, so a second tap cannot pay twice.
+  /// already paid, so a second tap cannot pay twice. [transactionId] becomes the
+  /// id of the expense.
   Future<BillPayment> payBill(
     String id, {
+    String? transactionId,
     DateTime? paidOn,
     DateTime? expectedDueOn,
   }) => _runWrite(
@@ -154,6 +161,7 @@ mixin _BillOperations on _FinanceCore, _TransactionOperations {
           ? null
           : await _categories.findById(categoryId);
       final transaction = await createTransaction(
+        id: transactionId,
         kind: 'expense',
         amountMinor: bill.amountMinor,
         currency: bill.currency,

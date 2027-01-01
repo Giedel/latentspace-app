@@ -12,6 +12,7 @@ mixin _EventOperations on _SchedulingCore {
   /// With [reminderLead] a reminder is added that long before the start; see
   /// [setEventReminder]. When it cannot be added, neither is the event.
   Future<ScheduleEvent> createEvent({
+    String? id,
     required String title,
     String? description,
     String? location,
@@ -32,11 +33,11 @@ mixin _EventOperations on _SchedulingCore {
     }
 
     final now = _clock();
-    final id = _uuid.v4();
+    final newId = id ?? _uuid.v4();
     return _events.transaction(() async {
       await _events.insertEvent(
         ScheduleEventsCompanion.insert(
-          id: id,
+          id: newId,
           title: resolvedTitle,
           description: Value(description),
           location: Value(location),
@@ -49,7 +50,7 @@ mixin _EventOperations on _SchedulingCore {
           updatedAt: now,
         ),
       );
-      final event = await _requireEventRow(id);
+      final event = await _requireEventRow(newId);
       if (reminderLead != null) await _addEventReminder(event, reminderLead);
       return event;
     });

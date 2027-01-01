@@ -1,33 +1,51 @@
 part of 'scheduling_service.dart';
 
 /// To-do operations of [SchedulingService].
-mixin _TodoOperations on _SchedulingCore {
+mixin _TodoOperations on _SchedulingCore, _ListOperations {
   /// Creates a validated todo and returns the stored row.
   ///
   /// [dueAt] is stored as a UTC instant when given. [listId] must be an active
-  /// list.
+  /// list. [listName] puts it in the list with that name instead, which is
+  /// created when there is none; without the todo, the list is not kept either.
   Future<TodoItem> createTodo({
+    String? id,
     required String title,
     String? details,
     DateTime? dueAt,
     String? listId,
+    String? listName,
   }) async {
     final resolvedTitle = _validateTitle(title);
-    if (listId != null) await _requireActiveList(listId);
     final now = _clock();
-    final id = _uuid.v4();
-    await _todos.insertTodo(
-      TodoItemsCompanion.insert(
-        id: id,
-        title: resolvedTitle,
-        details: Value(details),
-        dueAt: Value(dueAt?.toUtc()),
-        listId: Value(listId),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
-    return _requireTodoRow(id);
+    final newId = id ?? _uuid.v4();
+    return _todos.transaction(() async {
+      final inList = await _listIdFor(listId, listName);
+      await _todos.insertTodo(
+        TodoItemsCompanion.insert(
+          id: newId,
+          title: resolvedTitle,
+          details: Value(details),
+          dueAt: Value(dueAt?.toUtc()),
+          listId: Value(inList),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      return _requireTodoRow(newId);
+    });
+  }
+
+  Future<String?> _listIdFor(String? listId, String? listName) async {
+    if (listId != null && listName != null) {
+      throw const SchedulingValidationException(
+        'Give a list by its id or by its name, not both',
+      );
+    }
+    if (listName != null) {
+      return (await findListByName(listName) ?? await createList(listName)).id;
+    }
+    if (listId != null) await _requireActiveList(listId);
+    return listId;
   }
 
   /// Returns the active todo, or null when it is missing or deleted.
@@ -77,8 +95,12 @@ mixin _TodoOperations on _SchedulingCore {
   ///
   /// A null argument leaves that field unchanged. Because null already means
   /// "unchanged", clearing the due date needs [clearDueAt]; setting and
-  /// clearing it in the same call is rejected. The same goes for [listId] and
-  /// [clearList]. An empty [details] clears the details.
+  /// clearing it in the same call is rejected. The same goes for the list and
+  /// [clearList]. [listName] works as in [createTodo]. An empty [details]
+  /// clears the details.
+  ///
+  /// [isDone] also completes or reopens it. Asking for the state it already has
+  /// is no error. Everything succeeds or fails together.
   Future<TodoItem> updateTodo(
     String id, {
     String? title,
@@ -86,20 +108,20 @@ mixin _TodoOperations on _SchedulingCore {
     DateTime? dueAt,
     bool clearDueAt = false,
     String? listId,
+    String? listName,
     bool clearList = false,
+    bool? isDone,
   }) async {
     if (clearDueAt && dueAt != null) {
       throw const SchedulingValidationException(
         'Cannot set and clear the due date at once',
       );
     }
-    if (clearList && listId != null) {
+    if (clearList && (listId != null || listName != null)) {
       throw const SchedulingValidationException(
         'Cannot set and clear the list at once',
       );
     }
-    await _requireActiveTodo(id);
-    if (listId != null) await _requireActiveList(listId);
     final resolvedTitle = title == null ? null : _validateTitle(title);
 
     final Value<DateTime?> dueAtValue;
@@ -111,57 +133,63 @@ mixin _TodoOperations on _SchedulingCore {
       dueAtValue = const Value.absent();
     }
 
-    final rows = await _todos.updateTodo(
-      id,
-      title: resolvedTitle == null
-          ? const Value.absent()
-          : Value(resolvedTitle),
-      details: _clearable(details),
-      dueAt: dueAtValue,
-      listId: clearList
-          ? const Value(null)
-          : listId == null
-          ? const Value.absent()
-          : Value(listId),
-      updatedAt: _clock(),
-    );
-    if (rows != 1) {
-      throw SchedulingValidationException('Todo $id could not be updated');
-    }
-    return _requireTodoRow(id);
+    return _todos.transaction(() async {
+      final existing = await _requireActiveTodo(id);
+      final inList = await _listIdFor(listId, listName);
+      final rows = await _todos.updateTodo(
+        id,
+        title: resolvedTitle == null
+            ? const Value.absent()
+            : Value(resolvedTitle),
+        details: _clearable(details),
+        dueAt: dueAtValue,
+        listId: clearList
+            ? const Value(null)
+            : inList == null
+            ? const Value.absent()
+            : Value(inList),
+        updatedAt: _clock(),
+      );
+      if (rows != 1) {
+        throw SchedulingValidationException('Todo $id could not be updated');
+      }
+      return switch (isDone) {
+        true when existing.completedAt == null => completeTodo(id),
+        false when existing.completedAt != null => reopenTodo(id),
+        _ => _requireTodoRow(id),
+      };
+    });
   }
 
   /// Marks the active todo done and disables its linked reminders.
   ///
   /// Throws [SchedulingValidationException] when the todo is missing,
   /// deleted, or already completed.
-  Future<TodoItem> completeTodo(String id) async {
+  Future<TodoItem> completeTodo(String id) => _todos.transaction(() async {
     final todo = await _requireActiveTodo(id);
     if (todo.completedAt != null) {
       throw SchedulingValidationException('Todo $id is already completed');
     }
     final now = _clock();
-    await _todos.transaction(() async {
-      final rows = await _todos.updateTodo(
-        id,
-        completedAt: Value(now),
-        updatedAt: now,
-      );
-      if (rows != 1) {
-        throw SchedulingValidationException('Todo $id could not be completed');
-      }
-      for (final reminder in await _reminders.getRemindersForTodo(id)) {
-        await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
-      }
-    });
+    final rows = await _todos.updateTodo(
+      id,
+      completedAt: Value(now),
+      updatedAt: now,
+    );
+    if (rows != 1) {
+      throw SchedulingValidationException('Todo $id could not be completed');
+    }
+    for (final reminder in await _reminders.getRemindersForTodo(id)) {
+      await _reminders.softDeleteReminder(reminder.id, deletedAt: now);
+    }
     return _requireTodoRow(id);
-  }
+  });
 
   /// Reopens the completed todo and clears its completion instant.
   ///
   /// Throws [SchedulingValidationException] when the todo is missing,
   /// deleted, or still open.
-  Future<TodoItem> reopenTodo(String id) async {
+  Future<TodoItem> reopenTodo(String id) => _todos.transaction(() async {
     final todo = await _requireActiveTodo(id);
     if (todo.completedAt == null) {
       throw SchedulingValidationException('Todo $id is not completed');
@@ -175,7 +203,7 @@ mixin _TodoOperations on _SchedulingCore {
       throw SchedulingValidationException('Todo $id could not be reopened');
     }
     return _requireTodoRow(id);
-  }
+  });
 
   /// Soft-deletes the todo and its linked active reminders.
   ///

@@ -881,6 +881,7 @@ class _FailingEventService extends _TestSchedulingService {
 
   @override
   Future<ScheduleEvent> createEvent({
+    String? id,
     required String title,
     String? description,
     String? location,

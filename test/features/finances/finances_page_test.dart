@@ -590,6 +590,7 @@ class _FailingTransactionService extends _TestFinanceService {
 
   @override
   Future<FinanceTransaction> createTransaction({
+    String? id,
     required String kind,
     required int amountMinor,
     required String currency,

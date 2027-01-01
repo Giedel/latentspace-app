@@ -4,6 +4,7 @@ part of 'finance_service.dart';
 mixin _CategoryOperations on _FinanceCore {
   /// Creates a validated category and returns the stored row.
   Future<FinanceCategory> createCategory({
+    String? id,
     required String name,
     required String kind,
   }) async {
@@ -11,25 +12,31 @@ mixin _CategoryOperations on _FinanceCore {
     final resolvedKind = _validateCategoryKind(kind);
     await _requireUniqueCategoryName(resolvedName);
     final now = _clock();
-    final id = _uuid.v4();
+    final newId = id ?? _uuid.v4();
     return _runWrite(
       () => _categories.transaction(() async {
         await _categories.insertCategory(
           FinanceCategoriesCompanion.insert(
-            id: id,
+            id: newId,
             name: resolvedName,
             kind: resolvedKind,
             createdAt: now,
             updatedAt: now,
           ),
         );
-        final created = await _categories.findById(id);
+        final created = await _categories.findById(newId);
         if (created == null) {
-          throw StateError('Failed to read back category $id');
+          throw StateError('Failed to read back category $newId');
         }
         return created;
       }),
     );
+  }
+
+  /// Returns the active category, or null when it is missing or deleted.
+  Future<FinanceCategory?> getCategory(String id) async {
+    final category = await _categories.findById(id);
+    return category == null || category.deletedAt != null ? null : category;
   }
 
   /// Renames the active category and returns the stored row.
