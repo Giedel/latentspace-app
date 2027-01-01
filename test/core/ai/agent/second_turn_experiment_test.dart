@@ -104,6 +104,7 @@ void main() {
     List<List<InferenceTurnEvent>> turns, {
     String domain = 'notes',
     bool? givesSecondTurn = true,
+    bool actsFirst = false,
     ToolPermissionGrant grant = ToolPermissionGrant.allowOnce,
     InferenceInputBudget? budget,
   }) {
@@ -136,6 +137,7 @@ void main() {
               request: request,
               opening: opening,
               givesSecondTurn: givesSecondTurn,
+              actsFirst: actsFirst,
             ),
       onPermissionDecision: (request) async {
         prompts.add(request);
@@ -195,31 +197,40 @@ void main() {
     });
   }
 
-  test('a question is kept, and nothing is forced', () async {
+  for (final question in [
+    'What should it say?',
+    'What should it say? For example, a list of books.',
+    '内容は何ですか？',
+  ]) {
+    test('a question waits for the user: $question', () async {
+      final result = await run('add', [_say(question)]);
+      expect(result.finalAnswer, question);
+      expect(engine.requests, hasLength(1));
+      expect(await tasks(), isEmpty);
+    });
+  }
+
+  test('the extra turn may end in a question, and forces nothing', () async {
     final result = await run('add', [
+      _say('I will add it.'),
       _say('What should it say?'),
-      _say('What text do you want in the note?'),
     ]);
-    expect(
-      result.finalAnswer,
-      'What should it say?\n\nWhat text do you want in the note?',
-    );
+    expect(result.finalAnswer, 'I will add it.\n\nWhat should it say?');
     expect(result.taskId, isEmpty);
     expect(await tasks(), isEmpty);
     expect(await titles(), isEmpty);
     expect(engine.notes.single, contains('ask the user'));
-    expect(engine.requests.last.tools, isNotEmpty);
   });
 
   test('the same answer again is shown once', () async {
-    final result = await run('add', [_say('What time?'), _say('What time?')]);
-    expect(result.finalAnswer, 'What time?');
+    final result = await run('add', [_say('I will.'), _say('I will.')]);
+    expect(result.finalAnswer, 'I will.');
   });
 
   test('an empty second turn leaves the first answer', () async {
-    final result = await run('add', [_say('What time?'), _say('')]);
+    final result = await run('add', [_say('I will.'), _say('')]);
     expect(result.status, AgentTaskStatus.completed);
-    expect(result.finalAnswer, 'What time?');
+    expect(result.finalAnswer, 'I will.');
   });
 
   test('there is only one more turn, also after opening again', () async {
@@ -231,6 +242,26 @@ void main() {
     expect(result.finalAnswer, 'I will add it.\n\nI have added it.');
     expect(engine.requests, hasLength(3));
     expect(engine.notes, hasLength(1));
+  });
+
+  test('acting first changes only the instruction of an open area', () async {
+    for (final actsFirst in [false, true]) {
+      await run(
+        'add',
+        [_say('What should it say?')],
+        givesSecondTurn: false,
+        actsFirst: actsFirst,
+      );
+    }
+    final [today, direct] = engine.requests;
+    expect(today.systemInstruction, contains('first write one short sentence'));
+    expect(direct.systemInstruction, isNot(contains('first write')));
+    expect(direct.systemInstruction, contains('right away'));
+    expect(direct.systemInstruction, contains('ask the user instead'));
+    expect(
+      [for (final tool in direct.tools) tool.toJson()],
+      [for (final tool in today.tools) tool.toJson()],
+    );
   });
 
   test('opening an area to read gives no extra turn', () async {

@@ -63,6 +63,15 @@ class ActionGateway {
       'In $activity, describe it to the user in 2 to 6 everyday words, never '
       'with a function name.';
 
+  /// Experiment before E-1: used instead once a domain is open. Asked for a
+  /// sentence first, the model often wrote only that sentence and stopped.
+  static const actFirstInstruction =
+      'Call the function you need right away, without writing anything first. '
+      'If something it needs is missing or unclear, ask the user instead; '
+      'never make it up. After the result, tell the user what happened in '
+      'their language. In $activity, describe the call to the user in 2 to 6 '
+      'everyday words, never with a function name.';
+
   /// Replaces `id` for tools that can find the item from the user's words.
   static const _item = 'item';
 

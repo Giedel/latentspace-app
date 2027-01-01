@@ -36,6 +36,7 @@ class ActionSession {
     required InferenceUserMessage request,
     required InferenceModelMessage opening,
     this.onText,
+    this.actsFirst = const bool.fromEnvironment('ACT_FIRST'),
     this.givesSecondTurn = const bool.fromEnvironment('SECOND_TURN'),
     DateTime Function()? clock,
   }) : _gateway = ActionGateway(_directory, clock: clock),
@@ -62,6 +63,10 @@ class ActionSession {
 
   /// Receives each function the model calls, with its own name for the step.
   void Function(String function, String? activity)? onActivity;
+
+  /// Experiment before E-1: whether the model is told to call its function
+  /// without a sentence before it, once a domain is open.
+  final bool actsFirst;
 
   /// Experiment before E-1: whether the model gets one more turn when it opened
   /// a domain for a change and then only wrote text.
@@ -154,7 +159,9 @@ class ActionSession {
           return FinalAnswerResponse(answer: _written());
         }
         if (text.isEmpty) break;
-        if (turn + 1 < _maxTurnsPerStep && _startSecondTurn()) {
+        if (turn + 1 < _maxTurnsPerStep &&
+            !text.contains(_questionMark) &&
+            _startSecondTurn()) {
           _comments.add(text);
           continue;
         }
@@ -179,7 +186,7 @@ class ActionSession {
         'function for it, so it has not been done. If you know everything it '
         'needs, call the function now. If something is missing or unclear, '
         'ask the user for it; never make it up. If the user wanted no such '
-        'change, call nothing. Never repeat what is already done.]',
+        'change, just answer them. Never repeat what is already done.]',
         isFromApp: true,
       ),
     );
@@ -187,6 +194,10 @@ class ActionSession {
   }
 
   InferenceUserMessage? _secondTurnNote;
+
+  /// A question waits for the user, not for another turn. This only decides
+  /// whether to spend a turn. It never judges whether the words are true.
+  static final _questionMark = RegExp('[?？؟]');
 
   /// Remembers what the model means to change, and whether it tried to.
   void _trackIntent(InferenceToolCall call, {required bool opened}) {
@@ -481,12 +492,18 @@ class ActionSession {
   }
 
   /// Short, because the model reads it anew whenever a domain is opened.
-  static const _systemInstruction =
+  late final _systemInstruction = _openInstruction(
+    actsFirst
+        ? ActionGateway.actFirstInstruction
+        : ActionGateway.activityInstruction,
+  );
+
+  static String _openInstruction(String activityInstruction) =>
       '$assistantInstruction\n'
       'Handle the request with your functions. For another action or domain call '
       'inspectDomain: notes are in notes, money in finances, to-dos '
       'in todos, events and reminders in calendar.\n'
-      '${ActionGateway.activityInstruction}\n'
+      '$activityInstruction\n'
       'Work out dates and times yourself. Never show or ask for ids.\n'
       'The user sees only your words, not results. Compare each result with '
       'the request and correct mistakes. Say something was done only when its '
