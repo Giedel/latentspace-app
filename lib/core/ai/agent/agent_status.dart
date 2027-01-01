@@ -24,6 +24,15 @@ abstract final class AgentTaskStatus {
   /// States that represent a task still occupying the single active slot.
   static const active = <String>{queued, running, waitingPermission};
 
+  /// The states a task may enter [next] from. Every ending is final.
+  static Set<String> before(String next) => switch (next) {
+    running => const {queued, waitingPermission},
+    waitingPermission => const {running},
+    completed => const {running},
+    failed || cancelled || interrupted => active,
+    _ => const {},
+  };
+
   /// States from which a task may be retried.
   static const retryable = <String>{failed, interrupted};
 }

@@ -1,4 +1,5 @@
 import 'evaluation_case.dart';
+import 'evaluation_steps.dart';
 
 /// The everyday requests to measure, for the data in `evaluation_world.dart`.
 ///
@@ -295,5 +296,7 @@ List<EvaluationCase> evaluationCases(DateTime now) {
     const EvaluationCase('stop/answer', [
       'Write a long story about a dragon',
     ], stop: true),
+
+    ...severalSteps(now),
   ];
 }

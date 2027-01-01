@@ -2,7 +2,8 @@
 //
 // These tests describe today's behaviour, not the wanted one. Each names the
 // finding in docs/architecture/AGENT_ENGINE.md and the phase that changes it.
-// That phase replaces the test on purpose.
+// That phase replaces the test on purpose. Finding 1 was replaced in E-1 by
+// agent_limits_test.dart.
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,8 @@ import 'package:latentspace/core/ai/agent/agent_runner.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
-import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
+import 'package:latentspace/core/ai/agent/agent_conversation.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
@@ -94,11 +96,13 @@ void main() {
 
   Future<AgentRunResult> run(InferenceToolCall opening) => runner.runTask(
     userRequest: 'request',
-    actions: ActionSession(
-      directory: ActionDirectory(
-        container
-            .read(toolRegistryProvider)
-            .availableIn(const ToolEnvironment()),
+    conversation: AgentConversation(
+      gateway: ActionGateway(
+        ActionDirectory(
+          container
+              .read(toolRegistryProvider)
+              .availableIn(const ToolEnvironment()),
+        ),
       ),
       budget: inference.inputBudget,
       instruction: 'Chat',
@@ -126,17 +130,6 @@ void main() {
   Future<int> rows(String table) async =>
       (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle())
           .read<int>('n');
-
-  test('finding 1: one step may take six model turns (E-1)', () async {
-    for (var i = 0; i < 8; i++) {
-      engine.calls([_call('no_such_function')]);
-    }
-    final result = await run(_open('notes', 'add'));
-
-    expect(result.status, AgentTaskStatus.failed);
-    expect(engine.requests, hasLength(6));
-    expect(result.stepsUsed, 0, reason: 'the runner counted none of them');
-  });
 
   test('finding 2: a claim after a failure is stored as completed and shown as '
       'work (E-5)', () async {

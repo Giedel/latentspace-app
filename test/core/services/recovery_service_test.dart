@@ -79,6 +79,7 @@ void main() {
         userRequest: 'Done task',
         workspaceId: workspaceId,
       );
+      await taskRepository.markRunning(task.id);
       await taskRepository.markCompleted(task.id, resultPayload: 'done');
 
       final result = await recoveryService.recoverInterruptedTasks();
@@ -141,7 +142,6 @@ void main() {
             await taskRepository.markCompleted(
               taskId,
               resultPayload: 'completed in time',
-              onlyIfActive: true,
             );
           },
         );

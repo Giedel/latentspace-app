@@ -206,7 +206,7 @@ void main() {
       userMessageId: userMessage.id,
       assistantMessageId: assistantMessage.id,
       enableFilesystem: enableFilesystem,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
   }
 

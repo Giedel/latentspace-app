@@ -75,9 +75,11 @@ void main() {
     });
   }
 
-  Future<void> markCompleted() =>
-      AgentTaskRepository(context.database.agentTaskDao)
-          .markCompleted(context.taskId);
+  Future<void> markCompleted() async {
+    final tasks = AgentTaskRepository(context.database.agentTaskDao);
+    await tasks.markRunning(context.taskId);
+    await tasks.markCompleted(context.taskId);
+  }
 
   Future<DomainActionJournalEntry> seedNotesEntry({
     String status = JournalEntryStatus.pending,

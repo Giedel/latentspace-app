@@ -51,6 +51,8 @@ class AgentRunResult {
   final String status;
   final String? finalAnswer;
   final String? errorDetails;
+
+  /// Model turns of the whole request, or 0 when no task was started.
   final int stepsUsed;
 
   /// Honest outcome of cancelled-interaction cleanup, when it was attempted.

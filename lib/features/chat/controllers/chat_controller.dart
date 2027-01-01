@@ -3,8 +3,8 @@ import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/agent_conversation.dart';
 import '../../../core/ai/agent/attached_text.dart';
-import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
 import '../../../core/ai/runtime/inference_failure.dart';
@@ -277,7 +277,7 @@ class ChatController extends Notifier<ChatState> {
       preApprovalProgress: () => PreApprovalProgress.thinking,
     );
     try {
-      final actions = await session.answer(
+      final conversation = await session.answer(
         operation: operation,
         message: message,
         context: DirectChatSession.describeContext(
@@ -296,7 +296,7 @@ class ChatController extends Notifier<ChatState> {
         },
       );
       if (!_isCurrentSend(sendSerial)) return;
-      if (actions == null) {
+      if (conversation == null) {
         await _finalizeChatStream(buffer, sendSerial);
         if (enableFilesystem) unawaited(_prepare());
         return;
@@ -309,7 +309,7 @@ class ChatController extends Notifier<ChatState> {
         message,
         interaction: interaction,
         assistantMessageId: buffer.messageId,
-        actions: actions,
+        conversation: conversation,
         enableFilesystem: enableFilesystem,
         introduction: buffer.content.trim(),
       );
@@ -473,7 +473,7 @@ class ChatController extends Notifier<ChatState> {
     String request, {
     required ({String conversationId, String userMessageId}) interaction,
     required String assistantMessageId,
-    required ActionSession actions,
+    required AgentConversation conversation,
     required bool enableFilesystem,
     required String introduction,
   }) async {
@@ -482,13 +482,13 @@ class ChatController extends Notifier<ChatState> {
       request,
       interaction: interaction,
       assistantMessageId: assistantMessageId,
-      actions: actions,
+      conversation: conversation,
       enableFilesystem: enableFilesystem,
       introduction: introduction,
     );
     // A lookup leaves the conversation as it was, so the next message can
     // continue it at once.
-    final continuation = actions.continuation;
+    final continuation = conversation.continuation;
     if (completed && !enableFilesystem && continuation != null) {
       _session.start(continuation);
     }

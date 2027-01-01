@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 /// One kind of difference between the data before and after a request.
 enum ChangeKind { added, changed, deleted }
 
@@ -25,6 +27,12 @@ class ExpectedChange {
       !(not?.hasMatch(change.text) ?? false);
 }
 
+/// Stores the made-up data a request starts from.
+typedef EvaluationData = Future<void> Function(
+  ProviderContainer container,
+  DateTime now,
+);
+
 /// One everyday request and what a correct result looks like.
 class EvaluationCase {
   const EvaluationCase(
@@ -39,6 +47,9 @@ class EvaluationCase {
     this.allow = true,
     this.useFiles = false,
     this.stop = false,
+    this.data,
+    this.failsAfterSaving,
+    this.limit = const Duration(minutes: 3),
   });
 
   /// `group/name`. Results are counted per group.
@@ -69,6 +80,15 @@ class EvaluationCase {
 
   /// Press Stop as soon as the first words appear.
   final bool stop;
+
+  /// Replaces the usual data. Changes in every table then count.
+  final EvaluationData? data;
+
+  /// The tool whose first call saves its item and then reports an error.
+  final String? failsAfterSaving;
+
+  /// A request that takes longer is stopped and counts as an error.
+  final Duration limit;
 
   String get group => id.split('/').first;
 }

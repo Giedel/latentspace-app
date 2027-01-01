@@ -31,11 +31,7 @@ class AgentTaskEnding {
     int stepsUsed = 0,
   }) async {
     final now = DateTime.now();
-    if (await _tasks.markCancelled(
-      taskId,
-      completedAt: now,
-      onlyIfActive: true,
-    )) {
+    if (await _tasks.markCancelled(taskId, completedAt: now)) {
       return _cancelled(taskId, attempt, now, stepsUsed);
     }
     final persisted = await _tasks.findById(taskId);
@@ -59,12 +55,7 @@ class AgentTaskEnding {
   }) async {
     final now = DateTime.now();
     final didComplete = await _cancellation.raceWithCancel(
-      _tasks.markCompleted(
-        taskId,
-        resultPayload: answer,
-        completedAt: now,
-        onlyIfActive: true,
-      ),
+      _tasks.markCompleted(taskId, resultPayload: answer, completedAt: now),
     );
     if (didComplete) {
       return _completed(taskId, attempt, now, stepsUsed, answer);
@@ -85,18 +76,21 @@ class AgentTaskEnding {
     );
   }
 
+  /// [answer] is what the assistant still said about a request it could not
+  /// finish. The task stays failed.
   Future<AgentRunResult> fail(
     String taskId,
     int attempt,
     String errorDetails, {
     int stepsUsed = 0,
+    String? answer,
   }) async {
     final now = DateTime.now();
     if (await _tasks.markFailed(
       taskId,
       errorDetails: errorDetails,
+      resultPayload: answer,
       completedAt: now,
-      onlyIfActive: true,
     )) {
       await _events.appendIfAbsent(
         taskId: taskId,
@@ -109,6 +103,7 @@ class AgentTaskEnding {
       return AgentRunResult(
         taskId: taskId,
         status: AgentTaskStatus.failed,
+        finalAnswer: answer,
         errorDetails: errorDetails,
         stepsUsed: stepsUsed,
       );

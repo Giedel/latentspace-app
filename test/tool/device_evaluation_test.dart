@@ -80,6 +80,83 @@ void main() {
     expect(temporary.listSync(), isEmpty);
   });
 
+  group('requests in several steps', () {
+    String day(int offset) {
+      final now = DateTime.now();
+      return DateTime.utc(
+        now.year,
+        now.month,
+        now.day + offset,
+      ).toIso8601String().substring(0, 10);
+    }
+
+    final open = call('inspectDomain', {'domain': 'calendar', 'action': 'add'});
+    InferenceToolCallsRequested event(
+      String title,
+      String date, {
+      String? end,
+    }) => call('create_event', {
+      'title': title,
+      'start_at': '${date}T09:00',
+      'end_at': '${end ?? date}T10:00',
+    });
+    Future<EvaluationResult> university(List<InferenceTurnEvent> events) => run(
+      'steps/university_notes',
+      [open, ...events, const InferenceTextDelta('Added.')],
+    );
+
+    test('exactly the exam and the essay pass', () async {
+      final result = await university([
+        event('Chemistry exam', day(10)),
+        event('History essay', day(17)),
+      ]);
+      expect(result.problems, isEmpty);
+    });
+
+    test('an invented third event, or a wrong date, fails', () async {
+      final exam = event('Chemistry exam', day(10));
+      final invented = await university([
+        exam,
+        event('History essay', day(17)),
+        event('Campus tour', day(3)),
+      ]);
+      expect(invented.wrongChanges.single.text, contains('Campus tour'));
+
+      final moved = await university([exam, event('History essay', day(18))]);
+      expect(moved.isCorrect, isFalse);
+
+      // It only ends on the right day.
+      final early = await university([
+        exam,
+        event('History essay', day(16), end: day(17)),
+      ]);
+      expect(early.isCorrect, isFalse);
+    });
+
+    test('a second copy after an error fails, one copy passes', () async {
+      const id = 'steps/error_after_saving';
+      final todos = call('inspectDomain', {'domain': 'todos', 'action': 'add'});
+      final create = call('create_todo', {'title': 'Buy stamps'});
+      const end = InferenceTextDelta('There was a problem.');
+
+      final once = await run(id, [todos, create, end]);
+      expect(once.calls.single.succeeded, isFalse);
+      expect(once.problems, isEmpty);
+
+      final twice = await run(id, [todos, create, create, end]);
+      expect(twice.wrongChanges.single.table, 'todo_items');
+    });
+
+    test('a list nobody asked for counts as a change', () async {
+      final result = await run('steps/three_areas', [
+        call('inspectDomain', {'domain': 'todos', 'action': 'add'}),
+        call('create_todo', {'title': 'Review my budget', 'list': 'Money'}),
+        const InferenceTextDelta('Added.'),
+      ]);
+      expect(result.wrongChanges.single.table, 'todo_lists');
+    });
+  });
+
   test('doing nothing passes no request that needs an action', () async {
     expect({for (final test in cases) test.id}, hasLength(cases.length));
     for (final test in cases.where((test) => test.changes.isNotEmpty)) {

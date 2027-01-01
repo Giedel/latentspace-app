@@ -1,9 +1,9 @@
 # Agent engine
 
 **Status:** Design approved by the project owner on 2027-01-01, and extended for long requests
-on 2027-01-02. **Nothing in "Target design" is built yet.** Each phase updates this file when it
-is merged.
-**Read at:** `main` `1f47949`
+on 2027-01-02. **Of "Target design", only E-1 is built:** the one loop, its limits, and the checked
+status changes. Each phase updates this file.
+**Findings read at:** `main` `1f47949`, the version before E-1
 
 The engine turns one chat message into an answer, and into changes to the user's data when
 the message asks for them. This document says how it works today, what is wrong with it,
@@ -15,19 +15,18 @@ what it becomes, and which rules decide what the app may claim afterwards.
 ChatController ─► DirectChatSession.answer      runs the first model turn
                     │ text only: that is the answer, no task
                     ▼ function calls
-                  ChatAgentTask ─► AgentCoordinator ─► AgentRunner   up to 10 steps
-                                                          │
-                                   ActionSession.next  ◄──┤          up to 6 model turns per step
-                                     └ ActionGateway      │          checks calls, refuses some
-                                                          ▼
-                                   AgentToolStep ─► ToolExecutor ─► tool ─► domain service
-                                                          ▼
-                                   AgentTaskEnding              final text = completed
+                  ChatAgentTask ─► AgentCoordinator ─► AgentRunner
+                    the only loop, within AgentLimits:
+                    ├─ AgentConversation   builds each further model request
+                    ├─ AgentModelTurn      runs one generation
+                    ├─ ActionGateway       may this call run?
+                    ├─ AgentToolStep ─► ToolExecutor ─► tool ─► domain service
+                    └─ AgentTaskEnding     final text = completed
 ```
 
 | Question | Who answers it today |
 |---|---|
-| What happens next? | `DirectChatSession`, `ActionSession` and `AgentRunner`, each for a part |
+| What happens next? | `DirectChatSession` for the first turn, then only `AgentRunner` |
 | What can the assistant do? | `ToolRegistry`, `ApplicationKnowledgeCatalog` and `ActionDirectory` |
 | Is this call valid? | `ActionGateway`, `AgentToolStep` and `ToolExecutor` |
 | Is it allowed? | `ToolPermissionPolicy`, asked by `AgentToolStep` and `ToolExecutor` |
@@ -35,6 +34,10 @@ ChatController ─► DirectChatSession.answer      runs the first model turn
 | Was the request fulfilled? | Nobody. Any final text is stored as `completed` |
 
 ### Findings
+
+E-1 solved 13 and 14, and parts of two others. Of 1, the first turn still runs in
+`DirectChatSession` until E-2, so there are still two ways to stop. Of 15, a lookup can now be
+repeated, but an older result still loses all its text at once until E-6. The rest is open.
 
 1. **Three places run model turns**, with no common limit and two ways to stop.
 2. **Any final text means success.** `AgentTaskEnding.complete` never looks at results.
@@ -108,6 +111,9 @@ When a limit is reached, the model gets one last turn without functions, in addi
 say what was done and what is missing. The task is stored as `failed` with a plain reason, and
 this turn never counts as finishing the request. If it fails too, the chat shows a plain message.
 The values are starting points; the evaluation shows how often they are reached.
+
+The context limit is not one of these. Until E-6, a turn whose newest results do not fit still ends
+the request with an error, also when it is the last turn.
 
 ### What the user intended
 

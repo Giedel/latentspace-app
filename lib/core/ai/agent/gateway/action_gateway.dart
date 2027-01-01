@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import '../../runtime/interfaces/inference_turn.dart';
+import '../agent_response.dart';
+import '../agent_status.dart';
 import '../tools/agent_tool.dart';
 import '../tools/scheduling/scheduling_tool_support.dart';
 import '../tools/tool_arguments.dart';
@@ -12,11 +16,16 @@ sealed class GatewayDecision {
 
 /// Nothing to run: send [response] back to the model.
 ///
-/// Covers both an opened domain and a call that has to be corrected.
+/// Covers an opened domain, a call that has to be corrected, and a call that
+/// must not run again.
 class GatewayReply extends GatewayDecision {
-  const GatewayReply(this.response);
+  const GatewayReply(this.response, {this.restoresText = false});
 
   final Map<String, Object?> response;
+
+  /// Whether [response] is a stored result whose text the model had lost, and
+  /// this is the first time it gets it back since an action ran.
+  final bool restoresText;
 }
 
 /// A well-formed call to [toolName]. It is not authorized: permission,
@@ -40,17 +49,16 @@ class ActionRequested extends GatewayDecision {
   final Map<String, Object?> arguments;
 }
 
-/// Tracks which functions the model has during one request.
+/// Decides for each call of one request whether it may run, or answers it with
+/// the reason why not. A call is never changed into another one.
 ///
 /// It starts with the common lookups. Opening a domain for one action replaces
 /// them with that action's tools, so the request stays small. The gateway never
-/// runs a tool.
+/// runs a tool: the agent runner owns permission, execution, and audit, and
+/// reports each outcome back through [record].
 class ActionGateway {
   ActionGateway(this.directory, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
-
-  /// Enough for a request that spans several domains, with a bound on loops.
-  static const maxInspections = 4;
 
   /// Extra argument of every function: the model's own name for the step. As a
   /// required argument it is filled in reliably. It never reaches a tool.
@@ -71,12 +79,35 @@ class ActionGateway {
   static const _categoryId = 'category_id';
 
   static const _maxDescriptionChars = 90;
+  static const _maxChoices = 5;
+  static const _maxActivityChars = 80;
 
   final ActionDirectory directory;
   final DateTime Function() _clock;
 
   ({ActionDomain domain, DomainAction action})? _open;
-  int _inspections = 0;
+
+  /// Whether a domain was opened in this turn and not used since.
+  bool _hasUnusedDomain = false;
+
+  /// The answers to successful calls that would give nothing new if repeated.
+  final Map<String, Map<String, Object?>> _succeeded = {};
+
+  /// Those that a change makes outdated.
+  final Set<String> _lookups = {};
+
+  /// Lookups given back from storage since the last action ran.
+  final Set<String> _restored = {};
+
+  /// What the user did not allow. It is not asked again in this request.
+  final Set<String> _deniedCalls = {};
+  bool _isOnlineDenied = false;
+
+  /// Ids the model was shown, so it may use one instead of a name.
+  final Set<String> _shownIds = {};
+
+  /// Something the model should know about the call that is running.
+  String? _remark;
 
   static const _rangeLookups = {'list_transactions', 'list_upcoming'};
 
@@ -189,6 +220,181 @@ class ActionGateway {
     'required': [activity, ...?schema['required'] as List?],
   };
 
+  /// The model's name for a step, or null when it gave none that can be shown.
+  static String? activityOf(InferenceToolCall call) {
+    final value = call.arguments[activity];
+    if (value is! String) return null;
+    final text = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty) return null;
+    return text.length <= _maxActivityChars
+        ? text
+        : '${text.substring(0, _maxActivityChars - 1).trimRight()}…';
+  }
+
+  /// Must be called before the calls of a new model turn.
+  void startTurn() => _hasUnusedDomain = false;
+
+  /// Says whether [call] may run now, with its names looked up.
+  ///
+  /// [isShortened] tells whether the model can no longer read all of an answer
+  /// it got before. Such a lookup is answered again from the stored result.
+  Future<GatewayDecision> decide(
+    InferenceToolCall call, {
+    required bool Function(Map<String, Object?> response) isShortened,
+  }) async {
+    final opens = call.name == ActionDirectory.inspectDomain;
+    if (opens && _hasUnusedDomain) {
+      // Opening it now would close the first one before it was used.
+      return GatewayReply({
+        'status': 'not_opened_yet',
+        'error':
+            'Only one domain is open at a time, and '
+            '${openDomain?.name} is open now.',
+      });
+    }
+    final decision = handle(call);
+    switch (decision) {
+      case GatewayReply(:final response):
+        if (opens && response['status'] == 'opened') _hasUnusedDomain = true;
+        return decision;
+      case ActionRequested():
+        return _prepare(decision, isShortened);
+    }
+  }
+
+  /// Looks up the names in a call, or says why it cannot run.
+  Future<GatewayDecision> _prepare(
+    ActionRequested requested,
+    bool Function(Map<String, Object?> response) isShortened,
+  ) async {
+    final tool = _toolNamed(requested.toolName)!;
+    var arguments = requested.arguments;
+    _remark = null;
+    if (requested.categoryName case final name?) {
+      final id = await (tool as FindsCategory).findCategoryId(
+        name,
+        kind: arguments['kind'] as String?,
+      );
+      if (id == null) {
+        _remark = 'There is no category "$name", so none was set.';
+      } else {
+        arguments = {...arguments, 'category_id': id};
+      }
+    }
+    if (requested.targetWords case final words?) {
+      final found = _shownIds.contains(words)
+          ? (items: [(id: words, label: words)], isCertain: true)
+          : await (tool as FindsTarget).findTargets(words);
+      if (!found.isCertain || found.items.length != 1) {
+        return GatewayReply(_unclearItem(words, found));
+      }
+      arguments = {...arguments, 'id': found.items.single.id};
+    }
+    final key = _key(requested.toolName, arguments);
+    if (_deniedCalls.contains(key) ||
+        _isOnlineDenied && tool.risk == ToolRisk.external) {
+      return const GatewayReply(_denied);
+    }
+    if (_succeeded[key] case final earlier?) {
+      return _repeated(key, tool, earlier, isShortened: isShortened(earlier));
+    }
+    return ActionRequested(requested.toolName, arguments);
+  }
+
+  GatewayReply _repeated(
+    String key,
+    AgentTool tool,
+    Map<String, Object?> earlier, {
+    required bool isShortened,
+  }) {
+    if (isShortened && DomainAction.of(tool) == DomainAction.read) {
+      // A copy, because the conversation tracks each answer on its own.
+      final again = _succeeded[key] = {...earlier};
+      return GatewayReply(again, restoresText: _restored.add(key));
+    }
+    return GatewayReply({
+      'status': 'already_done',
+      'error':
+          'This exact call already succeeded.'
+          '${isShortened ? '' : ' Its result is above.'}',
+    });
+  }
+
+  /// Shows the model what [words] could mean, so that it can pick or ask.
+  Map<String, Object?> _unclearItem(String words, TargetMatches found) {
+    final shown = found.items.take(_maxChoices);
+    _shownIds.addAll(shown.map((item) => item.id));
+    final more = found.items.length - shown.length;
+    return {
+      'status': 'not_executed',
+      'error': switch (found) {
+        (items: [], isCertain: _) => 'No item is called "$words".',
+        (items: _, isCertain: true) => 'Several items fit "$words".',
+        _ => 'No item is called exactly "$words". These are similar.',
+      },
+      if (shown.isNotEmpty)
+        'items': [
+          for (final item in shown) {'id': item.id, 'name': item.label},
+        ],
+      if (more > 0) 'more': more,
+    };
+  }
+
+  static const _denied = <String, Object?>{
+    'status': 'denied',
+    'error': 'The user did not allow this, so it was not done.',
+  };
+
+  /// Remembers how a call ended and returns what the model is told about it.
+  Map<String, Object?> record(AgentStepObservation outcome) {
+    final tool = _toolNamed(outcome.toolName);
+    final risk = tool?.risk;
+    final key = _key(outcome.toolName, outcome.arguments);
+    _hasUnusedDomain = false;
+    if (outcome.isDenied) {
+      _deniedCalls.add(key);
+      if (risk == ToolRisk.external) _isOnlineDenied = true;
+      return _denied;
+    }
+    _restored.clear();
+    final result = ActionValues.resultForModel(outcome.output, now: now);
+    // Of no more use, and the model read it out to the user.
+    if (tool is FindsTarget || risk == ToolRisk.destructive) {
+      result.remove('id');
+    }
+    _collectIds(result);
+    final answer = {
+      'status': outcome.isError ? 'failed' : 'done',
+      ...result,
+      if (!outcome.isError) 'remark': ?_remark,
+    };
+    // A change makes earlier lookups outdated, so those may run again. Also
+    // after an error, because something may have been saved before it.
+    if (risk != ToolRisk.safe) _lookups.forEach(_succeeded.remove);
+    if (!outcome.isError) {
+      _succeeded[key] = answer;
+      if (risk == ToolRisk.safe) _lookups.add(key);
+    }
+    return answer;
+  }
+
+  void _collectIds(Object? value) {
+    if (value is List) value.forEach(_collectIds);
+    if (value is! Map) return;
+    if (value['id'] case final String id) _shownIds.add(id);
+    value.values.forEach(_collectIds);
+  }
+
+  AgentTool? _toolNamed(String name) =>
+      directory.ownerOf(name)?.tools.firstWhere((tool) => tool.name == name);
+
+  static String _key(String tool, Map<String, Object?> arguments) => jsonEncode(
+    [
+      tool,
+      for (final key in arguments.keys.toList()..sort()) [key, arguments[key]],
+    ],
+  );
+
   GatewayDecision handle(InferenceToolCall call) =>
       call.name == ActionDirectory.inspectDomain
       ? _inspect(call.arguments['domain'], call.arguments['action'])
@@ -217,17 +423,7 @@ class ActionGateway {
         '${domain.actions.map((action) => action.name).join(', ')}.',
       );
     }
-    final requested = (domain: domain, action: action);
-    if (requested != _open) {
-      if (_inspections >= maxInspections) {
-        return _reject(
-          'No more domains can be opened for this request. Answer with what '
-          'you have and say what is missing.',
-        );
-      }
-      _inspections++;
-      _open = requested;
-    }
+    _open = (domain: domain, action: action);
     final needsDates = _tools.any(
       (tool) => ActionValues.usesDates(tool.parameterSchema),
     );

@@ -158,15 +158,15 @@ void main() {
       expect(declared(), contains('open_app_destination'));
     });
 
-    test('rejects unknown domains and stops endless inspection', () {
+    test('rejects unknown domains and opens the others as often as needed', () {
       expect(open('projects')['status'], 'not_executed');
       expect(reply(call('inspectDomain'))['status'], 'not_executed');
-      for (final name in ['calendar', 'notes', 'calendar', 'notes']) {
+      for (final name in ['calendar', 'notes', 'calendar', 'notes', 'todos']) {
         expect(open(name)['status'], 'opened');
       }
-      expect(open('notes')['status'], 'opened', reason: 'already open');
-      expect(open('finances')['status'], 'not_executed');
-      expect(gateway.openDomain?.name, 'notes');
+      expect(open('todos')['status'], 'opened', reason: 'already open');
+      expect(open('finances')['status'], 'opened');
+      expect(gateway.openDomain?.name, 'finances');
     });
 
     test('every domain fits the budget with room for the conversation', () {
