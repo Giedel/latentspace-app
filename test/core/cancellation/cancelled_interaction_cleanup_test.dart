@@ -94,7 +94,10 @@ void main() {
         reversal: counting,
       );
       await context.tasks.markRunning(context.task.id);
-      await context.tasks.markCompleted(context.task.id);
+      await context.tasks.markCompleted(
+        context.task.id,
+        goalOutcome: GoalOutcome.allConfirmed,
+      );
 
       final result = await cleanup.cleanUp(taskId: context.task.id);
 

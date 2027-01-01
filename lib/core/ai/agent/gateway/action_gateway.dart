@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../runtime/interfaces/inference_turn.dart';
 import '../agent_response.dart';
 import '../agent_status.dart';
+import '../task_evidence.dart';
 import '../tools/agent_tool.dart';
 import '../tools/scheduling/scheduling_tool_support.dart';
 import '../tools/tool_arguments.dart';
@@ -20,12 +21,28 @@ sealed class GatewayDecision {
 /// Covers an opened domain, a call that has to be corrected, and a call that
 /// must not run again.
 class GatewayReply extends GatewayDecision {
-  const GatewayReply(this.response, {this.outcome, this.restoresText = false});
+  const GatewayReply(
+    this.response, {
+    this.outcome,
+    this.opened,
+    this.rejected = const {},
+    this.offered = const {},
+    this.restoresText = false,
+  });
 
   final Map<String, Object?> response;
 
-  /// Why the call did not run, or null when it only opened an area.
+  /// Why the call did not run, or null when it was about opening an area.
   final ExecutionOutcome? outcome;
+
+  /// The area that was opened, and what for.
+  final ({String area, DomainAction action})? opened;
+
+  /// The arguments that were wrong.
+  final Set<String> rejected;
+
+  /// The ids of the items the model can choose from.
+  final Set<String> offered;
 
   /// Whether [response] is a stored result whose text the model had lost, and
   /// this is the first time it gets it back since an action ran.
@@ -41,7 +58,15 @@ class ActionRequested extends GatewayDecision {
     this.targetWords,
     this.categoryName,
     this.isIncomplete = false,
+    this.asked,
+    this.checksFirst = false,
   });
+
+  /// What the model wrote, without its name for the step, if that is known.
+  final Map<String, Object?>? asked;
+
+  /// Whether the stored data must be checked before it runs again.
+  final bool checksFirst;
 
   /// Whether the category the model named does not exist and was left out.
   final bool isIncomplete;
@@ -90,6 +115,9 @@ class ActionGateway {
   static const _maxChoices = 5;
   static const _maxActivityChars = 80;
 
+  /// Failed attempts in a row after which a function is not run again.
+  static const _maxFailures = 3;
+
   final ActionDirectory directory;
   final DateTime Function() _clock;
 
@@ -110,6 +138,12 @@ class ActionGateway {
   /// What the user did not allow. It is not asked again in this request.
   final Set<String> _deniedCalls = {};
   bool _isOnlineDenied = false;
+
+  /// Every call so far, except opening an area.
+  final List<CallEvidence> _calls = [];
+
+  /// Whether a call of this turn failed or was refused.
+  bool _hasFailure = false;
 
   /// Ids the model was shown, so it may use one instead of a name.
   final Set<String> _shownIds = {};
@@ -238,7 +272,10 @@ class ActionGateway {
   }
 
   /// Must be called before the calls of a new model turn.
-  void startTurn() => _hasUnusedDomain = false;
+  void startTurn() {
+    _hasUnusedDomain = false;
+    _hasFailure = false;
+  }
 
   /// Says whether [call] may run now, with its names looked up.
   ///
@@ -248,8 +285,24 @@ class ActionGateway {
     InferenceToolCall call, {
     required bool Function(Map<String, Object?> response) isShortened,
   }) async {
-    final opens = call.name == ActionDirectory.inspectDomain;
-    if (opens && _hasUnusedDomain) {
+    if (call.name != ActionDirectory.inspectDomain) {
+      final asked = {...call.arguments}..remove(activity);
+      final decision = await _decide(call.name, asked, isShortened);
+      if (decision is GatewayReply) {
+        _remember(
+          CallEvidence(
+            tool: call.name,
+            behavior: directory.toolNamed(call.name)?.behavior,
+            arguments: asked,
+            outcome: decision.outcome,
+            rejected: decision.rejected,
+            offered: decision.offered,
+          ),
+        );
+      }
+      return decision;
+    }
+    if (_hasUnusedDomain) {
       // Opening it now would close the first one before it was used.
       return GatewayReply({
         'status': 'not_opened_yet',
@@ -258,14 +311,68 @@ class ActionGateway {
             '${openDomain?.name} is open now.',
       });
     }
-    final decision = handle(call);
-    switch (decision) {
-      case GatewayReply(:final response):
-        if (opens && response['status'] == 'opened') _hasUnusedDomain = true;
-        return decision;
-      case ActionRequested():
-        return _prepare(decision, isShortened);
+    final reply = _inspect(call.arguments['domain'], call.arguments['action']);
+    if (reply.opened != null) _hasUnusedDomain = true;
+    return reply;
+  }
+
+  Future<GatewayDecision> _decide(
+    String name,
+    Map<String, Object?> asked,
+    bool Function(Map<String, Object?> response) isShortened,
+  ) async {
+    final tool = directory.toolNamed(name);
+    if (tool != null) {
+      if (_whyNotNow(tool) case final reason?) return _notRun(reason);
     }
+    final decision = _request(name, asked);
+    return decision is ActionRequested
+        ? await _prepare(decision, isShortened)
+        : decision;
+  }
+
+  /// Why [tool] may not run now, whatever it is called with.
+  String? _whyNotNow(AgentTool tool) {
+    final earlier = _calls.where((call) => call.tool == tool.name);
+    // The model could add the same item under other words.
+    if (tool.behavior.repeat == RepeatEffect.adds &&
+        earlier.any((call) => call.isUnknown)) {
+      return 'An earlier ${tool.name} may have been saved, so it was not run '
+          'again. Tell the user to check.';
+    }
+    final failures = earlier
+        .toList()
+        .reversed
+        .where((call) => call.outcome != ExecutionOutcome.notRun)
+        .takeWhile((call) => _isFailedAttempt(call.outcome));
+    if (failures.length >= _maxFailures) {
+      return '${tool.name} failed $_maxFailures times in a row, so it was not '
+          'run again. Tell the user.';
+    }
+    if (_hasFailure && tool.behavior.operation.isChange) {
+      return 'Not run, because another step of this turn did not work. Call it '
+          'again if it does not depend on that step.';
+    }
+    return null;
+  }
+
+  static bool _isFailedAttempt(ExecutionOutcome? outcome) => switch (outcome) {
+    ExecutionOutcome.invalidArguments ||
+    ExecutionOutcome.unclearTarget ||
+    ExecutionOutcome.executionFailed ||
+    ExecutionOutcome.temporaryFailure ||
+    ExecutionOutcome.outcomeUnknown => true,
+    _ => false,
+  };
+
+  GatewayReply _notRun(String reason) => GatewayReply({
+    'status': 'not_executed',
+    'error': reason,
+  }, outcome: ExecutionOutcome.notRun);
+
+  void _remember(CallEvidence call) {
+    _calls.add(call);
+    if (call.isFailure) _hasFailure = true;
   }
 
   /// Looks up the names in a call, or says why it cannot run.
@@ -273,7 +380,7 @@ class ActionGateway {
     ActionRequested requested,
     bool Function(Map<String, Object?> response) isShortened,
   ) async {
-    final tool = _toolNamed(requested.toolName)!;
+    final tool = directory.toolNamed(requested.toolName)!;
     var arguments = requested.arguments;
     _remark = null;
     if (requested.categoryName case final name?) {
@@ -282,6 +389,19 @@ class ActionGateway {
         kind: arguments['kind'] as String?,
       );
       if (id == null) {
+        // Creating it may be what just failed.
+        if (TaskEvidence(calls: _calls).unsettled.isNotEmpty) {
+          return GatewayReply(
+            {
+              'status': 'not_executed',
+              'error':
+                  'There is no category "$name". Use another one or leave it '
+                  'out.',
+            },
+            outcome: ExecutionOutcome.invalidArguments,
+            rejected: const {_category, _categoryId},
+          );
+        }
         _remark = 'There is no category "$name", so none was set.';
       } else {
         arguments = {...arguments, 'category_id': id};
@@ -295,6 +415,7 @@ class ActionGateway {
         return GatewayReply(
           _unclearItem(words, found),
           outcome: ExecutionOutcome.unclearTarget,
+          offered: {for (final item in found.items.take(_maxChoices)) item.id},
         );
       }
       arguments = {...arguments, 'id': found.items.single.id};
@@ -310,10 +431,32 @@ class ActionGateway {
     if (_succeeded[key] case final earlier?) {
       return _repeated(key, tool, earlier, isShortened: isShortened(earlier));
     }
+    final attempts = [
+      for (final call in _calls)
+        if (_isFailedAttempt(call.outcome) &&
+            call.tool == tool.name &&
+            _key(call.tool, call.arguments) == key)
+          call.outcome,
+    ];
+    if (attempts.isNotEmpty) {
+      final mayRepeat = switch (attempts.last) {
+        ExecutionOutcome.temporaryFailure ||
+        ExecutionOutcome.outcomeUnknown => attempts.length == 1,
+        _ => false,
+      };
+      if (!mayRepeat) {
+        return _notRun(
+          'This exact call already failed, so it was not run again. Change it, '
+          'or tell the user.',
+        );
+      }
+    }
     return ActionRequested(
       requested.toolName,
       arguments,
       isIncomplete: _remark != null,
+      asked: requested.asked,
+      checksFirst: attempts.lastOrNull == ExecutionOutcome.outcomeUnknown,
     );
   }
 
@@ -367,10 +510,21 @@ class ActionGateway {
 
   /// Remembers how a call ended and returns what the model is told about it.
   Map<String, Object?> record(AgentStepObservation outcome) {
-    final tool = _toolNamed(outcome.toolName);
+    final tool = directory.toolNamed(outcome.toolName);
     final risk = tool?.risk;
     final key = _key(outcome.toolName, outcome.arguments);
     _hasUnusedDomain = false;
+    _remember(
+      CallEvidence(
+        tool: outcome.toolName,
+        behavior: tool?.behavior,
+        arguments: outcome.arguments,
+        asked: outcome.asked,
+        outcome: outcome.outcome,
+        confirmation: outcome.confirmation,
+        rejected: outcome.rejected,
+      ),
+    );
     if (outcome.isDenied) {
       _deniedCalls.add(key);
       if (risk == ToolRisk.external) _isOnlineDenied = true;
@@ -394,10 +548,11 @@ class ActionGateway {
     };
     // A change makes earlier lookups outdated, so those may run again. Also
     // after an error, because something may have been saved before it.
-    if (risk != ToolRisk.safe) _lookups.forEach(_succeeded.remove);
+    final isChange = tool?.behavior.operation.isChange ?? true;
+    if (isChange) _lookups.forEach(_succeeded.remove);
     if (!outcome.isError) {
       _succeeded[key] = answer;
-      if (risk == ToolRisk.safe) _lookups.add(key);
+      if (!isChange) _lookups.add(key);
     }
     return answer;
   }
@@ -409,9 +564,6 @@ class ActionGateway {
     value.values.forEach(_collectIds);
   }
 
-  AgentTool? _toolNamed(String name) =>
-      directory.ownerOf(name)?.tools.firstWhere((tool) => tool.name == name);
-
   static String _key(String tool, Map<String, Object?> arguments) => jsonEncode(
     [
       tool,
@@ -419,17 +571,7 @@ class ActionGateway {
     ],
   );
 
-  GatewayDecision handle(InferenceToolCall call) =>
-      call.name == ActionDirectory.inspectDomain
-      ? _inspect(call.arguments['domain'], call.arguments['action'])
-      : _request(
-          InferenceToolCall(
-            name: call.name,
-            arguments: {...call.arguments}..remove(activity),
-          ),
-        );
-
-  GatewayDecision _inspect(Object? name, Object? actionName) {
+  GatewayReply _inspect(Object? name, Object? actionName) {
     final domain = directory.find(name);
     if (domain == null) {
       if (directory.whyUnavailable(name) case final reason?) {
@@ -454,12 +596,15 @@ class ActionGateway {
     final needsDates = _tools.any(
       (tool) => ActionValues.usesDates(tool.parameterSchema),
     );
-    return GatewayReply({
-      'status': 'opened',
-      'next': _nextHint(domain, action),
-      if (needsDates) 'dates': ActionValues.describeDates(_clock()),
-      if (domain.limitations.isNotEmpty) 'limits': domain.limitations,
-    });
+    return GatewayReply(
+      {
+        'status': 'opened',
+        'next': _nextHint(domain, action),
+        if (needsDates) 'dates': ActionValues.describeDates(_clock()),
+        if (domain.limitations.isNotEmpty) 'limits': domain.limitations,
+      },
+      opened: (area: domain.name, action: action),
+    );
   }
 
   String _nextHint(ActionDomain domain, DomainAction action) {
@@ -479,10 +624,10 @@ class ActionGateway {
     ].join(' ');
   }
 
-  GatewayDecision _request(InferenceToolCall call) {
-    final owner = directory.ownerOf(call.name);
+  GatewayDecision _request(String name, Map<String, Object?> asked) {
+    final owner = directory.ownerOf(name);
     if (owner == null) {
-      if (directory.whyToolUnavailable(call.name) case final reason?) {
+      if (directory.whyToolUnavailable(name) case final reason?) {
         return _unavailable(reason, outcome: ExecutionOutcome.unavailable);
       }
       return _reject(
@@ -490,16 +635,16 @@ class ActionGateway {
         outcome: ExecutionOutcome.unavailable,
       );
     }
-    final tool = owner.tools.firstWhere((tool) => tool.name == call.name);
+    final tool = owner.tools.firstWhere((tool) => tool.name == name);
     if (!_tools.contains(tool)) {
       return _reject(
-        '${call.name} is not open. Call inspectDomain with domain '
+        '$name is not open. Call inspectDomain with domain '
         '${owner.name} and action ${DomainAction.of(tool).name} first.',
         outcome: ExecutionOutcome.unavailable,
       );
     }
     final schema = tool.parameterSchema;
-    var given = _withTwoDigitHours(call.arguments);
+    var given = _withTwoDigitHours(asked);
     // The model fills in "" for what it has no value for.
     final required = schema['required'];
     given.removeWhere(
@@ -516,6 +661,7 @@ class ActionGateway {
           'item is required: its name or id',
           tool: tool,
           outcome: ExecutionOutcome.invalidArguments,
+          rejected: const {_item, 'id'},
         );
       }
       given = {...given, 'id': 'to be found'}..remove(_item);
@@ -544,11 +690,16 @@ class ActionGateway {
         problems.join('; '),
         tool: tool,
         outcome: ExecutionOutcome.invalidArguments,
+        rejected: rejectedArguments(problems.join('; '), {
+          ...asked.keys,
+          ...(_schemaFor(tool)['properties']! as Map).keys.cast<String>(),
+        }),
       );
     }
     return ActionRequested(
-      call.name,
+      name,
       translated.arguments,
+      asked: asked,
       targetWords: targetWords,
       categoryName: categoryName == '' ? null : categoryName,
     );
@@ -596,11 +747,16 @@ class ActionGateway {
     String error, {
     AgentTool? tool,
     ExecutionOutcome? outcome,
-  }) => GatewayReply({
-    'status': 'not_executed',
-    'error': error,
-    if (tool != null) 'parameters': _schemaFor(tool),
-  }, outcome: outcome);
+    Set<String> rejected = const {},
+  }) => GatewayReply(
+    {
+      'status': 'not_executed',
+      'error': error,
+      if (tool != null) 'parameters': _schemaFor(tool),
+    },
+    outcome: outcome,
+    rejected: rejected,
+  );
 
   static String _firstSentence(String description) {
     final end = description.indexOf('. ');

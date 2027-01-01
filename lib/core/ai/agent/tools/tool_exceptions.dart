@@ -14,7 +14,10 @@ class UnknownToolException extends ToolException {
 }
 
 class ToolValidationException extends ToolException {
-  const ToolValidationException(super.message);
+  const ToolValidationException(super.message, {this.arguments = const {}});
+
+  /// The arguments that are wrong, when [message] does not name them.
+  final Set<String> arguments;
 }
 
 class ToolPermissionException extends ToolException {

@@ -35,7 +35,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
     });
 
     test('creates the schedule events table', () async {
@@ -231,7 +231,7 @@ void main() {
         final version = await upgraded
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 10);
+        expect(version.data['user_version'], 11);
 
         expect(await upgraded.workspaceDao.findById(workspace.id), isNotNull);
         expect(await upgraded.agentTaskDao.findById(task.id), isNotNull);

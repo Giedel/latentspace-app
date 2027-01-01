@@ -74,15 +74,17 @@ class AgentTaskRepository {
   Future<bool> markWaitingPermission(String id) =>
       _enter(id, AgentTaskStatus.waitingPermission);
 
-  /// Marks [id] as completed and saves [resultPayload] and [completedAt] in a
-  /// single atomic database update.
+  /// Marks [id] as completed and saves everything else in the same database
+  /// update, so no completed task can be without a [goalOutcome].
   Future<bool> markCompleted(
     String id, {
+    required GoalOutcome goalOutcome,
     String? resultPayload,
     DateTime? completedAt,
   }) => _enter(
     id,
     AgentTaskStatus.completed,
+    goalOutcome: goalOutcome,
     resultPayload: resultPayload,
     completedAt: completedAt ?? DateTime.now(),
   );
@@ -90,12 +92,14 @@ class AgentTaskRepository {
   /// [resultPayload] is what the assistant still said, if anything.
   Future<bool> markFailed(
     String id, {
+    required GoalOutcome goalOutcome,
     required String errorDetails,
     String? resultPayload,
     DateTime? completedAt,
   }) => _enter(
     id,
     AgentTaskStatus.failed,
+    goalOutcome: goalOutcome,
     resultPayload: resultPayload,
     errorDetails: errorDetails,
     completedAt: completedAt ?? DateTime.now(),
@@ -125,6 +129,7 @@ class AgentTaskRepository {
   Future<bool> _enter(
     String id,
     String status, {
+    GoalOutcome? goalOutcome,
     String? resultPayload,
     String? errorDetails,
     DateTime? startedAt,
@@ -133,6 +138,7 @@ class AgentTaskRepository {
     final rows = await _dao.updateStatus(
       id,
       status,
+      goalOutcome: goalOutcome?.wire,
       resultPayload: resultPayload,
       errorDetails: errorDetails,
       startedAt: startedAt,

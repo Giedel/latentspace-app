@@ -29,6 +29,35 @@ String taskStatusLabel(String status) {
   }
 }
 
+/// How a finished task is called, in the chat and in Task History.
+enum TaskResult {
+  done,
+  lookedUp,
+  nothingChanged,
+  notFinished,
+  partlyDone,
+  notDone,
+  unconfirmed,
+}
+
+/// What [status] completed or failed and the stored [goalOutcome] say together.
+///
+/// Null for a task from before goals were judged, which nobody judges later.
+TaskResult? taskResult(String status, String? goalOutcome) {
+  if (goalOutcome == null) return null;
+  final isCompleted = status == AgentTaskStatus.completed;
+  return switch (GoalOutcome.fromWire(goalOutcome)) {
+    GoalOutcome.allConfirmed when isCompleted => TaskResult.done,
+    GoalOutcome.lookedUp when isCompleted => TaskResult.lookedUp,
+    GoalOutcome.noChange =>
+      isCompleted ? TaskResult.nothingChanged : TaskResult.notFinished,
+    GoalOutcome.partial => TaskResult.partlyDone,
+    GoalOutcome.notAchieved => TaskResult.notDone,
+    // Also a contradiction, or a value from a newer version.
+    _ => TaskResult.unconfirmed,
+  };
+}
+
 Color taskStatusColor(AppStatusColors colors, String status) {
   return switch (status) {
     AgentTaskStatus.completed => colors.success,
@@ -209,6 +238,7 @@ String agentEventLabel(
 
   return switch (eventType) {
     AgentEventType.taskStarted => 'Working on your request',
+    AgentEventType.intentRecorded => 'Choosing what to do',
     AgentEventType.toolStarted => '$gerund…',
     AgentEventType.toolFinished => switch (status) {
       AgentEventStatus.failed => 'Could not finish $lowerGerund',

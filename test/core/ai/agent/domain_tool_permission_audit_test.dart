@@ -615,7 +615,10 @@ Future<void> _expectInvalidArguments(
         'Invalid arguments for "$_domainToolName". '
         'Check the tool schema and retry.',
     'diagnostic': {'type': 'ToolValidationException'},
-    'execution': {'outcome': ExecutionOutcome.invalidArguments.wire},
+    'execution': {
+      'outcome': ExecutionOutcome.invalidArguments.wire,
+      'rejected': [if (arguments.containsKey('extra')) 'extra' else 'value'],
+    },
   });
   expectToolCall(
     call,

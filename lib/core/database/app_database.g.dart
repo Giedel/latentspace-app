@@ -862,6 +862,17 @@ class $AgentTasksTable extends AgentTasks
     requiredDuringInsert: false,
     defaultValue: const Constant('not_required'),
   );
+  static const VerificationMeta _goalOutcomeMeta = const VerificationMeta(
+    'goalOutcome',
+  );
+  @override
+  late final GeneratedColumn<String> goalOutcome = GeneratedColumn<String>(
+    'goal_outcome',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _resultPayloadMeta = const VerificationMeta(
     'resultPayload',
   );
@@ -941,6 +952,7 @@ class $AgentTasksTable extends AgentTasks
     status,
     attemptCount,
     validationStatus,
+    goalOutcome,
     resultPayload,
     errorDetails,
     createdAt,
@@ -1051,6 +1063,15 @@ class $AgentTasksTable extends AgentTasks
         ),
       );
     }
+    if (data.containsKey('goal_outcome')) {
+      context.handle(
+        _goalOutcomeMeta,
+        goalOutcome.isAcceptableOrUnknown(
+          data['goal_outcome']!,
+          _goalOutcomeMeta,
+        ),
+      );
+    }
     if (data.containsKey('result_payload')) {
       context.handle(
         _resultPayloadMeta,
@@ -1154,6 +1175,10 @@ class $AgentTasksTable extends AgentTasks
         DriftSqlType.string,
         data['${effectivePrefix}validation_status'],
       )!,
+      goalOutcome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_outcome'],
+      ),
       resultPayload: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}result_payload'],
@@ -1213,6 +1238,11 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
 
   /// One of the values in `AgentValidationStatus`.
   final String validationStatus;
+
+  /// One of the values in `GoalOutcome`, written together with the status
+  /// completed or failed. Null for every other task, and for one from before this
+  /// column.
+  final String? goalOutcome;
   final String? resultPayload;
   final String? errorDetails;
   final DateTime createdAt;
@@ -1231,6 +1261,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     required this.status,
     required this.attemptCount,
     required this.validationStatus,
+    this.goalOutcome,
     this.resultPayload,
     this.errorDetails,
     required this.createdAt,
@@ -1264,6 +1295,9 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     map['status'] = Variable<String>(status);
     map['attempt_count'] = Variable<int>(attemptCount);
     map['validation_status'] = Variable<String>(validationStatus);
+    if (!nullToAbsent || goalOutcome != null) {
+      map['goal_outcome'] = Variable<String>(goalOutcome);
+    }
     if (!nullToAbsent || resultPayload != null) {
       map['result_payload'] = Variable<String>(resultPayload);
     }
@@ -1308,6 +1342,9 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       status: Value(status),
       attemptCount: Value(attemptCount),
       validationStatus: Value(validationStatus),
+      goalOutcome: goalOutcome == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalOutcome),
       resultPayload: resultPayload == null && nullToAbsent
           ? const Value.absent()
           : Value(resultPayload),
@@ -1346,6 +1383,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       status: serializer.fromJson<String>(json['status']),
       attemptCount: serializer.fromJson<int>(json['attemptCount']),
       validationStatus: serializer.fromJson<String>(json['validationStatus']),
+      goalOutcome: serializer.fromJson<String?>(json['goalOutcome']),
       resultPayload: serializer.fromJson<String?>(json['resultPayload']),
       errorDetails: serializer.fromJson<String?>(json['errorDetails']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -1369,6 +1407,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       'status': serializer.toJson<String>(status),
       'attemptCount': serializer.toJson<int>(attemptCount),
       'validationStatus': serializer.toJson<String>(validationStatus),
+      'goalOutcome': serializer.toJson<String?>(goalOutcome),
       'resultPayload': serializer.toJson<String?>(resultPayload),
       'errorDetails': serializer.toJson<String?>(errorDetails),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -1390,6 +1429,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     String? status,
     int? attemptCount,
     String? validationStatus,
+    Value<String?> goalOutcome = const Value.absent(),
     Value<String?> resultPayload = const Value.absent(),
     Value<String?> errorDetails = const Value.absent(),
     DateTime? createdAt,
@@ -1416,6 +1456,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     status: status ?? this.status,
     attemptCount: attemptCount ?? this.attemptCount,
     validationStatus: validationStatus ?? this.validationStatus,
+    goalOutcome: goalOutcome.present ? goalOutcome.value : this.goalOutcome,
     resultPayload: resultPayload.present
         ? resultPayload.value
         : this.resultPayload,
@@ -1454,6 +1495,9 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
       validationStatus: data.validationStatus.present
           ? data.validationStatus.value
           : this.validationStatus,
+      goalOutcome: data.goalOutcome.present
+          ? data.goalOutcome.value
+          : this.goalOutcome,
       resultPayload: data.resultPayload.present
           ? data.resultPayload.value
           : this.resultPayload,
@@ -1485,6 +1529,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
           ..write('status: $status, ')
           ..write('attemptCount: $attemptCount, ')
           ..write('validationStatus: $validationStatus, ')
+          ..write('goalOutcome: $goalOutcome, ')
           ..write('resultPayload: $resultPayload, ')
           ..write('errorDetails: $errorDetails, ')
           ..write('createdAt: $createdAt, ')
@@ -1508,6 +1553,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
     status,
     attemptCount,
     validationStatus,
+    goalOutcome,
     resultPayload,
     errorDetails,
     createdAt,
@@ -1530,6 +1576,7 @@ class AgentTask extends DataClass implements Insertable<AgentTask> {
           other.status == this.status &&
           other.attemptCount == this.attemptCount &&
           other.validationStatus == this.validationStatus &&
+          other.goalOutcome == this.goalOutcome &&
           other.resultPayload == this.resultPayload &&
           other.errorDetails == this.errorDetails &&
           other.createdAt == this.createdAt &&
@@ -1550,6 +1597,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
   final Value<String> status;
   final Value<int> attemptCount;
   final Value<String> validationStatus;
+  final Value<String?> goalOutcome;
   final Value<String?> resultPayload;
   final Value<String?> errorDetails;
   final Value<DateTime> createdAt;
@@ -1569,6 +1617,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     this.status = const Value.absent(),
     this.attemptCount = const Value.absent(),
     this.validationStatus = const Value.absent(),
+    this.goalOutcome = const Value.absent(),
     this.resultPayload = const Value.absent(),
     this.errorDetails = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1589,6 +1638,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     this.status = const Value.absent(),
     this.attemptCount = const Value.absent(),
     this.validationStatus = const Value.absent(),
+    this.goalOutcome = const Value.absent(),
     this.resultPayload = const Value.absent(),
     this.errorDetails = const Value.absent(),
     required DateTime createdAt,
@@ -1611,6 +1661,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     Expression<String>? status,
     Expression<int>? attemptCount,
     Expression<String>? validationStatus,
+    Expression<String>? goalOutcome,
     Expression<String>? resultPayload,
     Expression<String>? errorDetails,
     Expression<DateTime>? createdAt,
@@ -1632,6 +1683,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
       if (status != null) 'status': status,
       if (attemptCount != null) 'attempt_count': attemptCount,
       if (validationStatus != null) 'validation_status': validationStatus,
+      if (goalOutcome != null) 'goal_outcome': goalOutcome,
       if (resultPayload != null) 'result_payload': resultPayload,
       if (errorDetails != null) 'error_details': errorDetails,
       if (createdAt != null) 'created_at': createdAt,
@@ -1654,6 +1706,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     Value<String>? status,
     Value<int>? attemptCount,
     Value<String>? validationStatus,
+    Value<String?>? goalOutcome,
     Value<String?>? resultPayload,
     Value<String?>? errorDetails,
     Value<DateTime>? createdAt,
@@ -1674,6 +1727,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
       status: status ?? this.status,
       attemptCount: attemptCount ?? this.attemptCount,
       validationStatus: validationStatus ?? this.validationStatus,
+      goalOutcome: goalOutcome ?? this.goalOutcome,
       resultPayload: resultPayload ?? this.resultPayload,
       errorDetails: errorDetails ?? this.errorDetails,
       createdAt: createdAt ?? this.createdAt,
@@ -1720,6 +1774,9 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
     if (validationStatus.present) {
       map['validation_status'] = Variable<String>(validationStatus.value);
     }
+    if (goalOutcome.present) {
+      map['goal_outcome'] = Variable<String>(goalOutcome.value);
+    }
     if (resultPayload.present) {
       map['result_payload'] = Variable<String>(resultPayload.value);
     }
@@ -1758,6 +1815,7 @@ class AgentTasksCompanion extends UpdateCompanion<AgentTask> {
           ..write('status: $status, ')
           ..write('attemptCount: $attemptCount, ')
           ..write('validationStatus: $validationStatus, ')
+          ..write('goalOutcome: $goalOutcome, ')
           ..write('resultPayload: $resultPayload, ')
           ..write('errorDetails: $errorDetails, ')
           ..write('createdAt: $createdAt, ')
@@ -16421,6 +16479,7 @@ typedef $$AgentTasksTableCreateCompanionBuilder = AgentTasksCompanion Function({
   Value<String> status,
   Value<int> attemptCount,
   Value<String> validationStatus,
+  Value<String?> goalOutcome,
   Value<String?> resultPayload,
   Value<String?> errorDetails,
   required DateTime createdAt,
@@ -16441,6 +16500,7 @@ typedef $$AgentTasksTableUpdateCompanionBuilder = AgentTasksCompanion Function({
   Value<String> status,
   Value<int> attemptCount,
   Value<String> validationStatus,
+  Value<String?> goalOutcome,
   Value<String?> resultPayload,
   Value<String?> errorDetails,
   Value<DateTime> createdAt,
@@ -16637,6 +16697,11 @@ class $$AgentTasksTableFilterComposer
 
   ColumnFilters<String> get validationStatus => $composableBuilder(
     column: $table.validationStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get goalOutcome => $composableBuilder(
+    column: $table.goalOutcome,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16896,6 +16961,11 @@ class $$AgentTasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get goalOutcome => $composableBuilder(
+    column: $table.goalOutcome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get resultPayload => $composableBuilder(
     column: $table.resultPayload,
     builder: (column) => ColumnOrderings(column),
@@ -17018,6 +17088,11 @@ class $$AgentTasksTableAnnotationComposer
 
   GeneratedColumn<String> get validationStatus => $composableBuilder(
     column: $table.validationStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get goalOutcome => $composableBuilder(
+    column: $table.goalOutcome,
     builder: (column) => column,
   );
 
@@ -17267,6 +17342,7 @@ class $$AgentTasksTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<int> attemptCount = const Value.absent(),
                 Value<String> validationStatus = const Value.absent(),
+                Value<String?> goalOutcome = const Value.absent(),
                 Value<String?> resultPayload = const Value.absent(),
                 Value<String?> errorDetails = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -17286,6 +17362,7 @@ class $$AgentTasksTableTableManager
                 status: status,
                 attemptCount: attemptCount,
                 validationStatus: validationStatus,
+                goalOutcome: goalOutcome,
                 resultPayload: resultPayload,
                 errorDetails: errorDetails,
                 createdAt: createdAt,
@@ -17307,6 +17384,7 @@ class $$AgentTasksTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<int> attemptCount = const Value.absent(),
                 Value<String> validationStatus = const Value.absent(),
+                Value<String?> goalOutcome = const Value.absent(),
                 Value<String?> resultPayload = const Value.absent(),
                 Value<String?> errorDetails = const Value.absent(),
                 required DateTime createdAt,
@@ -17326,6 +17404,7 @@ class $$AgentTasksTableTableManager
                 status: status,
                 attemptCount: attemptCount,
                 validationStatus: validationStatus,
+                goalOutcome: goalOutcome,
                 resultPayload: resultPayload,
                 errorDetails: errorDetails,
                 createdAt: createdAt,

@@ -71,10 +71,14 @@ void main() {
       ..calls([lookup])
       ..calls([
         call('update_note', {'item': 'Trip', 'title': 'x', 'step': 'Rename'}),
-        call('update_note', {'title': 'x'}),
-        call('create_note', {'content': 'x'}),
-        call('send_mail'),
       ])
+      ..calls([
+        call('update_note', {'title': 'x'}),
+      ])
+      ..calls([
+        call('create_note', {'content': 'x'}),
+      ])
+      ..calls([call('send_mail')])
       ..says('I could not do it.');
     final result = await loop.run();
     final calls = await loop.callsOf(result);

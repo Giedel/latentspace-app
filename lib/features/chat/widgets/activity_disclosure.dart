@@ -109,19 +109,37 @@ String liveActivityLabel(AgentSessionPhase phase, [String? activity]) =>
     };
 
 /// The line for a task that ended. [elapsed] is how long it worked.
+///
+/// It depends only on what is stored: [status] and [goalOutcome], which is null
+/// for a task from before goals were judged. Such a task keeps its old line.
 String finishedActivityLabel(
   String status,
   List<AgentToolCall> calls, {
+  required String? goalOutcome,
   Duration? elapsed,
-}) => switch (status) {
-  AgentTaskStatus.completed when calls.any(_wasDenied) => 'Skipped',
-  AgentTaskStatus.completed =>
-    elapsed == null ? 'Done' : 'Worked for ${_formatElapsed(elapsed)}',
-  AgentTaskStatus.cancelled => 'Stopped',
-  AgentTaskStatus.interrupted => 'Interrupted',
-  AgentTaskStatus.failed => 'Not finished',
-  _ => 'Working…',
-};
+}) {
+  final time = elapsed == null ? null : _formatElapsed(elapsed);
+  final isCompleted = status == AgentTaskStatus.completed;
+  if (isCompleted || status == AgentTaskStatus.failed) {
+    return switch (taskResult(status, goalOutcome)) {
+      TaskResult.done => time == null ? 'Done' : 'Worked for $time',
+      TaskResult.lookedUp => time == null ? 'Looked up' : 'Looked up in $time',
+      TaskResult.nothingChanged => 'Nothing changed yet',
+      TaskResult.notFinished => 'Not finished',
+      TaskResult.partlyDone => 'Partly done',
+      TaskResult.notDone => 'Not done',
+      TaskResult.unconfirmed => 'Could not be confirmed',
+      null when isCompleted && calls.any(_wasDenied) => 'Skipped',
+      null when isCompleted => time == null ? 'Done' : 'Worked for $time',
+      null => 'Not finished',
+    };
+  }
+  return switch (status) {
+    AgentTaskStatus.cancelled => 'Stopped',
+    AgentTaskStatus.interrupted => 'Interrupted',
+    _ => 'Working…',
+  };
+}
 
 /// "8s", "1m 3s", or "1h 2m".
 String _formatElapsed(Duration elapsed) {

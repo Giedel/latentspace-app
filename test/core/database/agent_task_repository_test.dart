@@ -84,7 +84,11 @@ void main() {
       );
 
       expect(
-        await repository.markCompleted(task.id, resultPayload: '{"ok":true}'),
+        await repository.markCompleted(
+          task.id,
+          goalOutcome: GoalOutcome.allConfirmed,
+          resultPayload: '{"ok":true}',
+        ),
         isTrue,
       );
       final completed = await repository.findById(task.id);
@@ -112,7 +116,11 @@ void main() {
       );
 
       expect(
-        await repository.markFailed(task.id, errorDetails: 'boom'),
+        await repository.markFailed(
+          task.id,
+          goalOutcome: GoalOutcome.notAchieved,
+          errorDetails: 'boom',
+        ),
         isTrue,
       );
       expect(
@@ -140,7 +148,13 @@ void main() {
         workspaceId: workspaceId,
       );
       await repository.markRunning(task.id);
-      expect(await repository.markCompleted(task.id), isTrue);
+      expect(
+        await repository.markCompleted(
+          task.id,
+          goalOutcome: GoalOutcome.allConfirmed,
+        ),
+        isTrue,
+      );
 
       expect(await repository.markCancelled(task.id), isFalse);
 
@@ -177,9 +191,13 @@ void main() {
       final enter = <String, Future<bool> Function(String id)>{
         AgentTaskStatus.running: repository.markRunning,
         AgentTaskStatus.waitingPermission: repository.markWaitingPermission,
-        AgentTaskStatus.completed: repository.markCompleted,
-        AgentTaskStatus.failed: (id) =>
-            repository.markFailed(id, errorDetails: 'late'),
+        AgentTaskStatus.completed: (id) =>
+            repository.markCompleted(id, goalOutcome: GoalOutcome.partial),
+        AgentTaskStatus.failed: (id) => repository.markFailed(
+          id,
+          goalOutcome: GoalOutcome.notAchieved,
+          errorDetails: 'late',
+        ),
         AgentTaskStatus.cancelled: repository.markCancelled,
         AgentTaskStatus.interrupted: (id) =>
             repository.markInterrupted(id, errorDetails: 'late'),
@@ -210,7 +228,10 @@ void main() {
       final active = await repository.findActiveTask();
       expect(active?.id, first.id);
 
-      await repository.markCompleted(first.id);
+      await repository.markCompleted(
+        first.id,
+        goalOutcome: GoalOutcome.allConfirmed,
+      );
       expect(await repository.findActiveTask(), isNull);
     });
 

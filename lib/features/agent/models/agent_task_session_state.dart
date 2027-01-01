@@ -36,6 +36,7 @@ class AgentTaskSessionState {
     this.finalAnswer,
     this.errorMessage,
     this.taskStatus,
+    this.goalOutcome,
     this.events = const [],
     this.toolCalls = const [],
     this.cancellationReport,
@@ -59,6 +60,9 @@ class AgentTaskSessionState {
 
   /// Raw persisted `agent_tasks.status`, used for real status display.
   final String? taskStatus;
+
+  /// The stored `agent_tasks.goal_outcome` of a task that ended.
+  final String? goalOutcome;
   final List<AgentEvent> events;
   final List<AgentToolCall> toolCalls;
 
@@ -75,6 +79,7 @@ class AgentTaskSessionState {
     String? Function()? finalAnswer,
     String? Function()? errorMessage,
     String? Function()? taskStatus,
+    String? Function()? goalOutcome,
     List<AgentEvent>? events,
     List<AgentToolCall>? toolCalls,
     CancellationReport? Function()? cancellationReport,
@@ -92,6 +97,7 @@ class AgentTaskSessionState {
       finalAnswer: finalAnswer != null ? finalAnswer() : this.finalAnswer,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       taskStatus: taskStatus != null ? taskStatus() : this.taskStatus,
+      goalOutcome: goalOutcome != null ? goalOutcome() : this.goalOutcome,
       events: events ?? this.events,
       toolCalls: toolCalls ?? this.toolCalls,
       cancellationReport: cancellationReport != null

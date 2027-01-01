@@ -64,16 +64,7 @@ enum Confirmation {
 ({ExecutionOutcome outcome, Confirmation? confirmation})? outcomeOf(
   String? resultJson,
 ) {
-  if (resultJson == null) return null;
-  final Object? result;
-  try {
-    result = jsonDecode(resultJson);
-  } on FormatException {
-    // Damaged data proves nothing.
-    return null;
-  }
-  final execution = result is Map ? result[SettledCall.auditKey] : null;
-  if (execution is! Map) return null;
+  final execution = executionIn(resultJson);
   final outcome = ExecutionOutcome.fromWire(execution['outcome']);
   return outcome == null
       ? null
@@ -82,6 +73,20 @@ enum Confirmation {
           confirmation: Confirmation.values
               .asNameMap()[execution['confirmation']],
         );
+}
+
+/// What [resultJson] says about the call itself, empty if it says nothing.
+Map<String, Object?> executionIn(String? resultJson) {
+  if (resultJson == null) return const {};
+  try {
+    return switch (jsonDecode(resultJson)) {
+      {SettledCall.auditKey: final Map<String, Object?> execution} => execution,
+      _ => const {},
+    };
+  } on FormatException {
+    // Damaged data proves nothing.
+    return const {};
+  }
 }
 
 /// Internal-only details about a tool failure.
@@ -119,6 +124,8 @@ class SettledCall {
       modelMessage = null,
       userMessage = null,
       modelDetail = null,
+      rejected = const {},
+      offered = const {},
       diagnostic = null;
 
   const SettledCall.failure({
@@ -126,6 +133,8 @@ class SettledCall {
     required String this.modelMessage,
     required String this.userMessage,
     this.modelDetail,
+    this.rejected = const {},
+    this.offered = const {},
     this.diagnostic,
   }) : assert(outcome != ExecutionOutcome.succeeded),
        data = const {},
@@ -134,6 +143,12 @@ class SettledCall {
   /// Holds the outcome inside the stored result of a call. Results from before
   /// outcomes were stored do not have it.
   static const auditKey = 'execution';
+
+  /// Inside it: what the model wrote when the tool got something else, the
+  /// arguments that were wrong, and the items the model could choose from.
+  static const askedKey = 'asked';
+  static const rejectedKey = 'rejected';
+  static const offeredKey = 'offered';
 
   final ExecutionOutcome outcome;
   final Confirmation? confirmation;
@@ -144,6 +159,12 @@ class SettledCall {
   /// What was wrong with the arguments, so the model can correct them. Never
   /// shown to the user or written to the audit.
   final String? modelDetail;
+
+  /// The arguments that were wrong.
+  final Set<String> rejected;
+
+  /// The ids of the items the model could choose from.
+  final Set<String> offered;
   final ToolDiagnostic? diagnostic;
 
   bool get isError => outcome != ExecutionOutcome.succeeded;
@@ -161,7 +182,10 @@ class SettledCall {
   /// and the outcome in both.
   ///
   /// Raw exception messages and stack traces are deliberately left out.
-  Map<String, Object?> toAuditJson() {
+  Map<String, Object?> toAuditJson({
+    Map<String, Object?>? asked,
+    Set<String> rejected = const {},
+  }) {
     final diagnostic = this.diagnostic;
     return {
       if (isError) ...{
@@ -171,7 +195,13 @@ class SettledCall {
         if (diagnostic != null) 'diagnostic': {'type': diagnostic.auditType},
       } else
         ...data,
-      auditKey: {'outcome': outcome.wire, 'confirmation': ?confirmation?.name},
+      auditKey: {
+        'outcome': outcome.wire,
+        'confirmation': ?confirmation?.name,
+        askedKey: ?asked,
+        if (rejected.isNotEmpty) rejectedKey: [...rejected],
+        if (offered.isNotEmpty) offeredKey: [...offered],
+      },
     };
   }
 }
@@ -244,6 +274,7 @@ SettledCall toolOutcomeFromException(
           'Invalid arguments for "$safeName". Check the tool schema and retry.',
       userMessage: '"$safeName" could not run because its input was invalid.',
       modelDetail: _cap(error.message, _maxModelDetailLength),
+      rejected: error.arguments,
       diagnostic: diagnostic,
     );
   }

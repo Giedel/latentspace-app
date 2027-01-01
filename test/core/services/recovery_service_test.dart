@@ -80,7 +80,11 @@ void main() {
         workspaceId: workspaceId,
       );
       await taskRepository.markRunning(task.id);
-      await taskRepository.markCompleted(task.id, resultPayload: 'done');
+      await taskRepository.markCompleted(
+        task.id,
+        goalOutcome: GoalOutcome.allConfirmed,
+        resultPayload: 'done',
+      );
 
       final result = await recoveryService.recoverInterruptedTasks();
       expect(result.recoveredCount, 0);
@@ -141,6 +145,7 @@ void main() {
           beforeRecoverTask: (taskId) async {
             await taskRepository.markCompleted(
               taskId,
+              goalOutcome: GoalOutcome.allConfirmed,
               resultPayload: 'completed in time',
             );
           },

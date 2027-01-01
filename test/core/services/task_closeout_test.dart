@@ -78,7 +78,10 @@ void main() {
   Future<void> markCompleted() async {
     final tasks = AgentTaskRepository(context.database.agentTaskDao);
     await tasks.markRunning(context.taskId);
-    await tasks.markCompleted(context.taskId);
+    await tasks.markCompleted(
+      context.taskId,
+      goalOutcome: GoalOutcome.allConfirmed,
+    );
   }
 
   Future<DomainActionJournalEntry> seedNotesEntry({
@@ -168,8 +171,11 @@ void main() {
 
   test('never closes a failed task', () async {
     await seedOverwrite();
-    await AgentTaskRepository(context.database.agentTaskDao)
-        .markFailed(context.taskId, errorDetails: 'failed');
+    await AgentTaskRepository(context.database.agentTaskDao).markFailed(
+      context.taskId,
+      goalOutcome: GoalOutcome.notAchieved,
+      errorDetails: 'failed',
+    );
 
     final result = await closeout.closeCompletedTask(context.taskId);
 

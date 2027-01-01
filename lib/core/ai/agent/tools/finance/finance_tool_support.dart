@@ -519,6 +519,13 @@ abstract final class FinanceToolSupport {
         hasValue(arguments['kind'], stored.kind),
   );
 
+  /// What a service can still refuse after the argument schema was checked.
+  static const _values = {
+    ...{'amount_minor', 'amount', 'target_minor', 'saved_minor', 'currency'},
+    ...{'kind', 'occurred_at', 'due_on', 'target_date', 'paid_on', 'frequency'},
+    ...{'from', 'to', 'clear_category'},
+  };
+
   /// Converts expected finance errors into the tool error contract.
   ///
   /// Messages are fixed strings: they never quote an id, an amount, a note, a
@@ -533,6 +540,7 @@ abstract final class FinanceToolSupport {
     } on ArgumentError {
       throw const ToolValidationException(
         'The finance request was rejected as invalid',
+        arguments: _values,
       );
     } on StateError {
       throw const ToolExecutionException(
@@ -554,6 +562,7 @@ abstract final class FinanceToolSupport {
       FinanceErrorCode.invalidLimit ||
       FinanceErrorCode.conflictingArguments => const ToolValidationException(
         'The finance request was rejected as invalid',
+        arguments: _values,
       ),
       FinanceErrorCode.categoryNotFound ||
       FinanceErrorCode.transactionNotFound ||

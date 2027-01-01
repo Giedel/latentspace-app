@@ -344,6 +344,8 @@ The tool layer is general rather than filesystem-specific:
   For rejected arguments the model gets the validator's reason, so it can correct the call.
   `result_json` keeps the result or the code, safe message and capped exception type, and
   under `execution` the outcome and its confirmation.
+- `TaskEvidence` calculates the goal outcome of a task from these stored calls and the stored
+  intents. `agent_tasks.goal_outcome` (schema 11) is written in the same update as the status.
 
 ---
 

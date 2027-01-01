@@ -12,12 +12,18 @@ enum DomainAction {
   change,
   delete;
 
-  static DomainAction of(AgentTool tool) => switch (tool.behavior.operation) {
-    ToolOperation.find || ToolOperation.read || ToolOperation.navigate => read,
-    ToolOperation.add => add,
-    ToolOperation.change || ToolOperation.complete => change,
-    ToolOperation.delete => delete,
-  };
+  static DomainAction of(AgentTool tool) =>
+      forOperation(tool.behavior.operation);
+
+  static DomainAction forOperation(ToolOperation operation) =>
+      switch (operation) {
+        ToolOperation.find ||
+        ToolOperation.read ||
+        ToolOperation.navigate => read,
+        ToolOperation.add => add,
+        ToolOperation.change || ToolOperation.complete => change,
+        ToolOperation.delete => delete,
+      };
 }
 
 /// One app area with the tools the model may use in it.
@@ -123,6 +129,9 @@ class ActionDirectory {
     final tool = _registry.find(toolName);
     return tool == null ? null : whyUnavailable(tool.behavior.area.name);
   }
+
+  AgentTool? toolNamed(String name) =>
+      ownerOf(name)?.tools.firstWhere((tool) => tool.name == name);
 
   ActionDomain? ownerOf(String toolName) {
     for (final domain in domains) {

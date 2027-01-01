@@ -163,7 +163,10 @@ abstract final class MemoryToolSupport {
         case MemoryErrorCode.invalidWorkspace:
         case MemoryErrorCode.invalidLimit:
         case MemoryErrorCode.invalidExpiry:
-          throw ToolValidationException(error.message);
+          throw ToolValidationException(
+            error.message,
+            arguments: const {'value', 'kind', 'memory_key', 'tags'},
+          );
         case MemoryErrorCode.memoryNotFound:
         case MemoryErrorCode.memoryDeleted:
         case MemoryErrorCode.memoryConflict:

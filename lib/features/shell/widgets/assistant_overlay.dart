@@ -121,6 +121,7 @@ class _AssistantOverlayState extends ConsumerState<AssistantOverlay> {
                 : finishedActivityLabel(
                     agent.taskStatus ?? agent.phase.name,
                     agent.toolCalls,
+                    goalOutcome: agent.goalOutcome,
                   ),
             isWorking: agent.phase.isActive,
             events: agent.events,
