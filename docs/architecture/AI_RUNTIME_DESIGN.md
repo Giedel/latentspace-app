@@ -506,10 +506,11 @@ fixed rule looks at the user's words, before or after the model does:
   area. Direct chat takes its domain list and `inspectDomain` declaration from it.
 - `ActionGateway` starts with the common lookups. `inspectDomain(domain, action)` replaces
   them with the domain's lookups plus the tools for one action: `read`, `add`, `change`,
-  or `delete`. Opening another closes the first; the number per request is limited.
-- It checks each call against the tool's schema and returns either a reply for the model
-  or an `ActionRequested`. It never runs a tool, and a request is not an authorization:
-  `ToolExecutor`, permissions, and audit still apply.
+  or `delete`. Opening another closes the first. There is no limit on areas; each opening costs a
+  model turn, and those are limited.
+- It checks each call against the tool's schema, looks up the item or category it names,
+  and returns either a reply for the model or an `ActionRequested`. It never runs a tool,
+  and a request is not an authorization: `ToolExecutor`, permissions, and audit still apply.
 - `ActionValues` shows the model decimal amounts and local times instead of minor units
   and UTC, and converts amounts back with `Money`. Opening a domain that uses dates
   includes common dates already worked out, and dated items in results name their day,
@@ -529,9 +530,9 @@ fixed rule looks at the user's words, before or after the model does:
 
 ### 13.7 Native agent steps
 
-- When the model calls a function, `DirectChatSession` returns an `ActionSession` holding
-  the conversation and that call.
-- The session passes on what the model asks for. A call that cannot run is refused with the
+- When the model calls a function, `DirectChatSession` returns an `AgentConversation`
+  holding the conversation and that call. It builds each further model request.
+- `ActionGateway` decides about each call. A call that cannot run is refused with the
   reason; it is never changed into another one. The model works out dates and times itself
   from the current time it is given, and each result says what was really saved.
 - The app sends no hidden corrections, and never replaces or completes the model's words. A
@@ -547,8 +548,11 @@ fixed rule looks at the user's words, before or after the model does:
   step: its name, and below it the outcome read from the stored result (`activitySteps`),
   such as "Added Dentist, Fri 1 Jan, 16:00". Names can be wrong; outcomes cannot come from
   the model. Both are read from the stored task, live and after a restart.
-- `AgentRunner.runTask(actions: ...)` asks the session for each next step, and applies
-  permission, `ToolExecutor`, audit, and cancellation to it.
+- `AgentRunner.runTask(conversation: ...)` is the only loop. It runs each further model turn,
+  and applies permission, `ToolExecutor`, audit, and cancellation to each call.
+- `AgentLimits` holds the limits of one request: 24 model turns, 20 actions that ran, and 6
+  turns in a row without progress. At a limit the model gets one last turn without functions.
+  Its words are shown and stored, and the task is stored as failed with a plain reason.
 - The task is created only when the model asks to run a tool. A reply without any action
   returns an empty task id and leaves no activity.
 - After a failed step the model reads the error and answers itself. The step stays failed in
@@ -556,7 +560,8 @@ fixed rule looks at the user's words, before or after the model does:
 - A denied permission is told to the model, which then answers. The same action is not asked
   again in that request, and after a denial nothing else goes online either. Chat shows
   "Skipped". The task is not stored as cancelled, because that would undo earlier steps.
-- An identical successful call is not run twice; the model is told so.
+- An identical successful call is not run twice; the model is told so. If the result of a
+  lookup was shortened to save space, the model gets the stored result again.
 - A tool that implements `FindsTarget` (changing or deleting a transaction, event, to-do,
   reminder, or note) takes `item`: its name, or an id from an earlier result. It runs only
   when exactly one item fits. Otherwise nothing runs, and the model gets the items that come

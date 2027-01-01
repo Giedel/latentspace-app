@@ -329,7 +329,7 @@ class AgentToolStep {
     final attempt = run.attempt;
     final onPermissionDecision = run.onPermissionDecision;
     final onPermissionRequest = run.onPermissionRequest;
-    await _tasks.markWaitingPermission(task.id, onlyIfActive: true);
+    await _tasks.markWaitingPermission(task.id);
     await _events.append(
       taskId: task.id,
       attemptNumber: attempt,
@@ -413,7 +413,7 @@ class AgentToolStep {
       toolCallId: toolCallId,
       completedAt: DateTime.now(),
     );
-    await _tasks.markRunning(task.id, onlyIfActive: true);
+    await _tasks.markRunning(task.id);
     _cancellation.throwIfCancelled();
     return resolved;
   }

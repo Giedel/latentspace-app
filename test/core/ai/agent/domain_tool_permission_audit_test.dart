@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_limits.dart';
 import 'package:latentspace/core/ai/agent/agent_runner.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
@@ -117,7 +118,7 @@ class DomainHarness {
     Object? storeError,
     Future<void> Function()? beforeExecute,
     Future<void> Function()? beforeStore,
-    int maxSteps = 10,
+    int modelTurns = 10,
     AppDatabase? database,
     AgentToolCallDao? toolCallDao,
   }) async {
@@ -149,7 +150,7 @@ class DomainHarness {
       eventRepository: eventRepository,
       toolCallDao: toolCallDao ?? resolvedDatabase.agentToolCallDao,
       settingsRepository: settingsRepository,
-      maxSteps: maxSteps,
+      limits: AgentLimits(modelTurns: modelTurns),
     );
 
     return DomainHarness._(
@@ -176,7 +177,7 @@ class DomainHarness {
     return runner.runTask(
       userRequest: userRequest,
       fileSystem: fileSystem,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: onPermissionRequest == null
           ? null
           : (request) {
@@ -1787,7 +1788,7 @@ class _NotesHarness {
   }) {
     return runner.runTask(
       userRequest: 'Manage a note',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: onPermissionRequest == null
           ? null
           : (request) {

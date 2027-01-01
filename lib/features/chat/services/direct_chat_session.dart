@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/agent_conversation.dart';
 import '../../../core/ai/agent/attached_text.dart';
 import '../../../core/ai/agent/gateway/action_directory.dart';
 import '../../../core/ai/agent/gateway/action_gateway.dart';
-import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/ai/agent/gateway/action_values.dart';
 import '../../../core/ai/agent/gateway/assistant_instruction.dart';
 import '../../../core/ai/agent/tools/agent_tool.dart';
@@ -94,11 +94,12 @@ class DirectChatSession {
     }
   }
 
-  /// Returns null when the model answered, or the actions it wants to take.
+  /// Returns null when the model answered, or the conversation to carry on when
+  /// it called a function.
   ///
-  /// With actions, the text passed to [onText] only says what it will do. After
+  /// With a conversation, the text passed to [onText] only says what it will do. After
   /// anything but an answer the session must be started again.
-  Future<ActionSession?> answer({
+  Future<AgentConversation?> answer({
     required InferenceOperation operation,
     required String message,
     required String context,
@@ -107,7 +108,7 @@ class DirectChatSession {
     var history = _history ?? const <InferenceMessage>[];
     _history = null;
     final userMessage = InferenceUserMessage(
-      '$context${ActionSession.userMarker}$message',
+      '$context${AgentConversation.userMarker}$message',
     );
     InferenceTurnRequest request() => InferenceTurnRequest(
       systemInstruction: _systemInstruction,
@@ -120,8 +121,8 @@ class DirectChatSession {
 
     final (text, calls) = await _read(operation, request(), onText);
     if (calls.isNotEmpty) {
-      return ActionSession(
-        directory: _directory,
+      return AgentConversation(
+        gateway: ActionGateway(_directory),
         budget: _inference.inputBudget,
         instruction: _systemInstruction,
         history: history,

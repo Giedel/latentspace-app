@@ -107,7 +107,7 @@ void main() {
 
       final result = await buildRunner(engine).runTask(
         userRequest: 'Check my release checklist and add a todo',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (_) async => true,
       );
 
@@ -194,7 +194,7 @@ void main() {
       final result = await buildRunner(engine).runTask(
         userRequest: 'Check workspace budget memory',
         workspaceId: 'ws-a',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(result.status, AgentTaskStatus.completed);
@@ -236,7 +236,7 @@ void main() {
 
       final result = await buildRunner(engine).runTask(
         userRequest: 'Add bill todo',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (_) async => true,
       );
 
@@ -271,7 +271,7 @@ void main() {
 
       final deniedRun = await buildRunner(engine).runTask(
         userRequest: 'Delete a note',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (_) async => false,
       );
       expect(deniedRun.status, AgentTaskStatus.completed);
@@ -293,7 +293,7 @@ void main() {
       );
       final failedRun = await failingRunner.runTask(
         userRequest: 'Fail on step 2',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
       expect(failedRun.status, AgentTaskStatus.failed);
       expect(failedRun.status, isNot(AgentTaskStatus.completed));

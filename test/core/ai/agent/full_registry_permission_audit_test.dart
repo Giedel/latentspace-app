@@ -192,7 +192,7 @@ void main() {
 
       final result = await runner.runTask(
         userRequest: 'Delete a note',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         // Intentionally omit both onPermissionRequest and onPermissionDecision.
       );
 
@@ -233,7 +233,7 @@ void main() {
 
     final result = await runner.runTask(
       userRequest: 'Delete a note',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (_) async {
         promptCount++;
         return true;

@@ -7,7 +7,7 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/attached_text.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
-import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
+import 'package:latentspace/core/ai/agent/agent_conversation.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
 import 'package:latentspace/core/ai/agent/gateway/assistant_instruction.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
@@ -18,6 +18,7 @@ import 'package:latentspace/core/ai/runtime/budget/inference_turn_budget.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/ai/runtime/model_lifecycle/model_lifecycle_state.dart';
+import 'package:latentspace/core/conversations/conversation_status.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
 import 'package:latentspace/core/services/service_providers.dart';
@@ -81,7 +82,7 @@ class _Agent implements AgentCoordinator {
     requests.add(invocation.namedArguments[#userRequest] as String);
     messageIds.add(invocation.namedArguments[#assistantMessageId] as String?);
     fileAccess.add(invocation.namedArguments[#enableFilesystem]);
-    expect(invocation.namedArguments[#actions], isA<ActionSession>());
+    expect(invocation.namedArguments[#conversation], isA<AgentConversation>());
     final running = gate;
     if (running != null) return running.future.then((_) => result);
     return Future.value(result);
@@ -188,7 +189,7 @@ void main() {
           (engine.requests.single.messages.last as InferenceUserMessage).text;
       expect(text, contains('Ferry at 9:40'));
       // Only what follows the last marker counts as the user's words.
-      expect(text.split(ActionSession.userMarker).last, 'When do I leave?');
+      expect(text.split(AgentConversation.userMarker).last, 'When do I leave?');
 
       await reply(const [InferenceTextDelta('At 9:40.')]);
       final messages = await saved();
@@ -306,6 +307,31 @@ void main() {
     }
     await reply(const [InferenceTextDelta('Hi')]);
   });
+
+  test(
+    'at a limit, the last words are saved and the run stays failed',
+    () async {
+      agent.result = const AgentRunResult(
+        taskId: 'task',
+        status: AgentTaskStatus.failed,
+        finalAnswer: 'I added two of the three events.',
+        errorDetails: 'This request needed more steps than allowed.',
+      );
+      await send('Add my three events');
+      await reply([const InferenceTextDelta('I will add them.'), openPlanner]);
+      await until(() => !state().isBusy);
+
+      await until(
+        () => state().messages.last.status == ConversationMessageStatus.failed,
+      );
+      final message = state().messages.last;
+      expect(
+        message.content,
+        'I will add them.\n\nI added two of the three events.',
+      );
+      expect(state().agent.phase, AgentSessionPhase.failed);
+    },
+  );
 
   test('a reply without any action leaves no activity behind', () async {
     agent.result = const AgentRunResult(

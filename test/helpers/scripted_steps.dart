@@ -1,7 +1,8 @@
 import 'dart:convert';
 
+import 'package:latentspace/core/ai/agent/agent_conversation.dart';
 import 'package:latentspace/core/ai/agent/agent_response.dart';
-import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
+import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 
 /// Lets an engine that only produces text answer turns as well.
@@ -21,10 +22,10 @@ mixin TextTurns implements StructuredInferenceEngine {
 /// `{"type": "tool_call", "tool": "x", "arguments": {}}` or
 /// `{"type": "final_answer", "answer": "x"}`.
 ///
-/// Leaves out what the real session does with a call, so a test can ask the
-/// runner for anything, including unknown tools and invalid arguments. Every
-/// prompt lists the outcomes of the steps so far.
-class ScriptedSteps implements ActionSession {
+/// Leaves out what the real conversation and gateway do with a call, so a test
+/// can ask the runner for anything, including unknown tools and invalid
+/// arguments. Every prompt lists the outcomes of the steps so far.
+class ScriptedSteps implements AgentConversation {
   @override
   String introduction = '';
 
@@ -32,44 +33,85 @@ class ScriptedSteps implements ActionSession {
   void Function(String text)? onText;
 
   @override
-  List<InferenceMessage>? get continuation => null;
+  void Function(String function, String? activity)? onActivity;
+
+  @override
+  int turns = 0;
+
+  @override
+  InferenceToolCall? nextCall;
+
+  @override
+  late final ActionGateway gateway = _RunsEverything(_outcomes);
 
   final _outcomes = <String>[];
 
   @override
-  Future<AgentModelResponse> next(
-    TurnRunner runTurn, {
-    AgentStepObservation? previous,
-  }) async {
-    if (previous != null) {
-      final outcome = jsonEncode({
-        'tool': previous.toolName,
-        'output': previous.output,
-        'is_error': previous.isError,
-      });
-      _outcomes.add('Step ${_outcomes.length + 1}: $outcome');
-    }
-    final text = StringBuffer();
-    await runTurn(
-      InferenceTurnRequest(
-        systemInstruction: 'Test',
-        messages: [
-          InferenceUserMessage(
-            _outcomes.isEmpty ? 'Start' : _outcomes.join('\n'),
-          ),
-        ],
-      ),
-      (event) {
-        if (event is InferenceTextDelta) text.write(event.text);
-      },
+  void answer(Map<String, Object?> response) => nextCall = null;
+
+  @override
+  bool isShortened(Map<String, Object?> response) => false;
+
+  @override
+  void showText(String current) {}
+
+  @override
+  InferenceTurnRequest nextTurn({bool isLast = false}) {
+    turns++;
+    return InferenceTurnRequest(
+      systemInstruction: 'Test',
+      messages: [
+        InferenceUserMessage(
+          _outcomes.isEmpty ? 'Start' : _outcomes.join('\n'),
+        ),
+      ],
     );
-    final step = jsonDecode(text.toString()) as Map<String, Object?>;
-    return step['type'] == 'tool_call'
-        ? ToolCallResponse(
-            toolName: step['tool']! as String,
-            arguments: step['arguments']! as Map<String, Object?>,
-          )
-        : FinalAnswerResponse(answer: step['answer']! as String);
+  }
+
+  @override
+  String? add(InferenceModelMessage reply) {
+    final step = jsonDecode(reply.text) as Map<String, Object?>;
+    if (step['type'] != 'tool_call') return step['answer']! as String;
+    nextCall = InferenceToolCall(
+      name: step['tool']! as String,
+      arguments: step['arguments']! as Map<String, Object?>,
+    );
+    return null;
+  }
+
+  @override
+  String? addLast(InferenceModelMessage reply) {
+    final step = jsonDecode(reply.text) as Map<String, Object?>;
+    return step['answer'] as String?;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RunsEverything implements ActionGateway {
+  _RunsEverything(this._outcomes);
+
+  final List<String> _outcomes;
+
+  @override
+  void startTurn() {}
+
+  @override
+  Future<GatewayDecision> decide(
+    InferenceToolCall call, {
+    required bool Function(Map<String, Object?> response) isShortened,
+  }) async => ActionRequested(call.name, call.arguments);
+
+  @override
+  Map<String, Object?> record(AgentStepObservation outcome) {
+    final text = jsonEncode({
+      'tool': outcome.toolName,
+      'output': outcome.output,
+      'is_error': outcome.isError,
+    });
+    _outcomes.add('Step ${_outcomes.length + 1}: $text');
+    return const {};
   }
 
   @override

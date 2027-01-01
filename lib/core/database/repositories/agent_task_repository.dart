@@ -65,31 +65,14 @@ class AgentTaskRepository {
 
   Future<AgentTask?> findActiveTask() => _dao.findActiveTask();
 
-  Future<bool> markRunning(
-    String id, {
-    DateTime? startedAt,
-    bool onlyIfActive = false,
-  }) async {
-    final rows = await _dao.updateStatus(
-      id,
-      AgentTaskStatus.running,
-      startedAt: startedAt ?? DateTime.now(),
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
-    );
-    return rows > 0;
-  }
+  Future<bool> markRunning(String id, {DateTime? startedAt}) => _enter(
+    id,
+    AgentTaskStatus.running,
+    startedAt: startedAt ?? DateTime.now(),
+  );
 
-  Future<bool> markWaitingPermission(
-    String id, {
-    bool onlyIfActive = false,
-  }) async {
-    final rows = await _dao.updateStatus(
-      id,
-      AgentTaskStatus.waitingPermission,
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
-    );
-    return rows > 0;
-  }
+  Future<bool> markWaitingPermission(String id) =>
+      _enter(id, AgentTaskStatus.waitingPermission);
 
   /// Marks [id] as completed and saves [resultPayload] and [completedAt] in a
   /// single atomic database update.
@@ -97,69 +80,64 @@ class AgentTaskRepository {
     String id, {
     String? resultPayload,
     DateTime? completedAt,
-    bool onlyIfActive = false,
-  }) async {
-    final rows = await _dao.updateStatus(
-      id,
-      AgentTaskStatus.completed,
-      resultPayload: resultPayload,
-      completedAt: completedAt ?? DateTime.now(),
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
-    );
-    return rows > 0;
-  }
+  }) => _enter(
+    id,
+    AgentTaskStatus.completed,
+    resultPayload: resultPayload,
+    completedAt: completedAt ?? DateTime.now(),
+  );
 
+  /// [resultPayload] is what the assistant still said, if anything.
   Future<bool> markFailed(
     String id, {
     required String errorDetails,
+    String? resultPayload,
     DateTime? completedAt,
-    bool onlyIfActive = false,
-  }) async {
-    final rows = await _dao.updateStatus(
-      id,
-      AgentTaskStatus.failed,
-      errorDetails: errorDetails,
-      completedAt: completedAt ?? DateTime.now(),
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
-    );
-    return rows > 0;
-  }
+  }) => _enter(
+    id,
+    AgentTaskStatus.failed,
+    resultPayload: resultPayload,
+    errorDetails: errorDetails,
+    completedAt: completedAt ?? DateTime.now(),
+  );
 
-  /// Marks a task cancelled.
-  ///
-  /// A completed task is terminal and can never be cancelled: completion is
-  /// the point after which its actions are final. When [onlyIfActive] is true
-  /// only queued/running/waiting tasks may change; otherwise every status
-  /// except `completed` is allowed.
-  Future<bool> markCancelled(
-    String id, {
-    DateTime? completedAt,
-    bool onlyIfActive = false,
-  }) async {
-    final allowed = onlyIfActive
-        ? AgentTaskStatus.active
-        : AgentTaskStatus.all.difference({AgentTaskStatus.completed});
-    final rows = await _dao.updateStatus(
-      id,
-      AgentTaskStatus.cancelled,
-      completedAt: completedAt ?? DateTime.now(),
-      onlyIfStatusIn: allowed,
-    );
-    return rows > 0;
-  }
+  Future<bool> markCancelled(String id, {DateTime? completedAt}) => _enter(
+    id,
+    AgentTaskStatus.cancelled,
+    completedAt: completedAt ?? DateTime.now(),
+  );
 
   Future<bool> markInterrupted(
     String id, {
     required String errorDetails,
     DateTime? completedAt,
-    bool onlyIfActive = false,
+  }) => _enter(
+    id,
+    AgentTaskStatus.interrupted,
+    errorDetails: errorDetails,
+    completedAt: completedAt ?? DateTime.now(),
+  );
+
+  /// Changes the status in one update, only from a state that allows it.
+  ///
+  /// Returns false, and changes nothing, when the task is in another state,
+  /// for example because it was cancelled at the same moment.
+  Future<bool> _enter(
+    String id,
+    String status, {
+    String? resultPayload,
+    String? errorDetails,
+    DateTime? startedAt,
+    DateTime? completedAt,
   }) async {
     final rows = await _dao.updateStatus(
       id,
-      AgentTaskStatus.interrupted,
+      status,
+      resultPayload: resultPayload,
       errorDetails: errorDetails,
-      completedAt: completedAt ?? DateTime.now(),
-      onlyIfStatusIn: onlyIfActive ? AgentTaskStatus.active : null,
+      startedAt: startedAt,
+      completedAt: completedAt,
+      onlyIfStatusIn: AgentTaskStatus.before(status),
     );
     return rows > 0;
   }

@@ -4,9 +4,7 @@ import '../runtime/inference_coordinator.dart';
 import '../runtime/inference_failure.dart';
 import '../runtime/interfaces/inference_engine.dart';
 import '../runtime/interfaces/inference_turn.dart';
-import 'agent_response.dart';
 import 'cancellation_manager.dart';
-import 'gateway/action_session.dart';
 
 /// Runs the model for one agent task, one generation at a time, with the
 /// task's timeout and cancellation.
@@ -28,18 +26,32 @@ class AgentModelTurn {
     if (operation != null) await _inference.cancel(operation);
   }
 
-  Future<AgentModelResponse> nextAction(
-    ActionSession actions,
-    InferenceOperation operation, {
-    AgentStepObservation? previous,
-  }) => actions.next(
-    (request, onEvent) => _generate(
+  /// Returns what the model wrote and called. [onText] receives the text so
+  /// far, each time it grows.
+  Future<InferenceModelMessage> run(
+    InferenceOperation operation,
+    InferenceTurnRequest request, {
+    required void Function(String text) onText,
+  }) async {
+    final text = StringBuffer();
+    final calls = <InferenceToolCall>[];
+    await _generate(
       operation,
       () => _inference.generateTurn(operation: operation, request: request),
-      onEvent,
-    ),
-    previous: previous,
-  );
+      (event) {
+        switch (event) {
+          case InferenceTextDelta(text: final delta):
+            // What follows a call was written without knowing its result.
+            if (calls.isNotEmpty) return;
+            text.write(delta);
+            onText('$text');
+          case InferenceToolCallsRequested(calls: final requested):
+            calls.addAll(requested);
+        }
+      },
+    );
+    return InferenceModelMessage(text: '$text', toolCalls: calls);
+  }
 
   /// Runs one generation with the task's timeout and cancellation.
   Future<void> _generate(

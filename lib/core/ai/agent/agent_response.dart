@@ -1,10 +1,7 @@
-/// What the model decided to do next.
-sealed class AgentModelResponse {
-  const AgentModelResponse();
-}
+import 'tools/tool_outcome.dart';
 
 /// Request from the model to invoke a registered tool.
-class ToolCallResponse extends AgentModelResponse {
+class ToolCallResponse {
   const ToolCallResponse({
     required this.toolName,
     required this.arguments,
@@ -16,13 +13,6 @@ class ToolCallResponse extends AgentModelResponse {
 
   /// The model's own name for this step, if it gave one.
   final String? activity;
-}
-
-/// Final user-facing answer completing the task.
-class FinalAnswerResponse extends AgentModelResponse {
-  const FinalAnswerResponse({required this.answer});
-
-  final String answer;
 }
 
 /// Record of one completed or failed tool invocation passed back to the model
@@ -39,4 +29,7 @@ class AgentStepObservation {
   final Map<String, Object?> arguments;
   final Map<String, Object?> output;
   final bool isError;
+
+  /// Whether the user did not allow the call, so nothing ran.
+  bool get isDenied => output['error_code'] == ToolErrorCode.permissionDenied;
 }

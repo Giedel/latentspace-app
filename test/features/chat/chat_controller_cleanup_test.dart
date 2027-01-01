@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latentspace/core/ai/agent/gateway/action_session.dart';
+import 'package:latentspace/core/ai/agent/agent_conversation.dart';
 import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
@@ -133,7 +133,7 @@ class _StubCoordinator extends AgentCoordinator {
     String? title,
     String? userMessageId,
     String? assistantMessageId,
-    required ActionSession actions,
+    required AgentConversation conversation,
     bool enableFilesystem = false,
     ToolPermissionHandler? onPermissionRequest,
     ToolPermissionDecisionHandler? onPermissionDecision,

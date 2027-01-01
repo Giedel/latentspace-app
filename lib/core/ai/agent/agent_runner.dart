@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
+import '../../database/app_database.dart';
 import '../../database/daos/agent_tool_call_dao.dart';
 import '../../database/repositories/agent_event_repository.dart';
 import '../../database/repositories/agent_task_repository.dart';
@@ -13,6 +15,9 @@ import '../../filesystem/sandbox_file_system.dart';
 import '../runtime/inference_coordinator.dart';
 import '../runtime/inference_failure.dart';
 import '../runtime/interfaces/inference_engine.dart';
+import '../runtime/interfaces/inference_turn.dart';
+import 'agent_conversation.dart';
+import 'agent_limits.dart';
 import 'agent_model_turn.dart';
 import 'agent_response.dart';
 import 'agent_runner_models.dart';
@@ -20,14 +25,14 @@ import 'agent_status.dart';
 import 'agent_task_ending.dart';
 import 'agent_tool_step.dart';
 import 'cancellation_manager.dart';
-import 'gateway/action_session.dart';
+import 'gateway/action_gateway.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_executor.dart';
 import 'tools/tool_permissions.dart';
 import 'tools/tool_registry.dart';
 
-/// Coordinates inference, permission enforcement, and bounded tool execution
-/// for a single active agent task.
+/// Runs one user request at a time: the only loop that asks the model for
+/// another turn and runs what it asks for, within [limits].
 class AgentRunner {
   AgentRunner({
     InferenceCoordinator? inferenceCoordinator,
@@ -37,7 +42,7 @@ class AgentRunner {
     required this.eventRepository,
     required this.toolCallDao,
     required this.settingsRepository,
-    this.maxSteps = 10,
+    this.limits = const AgentLimits(),
     this.generationTimeout,
     Uuid? uuid,
   }) : assert(
@@ -54,9 +59,6 @@ class AgentRunner {
         'Must be positive when provided',
       );
     }
-    if (maxSteps < 1) {
-      throw ArgumentError.value(maxSteps, 'maxSteps', 'Must be at least 1');
-    }
   }
 
   final InferenceCoordinator inferenceCoordinator;
@@ -65,7 +67,7 @@ class AgentRunner {
   final AgentEventRepository eventRepository;
   final AgentToolCallDao toolCallDao;
   final SettingsRepository settingsRepository;
-  final int maxSteps;
+  final AgentLimits limits;
 
   /// Optional per-call generation timeout. Defaults to `null` (no timeout)
   /// so slower on-device models are not interrupted prematurely.
@@ -109,10 +111,12 @@ class AgentRunner {
     await _model.cancel();
   }
 
-  /// Runs the steps the model asks for through [actions].
+  /// Carries on [conversation] until the model answers or a limit is reached.
   ///
   /// The task is only created once the model asks to run a tool. Until then the
   /// result has an empty task id.
+  ///
+  /// At a limit the result is failed, with what the assistant said last.
   ///
   /// Throws [AgentRunnerBusyException] if another task is already active.
   Future<AgentRunResult> runTask({
@@ -123,7 +127,7 @@ class AgentRunner {
     String? title,
     String? userMessageId,
     String? assistantMessageId,
-    required ActionSession actions,
+    required AgentConversation conversation,
     SandboxFileSystem? fileSystem,
     FileSnapshotService? snapshots,
     FilesystemActionJournal? filesystemActions,
@@ -145,9 +149,82 @@ class AgentRunner {
     _ending.isCompleted = false;
     _cancellationManager.begin();
 
-    String? createdTaskId;
-    var attempt = 1;
-    var stepsUsed = 0;
+    AgentTask? task;
+
+    // Creates the task when the first action is about to run.
+    Future<AgentToolRun> start() async {
+      final created = task = await taskRepository.create(
+        userRequest: userRequest,
+        workspaceId: workspaceId,
+        workspaceLabel: workspaceLabel,
+        conversationId: conversationId,
+        title: title,
+        userMessageId: userMessageId,
+        assistantMessageId: assistantMessageId,
+      );
+      _activeTaskId = created.id;
+      // Optional, backward-compatible hook so callers (e.g. the C3 session
+      // controller) can subscribe to persisted progress immediately. It only
+      // exposes the task id and never touches execution or permission flow.
+      onTaskCreated?.call(created.id);
+      _throwIfCancelled();
+
+      await taskRepository.markRunning(created.id);
+      await eventRepository.append(
+        taskId: created.id,
+        attemptNumber: created.attemptCount,
+        eventType: AgentEventType.taskStarted,
+        description: 'Task execution started.',
+        status: AgentEventStatus.running,
+        metadataJson: conversation.introduction.isEmpty
+            ? null
+            : jsonEncode({
+                AgentEventMetadata.introduction: conversation.introduction,
+              }),
+      );
+
+      final registry = toolRegistry.availableIn(
+        ToolEnvironment(
+          capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
+        ),
+      );
+      final taskApprovedTools = <String>{};
+      final policy = _policyForMode(
+        await settingsRepository.getPermissionPromptMode(),
+        taskApprovedTools: taskApprovedTools,
+      );
+      return AgentToolRun(
+        task: created,
+        attempt: created.attemptCount,
+        registry: registry,
+        policy: policy,
+        executor: ToolExecutor(registry: registry, policy: policy),
+        taskApprovedTools: taskApprovedTools,
+        fileSystem: fileSystem,
+        snapshots: snapshots,
+        filesystemActions: filesystemActions,
+        onPermissionRequest: onPermissionRequest,
+        onPermissionDecision: onPermissionDecision,
+      );
+    }
+
+    Future<AgentRunResult> fail(String message, {String? answer}) async {
+      final started = task;
+      return started == null
+          ? AgentRunResult(
+              taskId: '',
+              status: AgentTaskStatus.failed,
+              finalAnswer: answer,
+              errorDetails: message,
+            )
+          : _ending.fail(
+              started.id,
+              started.attemptCount,
+              message,
+              stepsUsed: conversation.turns,
+              answer: answer,
+            );
+    }
 
     try {
       final existingActive = await taskRepository.findActiveTask();
@@ -157,121 +234,51 @@ class AgentRunner {
         );
       }
 
-      final started = await _firstAction(actions);
-      if (started.result case final result?) return result;
-
-      final task = await taskRepository.create(
-        userRequest: userRequest,
-        workspaceId: workspaceId,
-        workspaceLabel: workspaceLabel,
-        conversationId: conversationId,
-        title: title,
-        userMessageId: userMessageId,
-        assistantMessageId: assistantMessageId,
-      );
-      createdTaskId = task.id;
-      attempt = task.attemptCount;
-      _activeTaskId = task.id;
-      // Optional, backward-compatible hook so callers (e.g. the C3 session
-      // controller) can subscribe to persisted progress immediately. It only
-      // exposes the task id and never touches execution or permission flow.
-      onTaskCreated?.call(task.id);
-
-      final environment = ToolEnvironment(
-        capabilities: {if (fileSystem != null) ToolCapability.fileSystem},
-      );
-      final registry = _toolRegistryFor(environment);
-      if (_cancellationManager.isRequested) {
-        return await _ending.cancel(task.id, attempt, stepsUsed: stepsUsed);
+      final end = await _carryOn(conversation, start);
+      final started = task;
+      if (end.limit case final limit?) {
+        return await fail(limit.reason, answer: end.answer);
       }
-
-      await taskRepository.markRunning(task.id, onlyIfActive: true);
-      await eventRepository.append(
-        taskId: task.id,
-        attemptNumber: attempt,
-        eventType: AgentEventType.taskStarted,
-        description: 'Task execution started.',
-        status: AgentEventStatus.running,
-        metadataJson: actions.introduction.isEmpty
-            ? null
-            : jsonEncode({
-                AgentEventMetadata.introduction: actions.introduction,
-              }),
-      );
-
-      final permissionMode = await settingsRepository.getPermissionPromptMode();
-      final taskApprovedTools = <String>{};
-      final policy = _policyForMode(
-        permissionMode,
-        taskApprovedTools: taskApprovedTools,
-      );
-
-      return await _executeLoop(
-        AgentToolRun(
-          task: task,
-          attempt: attempt,
-          registry: registry,
-          policy: policy,
-          executor: ToolExecutor(registry: registry, policy: policy),
-          taskApprovedTools: taskApprovedTools,
-          fileSystem: fileSystem,
-          snapshots: snapshots,
-          filesystemActions: filesystemActions,
-          onPermissionRequest: onPermissionRequest,
-          onPermissionDecision: onPermissionDecision,
-        ),
-        actions: actions,
-        firstStep: started.step!,
-        onStepStarted: (step) => stepsUsed = step,
-      );
+      return started == null
+          ? AgentRunResult(
+              taskId: '',
+              status: AgentTaskStatus.completed,
+              finalAnswer: end.answer,
+            )
+          : await _ending.complete(
+              started.id,
+              started.attemptCount,
+              end.answer!,
+              stepsUsed: conversation.turns,
+            );
     } on TaskCancelledSignal {
-      if (createdTaskId != null) {
-        return await _ending.cancel(
-          createdTaskId,
-          attempt,
-          stepsUsed: stepsUsed,
+      final started = task;
+      if (started == null) {
+        return const AgentRunResult(
+          taskId: '',
+          status: AgentTaskStatus.cancelled,
         );
       }
-      rethrow;
+      return await _ending.cancel(
+        started.id,
+        started.attemptCount,
+        stepsUsed: conversation.turns,
+      );
     } on InferenceFailureException catch (error) {
-      if (createdTaskId == null || _ending.isCompleted) rethrow;
-      return await _ending.fail(
-        createdTaskId,
-        attempt,
-        error.userMessage,
-        stepsUsed: stepsUsed,
-      );
-    } on InferenceCoordinatorBusyException catch (error) {
-      if (createdTaskId == null || _ending.isCompleted) rethrow;
-      return await _ending.fail(
-        createdTaskId,
-        attempt,
-        inferenceFailureMessage(classifyInferenceFailure(error)),
-        stepsUsed: stepsUsed,
-      );
-    } on InferenceEngineException catch (error) {
-      if (createdTaskId == null || _ending.isCompleted) rethrow;
-      return await _ending.fail(
-        createdTaskId,
-        attempt,
-        inferenceFailureMessage(classifyInferenceFailure(error)),
-        stepsUsed: stepsUsed,
-      );
+      if (_ending.isCompleted) rethrow;
+      return await fail(error.userMessage);
     } on PermissionRequestFailure catch (_) {
-      if (createdTaskId == null || _ending.isCompleted) rethrow;
-      return await _ending.fail(
-        createdTaskId,
-        attempt,
-        PermissionRequestFailure.userMessage,
-        stepsUsed: stepsUsed,
-      );
+      if (task == null || _ending.isCompleted) rethrow;
+      return await fail(PermissionRequestFailure.userMessage);
     } catch (error) {
-      if (createdTaskId == null || _ending.isCompleted) rethrow;
-      return await _ending.fail(
-        createdTaskId,
-        attempt,
-        error.toString(),
-        stepsUsed: stepsUsed,
+      if (task == null || _ending.isCompleted) rethrow;
+      final isInference =
+          error is InferenceCoordinatorBusyException ||
+          error is InferenceEngineException;
+      return await fail(
+        isInference
+            ? inferenceFailureMessage(classifyInferenceFailure(error))
+            : error.toString(),
       );
     } finally {
       _isBusy = false;
@@ -281,48 +288,122 @@ class AgentRunner {
     }
   }
 
-  Future<AgentRunResult> _executeLoop(
-    AgentToolRun run, {
-    required ActionSession actions,
-    required AgentModelResponse firstStep,
-    required void Function(int step) onStepStarted,
-  }) async {
-    final task = run.task;
-    final attempt = run.attempt;
-    AgentStepObservation? previous;
+  /// The agent loop. [start] is called once, before the first action runs.
+  ///
+  /// A limit counts as reached only when the model wants to go on, so an answer
+  /// in the last allowed turn still finishes the request.
+  Future<({String? answer, AgentLimit? limit})> _carryOn(
+    AgentConversation conversation,
+    Future<AgentToolRun> Function() start,
+  ) async {
+    AgentToolRun? run;
+    var actions = 0;
+    var turnsWithoutProgress = 0;
 
-    for (var step = 1; step <= maxSteps; step++) {
-      _throwIfCancelled();
-      onStepStarted(step);
-      final next = previous == null
-          ? firstStep
-          : await _model.nextAction(
-              actions,
-              InferenceOperation(
-                id: task.id,
-                kind: InferenceOperationKind.agentTask,
-              ),
-              previous: previous,
-            );
-      _throwIfCancelled();
+    Future<({String? answer, AgentLimit? limit})> stopAt(
+      AgentLimit limit,
+    ) async =>
+        (answer: await _lastWords(conversation, _operation(run)), limit: limit);
 
-      switch (next) {
-        case FinalAnswerResponse(:final answer):
-          return _ending.complete(task.id, attempt, answer, stepsUsed: step);
-        case ToolCallResponse():
-          final observation = await _toolStep.run(run, next);
+    while (true) {
+      if (conversation.nextCall != null) {
+        var hasProgress = false;
+        for (
+          var call = conversation.nextCall;
+          call != null;
+          call = conversation.nextCall
+        ) {
           _throwIfCancelled();
-          previous = observation;
+          final activity = ActionGateway.activityOf(call);
+          conversation.onActivity?.call(call.name, activity);
+          final decision = await conversation.gateway.decide(
+            call,
+            isShortened: conversation.isShortened,
+          );
+          switch (decision) {
+            case GatewayReply(:final response, :final restoresText):
+              conversation.answer(response);
+              hasProgress = hasProgress || restoresText;
+            case ActionRequested(:final toolName, :final arguments):
+              if (actions >= limits.actions) {
+                return stopAt(AgentLimit.actions);
+              }
+              _throwIfCancelled();
+              final outcome = await _toolStep.run(
+                run ??= await start(),
+                ToolCallResponse(
+                  toolName: toolName,
+                  arguments: arguments,
+                  activity: activity,
+                ),
+              );
+              _throwIfCancelled();
+              conversation.answer(conversation.gateway.record(outcome));
+              if (!outcome.isDenied) {
+                actions++;
+                hasProgress = true;
+              }
+          }
+        }
+        turnsWithoutProgress = hasProgress ? 0 : turnsWithoutProgress + 1;
       }
-    }
+      if (turnsWithoutProgress >= limits.turnsWithoutProgress) {
+        return stopAt(AgentLimit.turnsWithoutProgress);
+      }
+      if (conversation.turns >= limits.modelTurns) {
+        return stopAt(AgentLimit.modelTurns);
+      }
 
-    return _ending.fail(
-      task.id,
-      attempt,
-      'Execution limit reached ($maxSteps steps) without a final answer',
-      stepsUsed: maxSteps,
-    );
+      _throwIfCancelled();
+      final reply = await _model.run(
+        _operation(run),
+        conversation.nextTurn(),
+        onText: conversation.showText,
+      );
+      _throwIfCancelled();
+      final answer = conversation.add(reply);
+      if (answer != null) return (answer: answer, limit: null);
+      conversation.gateway.startTurn();
+    }
   }
+
+  /// Lets the model say how far it got, without functions.
+  ///
+  /// Returns null when that fails too. The user then sees the plain reason.
+  Future<String?> _lastWords(
+    AgentConversation conversation,
+    InferenceOperation operation,
+  ) async {
+    while (conversation.nextCall != null) {
+      conversation.answer(const {
+        'status': 'not_executed',
+        'error': 'The limit of this request was reached, so it was not done.',
+      });
+    }
+    _throwIfCancelled();
+    final InferenceModelMessage reply;
+    try {
+      reply = await _model.run(
+        operation,
+        conversation.nextTurn(isLast: true),
+        onText: conversation.showText,
+      );
+    } on TaskCancelledSignal {
+      rethrow;
+    } catch (error) {
+      _throwIfCancelled();
+      debugPrint('The last turn of a request failed: $error');
+      return null;
+    }
+    _throwIfCancelled();
+    return conversation.addLast(reply);
+  }
+
+  /// Turns before the first action belong to no stored task yet.
+  InferenceOperation _operation(AgentToolRun? run) => InferenceOperation(
+    id: run?.task.id ?? 'agent-start:${_uuid.v4()}',
+    kind: InferenceOperationKind.agentTask,
+  );
 
   /// Derives the runtime permission policy from the persisted permission mode
   /// and any per-task approvals granted during execution.
@@ -346,49 +427,6 @@ class AgentRunner {
           autoApproveRiskLevels: const {ToolRisk.safe, ToolRisk.change},
           taskApprovedTools: taskApprovedTools,
         );
-    }
-  }
-
-  ToolRegistry _toolRegistryFor(ToolEnvironment environment) {
-    return toolRegistry.availableIn(environment);
-  }
-
-  /// Decides the first step before any task exists.
-  ///
-  /// Returns a result when the model answered, was cancelled, or failed
-  /// without running anything.
-  Future<({AgentModelResponse? step, AgentRunResult? result})> _firstAction(
-    ActionSession actions,
-  ) async {
-    AgentRunResult result(String status, {String? answer, String? error}) =>
-        AgentRunResult(
-          taskId: '',
-          status: status,
-          finalAnswer: answer,
-          errorDetails: error,
-        );
-    try {
-      final step = await _model.nextAction(
-        actions,
-        InferenceOperation(
-          id: 'agent-start:${_uuid.v4()}',
-          kind: InferenceOperationKind.agentTask,
-        ),
-      );
-      _throwIfCancelled();
-      return step is FinalAnswerResponse
-          ? (
-              step: null,
-              result: result(AgentTaskStatus.completed, answer: step.answer),
-            )
-          : (step: step, result: null);
-    } on TaskCancelledSignal {
-      return (step: null, result: result(AgentTaskStatus.cancelled));
-    } on InferenceFailureException catch (error) {
-      return (
-        step: null,
-        result: result(AgentTaskStatus.failed, error: error.userMessage),
-      );
     }
   }
 

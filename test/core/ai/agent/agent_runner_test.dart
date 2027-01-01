@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latentspace/core/ai/agent/agent_limits.dart';
 import 'package:latentspace/core/ai/agent/agent_runner.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
@@ -481,7 +482,6 @@ class _DelayedCompletionTaskRepository extends AgentTaskRepository {
     String id, {
     String? resultPayload,
     DateTime? completedAt,
-    bool onlyIfActive = false,
   }) async {
     if (!onMarkCompletedEntered.isCompleted) {
       onMarkCompletedEntered.complete();
@@ -491,7 +491,6 @@ class _DelayedCompletionTaskRepository extends AgentTaskRepository {
       id,
       resultPayload: resultPayload,
       completedAt: completedAt,
-      onlyIfActive: onlyIfActive,
     );
   }
 }
@@ -555,13 +554,11 @@ class _CommitThenPauseTaskRepository extends AgentTaskRepository {
     String id, {
     String? resultPayload,
     DateTime? completedAt,
-    bool onlyIfActive = false,
   }) async {
     final result = await super.markCompleted(
       id,
       resultPayload: resultPayload,
       completedAt: completedAt,
-      onlyIfActive: onlyIfActive,
     );
     if (!onCommittedInDb.isCompleted) {
       onCommittedInDb.complete();
@@ -579,14 +576,12 @@ class _ExternalCancelBeforeCompleteTaskRepository extends AgentTaskRepository {
     String id, {
     String? resultPayload,
     DateTime? completedAt,
-    bool onlyIfActive = false,
   }) async {
-    await super.markCancelled(id, completedAt: completedAt, onlyIfActive: true);
+    await super.markCancelled(id, completedAt: completedAt);
     return super.markCompleted(
       id,
       resultPayload: resultPayload,
       completedAt: completedAt,
-      onlyIfActive: onlyIfActive,
     );
   }
 }
@@ -677,7 +672,7 @@ void main() {
   AgentRunner buildRunner(
     InferenceEngine engine, {
     ToolRegistry? registry,
-    int maxSteps = 10,
+    int modelTurns = 10,
     AgentToolCallDao? toolCallDao,
   }) {
     return AgentRunner(
@@ -687,7 +682,7 @@ void main() {
       eventRepository: eventRepo,
       toolCallDao: toolCallDao ?? database.agentToolCallDao,
       settingsRepository: settingsRepo,
-      maxSteps: maxSteps,
+      limits: AgentLimits(modelTurns: modelTurns),
     );
   }
 
@@ -706,7 +701,7 @@ void main() {
 
     final result = await runner.runTask(
       userRequest: 'Run the probe',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.completed);
@@ -732,7 +727,7 @@ void main() {
 
     final result = await runner.runTask(
       userRequest: 'Store hello',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.completed);
@@ -792,7 +787,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (request) async {
           permissionRequests.add(request);
           return true;
@@ -846,7 +841,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (request) async {
         prompted.add(request.toolName);
         return true;
@@ -887,7 +882,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (request) async {
         promptedTools.add(request.toolName);
         return true;
@@ -911,7 +906,7 @@ void main() {
         '{"type":"final_answer","answer":"Could not complete safely."}',
       ),
     ]);
-    final runner = buildRunner(engine, maxSteps: 3);
+    final runner = buildRunner(engine, modelTurns: 3);
 
     final result = await runner.runTask(
       userRequest: 'Read file',
@@ -919,7 +914,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     // Its words are kept; the step itself stays marked as failed.
@@ -960,12 +955,12 @@ void main() {
         engine,
         registry: createFilesystemToolRegistry()
           ..register(_FailingTool(const ToolExecutionException('failed'))),
-        maxSteps: 3,
+        modelTurns: 3,
       );
 
       final result = await runner.runTask(
         userRequest: 'Create a note',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(result.finalAnswer, 'The note was created.');
@@ -1000,12 +995,12 @@ void main() {
       registry: createFilesystemToolRegistry()
         ..register(_FailingTool(const ToolExecutionException('failed')))
         ..register(recoveryTool),
-      maxSteps: 3,
+      modelTurns: 3,
     );
 
     final result = await runner.runTask(
       userRequest: 'Create a note',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.completed);
@@ -1032,7 +1027,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.failed);
@@ -1062,7 +1057,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -1095,7 +1090,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -1115,7 +1110,7 @@ void main() {
     },
   );
 
-  test('enforces maxSteps execution limit', () async {
+  test('stops when the model turns are used up', () async {
     await fileSystem.writeText('notes.txt', 'hello');
     final engine = _ScriptedInferenceEngine([
       (_) => _emitText(
@@ -1124,8 +1119,9 @@ void main() {
       (_) => _emitText(
         '{"type":"tool_call","tool":"read_file","arguments":{"path":"notes.txt"}}',
       ),
+      (_) => _emitText('{"type":"final_answer","answer":"I read it twice."}'),
     ]);
-    final runner = buildRunner(engine, maxSteps: 2);
+    final runner = buildRunner(engine, modelTurns: 2);
 
     final result = await runner.runTask(
       userRequest: 'Loop forever',
@@ -1133,12 +1129,13 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.failed);
-    expect(result.errorDetails, contains('Execution limit reached'));
-    expect(result.stepsUsed, 2);
+    expect(result.errorDetails, AgentLimit.modelTurns.reason);
+    expect(result.finalAnswer, 'I read it twice.');
+    expect(result.stepsUsed, 3, reason: 'the last turn comes on top');
   });
 
   test(
@@ -1152,7 +1149,7 @@ void main() {
           '{"type":"tool_call","tool":"delayed_tool","arguments":{}}',
         ),
       ]);
-      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+      final runner = buildRunner(engine, registry: registry, modelTurns: 1);
 
       final future = runner.runTask(
         userRequest: 'Run delayed tool',
@@ -1160,7 +1157,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await tool.started.future;
@@ -1214,7 +1211,7 @@ void main() {
           '{"type":"tool_call","tool":"token_probe","arguments":{}}',
         ),
       ]);
-      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+      final runner = buildRunner(engine, registry: registry, modelTurns: 1);
 
       final future = runner.runTask(
         userRequest: 'Run token probe',
@@ -1222,7 +1219,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await tool.started.future;
@@ -1276,7 +1273,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
       expect(first.status, AgentTaskStatus.completed);
 
@@ -1286,7 +1283,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
       await secondAnswering.future;
 
@@ -1311,7 +1308,7 @@ void main() {
           '{"type":"tool_call","tool":"cooperative_probe","arguments":{}}',
         ),
       ]);
-      final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+      final runner = buildRunner(engine, registry: registry, modelTurns: 1);
 
       final future = runner.runTask(
         userRequest: 'Run cooperative',
@@ -1319,7 +1316,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await tool.started.future;
@@ -1381,7 +1378,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await cooperative.started.future;
@@ -1405,7 +1402,7 @@ void main() {
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
       ]);
-      final runner = buildRunner(engine, registry: registry, maxSteps: 2);
+      final runner = buildRunner(engine, registry: registry, modelTurns: 2);
 
       final result = await runner.runTask(
         userRequest: 'Run spurious',
@@ -1413,7 +1410,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       // Its words are kept; the step itself stays marked as failed.
@@ -1448,7 +1445,7 @@ void main() {
         '{"type":"tool_call","tool":"delayed_failing_tool","arguments":{}}',
       ),
     ]);
-    final runner = buildRunner(engine, registry: registry, maxSteps: 1);
+    final runner = buildRunner(engine, registry: registry, modelTurns: 1);
 
     final future = runner.runTask(
       userRequest: 'Run failing tool',
@@ -1456,7 +1453,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     await tool.started.future;
@@ -1510,7 +1507,7 @@ void main() {
       final runner = buildRunner(
         engine,
         registry: registry,
-        maxSteps: 1,
+        modelTurns: 1,
         toolCallDao: gatedDao,
       );
 
@@ -1520,7 +1517,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await tool.started.future;
@@ -1557,7 +1554,7 @@ void main() {
     final runner = buildRunner(
       engine,
       registry: registry,
-      maxSteps: 1,
+      modelTurns: 1,
       toolCallDao: _FailingCompleteToolCallDao(database),
     );
 
@@ -1567,7 +1564,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     // The tool actually ran; a failed task is not proof that it did not.
@@ -1614,7 +1611,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionDecision: (_) async {
           await runner.cancelActiveTask();
           throw StateError('permission UI crashed');
@@ -1661,7 +1658,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await delayed.started.future;
@@ -1695,7 +1692,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -1706,7 +1703,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       ),
       throwsA(isA<AgentRunnerBusyException>()),
     );
@@ -1820,7 +1817,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     await expectLater(
@@ -1830,7 +1827,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       ),
       throwsA(isA<AgentRunnerBusyException>()),
     );
@@ -1855,7 +1852,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (_) => permissionGate.future,
     );
 
@@ -1903,7 +1900,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (_) async {
         throw StateError('permission UI crashed');
       },
@@ -1965,7 +1962,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await secondStepStarted.future;
@@ -1999,7 +1996,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.failed);
@@ -2024,7 +2021,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (_) async {
           await runner.cancelActiveTask();
           return true;
@@ -2082,7 +2079,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (_) async => true,
     );
 
@@ -2121,7 +2118,7 @@ void main() {
           '{"type":"final_answer","answer":"Could not create the file."}',
         ),
       ]);
-      final runner = buildRunner(engine, maxSteps: 2);
+      final runner = buildRunner(engine, modelTurns: 2);
       final permissionRequests = <ToolPermissionRequest>[];
 
       final result = await runner.runTask(
@@ -2130,7 +2127,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (request) async {
           permissionRequests.add(request);
           return true;
@@ -2204,7 +2201,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await onMarkCompletedEntered.future;
@@ -2257,7 +2254,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(result.status, AgentTaskStatus.completed);
@@ -2313,7 +2310,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await onCompletionEventEntered.future;
@@ -2375,7 +2372,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       await onCommittedInDb.future;
@@ -2433,7 +2430,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       ),
       throwsA(isA<StateError>()),
     );
@@ -2478,7 +2475,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.cancelled);
@@ -2501,28 +2498,14 @@ void main() {
       userRequest: 'Cancel first',
       workspaceId: workspaceId,
     );
+    expect(await taskRepo.markCancelled(cancelledTask.id), isTrue);
+    expect(await taskRepo.markCancelled(cancelledTask.id), isFalse);
     expect(
-      await taskRepo.markCancelled(cancelledTask.id, onlyIfActive: true),
-      isTrue,
-    );
-    expect(
-      await taskRepo.markCancelled(cancelledTask.id, onlyIfActive: true),
+      await taskRepo.markCompleted(cancelledTask.id, resultPayload: 'late'),
       isFalse,
     );
     expect(
-      await taskRepo.markCompleted(
-        cancelledTask.id,
-        resultPayload: 'late',
-        onlyIfActive: true,
-      ),
-      isFalse,
-    );
-    expect(
-      await taskRepo.markFailed(
-        cancelledTask.id,
-        errorDetails: 'late',
-        onlyIfActive: true,
-      ),
+      await taskRepo.markFailed(cancelledTask.id, errorDetails: 'late'),
       isFalse,
     );
     final persistedCancelled = await taskRepo.findById(cancelledTask.id);
@@ -2533,26 +2516,19 @@ void main() {
       userRequest: 'Complete first',
       workspaceId: workspaceId,
     );
+    await taskRepo.markRunning(completedTask.id);
     expect(
-      await taskRepo.markCompleted(
-        completedTask.id,
-        resultPayload: 'done',
-        onlyIfActive: true,
-      ),
+      await taskRepo.markCompleted(completedTask.id, resultPayload: 'done'),
       isTrue,
     );
     expect(
       await taskRepo.markCompleted(
         completedTask.id,
         resultPayload: 'overwrite',
-        onlyIfActive: true,
       ),
       isFalse,
     );
-    expect(
-      await taskRepo.markCancelled(completedTask.id, onlyIfActive: true),
-      isFalse,
-    );
+    expect(await taskRepo.markCancelled(completedTask.id), isFalse);
     final persistedCompleted = await taskRepo.findById(completedTask.id);
     expect(persistedCompleted?.status, AgentTaskStatus.completed);
     expect(persistedCompleted?.resultPayload, 'done');
@@ -2565,7 +2541,7 @@ void main() {
         '{"type":"tool_call","tool":"nonexistent_tool","arguments":{}}',
       ),
       (_) async* {
-        await taskRepo.markCancelled(runner.activeTaskId!, onlyIfActive: true);
+        await taskRepo.markCancelled(runner.activeTaskId!);
         throw const InferenceEngineException(
           code: 'GENERATE_FAILED',
           message: 'Simulated failure after external cancel',
@@ -2580,7 +2556,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.cancelled);
@@ -2608,7 +2584,6 @@ void main() {
           await taskRepo.markInterrupted(
             runner.activeTaskId!,
             errorDetails: 'Recovered externally',
-            onlyIfActive: true,
           );
           throw const InferenceEngineException(
             code: 'GENERATE_FAILED',
@@ -2624,7 +2599,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(result.status, AgentTaskStatus.interrupted);
@@ -2651,7 +2626,6 @@ void main() {
         await taskRepo.markCompleted(
           runner.activeTaskId!,
           resultPayload: 'Completed externally',
-          onlyIfActive: true,
         );
         throw const InferenceEngineException(
           code: 'GENERATE_FAILED',
@@ -2667,7 +2641,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.completed);
@@ -2715,7 +2689,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (request) async {
         promptedTools.add(request.toolName);
         return true;
@@ -2755,7 +2729,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionDecision: (request) async {
         task1Prompts.add(request.toolName);
         return ToolPermissionGrant.allowForTask;
@@ -2778,7 +2752,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionDecision: (request) async {
         task2Prompts.add(request.toolName);
         return ToolPermissionGrant.allowOnce;
@@ -2797,7 +2771,7 @@ void main() {
       (_) =>
           _emitText('{"type":"final_answer","answer":"Stopped after denial"}'),
     ]);
-    final runner = buildRunner(engine, maxSteps: 2);
+    final runner = buildRunner(engine, modelTurns: 2);
 
     final result = await runner.runTask(
       userRequest: 'Try editing protected.txt',
@@ -2805,7 +2779,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionDecision: (_) async => ToolPermissionGrant.deny,
     );
 
@@ -2864,7 +2838,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionDecision: (request) async {
         promptedTools.add(request.toolName);
         return ToolPermissionGrant.allowForTask;
@@ -2908,7 +2882,7 @@ void main() {
         userRequest: 'Invalid callbacks',
         workspaceId: workspaceId,
         fileSystem: fileSystem,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (_) async => true,
         onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
       ),
@@ -2933,7 +2907,7 @@ void main() {
       userRequest: 'Callback test',
       workspaceId: workspaceId,
       fileSystem: fileSystem,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onTaskCreated: createdIds.add,
     );
 
@@ -2950,11 +2924,11 @@ void main() {
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
     ]);
-    final runner = buildRunner(engine, registry: registry, maxSteps: 2);
+    final runner = buildRunner(engine, registry: registry, modelTurns: 2);
 
     final result = await runner.runTask(
       userRequest: 'Run failing tool',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     // Its words are kept; the step itself stays marked as failed.
@@ -2989,12 +2963,12 @@ void main() {
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
       ]);
-      final runner = buildRunner(engine, maxSteps: 2);
+      final runner = buildRunner(engine, modelTurns: 2);
       final promptedTools = <String>[];
 
       final result = await runner.runTask(
         userRequest: 'Call a missing tool',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (request) async {
           promptedTools.add(request.toolName);
           return true;
@@ -3038,11 +3012,11 @@ void main() {
       ),
       (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
     ]);
-    final runner = buildRunner(engine, maxSteps: 2);
+    final runner = buildRunner(engine, modelTurns: 2);
 
     final result = await runner.runTask(
       userRequest: 'Call hostile tool',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     // Its words are kept; the step itself stays marked as failed.
@@ -3108,7 +3082,7 @@ void main() {
 
     final result = await runner.runTask(
       userRequest: 'Probe the tool',
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
       onPermissionRequest: (request) async {
         permissionRequests.add(request);
         throw StateError('permission UI crashed');
@@ -3169,7 +3143,7 @@ void main() {
         ),
         (_) => _emitText('{"type":"final_answer","answer":"Recovered"}'),
       ]);
-      final runner = buildRunner(engine, maxSteps: 2);
+      final runner = buildRunner(engine, modelTurns: 2);
       final promptedTools = <String>[];
 
       final result = await runner.runTask(
@@ -3178,7 +3152,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionRequest: (request) async {
           promptedTools.add(request.toolName);
           return true;
@@ -3220,7 +3194,7 @@ void main() {
           '{"type":"final_answer","answer":"Stopped after denial"}',
         ),
       ]);
-      final runner = buildRunner(engine, maxSteps: 2);
+      final runner = buildRunner(engine, modelTurns: 2);
 
       final result = await runner.runTask(
         userRequest: 'Try editing protected.txt',
@@ -3228,7 +3202,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
         onPermissionDecision: (_) async => ToolPermissionGrant.deny,
       );
 
@@ -3266,7 +3240,7 @@ void main() {
       fileSystem: fileSystem,
       snapshots: snapshots,
       filesystemActions: filesystemActions,
-      actions: ScriptedSteps(),
+      conversation: ScriptedSteps(),
     );
 
     expect(result.status, AgentTaskStatus.completed);
@@ -3336,7 +3310,7 @@ void main() {
         fileSystem: fileSystem,
         snapshots: snapshots,
         filesystemActions: filesystemActions,
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(step, 1);
@@ -3368,7 +3342,7 @@ void main() {
 
       final result = await runner.runTask(
         userRequest: 'Very long task',
-        actions: ScriptedSteps(),
+        conversation: ScriptedSteps(),
       );
 
       expect(result.status, AgentTaskStatus.failed);

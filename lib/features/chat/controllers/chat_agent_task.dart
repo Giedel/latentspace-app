@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ai/agent/agent_conversation.dart';
 import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
-import '../../../core/ai/agent/gateway/action_session.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
@@ -57,7 +57,7 @@ class ChatAgentTask {
     String request, {
     required ({String conversationId, String userMessageId}) interaction,
     required String assistantMessageId,
-    required ActionSession actions,
+    required AgentConversation conversation,
     required bool enableFilesystem,
     required String introduction,
   }) async {
@@ -79,16 +79,16 @@ class ChatAgentTask {
         introduction: introduction,
       ),
     );
-    actions.introduction = introduction;
-    actions.onText = (text) {
+    conversation.introduction = introduction;
+    conversation.onText = (text) {
       if (_disposed || run != _runSerial) return;
       _state = _state.copyWith(
         streamingMessageId: () => assistantMessageId,
         streamingContent: () => _joinReply(introduction, text),
       );
     };
-    actions.onText?.call('');
-    actions.onActivity = (function, activity) {
+    conversation.onText?.call('');
+    conversation.onActivity = (function, activity) {
       if (_disposed || run != _runSerial) return;
       _state = _state.copyWith(
         agent: _state.agent.copyWith(activity: stepLabel(function, activity)),
@@ -103,7 +103,7 @@ class ChatAgentTask {
             conversationId: conversationId,
             userMessageId: interaction.userMessageId,
             assistantMessageId: assistantMessageId,
-            actions: actions,
+            conversation: conversation,
             enableFilesystem: enableFilesystem,
             onTaskCreated: _handleTaskCreated,
             onPermissionDecision: _handlePermissionDecision,

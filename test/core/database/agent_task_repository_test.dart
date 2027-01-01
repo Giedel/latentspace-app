@@ -120,9 +120,13 @@ void main() {
         AgentTaskStatus.failed,
       );
 
-      expect(await repository.markCancelled(task.id), isTrue);
+      final other = await repository.create(
+        userRequest: 'Do other work',
+        workspaceId: workspaceId,
+      );
+      expect(await repository.markCancelled(other.id), isTrue);
       expect(
-        (await repository.findById(task.id))?.status,
+        (await repository.findById(other.id))?.status,
         AgentTaskStatus.cancelled,
       );
 
@@ -135,12 +139,65 @@ void main() {
         userRequest: 'Do work',
         workspaceId: workspaceId,
       );
+      await repository.markRunning(task.id);
       expect(await repository.markCompleted(task.id), isTrue);
 
       expect(await repository.markCancelled(task.id), isFalse);
 
       final persisted = await repository.findById(task.id);
       expect(persisted!.status, AgentTaskStatus.completed);
+    });
+
+    test('enters a state only from one that allows it', () async {
+      const allowed = {
+        AgentTaskStatus.queued: {
+          'running',
+          'failed',
+          'cancelled',
+          'interrupted',
+        },
+        AgentTaskStatus.running: {
+          'waiting_permission',
+          'completed',
+          'failed',
+          'cancelled',
+          'interrupted',
+        },
+        AgentTaskStatus.waitingPermission: {
+          'running',
+          'failed',
+          'cancelled',
+          'interrupted',
+        },
+        AgentTaskStatus.completed: <String>{},
+        AgentTaskStatus.failed: <String>{},
+        AgentTaskStatus.cancelled: <String>{},
+        AgentTaskStatus.interrupted: <String>{},
+      };
+      final enter = <String, Future<bool> Function(String id)>{
+        AgentTaskStatus.running: repository.markRunning,
+        AgentTaskStatus.waitingPermission: repository.markWaitingPermission,
+        AgentTaskStatus.completed: repository.markCompleted,
+        AgentTaskStatus.failed: (id) =>
+            repository.markFailed(id, errorDetails: 'late'),
+        AgentTaskStatus.cancelled: repository.markCancelled,
+        AgentTaskStatus.interrupted: (id) =>
+            repository.markInterrupted(id, errorDetails: 'late'),
+      };
+      expect(allowed.keys, unorderedEquals(AgentTaskStatus.all));
+      for (final MapEntry(key: from, value: targets) in allowed.entries) {
+        for (final MapEntry(key: to, value: change) in enter.entries) {
+          final task = await repository.create(userRequest: 'Do work');
+          await database.agentTaskDao.updateStatus(task.id, from);
+          final isAllowed = targets.contains(to);
+          expect(await change(task.id), isAllowed, reason: '$from to $to');
+          expect(
+            (await repository.findById(task.id))!.status,
+            isAllowed ? to : from,
+            reason: '$from to $to',
+          );
+        }
+      }
     });
 
     test('finds only active tasks', () async {

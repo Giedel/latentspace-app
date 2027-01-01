@@ -88,6 +88,7 @@ void main() {
     if (status == AgentTaskStatus.cancelled) {
       await tasks.markCancelled(task.id);
     } else if (status == AgentTaskStatus.completed) {
+      await tasks.markRunning(task.id);
       await tasks.markCompleted(task.id);
     } else if (status == AgentTaskStatus.running) {
       await tasks.markRunning(task.id);
