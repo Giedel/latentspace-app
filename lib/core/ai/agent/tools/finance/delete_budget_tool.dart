@@ -3,11 +3,12 @@ import '../../../../finance/money.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Soft-deletes an active budget.
-class DeleteBudgetTool implements AgentTool, NamesTarget {
+class DeleteBudgetTool implements AgentTool, ChecksChange, NamesTarget {
   DeleteBudgetTool(this._finance);
 
   final FinanceService _finance;
@@ -82,4 +83,16 @@ class DeleteBudgetTool implements AgentTool, NamesTarget {
       return ToolResult(FinanceToolSupport.deletedResult(id));
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getBudget(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => deletedState(before, after);
 }

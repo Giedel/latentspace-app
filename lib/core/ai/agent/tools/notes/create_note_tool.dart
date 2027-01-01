@@ -2,12 +2,13 @@ import '../../../../notes/notes_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Creates a new note and returns a bounded summary.
-class CreateNoteTool implements AgentTool {
+class CreateNoteTool implements AgentTool, ChecksChange {
   CreateNoteTool(this._notes);
 
   final NotesService _notes;
@@ -69,6 +70,7 @@ class CreateNoteTool implements AgentTool {
         content,
       );
       final note = await _notes.createNote(
+        id: context.toolCallId,
         title: title,
         content: text,
         richContent: richContent,
@@ -77,4 +79,21 @@ class CreateNoteTool implements AgentTool {
       return ToolResult(NotesToolSupport.createdResult(note));
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _notes.getActiveNote(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => NotesToolSupport.compare(after, arguments);
 }

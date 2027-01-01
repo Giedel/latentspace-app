@@ -25,6 +25,11 @@ class ToolExecutionException extends ToolException {
   const ToolExecutionException(super.message);
 }
 
+/// A failure that may go away by itself, such as a lost connection.
+class ToolTemporaryException extends ToolExecutionException {
+  const ToolTemporaryException(super.message);
+}
+
 /// Thrown by a tool that observed cooperative cancellation.
 ///
 /// It is a [ToolException] so existing tool error handling can recognize it.

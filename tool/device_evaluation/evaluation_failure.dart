@@ -1,4 +1,5 @@
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
+import 'package:latentspace/core/ai/agent/tools/change_check.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 
@@ -14,7 +15,9 @@ ToolRegistry withFailureAfterSaving(ToolRegistry tools, String name) {
   return changed;
 }
 
-class _FailsAfterSaving implements AgentTool {
+/// The check of the real tool is kept: the app must find out by itself that the
+/// item was saved.
+class _FailsAfterSaving implements AgentTool, ChecksChange {
   _FailsAfterSaving(this._tool);
 
   final AgentTool _tool;
@@ -51,4 +54,21 @@ class _FailsAfterSaving implements AgentTool {
     _hasFailed = true;
     throw StateError('Saved, but reported as an error for the evaluation');
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      (_tool as ChecksChange).stored(context, arguments);
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => (_tool as ChecksChange).compare(
+    arguments,
+    before: before,
+    after: after,
+    result: result,
+  );
 }

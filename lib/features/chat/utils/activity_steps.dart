@@ -77,11 +77,7 @@ String? _detailOf(AgentToolCall call, String status) {
   return switch (status) {
     AgentEventStatus.running => null,
     AgentEventStatus.cancelled => 'Stopped',
-    AgentEventStatus.failed => switch (result['error_code']) {
-      ToolErrorCode.invalidArguments => 'Did not work: the details were wrong',
-      ToolErrorCode.unknownTool => 'Did not work: this is not available',
-      _ => 'Did not work',
-    },
+    AgentEventStatus.failed => _failureIn(result['error_code']),
     _ when call.riskLevel == ToolRisk.safe => switch (result['count']) {
       0 => 'Nothing found',
       final int count => '$count found',
@@ -90,6 +86,21 @@ String? _detailOf(AgentToolCall call, String status) {
     _ => _changeIn(result),
   };
 }
+
+/// Results from before the outcomes were stored also have a code.
+String _failureIn(Object? code) => switch (ExecutionOutcome.fromWire(code)) {
+  ExecutionOutcome.invalidArguments => 'Did not work: the details were wrong',
+  ExecutionOutcome.unclearTarget => 'Not done: it was not clear which one',
+  ExecutionOutcome.unavailable => 'Did not work: this is not available',
+  ExecutionOutcome.notRun => 'Not done',
+  ExecutionOutcome.alreadyDone => 'Was already done',
+  ExecutionOutcome.outcomeUnknown =>
+    'Reported an error. It may have been saved',
+  _ when code == _formerUnavailable => 'Did not work: this is not available',
+  _ => 'Did not work',
+};
+
+const _formerUnavailable = 'unknown_tool';
 
 const _changes = {
   'created': 'Added',

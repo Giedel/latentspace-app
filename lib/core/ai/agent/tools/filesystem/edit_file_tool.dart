@@ -4,12 +4,13 @@ import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 
-class EditFileTool implements AgentTool {
+class EditFileTool implements AgentTool, ChecksChange {
   static const maxFileBytes = 5 * 1024 * 1024;
 
   @override
@@ -143,4 +144,16 @@ class EditFileTool implements AgentTool {
     }
     return count;
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      storedFileChange(context);
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => compareFileChange(after, result);
 }

@@ -4,12 +4,13 @@ import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 
-class CreateFileTool implements AgentTool {
+class CreateFileTool implements AgentTool, ChecksChange {
   @override
   String get name => 'create_file';
 
@@ -120,4 +121,16 @@ class CreateFileTool implements AgentTool {
       });
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      storedFileChange(context);
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => compareFileChange(after, result);
 }

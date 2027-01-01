@@ -4,12 +4,13 @@ import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../filesystem_tool_support.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 
-class OrganizeFilesTool implements AgentTool {
+class OrganizeFilesTool implements AgentTool, ChecksChange {
   @override
   String get name => 'organize_files';
 
@@ -303,4 +304,16 @@ class OrganizeFilesTool implements AgentTool {
     }
     return name;
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      storedFileChange(context);
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => compareFileChange(after, result);
 }

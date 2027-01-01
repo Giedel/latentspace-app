@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
 import 'package:latentspace/core/ai/agent/agent_conversation.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -713,11 +714,15 @@ void main() {
     expect(repeated['status'], 'already_done');
     expect(result.status, AgentTaskStatus.completed);
     final calls = await db.agentToolCallDao.getForTask(result.taskId);
-    expect(calls.map((call) => call.toolName), [
-      'list_notes',
-      'create_note',
-      'list_notes',
-    ]);
+    expect(
+      calls.map((call) => (call.toolName, outcomeOf(call.resultJson)?.outcome)),
+      [
+        ('list_notes', ExecutionOutcome.succeeded),
+        ('list_notes', ExecutionOutcome.alreadyDone),
+        ('create_note', ExecutionOutcome.succeeded),
+        ('list_notes', ExecutionOutcome.succeeded),
+      ],
+    );
   });
 
   test(

@@ -3,12 +3,13 @@ import '../../../../memory/memory_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'memory_tool_support.dart';
 
 /// Soft-deletes an active, normal-sensitivity memory.
-class DeleteMemoryTool implements AgentTool, NamesTarget {
+class DeleteMemoryTool implements AgentTool, ChecksChange, NamesTarget {
   DeleteMemoryTool(this._memory);
 
   final MemoryService _memory;
@@ -83,4 +84,19 @@ class DeleteMemoryTool implements AgentTool, NamesTarget {
       return ToolResult({'id': id, 'deleted': true});
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async =>
+      (await _memory.getById(MemoryToolSupport.requireId(arguments)))?.item;
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => deletedState(before, after);
 }

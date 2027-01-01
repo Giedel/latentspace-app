@@ -3,12 +3,13 @@ import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Creates an event and returns a bounded summary.
-class CreateEventTool implements AgentTool {
+class CreateEventTool implements AgentTool, ChecksChange {
   CreateEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -86,8 +87,7 @@ class CreateEventTool implements AgentTool {
     Map<String, Object?> arguments,
   ) async {
     final title = ToolArguments.requireString(arguments, 'title');
-    final startAt = SchedulingToolSupport.requireInstant(arguments, 'start_at');
-    final endAt = SchedulingToolSupport.requireInstant(arguments, 'end_at');
+    final (:startAt, :endAt, :allDay) = _timesIn(arguments);
     final description = ToolArguments.optionalString(arguments, 'description');
     final location = ToolArguments.optionalString(arguments, 'location');
     final recurrenceRule = ToolArguments.optionalString(
@@ -97,14 +97,11 @@ class CreateEventTool implements AgentTool {
 
     final color = SchedulingToolSupport.optionalColor(arguments);
     final reminderLead = SchedulingToolSupport.optionalLead(arguments);
-    final allDay =
-        SchedulingToolSupport.optionalAllDay(arguments) ??
-        (SchedulingToolSupport.isDateOnly(arguments['start_at']) &&
-            SchedulingToolSupport.isDateOnly(arguments['end_at']));
 
     context.throwIfCancelled();
     final event = await SchedulingToolSupport.guard(
       () => _scheduling.createEvent(
+        id: context.toolCallId,
         title: title,
         description: description,
         location: location,
@@ -126,4 +123,38 @@ class CreateEventTool implements AgentTool {
         ),
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      SchedulingToolSupport.storedEvent(context.toolCallId, _scheduling);
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) {
+    if (after is! StoredEvent) return ChangeState.other;
+    final (:startAt, :endAt, :allDay) = _timesIn(arguments);
+    return SchedulingToolSupport.compareEvent(
+      after,
+      arguments,
+      startAt: startAt,
+      endAt: endAt,
+      allDay: allDay,
+      result: result,
+    );
+  }
+
+  ({DateTime startAt, DateTime endAt, bool allDay}) _timesIn(
+    Map<String, Object?> arguments,
+  ) => (
+    startAt: SchedulingToolSupport.requireInstant(arguments, 'start_at'),
+    endAt: SchedulingToolSupport.requireInstant(arguments, 'end_at'),
+    allDay:
+        SchedulingToolSupport.optionalAllDay(arguments) ??
+        (SchedulingToolSupport.isDateOnly(arguments['start_at']) &&
+            SchedulingToolSupport.isDateOnly(arguments['end_at'])),
+  );
 }

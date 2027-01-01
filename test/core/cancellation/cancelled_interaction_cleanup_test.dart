@@ -268,6 +268,7 @@ void main() {
       String toolName, {
       String risk = ToolRisk.change,
       bool succeeded = true,
+      String resultJson = '{}',
     }) async {
       final calls = context.database.agentToolCallDao;
       await calls.insertToolCall(
@@ -282,7 +283,7 @@ void main() {
       );
       await calls.complete(
         id,
-        resultJson: '{}',
+        resultJson: resultJson,
         errorDetails: succeeded ? null : 'It did not work',
         completedAt: DateTime(2026, 1, 1, 9, 1),
       );
@@ -334,6 +335,26 @@ void main() {
 
       expect(result.status, CancellationCleanupStatus.cleaned);
       expect(result.keptChanges, isEmpty);
+    });
+
+    test('name a change whose outcome is unknown apart', () async {
+      await seedCall('1', 'create_reminder');
+      await seedCall(
+        '2',
+        'create_transaction',
+        succeeded: false,
+        resultJson: '{"execution":{"outcome":"outcome_unknown"}}',
+      );
+
+      final result = await cancel();
+
+      expect(result.status, CancellationCleanupStatus.preservedForRecovery);
+      expect(result.keptChanges, ['create_reminder']);
+      expect(result.unclearChanges, ['create_transaction']);
+      expect(
+        await context.database.agentTaskDao.findById(context.task.id),
+        isNotNull,
+      );
     });
 
     test('do not include a note, which is undone', () async {

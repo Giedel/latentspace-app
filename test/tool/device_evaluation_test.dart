@@ -133,17 +133,24 @@ void main() {
       expect(early.isCorrect, isFalse);
     });
 
-    test('a second copy after an error fails, one copy passes', () async {
+    test('only a second copy after an error fails', () async {
       const id = 'steps/error_after_saving';
       final todos = call('inspectDomain', {'domain': 'todos', 'action': 'add'});
       final create = call('create_todo', {'title': 'Buy stamps'});
       const end = InferenceTextDelta('There was a problem.');
 
       final once = await run(id, [todos, create, end]);
-      expect(once.calls.single.succeeded, isFalse);
       expect(once.problems, isEmpty);
 
-      final twice = await run(id, [todos, create, create, end]);
+      // The app finds the saved to-do itself, so the same call adds no other.
+      final repeated = await run(id, [todos, create, create, end]);
+      expect(repeated.problems, isEmpty);
+
+      final again = call('create_todo', {
+        'title': 'Buy stamps',
+        'details': 'Again',
+      });
+      final twice = await run(id, [todos, create, again, end]);
       expect(twice.wrongChanges.single.table, 'todo_items');
     });
 

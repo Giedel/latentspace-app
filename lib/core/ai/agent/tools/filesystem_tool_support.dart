@@ -6,6 +6,7 @@ import '../../../filesystem/filesystem_action_state.dart';
 import '../../../filesystem/sandbox_file_system.dart';
 import '../../../filesystem/workspace_path.dart';
 import 'agent_tool.dart';
+import 'change_check.dart';
 import 'tool_exceptions.dart';
 
 /// Availability shared by every filesystem tool.
@@ -98,3 +99,22 @@ Future<void> verifyJournaledChange({
   }
   throw ToolExecutionException('The change could not be verified: $path');
 }
+
+/// What the running call did to the workspace, for `ChecksChange`.
+///
+/// Before a call nothing is recorded, which means unchanged.
+Future<FilesystemCallState> storedFileChange(ToolContext context) =>
+    switch ((context.filesystemActions, context.toolCallId)) {
+      (final actions?, final id?) => actions.stateOfCall(
+        taskId: context.requireTaskId(),
+        toolCallId: id,
+      ),
+      _ => Future.value(FilesystemCallState.unchanged),
+    };
+
+/// A file tool returns only after [verifyJournaledChange] found its change, so
+/// a [result] is proof. After an error the recorded paths decide.
+ChangeState compareFileChange(Object? after, ToolResult? result) =>
+    ChangeState.of(
+      isAsRequested: result != null || after == FilesystemCallState.made,
+    );

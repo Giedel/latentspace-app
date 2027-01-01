@@ -9,6 +9,7 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
@@ -127,9 +128,13 @@ void main() {
               .read(notesServiceProvider)
               .createNote(title: title, content: content))
           .id;
+
+  /// The calls that ran. A refused call is stored too, with its own outcome.
   Future<List<String>> ran(AgentRunResult result) async => [
     for (final call in await db.agentToolCallDao.getForTask(result.taskId))
-      call.toolName,
+      if (outcomeOf(call.resultJson)?.outcome
+          case ExecutionOutcome.succeeded || ExecutionOutcome.executionFailed)
+        call.toolName,
   ];
   List<Map<String, Object?>> answers(InferenceTurnRequest request) => [
     for (final result

@@ -2,13 +2,15 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Updates an active finance transaction and returns a compact summary.
-class UpdateTransactionTool implements AgentTool, FindsTarget, FindsCategory {
+class UpdateTransactionTool
+    implements AgentTool, ChecksChange, FindsTarget, FindsCategory {
   UpdateTransactionTool(this._finance);
 
   final FinanceService _finance;
@@ -133,4 +135,16 @@ class UpdateTransactionTool implements AgentTool, FindsTarget, FindsCategory {
       );
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getTransaction(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareTransaction(after, arguments);
 }

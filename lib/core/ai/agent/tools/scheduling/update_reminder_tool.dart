@@ -1,15 +1,18 @@
+import '../../../../database/app_database.dart' show Reminder;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active reminder and returns a bounded summary.
-class UpdateReminderTool implements AgentTool, FindsTarget, KeepsDay {
+class UpdateReminderTool
+    implements AgentTool, ChecksChange, FindsTarget, KeepsDay {
   UpdateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -126,5 +129,29 @@ class UpdateReminderTool implements AgentTool, FindsTarget, KeepsDay {
       ...SchedulingToolSupport.updatedReminderResult(reminder),
       ...SchedulingToolSupport.alertNotice(alert),
     });
+  }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _scheduling.getReminder(SchedulingToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) {
+    if (after is! Reminder || before is! Reminder) return ChangeState.other;
+    return SchedulingToolSupport.compareReminder(
+      after,
+      arguments,
+      triggerAt: SchedulingToolSupport.optionalInstant(
+        arguments,
+        'trigger_at',
+        dayOf: before.triggerAt,
+      ),
+      result: result,
+    );
   }
 }

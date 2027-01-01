@@ -1,16 +1,16 @@
-import '../../../../database/app_database.dart' show TodoItem;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active todo and returns a bounded summary.
-class UpdateTodoTool implements AgentTool, FindsTarget {
+class UpdateTodoTool implements AgentTool, ChecksChange, FindsTarget {
   UpdateTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -118,38 +118,42 @@ class UpdateTodoTool implements AgentTool, FindsTarget {
     }
 
     context.throwIfCancelled();
-    final list = await SchedulingToolSupport.listNamed(arguments, _scheduling);
-    final isChanged =
-        title != null ||
-        details != null ||
-        dueAt != null ||
-        removed != null ||
-        list != null;
-    final todo = await SchedulingToolSupport.guard<TodoItem>(() async {
-      final updated = !isChanged
-          ? existing
-          : await _scheduling.updateTodo(
-              id,
-              title: title,
-              details: details,
-              dueAt: dueAt,
-              clearDueAt: removed == 'due_at',
-              listId: list?.id,
-              clearList: removed == 'list',
-            );
-      // Asking for the state it already has is no error.
-      return switch (isDone) {
-        true when updated.completedAt == null => _scheduling.completeTodo(id),
-        false when updated.completedAt != null => _scheduling.reopenTodo(id),
-        _ => updated,
-      };
-    });
+    final todo = await SchedulingToolSupport.guard(
+      () => _scheduling.updateTodo(
+        id,
+        title: title,
+        details: details,
+        dueAt: dueAt,
+        clearDueAt: removed == 'due_at',
+        listName: ToolArguments.optionalString(arguments, 'list'),
+        clearList: removed == 'list',
+        isDone: isDone,
+      ),
+    );
     // A reminder linked to this todo may show the old title, so the platform
     // notifications are re-derived after the update.
     await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult({
       ...SchedulingToolSupport.updatedTodoResult(todo),
-      'list': ?list?.name,
+      if (arguments['list'] != null)
+        'list': ?await SchedulingToolSupport.listNameOf(todo, _scheduling),
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      SchedulingToolSupport.storedTodo(
+        SchedulingToolSupport.requireId(arguments),
+        _scheduling,
+      );
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => after is StoredTodo
+      ? SchedulingToolSupport.compareTodo(after, arguments)
+      : ChangeState.other;
 }

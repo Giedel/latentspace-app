@@ -3,12 +3,14 @@ import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Soft-deletes an active reminder.
-class DeleteReminderTool implements AgentTool, NamesTarget, FindsTarget {
+class DeleteReminderTool
+    implements AgentTool, ChecksChange, NamesTarget, FindsTarget {
   DeleteReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -89,4 +91,16 @@ class DeleteReminderTool implements AgentTool, NamesTarget, FindsTarget {
     );
     return ToolResult(SchedulingToolSupport.deletedReminderResult(reminder));
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _scheduling.getReminder(SchedulingToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => deletedState(before, after);
 }

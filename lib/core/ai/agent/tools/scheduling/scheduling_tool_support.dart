@@ -12,8 +12,15 @@ import '../../../../scheduling/scheduling_errors.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../../scheduling/upcoming_agenda.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
+
+/// A stored event and how long before it its next reminder alerts.
+typedef StoredEvent = ({ScheduleEvent event, Duration? lead});
+
+/// A stored to-do and the name of its list.
+typedef StoredTodo = ({TodoItem todo, String? list});
 
 /// Shared limits, formatting, and error adaptation for Scheduling tools.
 abstract final class SchedulingToolSupport {
@@ -380,36 +387,148 @@ abstract final class SchedulingToolSupport {
     }
   }
 
-  /// The list named by the `list` argument, created when there is none yet.
-  static Future<TodoList?> listNamed(
-    Map<String, Object?> arguments,
+  /// The name of the list [todo] is in, or null.
+  static Future<String?> listNameOf(
+    TodoItem todo,
     SchedulingService scheduling,
   ) async {
-    final name = ToolArguments.optionalString(arguments, 'list');
-    if (name == null) return null;
-    return await scheduling.findListByName(name) ??
-        await guard(() => scheduling.createList(name));
+    final id = todo.listId;
+    return id == null ? null : (await scheduling.getList(id))?.name;
   }
+
+  static Future<StoredTodo?> storedTodo(
+    String? id,
+    SchedulingService scheduling,
+  ) async {
+    final todo = id == null ? null : await scheduling.getTodo(id);
+    return todo == null
+        ? null
+        : (todo: todo, list: await listNameOf(todo, scheduling));
+  }
+
+  static Future<StoredEvent?> storedEvent(
+    String? id,
+    SchedulingService scheduling,
+  ) async {
+    final event = id == null ? null : await scheduling.getEvent(id);
+    return event == null
+        ? null
+        : (event: event, lead: await scheduling.eventReminderLead(event.id));
+  }
+
+  /// Compares a to-do with what creating or changing it asked for.
+  static ChangeState compareTodo(
+    StoredTodo stored,
+    Map<String, Object?> arguments,
+  ) {
+    final (:todo, :list) = stored;
+    final listName = ToolArguments.optionalString(arguments, 'list');
+    final removed = arguments['remove'];
+    final isDone = arguments['is_done'];
+    return ChangeState.of(
+      isAsRequested:
+          hasText(
+            ToolArguments.optionalString(arguments, 'title'),
+            todo.title,
+          ) &&
+          hasOptionalText(
+            ToolArguments.optionalString(arguments, 'details'),
+            todo.details,
+          ) &&
+          hasMoment(optionalInstant(arguments, 'due_at'), todo.dueAt) &&
+          hasText(listName?.toLowerCase(), list?.toLowerCase()) &&
+          (removed != 'due_at' || todo.dueAt == null) &&
+          (removed != 'list' || todo.listId == null) &&
+          (isDone == null || isDone == (todo.completedAt != null)),
+    );
+  }
+
+  /// Compares an event with what creating or changing it asked for. Without an
+  /// alert, a reminder it asked for is only partly done.
+  static ChangeState compareEvent(
+    StoredEvent stored,
+    Map<String, Object?> arguments, {
+    required DateTime? startAt,
+    required DateTime? endAt,
+    required bool? allDay,
+    required ToolResult? result,
+  }) {
+    final (:event, :lead) = stored;
+    String? text(String key) => ToolArguments.optionalString(arguments, key);
+    bool isAt(DateTime? wanted, DateTime saved, DateTime savedDay) =>
+        event.allDay
+        ? wanted == null || _day(wanted) == _day(savedDay)
+        : hasMoment(wanted, saved);
+    final wantedLead = optionalLead(arguments);
+    final isAsRequested =
+        hasText(text('title'), event.title) &&
+        hasOptionalText(text('description'), event.description) &&
+        hasOptionalText(text('location'), event.location) &&
+        isAt(startAt, event.startAt, event.firstDay) &&
+        isAt(endAt, event.endAt, event.lastDay) &&
+        hasValue(allDay, event.allDay) &&
+        hasValue(text('recurrence_rule'), event.recurrenceRule) &&
+        hasValue(optionalColor(arguments)?.name, event.color) &&
+        hasValue(wantedLead, lead);
+    if (!isAsRequested) return ChangeState.other;
+    return wantedLead == null || _alerts(result)
+        ? ChangeState.asRequested
+        : ChangeState.partly;
+  }
+
+  /// Compares a reminder with what creating or changing it asked for. A time at
+  /// which it cannot alert is only partly done.
+  static ChangeState compareReminder(
+    Reminder reminder,
+    Map<String, Object?> arguments, {
+    required DateTime? triggerAt,
+    required ToolResult? result,
+  }) {
+    final isAsRequested =
+        hasOptionalText(
+          ToolArguments.optionalString(arguments, 'title')?.trim(),
+          reminder.title,
+        ) &&
+        hasMoment(triggerAt, reminder.triggerAt) &&
+        hasValue(arguments['event_id'], reminder.eventId) &&
+        hasValue(arguments['todo_id'], reminder.todoId);
+    if (!isAsRequested) return ChangeState.other;
+    return triggerAt == null || _alerts(result)
+        ? ChangeState.asRequested
+        : ChangeState.partly;
+  }
+
+  /// Whether the alert was set. After an error nobody knows, so it was not.
+  static bool _alerts(ToolResult? result) =>
+      result != null && result.data['alert'] == null;
 
   /// Tells the model when a saved reminder will not alert, so it does not
   /// promise an alert to the user.
-  static Map<String, Object?> alertNotice(ReminderAlert? alert) =>
-      switch (alert) {
-        ReminderAlert.blocked => const {
-          'alert': 'off',
-          'alert_notice':
-              'The reminder is saved but will not alert, because notifications '
-              'are turned off for this app. Tell the user to allow them in the '
-              'device settings.',
-        },
-        ReminderAlert.unavailable => const {
-          'alert': 'off',
-          'alert_notice':
-              'The reminder is saved but will not alert, because notifications '
-              'are not available on this device. Tell the user.',
-        },
-        _ => const {},
-      };
+  static Map<String, Object?> alertNotice(
+    ReminderAlert? alert,
+  ) => switch (alert) {
+    ReminderAlert.blocked => const {
+      'alert': 'off',
+      'alert_notice':
+          'The reminder is saved but will not alert, because notifications '
+          'are turned off for this app. Tell the user to allow them in the '
+          'device settings.',
+    },
+    ReminderAlert.unavailable => const {
+      'alert': 'off',
+      'alert_notice':
+          'The reminder is saved but will not alert, because notifications '
+          'are not available on this device. Tell the user.',
+    },
+    // The platform reported an error. Reminders are synchronized again later.
+    null => const {
+      'alert': 'unknown',
+      'alert_notice':
+          'The reminder is saved, but its alert could not be set now. The '
+          'app tries again later. Tell the user.',
+    },
+    ReminderAlert.scheduled || ReminderAlert.notNeeded => const {},
+  };
 
   /// Converts expected domain errors into the tool error contract.
   ///

@@ -1,15 +1,18 @@
+import '../../../../database/app_database.dart' show ScheduleEvent;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Updates an active event and returns a bounded summary.
-class UpdateEventTool implements AgentTool, FindsTarget, KeepsDay {
+class UpdateEventTool
+    implements AgentTool, ChecksChange, FindsTarget, KeepsDay {
   UpdateEventTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -98,35 +101,13 @@ class UpdateEventTool implements AgentTool, FindsTarget, KeepsDay {
     final description = ToolArguments.optionalString(arguments, 'description');
     final location = ToolArguments.optionalString(arguments, 'location');
     final existing = await _scheduling.getEvent(id);
-    final startAt = SchedulingToolSupport.optionalInstant(
-      arguments,
-      'start_at',
-      dayOf: existing == null
-          ? null
-          : SchedulingToolSupport.localStart(existing),
-    );
-    final endAt = SchedulingToolSupport.optionalInstant(
-      arguments,
-      'end_at',
-      dayOf:
-          startAt ??
-          (existing == null ? null : SchedulingToolSupport.localEnd(existing)),
-    );
+    final (:startAt, :endAt, :allDay) = _timesIn(arguments, existing);
     final recurrenceRule = ToolArguments.optionalString(
       arguments,
       'recurrence_rule',
     );
     final color = SchedulingToolSupport.optionalColor(arguments);
     final reminderLead = SchedulingToolSupport.optionalLead(arguments);
-    // "Move it to 3 PM" gives a whole-day event a time.
-    final allDay =
-        SchedulingToolSupport.optionalAllDay(arguments) ??
-        (existing != null &&
-                existing.allDay &&
-                startAt != null &&
-                !SchedulingToolSupport.isDateOnly(arguments['start_at'])
-            ? false
-            : null);
     if (title == null &&
         description == null &&
         location == null &&
@@ -153,13 +134,7 @@ class UpdateEventTool implements AgentTool, FindsTarget, KeepsDay {
         description: description,
         location: location,
         startAt: startAt,
-        // With a new start, repeating the old end is not a wish to change it.
-        endAt:
-            startAt != null &&
-                endAt?.toUtc() ==
-                    SchedulingToolSupport.localEnd(existing).toUtc()
-            ? null
-            : endAt,
+        endAt: endAt,
         recurrenceRule: recurrenceRule,
         allDay: allDay,
         color: color,
@@ -178,5 +153,72 @@ class UpdateEventTool implements AgentTool, FindsTarget, KeepsDay {
           _notifications,
         ),
     });
+  }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      SchedulingToolSupport.storedEvent(
+        SchedulingToolSupport.requireId(arguments),
+        _scheduling,
+      );
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) {
+    if (after is! StoredEvent || before is! StoredEvent) {
+      return ChangeState.other;
+    }
+    final (:startAt, :endAt, :allDay) = _timesIn(arguments, before.event);
+    return SchedulingToolSupport.compareEvent(
+      after,
+      arguments,
+      startAt: startAt,
+      endAt: endAt,
+      allDay: allDay,
+      result: result,
+    );
+  }
+
+  /// The times the call asks for. They depend on [existing], because a time
+  /// alone keeps the day of the event.
+  ({DateTime? startAt, DateTime? endAt, bool? allDay}) _timesIn(
+    Map<String, Object?> arguments,
+    ScheduleEvent? existing,
+  ) {
+    final startAt = SchedulingToolSupport.optionalInstant(
+      arguments,
+      'start_at',
+      dayOf: existing == null
+          ? null
+          : SchedulingToolSupport.localStart(existing),
+    );
+    final oldEnd = existing == null
+        ? null
+        : SchedulingToolSupport.localEnd(existing);
+    final endAt = SchedulingToolSupport.optionalInstant(
+      arguments,
+      'end_at',
+      dayOf: startAt ?? oldEnd,
+    );
+    return (
+      startAt: startAt,
+      // With a new start, repeating the old end is not a wish to change it.
+      endAt: startAt != null && endAt?.toUtc() == oldEnd?.toUtc()
+          ? null
+          : endAt,
+      // "Move it to 3 PM" gives a whole-day event a time.
+      allDay:
+          SchedulingToolSupport.optionalAllDay(arguments) ??
+          (existing != null &&
+                  existing.allDay &&
+                  startAt != null &&
+                  !SchedulingToolSupport.isDateOnly(arguments['start_at'])
+              ? false
+              : null),
+    );
   }
 }

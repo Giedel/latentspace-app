@@ -1,21 +1,87 @@
+import 'dart:convert';
+
 import 'tool_exceptions.dart';
 
-/// Stable, machine-readable categories for tool failures.
-///
-/// Codes describe a category of outcome, never a specific tool or exception
-/// text. New codes are added only for genuinely new categories.
-abstract final class ToolErrorCode {
-  static const unknownTool = 'unknown_tool';
-  static const invalidArguments = 'invalid_arguments';
-  static const permissionDenied = 'permission_denied';
-  static const executionFailed = 'execution_failed';
+/// What happened to one call of the model. Calls that ran and calls that were
+/// refused use the same values.
+enum ExecutionOutcome {
+  /// The tool returned a result, or a check after an error found the change.
+  succeeded('succeeded'),
 
-  static const all = <String>{
-    unknownTool,
-    invalidArguments,
-    permissionDenied,
-    executionFailed,
-  };
+  /// Refused before running.
+  invalidArguments('invalid_arguments'),
+
+  /// No item, or several, fit the name.
+  unclearTarget('unclear_target'),
+
+  /// Unknown, not open, or not usable now.
+  unavailable('unavailable'),
+
+  /// The user or the policy said no.
+  permissionDenied('permission_denied'),
+
+  /// Skipped, because of something that happened before it.
+  notRun('not_run'),
+
+  /// Repeats a call that already succeeded.
+  alreadyDone('already_done'),
+
+  /// It ran and provably changed nothing.
+  executionFailed('execution_failed'),
+
+  /// The same, and trying again may help.
+  temporaryFailure('temporary_failure'),
+
+  /// It failed, and data may have changed.
+  outcomeUnknown('outcome_unknown'),
+
+  /// The user pressed Stop.
+  cancelled('cancelled');
+
+  const ExecutionOutcome(this.wire);
+
+  /// The stored value.
+  final String wire;
+
+  static ExecutionOutcome? fromWire(Object? wire) =>
+      values.where((value) => value.wire == wire).firstOrNull;
+}
+
+/// What supports a change that succeeded.
+enum Confirmation {
+  /// The stored record was read, and everything the call asked for is there.
+  confirmed,
+
+  /// The record was read, and part of the request is missing.
+  incomplete,
+
+  /// Nothing was compared, or the stored data does not show the change.
+  unconfirmed,
+}
+
+/// The outcome in [resultJson], the stored result of a call. Null for a call
+/// from before outcomes were stored, or one that never finished.
+({ExecutionOutcome outcome, Confirmation? confirmation})? outcomeOf(
+  String? resultJson,
+) {
+  if (resultJson == null) return null;
+  final Object? result;
+  try {
+    result = jsonDecode(resultJson);
+  } on FormatException {
+    // Damaged data proves nothing.
+    return null;
+  }
+  final execution = result is Map ? result[SettledCall.auditKey] : null;
+  if (execution is! Map) return null;
+  final outcome = ExecutionOutcome.fromWire(execution['outcome']);
+  return outcome == null
+      ? null
+      : (
+          outcome: outcome,
+          confirmation: Confirmation.values
+              .asNameMap()[execution['confirmation']],
+        );
 }
 
 /// Internal-only details about a tool failure.
@@ -41,47 +107,37 @@ class ToolDiagnostic {
   String get auditType => _cap(exceptionType, maxAuditTypeLength);
 }
 
-/// The result of one completed tool attempt.
+/// How one call ended.
 ///
-/// It separates three channels: the model-facing observation
-/// ([modelMessage]/[errorCode]), the user-facing [userMessage], and the
-/// internal [diagnostic]. It never represents task control signals such as
-/// cancellation or a failed permission request.
-class ToolExecutionOutcome {
-  const ToolExecutionOutcome.success(this.data)
-    : errorCode = null,
+/// It separates three channels: what the model is told ([toModelObservation]),
+/// the user-facing [userMessage], and the internal [diagnostic]. It never
+/// represents a failed permission request.
+class SettledCall {
+  /// [confirmation] is null for a call that changes nothing.
+  const SettledCall.success(this.data, {this.confirmation})
+    : outcome = ExecutionOutcome.succeeded,
       modelMessage = null,
       userMessage = null,
       modelDetail = null,
       diagnostic = null;
 
-  const ToolExecutionOutcome.failure({
-    required String errorCode,
-    required String modelMessage,
-    required String userMessage,
-    String? modelDetail,
-    ToolDiagnostic? diagnostic,
-    Map<String, Object?> data = const {},
-  }) : this._failure(
-         errorCode: errorCode,
-         modelMessage: modelMessage,
-         userMessage: userMessage,
-         modelDetail: modelDetail,
-         diagnostic: diagnostic,
-         data: data,
-       );
-
-  const ToolExecutionOutcome._failure({
-    required this.errorCode,
-    required this.modelMessage,
-    required this.userMessage,
+  const SettledCall.failure({
+    required this.outcome,
+    required String this.modelMessage,
+    required String this.userMessage,
     this.modelDetail,
     this.diagnostic,
-    this.data = const {},
-  });
+  }) : assert(outcome != ExecutionOutcome.succeeded),
+       data = const {},
+       confirmation = null;
 
+  /// Holds the outcome inside the stored result of a call. Results from before
+  /// outcomes were stored do not have it.
+  static const auditKey = 'execution';
+
+  final ExecutionOutcome outcome;
+  final Confirmation? confirmation;
   final Map<String, Object?> data;
-  final String? errorCode;
   final String? modelMessage;
   final String? userMessage;
 
@@ -90,36 +146,32 @@ class ToolExecutionOutcome {
   final String? modelDetail;
   final ToolDiagnostic? diagnostic;
 
-  bool get isError => errorCode != null;
+  bool get isError => outcome != ExecutionOutcome.succeeded;
 
-  /// Safe observation passed back to the model.
-  ///
-  /// Success keeps today's flat data shape. Failure keeps the existing
-  /// `error` string and adds the stable `error_code`, with `details` when the
-  /// arguments were rejected.
+  /// What the model is told: the data of a success, or the reason of a failure.
   Map<String, Object?> toModelObservation() => isError
       ? {
           'error': modelMessage,
-          'error_code': errorCode,
+          'error_code': outcome.wire,
           'details': ?modelDetail,
         }
       : data;
 
-  /// Structured audit payload.
+  /// The stored result: the data of a success, or the safe facts of a failure,
+  /// and the outcome in both.
   ///
-  /// Success returns the original flat data. Failure contains only the
-  /// status, stable code, safe model message, and capped exception type.
-  /// Raw exception messages and stack traces are deliberately excluded.
+  /// Raw exception messages and stack traces are deliberately left out.
   Map<String, Object?> toAuditJson() {
-    if (!isError) {
-      return data;
-    }
     final diagnostic = this.diagnostic;
     return {
-      'status': 'error',
-      'error_code': errorCode,
-      'message': modelMessage,
-      if (diagnostic != null) 'diagnostic': {'type': diagnostic.auditType},
+      if (isError) ...{
+        'status': 'error',
+        'error_code': outcome.wire,
+        'message': modelMessage,
+        if (diagnostic != null) 'diagnostic': {'type': diagnostic.auditType},
+      } else
+        ...data,
+      auditKey: {'outcome': outcome.wire, 'confirmation': ?confirmation?.name},
     };
   }
 }
@@ -157,14 +209,14 @@ String sanitizeToolNameForMessage(String value) {
   return _cap(sanitized, _maxToolNameLength);
 }
 
-/// Maps a thrown error to a structured, safe tool outcome.
+/// Maps a thrown error to how the call ended, when nothing was changed.
 ///
-/// The original exception text is kept only in [ToolExecutionOutcome.diagnostic]
+/// The original exception text is kept only in [SettledCall.diagnostic]
 /// for internal logging. Model and user messages are fixed per category and
 /// never interpolate the exception message. The one exception is a rejected
 /// argument: its message names only the argument and the rule it broke, so the
-/// model gets it as [ToolExecutionOutcome.modelDetail].
-ToolExecutionOutcome toolOutcomeFromException(
+/// model gets it as [SettledCall.modelDetail].
+SettledCall toolOutcomeFromException(
   Object error, {
   required String toolName,
   StackTrace? stackTrace,
@@ -177,8 +229,8 @@ ToolExecutionOutcome toolOutcomeFromException(
   );
 
   if (error is UnknownToolException) {
-    return ToolExecutionOutcome.failure(
-      errorCode: ToolErrorCode.unknownTool,
+    return SettledCall.failure(
+      outcome: ExecutionOutcome.unavailable,
       modelMessage:
           'Unknown tool: "$safeName". Use one of the tools listed in the prompt.',
       userMessage: 'The assistant tried to use an unavailable tool.',
@@ -186,8 +238,8 @@ ToolExecutionOutcome toolOutcomeFromException(
     );
   }
   if (error is ToolValidationException) {
-    return ToolExecutionOutcome.failure(
-      errorCode: ToolErrorCode.invalidArguments,
+    return SettledCall.failure(
+      outcome: ExecutionOutcome.invalidArguments,
       modelMessage:
           'Invalid arguments for "$safeName". Check the tool schema and retry.',
       userMessage: '"$safeName" could not run because its input was invalid.',
@@ -196,17 +248,49 @@ ToolExecutionOutcome toolOutcomeFromException(
     );
   }
   if (error is ToolPermissionException) {
-    return ToolExecutionOutcome.failure(
-      errorCode: ToolErrorCode.permissionDenied,
+    return SettledCall.failure(
+      outcome: ExecutionOutcome.permissionDenied,
       modelMessage: 'Permission denied for "$safeName".',
       userMessage: 'Permission was denied for "$safeName".',
       diagnostic: diagnostic,
     );
   }
-  return ToolExecutionOutcome.failure(
-    errorCode: ToolErrorCode.executionFailed,
+  if (error is ToolTemporaryException) {
+    return SettledCall.failure(
+      outcome: ExecutionOutcome.temporaryFailure,
+      modelMessage: 'Tool "$safeName" failed for now. It may work once more.',
+      userMessage: '"$safeName" could not complete for now.',
+      diagnostic: diagnostic,
+    );
+  }
+  return SettledCall.failure(
+    outcome: ExecutionOutcome.executionFailed,
     modelMessage: 'Tool "$safeName" failed.',
     userMessage: '"$safeName" could not complete.',
     diagnostic: diagnostic,
+  );
+}
+
+/// How a changing call ended that reported [error] when nobody can tell whether
+/// it changed something.
+SettledCall unknownOutcome(
+  Object error, {
+  required String toolName,
+  StackTrace? stackTrace,
+}) {
+  final safeName = sanitizeToolNameForMessage(toolName);
+  return SettledCall.failure(
+    outcome: ExecutionOutcome.outcomeUnknown,
+    modelMessage:
+        '"$safeName" reported an error, and it is not known whether something '
+        'was changed. Tell the user this. Do not try it again.',
+    userMessage:
+        '"$safeName" reported an error. It is not known whether something was '
+        'changed.',
+    diagnostic: ToolDiagnostic(
+      exceptionType: error.runtimeType.toString(),
+      message: error is ToolException ? error.message : error.toString(),
+      stackTrace: stackTrace,
+    ),
   );
 }

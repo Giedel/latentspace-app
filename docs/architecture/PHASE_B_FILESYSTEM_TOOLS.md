@@ -106,9 +106,9 @@ to no requirements.
 
 The executor preserves `ToolException` subclasses and wraps unexpected errors in
 `ToolExecutionException`. Ordinary execution failures are converted to a
-`ToolExecutionOutcome`: a stable `ToolErrorCode` (`unknown_tool`, `invalid_arguments`,
-`permission_denied`, `execution_failed`), a safe model message, a user message, and an
-internal diagnostic. Permission-request failures, cancellation, and inference failures
+`SettledCall`: an `ExecutionOutcome`, a safe model message, a user message, and an internal
+diagnostic. After an error in a file change, `FilesystemActionJournal.stateOfCall` compares the
+journal with the files, to tell whether it was made. Permission-request failures, cancellation, and inference failures
 use separate control paths and are not represented as structured tool outcomes.
 
 ## 5. Snapshots and Rollback

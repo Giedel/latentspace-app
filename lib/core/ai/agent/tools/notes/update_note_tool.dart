@@ -3,13 +3,14 @@ import '../../../../notes/notes_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Updates an active note and returns a bounded summary.
-class UpdateNoteTool implements AgentTool, FindsTarget {
+class UpdateNoteTool implements AgentTool, ChecksChange, FindsTarget {
   UpdateNoteTool(this._notes);
 
   final NotesService _notes;
@@ -127,4 +128,16 @@ class UpdateNoteTool implements AgentTool, FindsTarget {
       'the user has to edit the note in Notes.',
     );
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _notes.getActiveNote(ToolArguments.requireString(arguments, 'id').trim());
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => NotesToolSupport.compare(after, arguments);
 }

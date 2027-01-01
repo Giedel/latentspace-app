@@ -1,14 +1,16 @@
+import '../../../../database/app_database.dart' show TodoItem;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Marks an active todo done and disables its linked reminders.
-class CompleteTodoTool implements AgentTool, FindsTarget {
+class CompleteTodoTool implements AgentTool, ChecksChange, FindsTarget {
   CompleteTodoTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -77,4 +79,18 @@ class CompleteTodoTool implements AgentTool, FindsTarget {
     await SchedulingToolSupport.notify(_notifications.reconcile);
     return ToolResult(SchedulingToolSupport.completedTodoResult(todo));
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _scheduling.getTodo(SchedulingToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => ChangeState.of(
+    isAsRequested: after is TodoItem && after.completedAt != null,
+  );
 }
