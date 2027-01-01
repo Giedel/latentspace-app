@@ -295,7 +295,8 @@ a review of the whole diff before it is merged. The next phase starts after that
 | Phase | Changes | Accepted when |
 |---|---|---|
 | **E-0** Baseline | This document, characterization tests, measurements. No code under `lib/` | The baseline below is recorded and the full gate passes |
-| **Experiment** | Direct access to a few functions, on its own branch that is not merged. See below | The results are reported and the owner has decided |
+| **Direct access** | Experiment, finished and rejected. See below | Done: the owner decided on 2027-01-01 |
+| **One more turn** | Experiment on its own branch. See below | The results are reported and the owner has decided |
 | **E-1** One loop | `ActionSession` is split into the runner, `AgentConversation` and `ActionGateway`; status transitions are enforced | Only `AgentRunner` runs model turns for a task; invalid transitions are refused |
 | **E-2** Opening turn | The runner also runs the first turn; one way to stop | `ChatController` runs no model turn; plain answers create no task |
 | **E-3** Capabilities | Tools declare area, operation and what a repeat does | No meaning is read from a name; unavailable areas are reported as such |
@@ -369,20 +370,42 @@ recorded calls:
 In 2 of the first 6 the request was to open a page, and the model opened an area to add
 something. The line is true there too, but the intent was the wrong one.
 
-## Experiment before E-1: direct access
+## Experiment: direct access (rejected)
 
-Labels make a failure visible. They do not prevent it. The most common failure is that the
-model opens an area and stops, so the experiment removes that step for a few functions.
+**Decision of the owner, 2027-01-01: not adopted.** The model keeps opening an area first. The
+experiment is finished and was never merged.
 
-- **Compared:** opening an area first, as today, and the same with a few common functions for
-  notes, to-dos and reminders declared from the start.
-- **Same for both:** the 41 requests, the data, the model, the phone and the permission rules.
-  Two runs each. The two baseline runs count for today's way, because it is unchanged.
-- **Measured:** right results, false claims (counted by hand), unasked changes, first words,
-  time to finish, and how much longer the text is that the model reads.
-- **Isolated:** its own branch and test build. It is not merged, and it is not part of E-0.
-- **Afterwards:** the results and a recommendation go to the owner, who decides whether and how
-  a phase includes it.
+The idea was to remove the step after which the model often stops. Five functions were declared
+from the start: add a note, a to-do or a reminder, complete a to-do, and delete a note. Both
+ways ran the same 41 requests twice, on the same phone and model, with the same permission
+rules. The baseline above is the first column. Values are run 1 / run 2.
+
+| Measurement | Open an area first | Direct access |
+|---|---|---|
+| Right results, of 41 | 16 / 19 | 18 / 18 |
+| Right, the 9 requests the five functions cover | 1 / 1 | 7 / 8 |
+| Right, the other 32 | 15 / 18 | 11 / 10 |
+| Requests with unasked changes | 1 / 0 | **10 / 8** |
+| False claims, counted by hand | 6 / 6 | 3 / 5 |
+| First words within 5 s, of 41 | 29 / 35 | 23 / 23 |
+| Median time to finish | 25.6 s / 25.4 s | 16.6 s / 23.3 s |
+| Fixed text the model reads, estimated, of 3840 tokens | 2392 | 3086 |
+
+**Why it was rejected:** the increase in unasked changes is unacceptable, despite the better
+results for the covered functions. The model used a function it already had instead of the right
+one. Expenses and income were saved as notes or to-dos, and a greeting was saved as a note. The
+labels would not reveal this, because such a change is real and confirmed.
+
+**Limits of the comparison:** two runs each is a small sample. The phone was at 43 to 44 °C after
+the direct runs, which may have slowed them. One unasked change in each direct run is a note that
+was requested but then not deleted as asked.
+
+## Experiment before E-1: one more turn
+
+When the model opens an area to add, change or delete and then writes text without calling a
+changing function, it gets one more turn. It is told to call the function or to ask for what is
+missing. Its words stay as they are, and permissions do not change. This is tested on its own
+branch. The owner decides on the results before E-1.
 
 ## Risks and limits
 
