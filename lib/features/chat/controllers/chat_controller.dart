@@ -13,9 +13,7 @@ import '../../../core/conversations/conversation_manager.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/navigation/app_navigation_gateway.dart';
-import '../../../core/memory/memory_models.dart';
 import '../../../core/services/service_providers.dart';
-import '../../agent/models/agent_task_session_state.dart';
 import '../services/conversation_subscription_manager.dart';
 import '../services/direct_chat_session.dart';
 import '../models/chat_state.dart';
@@ -30,10 +28,7 @@ class ChatController extends Notifier<ChatState> {
   late final ConversationSubscriptionManager _subscriptionManager;
   late final ChatAgentTask _agentTask;
 
-  StreamingMessageBuffer? _assistantBuffer;
-  InferenceOperation? _chatOperation;
   bool _disposed = false;
-  bool _cancelChatRequested = false;
   int _sendSerial = 0;
 
   ConversationManager get _manager => ref.read(conversationManagerProvider);
@@ -112,10 +107,9 @@ class ChatController extends Notifier<ChatState> {
     if (typed.isEmpty || state.isBusy) return;
     final trimmed = attachment?.describe(typed) ?? typed;
 
-    _cancelChatRequested = false;
     final sendSerial = ++_sendSerial;
     state = state.copyWith(isGenerating: true, preApprovalProgress: () => null);
-    StreamingMessageBuffer? buffer;
+    var isHandedOver = false;
     String? assistantMessageId;
     var assistantMessageFinalized = false;
     try {
@@ -156,22 +150,25 @@ class ChatController extends Notifier<ChatState> {
         if (!_isCurrentSend(sendSerial)) return;
         session = ref.read(fileChatSessionProvider)..reset();
       }
-      buffer = StreamingMessageBuffer(
-        manager: _manager,
-        messageId: assistantMessage.id,
-      );
       if (!session.isStarted) {
         session.start(DirectChatSession.historyFrom(context));
       }
+      final conversation = session.open(
+        message: typed,
+        context: DirectChatSession.describeContext(
+          now: DateTime.now(),
+          page: ref.read(appNavigationGatewayProvider).currentView.destination,
+          memories: relevantMemories,
+          attachment: attachment,
+        ),
+      );
+      isHandedOver = true;
       unawaited(
         _answer(
-          session,
-          buffer,
-          sendSerial,
-          message: typed,
-          attachment: attachment,
+          typed,
           interaction: resolvedInteraction,
-          memories: relevantMemories,
+          assistantMessageId: assistantMessage.id,
+          conversation: conversation,
           enableFilesystem: enableFilesystem,
         ),
       );
@@ -182,18 +179,9 @@ class ChatController extends Notifier<ChatState> {
         error: error,
         stackTrace: stackTrace,
       );
-      if (buffer != null) {
-        await _finalizeChatStream(
-          buffer,
-          sendSerial,
-          inferenceError: error,
-          errorStackTrace: stackTrace,
-        );
-        return;
-      }
       if (!_isCurrentSend(sendSerial)) return;
       final message = inferenceFailureMessage(classifyInferenceFailure(error));
-      if (assistantMessageId != null && buffer == null) {
+      if (assistantMessageId != null) {
         try {
           await _manager.failAssistantMessage(
             assistantMessageId,
@@ -216,11 +204,9 @@ class ChatController extends Notifier<ChatState> {
         preApprovalProgress: () => null,
         errorMessage: () => message,
       );
-      _assistantBuffer = null;
-      _chatOperation = null;
     } finally {
       if (!_isCurrentSend(sendSerial) &&
-          buffer == null &&
+          !isHandedOver &&
           assistantMessageId != null &&
           !assistantMessageFinalized) {
         try {
@@ -237,7 +223,7 @@ class ChatController extends Notifier<ChatState> {
           );
         }
       }
-      if (_isCurrentSend(sendSerial) && buffer == null && state.isGenerating) {
+      if (_isCurrentSend(sendSerial) && !isHandedOver && state.isGenerating) {
         state = state.copyWith(
           isGenerating: false,
           streamingMessageId: () => null,
@@ -248,80 +234,29 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Streams the model's answer, or hands the message to an Agent Task when
-  /// the model asks for app data.
+  /// Has the message answered, and keeps the conversation for the next one.
   Future<void> _answer(
-    DirectChatSession session,
-    StreamingMessageBuffer buffer,
-    int sendSerial, {
-    required String message,
-    required AttachedText? attachment,
+    String request, {
     required ({String conversationId, String userMessageId}) interaction,
-    required List<MemoryHit> memories,
+    required String assistantMessageId,
+    required AgentConversation conversation,
     required bool enableFilesystem,
   }) async {
-    final operation = InferenceOperation(
-      id:
-          'chat:${interaction.conversationId}:'
-          '${DateTime.now().microsecondsSinceEpoch}',
-      kind: InferenceOperationKind.chat,
+    final completed = await _agentTask.run(
+      request,
+      interaction: interaction,
+      assistantMessageId: assistantMessageId,
+      conversation: conversation,
+      enableFilesystem: enableFilesystem,
     );
-    _chatOperation = operation;
-    _assistantBuffer = buffer;
-    state = state.copyWith(
-      // The last request's activity does not belong to this answer.
-      agent: const AgentTaskSessionState(),
-      streamingMessageId: () => buffer.messageId,
-      streamingContent: () => '',
-      errorMessage: () => null,
-      preApprovalProgress: () => PreApprovalProgress.thinking,
-    );
-    try {
-      final conversation = await session.answer(
-        operation: operation,
-        message: message,
-        context: DirectChatSession.describeContext(
-          now: DateTime.now(),
-          page: ref.read(appNavigationGatewayProvider).currentView.destination,
-          memories: memories,
-          attachment: attachment,
-        ),
-        onText: (text) {
-          if (!_isCurrentSend(sendSerial)) return;
-          buffer.append(text);
-          state = state.copyWith(
-            streamingContent: () => buffer.content,
-            preApprovalProgress: () => null,
-          );
-        },
-      );
-      if (!_isCurrentSend(sendSerial)) return;
-      if (conversation == null) {
-        await _finalizeChatStream(buffer, sendSerial);
-        if (enableFilesystem) unawaited(_prepare());
-        return;
-      }
-      await buffer.release();
-      if (!_isCurrentSend(sendSerial)) return;
-      _assistantBuffer = null;
-      _chatOperation = null;
-      await _runTask(
-        message,
-        interaction: interaction,
-        assistantMessageId: buffer.messageId,
-        conversation: conversation,
-        enableFilesystem: enableFilesystem,
-        introduction: buffer.content.trim(),
-      );
-    } catch (error, stackTrace) {
-      await _finalizeChatStream(
-        buffer,
-        sendSerial,
-        inferenceError: error,
-        errorStackTrace: stackTrace,
-      );
-      unawaited(_prepare());
-    }
+    if (_disposed) return;
+    final continuation = conversation.continuation;
+    final canContinue =
+        completed && !enableFilesystem && continuation != null;
+    if (canContinue) _session.start(continuation);
+    // After an answer in one turn the engine still has all of it, so there is
+    // nothing to read ahead.
+    if (!canContinue || conversation.turns > 1) await _prepare();
   }
 
   /// Lets the model read its instruction and this chat before the next message.
@@ -359,143 +294,22 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  Future<void> _finalizeChatStream(
-    StreamingMessageBuffer buffer,
-    int sendSerial, {
-    Object? inferenceError,
-    StackTrace? errorStackTrace,
-  }) async {
-    if (!_isCurrentSend(sendSerial)) return;
-    if (inferenceError != null) {
-      developer.log(
-        'Chat inference failed.',
-        name: 'ChatController',
-        error: inferenceError,
-        stackTrace: errorStackTrace,
-      );
-    }
-    String? errorMessage = inferenceError == null
-        ? null
-        : inferenceFailureMessage(classifyInferenceFailure(inferenceError));
-    try {
-      if (inferenceError == null) {
-        await buffer.complete();
-      } else {
-        await buffer.fail();
-      }
-    } catch (error, stackTrace) {
-      developer.log(
-        'Could not persist the assistant response status.',
-        name: 'ChatController',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      errorMessage = 'Could not save the assistant response.';
-      if (inferenceError == null) {
-        try {
-          await _manager.failAssistantMessage(
-            buffer.messageId,
-            content: errorMessage,
-          );
-        } catch (failureError, failureStackTrace) {
-          developer.log(
-            'Could not persist the failed assistant response.',
-            name: 'ChatController',
-            error: failureError,
-            stackTrace: failureStackTrace,
-          );
-        }
-      }
-    }
-    if (!_isCurrentSend(sendSerial)) return;
-    state = state.copyWith(
-      isGenerating: false,
-      streamingMessageId: () => null,
-      streamingContent: () => null,
-      preApprovalProgress: () => null,
-      errorMessage: errorMessage == null ? null : () => errorMessage,
-    );
-    _assistantBuffer = null;
-    _chatOperation = null;
-  }
-
   bool _isCurrentSend(int sendSerial) =>
-      !_disposed && !_cancelChatRequested && _sendSerial == sendSerial;
+      !_disposed && _sendSerial == sendSerial;
 
-  Future<void> cancelChat() async {
+  /// Stops the current message, whatever it is doing.
+  Future<void> stop() async {
+    if (_agentTask.isRunning) return _agentTask.stop();
     if (!state.isGenerating) return;
-    final cancellationSerial = ++_sendSerial;
-    _cancelChatRequested = true;
-    final chatOperation = _chatOperation;
-    _chatOperation = null;
-    Object? cancellationFailure;
-
-    void recordCancellationFailure(Object error, StackTrace stackTrace) {
-      cancellationFailure ??= error;
-      developer.log(
-        'Could not stop chat inference cleanly.',
-        name: 'ChatController',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-
-    if (chatOperation != null) {
-      try {
-        await ref.read(inferenceCoordinatorProvider).cancel(chatOperation);
-      } catch (error, stackTrace) {
-        recordCancellationFailure(error, stackTrace);
-      }
-    }
-    final buffer = _assistantBuffer;
-    _assistantBuffer = null;
-    if (buffer != null) {
-      try {
-        await buffer.cancel();
-      } catch (error, stackTrace) {
-        recordCancellationFailure(error, stackTrace);
-      }
-    }
-    if (_disposed || cancellationSerial != _sendSerial) return;
+    // Still being prepared: [sendMessage] notices and marks it cancelled.
+    _sendSerial++;
     state = state.copyWith(
       isGenerating: false,
       streamingMessageId: () => null,
       streamingContent: () => null,
       preApprovalProgress: () => null,
-      errorMessage: cancellationFailure == null
-          ? null
-          : () => 'Could not stop the response cleanly. Please try again.',
     );
   }
-
-  /// Carries out what the model asked for, as one Agent Task.
-  Future<void> _runTask(
-    String request, {
-    required ({String conversationId, String userMessageId}) interaction,
-    required String assistantMessageId,
-    required AgentConversation conversation,
-    required bool enableFilesystem,
-    required String introduction,
-  }) async {
-    _session.reset();
-    final completed = await _agentTask.run(
-      request,
-      interaction: interaction,
-      assistantMessageId: assistantMessageId,
-      conversation: conversation,
-      enableFilesystem: enableFilesystem,
-      introduction: introduction,
-    );
-    // A lookup leaves the conversation as it was, so the next message can
-    // continue it at once.
-    final continuation = conversation.continuation;
-    if (completed && !enableFilesystem && continuation != null) {
-      _session.start(continuation);
-    }
-    unawaited(_prepare());
-  }
-
-  Future<void> cancelAgentTask() => _agentTask.cancel();
 
   void resolvePermission(ToolPermissionGrant grant) =>
       _agentTask.resolvePermission(grant);
@@ -598,7 +412,6 @@ class ChatController extends Notifier<ChatState> {
   void _resetConversation() {
     _sendSerial++;
     _session.reset();
-    _chatOperation = null;
     _subscriptionManager.cancel();
     _agentTask.stopWatching();
   }
@@ -606,7 +419,6 @@ class ChatController extends Notifier<ChatState> {
   void _dispose() {
     _disposed = true;
     _sendSerial++;
-    _chatOperation = null;
     _subscriptionManager.dispose();
     _agentTask.dispose();
   }

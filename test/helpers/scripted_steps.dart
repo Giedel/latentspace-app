@@ -27,7 +27,7 @@ mixin TextTurns implements StructuredInferenceEngine {
 /// arguments. Every prompt lists the outcomes of the steps so far.
 class ScriptedSteps implements AgentConversation {
   @override
-  String introduction = '';
+  String get introduction => '';
 
   @override
   void Function(String text)? onText;

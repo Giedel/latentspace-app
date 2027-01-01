@@ -11,7 +11,6 @@ import '../../../core/ai/application_knowledge/application_knowledge_catalog.dar
 import '../../../core/ai/application_knowledge/application_knowledge_models.dart';
 import '../../../core/ai/runtime/budget/inference_turn_budget.dart';
 import '../../../core/ai/runtime/inference_coordinator.dart';
-import '../../../core/ai/runtime/inference_failure.dart';
 import '../../../core/ai/runtime/interfaces/inference_turn.dart';
 import '../../../core/conversations/conversation_status.dart';
 import '../../../core/database/app_database.dart';
@@ -43,10 +42,10 @@ final fileChatSessionProvider = Provider<DirectChatSession>(
   ),
 );
 
-/// One model conversation that either answers or asks to open an app domain.
+/// What stays between the messages of one chat: the instruction and the history.
 ///
-/// That choice is the intent recognition. Asking for a domain grants nothing:
-/// the caller hands the message to the Agent Task flow and its approvals.
+/// It reads both ahead of time and opens the conversation for each message. It
+/// never runs a message itself; the agent runner does, from the first turn.
 ///
 /// The instruction never changes, and everything that does (time, page,
 /// memories) travels with the message, so the engine can read the instruction
@@ -94,70 +93,31 @@ class DirectChatSession {
     }
   }
 
-  /// Returns null when the model answered, or the conversation to carry on when
-  /// it called a function.
+  /// Opens the conversation for one request, which the agent runner carries out.
   ///
-  /// With a conversation, the text passed to [onText] only says what it will do. After
-  /// anything but an answer the session must be started again.
-  Future<AgentConversation?> answer({
-    required InferenceOperation operation,
-    required String message,
-    required String context,
-    required void Function(String text) onText,
-  }) async {
+  /// It takes the history with it. Give it back with [start] when the next
+  /// message can continue there, see [AgentConversation.continuation].
+  AgentConversation open({required String message, required String context}) {
     var history = _history ?? const <InferenceMessage>[];
     _history = null;
-    final userMessage = InferenceUserMessage(
+    final request = InferenceUserMessage(
       '$context${AgentConversation.userMarker}$message',
     );
-    InferenceTurnRequest request() => InferenceTurnRequest(
-      systemInstruction: _systemInstruction,
-      messages: [...history, userMessage],
-      tools: _tools,
+    final isTooLong = _inference.inputBudget.validateTurn(
+      InferenceTurnRequest(
+        systemInstruction: _systemInstruction,
+        messages: [...history, request],
+        tools: _tools,
+      ),
     );
-    if (_inference.inputBudget.validateTurn(request()) != null) {
-      history = _recent(history);
-    }
-
-    final (text, calls) = await _read(operation, request(), onText);
-    if (calls.isNotEmpty) {
-      return AgentConversation(
-        gateway: ActionGateway(_directory),
-        budget: _inference.inputBudget,
-        instruction: _systemInstruction,
-        history: history,
-        request: userMessage,
-        opening: InferenceModelMessage(text: text, toolCalls: calls),
-      );
-    }
-    if (text.trim().isEmpty) {
-      throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
-    }
-    _history = [...history, userMessage, InferenceModelMessage(text: text)];
-    return null;
-  }
-
-  Future<(String, List<InferenceToolCall>)> _read(
-    InferenceOperation operation,
-    InferenceTurnRequest request,
-    void Function(String text) onText,
-  ) async {
-    final text = StringBuffer();
-    final calls = <InferenceToolCall>[];
-    // Read to the end even after a tool call, so the runtime is free again.
-    await for (final event in _inference.generateTurn(
-      operation: operation,
+    if (isTooLong != null) history = _recent(history);
+    return AgentConversation(
+      gateway: ActionGateway(_directory),
+      budget: _inference.inputBudget,
+      instruction: _systemInstruction,
+      history: history,
       request: request,
-    )) {
-      switch (event) {
-        case InferenceTextDelta(text: final delta):
-          text.write(delta);
-          if (calls.isEmpty) onText(delta);
-        case InferenceToolCallsRequested(calls: final requested):
-          calls.addAll(requested);
-      }
-    }
-    return ('$text', calls);
+    );
   }
 
   /// Rebuilds history from saved messages, keeping only answered requests so

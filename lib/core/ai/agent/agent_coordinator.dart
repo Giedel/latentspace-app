@@ -13,10 +13,10 @@ import 'agent_status.dart';
 typedef CancellationCleanupLoader =
     Future<CancellationCleanupHandle> Function();
 
-/// Orchestrates Agent Task execution started from Chat.
+/// Prepares and cleans up around one message, which [AgentRunner] runs.
 ///
-/// It reuses [AgentRunner] and only decides whether a workspace-backed
-/// filesystem is explicitly available for the task.
+/// It decides whether a workspace-backed filesystem is explicitly available,
+/// closes out a completed task, and undoes a cancelled one.
 class AgentCoordinator {
   AgentCoordinator({
     required this.runner,
@@ -81,7 +81,9 @@ class AgentCoordinator {
 
     // Only a confirmed successful completion is closed out. A closeout
     // problem never changes the task result.
-    if (result.status == AgentTaskStatus.completed && workspace != null) {
+    if (result.status == AgentTaskStatus.completed &&
+        result.taskId.isNotEmpty &&
+        workspace != null) {
       await runCloseout(
         workspace.taskCloseout.closeCompletedTask,
         result.taskId,

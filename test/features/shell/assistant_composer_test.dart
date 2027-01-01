@@ -17,7 +17,7 @@ class _Chat extends ChatController {
   _Chat(this._initial);
 
   final ChatState _initial;
-  final cancelled = <String>[];
+  int stops = 0;
   final sent = <String>[];
   final attached = <String?>[];
 
@@ -35,14 +35,11 @@ class _Chat extends ChatController {
   }
 
   @override
-  Future<void> cancelChat() async => cancelled.add('chat');
-
-  @override
-  Future<void> cancelAgentTask() async => cancelled.add('agent');
+  Future<void> stop() async => stops++;
 }
 
 void main() {
-  Future<List<String>> stop(WidgetTester tester, ChatState state) async {
+  Future<int> stop(WidgetTester tester, ChatState state) async {
     final chat = _Chat(state);
     await tester.pumpWidget(
       ProviderScope(
@@ -51,17 +48,15 @@ void main() {
       ),
     );
     await tester.tap(find.byTooltip('Stop'));
-    return chat.cancelled;
+    return chat.stops;
   }
 
-  testWidgets('Stop cancels an agent task that a message started', (
-    tester,
-  ) async {
-    const state = ChatState(
+  testWidgets('Stop stops a task that a message started', (tester) async {
+    const working = ChatState(
       isGenerating: true,
       agent: AgentTaskSessionState(phase: AgentSessionPhase.submitting),
     );
-    expect(await stop(tester, state), ['agent']);
+    expect(await stop(tester, working), 1);
   });
 
   testWidgets('workspace files cover one message, without a dialog', (
@@ -209,6 +204,6 @@ void main() {
   });
 
   testWidgets('Stop cancels a plain answer', (tester) async {
-    expect(await stop(tester, const ChatState(isGenerating: true)), ['chat']);
+    expect(await stop(tester, const ChatState(isGenerating: true)), 1);
   });
 }

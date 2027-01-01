@@ -111,14 +111,16 @@ class AgentRunner {
     await _model.cancel();
   }
 
-  /// Carries on [conversation] until the model answers or a limit is reached.
+  /// Runs [conversation] from its first turn until the model answers or a limit
+  /// is reached.
   ///
   /// The task is only created once the model asks to run a tool. Until then the
-  /// result has an empty task id.
+  /// result has an empty task id, so a plain answer leaves no record.
   ///
   /// At a limit the result is failed, with what the assistant said last.
   ///
-  /// Throws [AgentRunnerBusyException] if another task is already active.
+  /// Throws [AgentRunnerBusyException] if another request is running, or if a
+  /// task is needed while another one is still active in storage.
   Future<AgentRunResult> runTask({
     required String userRequest,
     String? workspaceId,
@@ -153,6 +155,12 @@ class AgentRunner {
 
     // Creates the task when the first action is about to run.
     Future<AgentToolRun> start() async {
+      final existingActive = await taskRepository.findActiveTask();
+      if (existingActive != null) {
+        throw AgentRunnerBusyException(
+          'Another active task exists in storage (${existingActive.id})',
+        );
+      }
       final created = task = await taskRepository.create(
         userRequest: userRequest,
         workspaceId: workspaceId,
@@ -227,14 +235,7 @@ class AgentRunner {
     }
 
     try {
-      final existingActive = await taskRepository.findActiveTask();
-      if (existingActive != null) {
-        throw AgentRunnerBusyException(
-          'Another active task exists in storage (${existingActive.id})',
-        );
-      }
-
-      final end = await _carryOn(conversation, start);
+      final end = await _converse(conversation, start);
       final started = task;
       if (end.limit case final limit?) {
         return await fail(limit.reason, answer: end.answer);
@@ -292,7 +293,7 @@ class AgentRunner {
   ///
   /// A limit counts as reached only when the model wants to go on, so an answer
   /// in the last allowed turn still finishes the request.
-  Future<({String? answer, AgentLimit? limit})> _carryOn(
+  Future<({String? answer, AgentLimit? limit})> _converse(
     AgentConversation conversation,
     Future<AgentToolRun> Function() start,
   ) async {
@@ -400,10 +401,15 @@ class AgentRunner {
   }
 
   /// Turns before the first action belong to no stored task yet.
-  InferenceOperation _operation(AgentToolRun? run) => InferenceOperation(
-    id: run?.task.id ?? 'agent-start:${_uuid.v4()}',
-    kind: InferenceOperationKind.agentTask,
-  );
+  InferenceOperation _operation(AgentToolRun? run) => run == null
+      ? InferenceOperation(
+          id: 'chat:${_uuid.v4()}',
+          kind: InferenceOperationKind.chat,
+        )
+      : InferenceOperation(
+          id: run.task.id,
+          kind: InferenceOperationKind.agentTask,
+        );
 
   /// Derives the runtime permission policy from the persisted permission mode
   /// and any per-task approvals granted during execution.

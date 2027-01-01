@@ -1,8 +1,8 @@
 # Agent engine
 
 **Status:** Design approved by the project owner on 2027-01-01, and extended for long requests
-on 2027-01-02. **Of "Target design", only E-1 is built:** the one loop, its limits, and the checked
-status changes. Each phase updates this file.
+on 2027-01-02. **Of "Target design", E-1 and E-2 are built:** the one loop from the first turn on, its
+limits, one way to stop, and the checked status changes. Each phase updates this file.
 **Findings read at:** `main` `1f47949`, the version before E-1
 
 The engine turns one chat message into an answer, and into changes to the user's data when
@@ -12,11 +12,11 @@ what it becomes, and which rules decide what the app may claim afterwards.
 ## Today
 
 ```
-ChatController ─► DirectChatSession.answer      runs the first model turn
-                    │ text only: that is the answer, no task
-                    ▼ function calls
+ChatController ─► DirectChatSession.open        instruction, history, this message
+                    ▼
                   ChatAgentTask ─► AgentCoordinator ─► AgentRunner
-                    the only loop, within AgentLimits:
+                    the only loop, from the first turn on, within AgentLimits.
+                    Text only: that is the answer, no task
                     ├─ AgentConversation   builds each further model request
                     ├─ AgentModelTurn      runs one generation
                     ├─ ActionGateway       may this call run?
@@ -26,7 +26,7 @@ ChatController ─► DirectChatSession.answer      runs the first model turn
 
 | Question | Who answers it today |
 |---|---|
-| What happens next? | `DirectChatSession` for the first turn, then only `AgentRunner` |
+| What happens next? | `AgentRunner` |
 | What can the assistant do? | `ToolRegistry`, `ApplicationKnowledgeCatalog` and `ActionDirectory` |
 | Is this call valid? | `ActionGateway`, `AgentToolStep` and `ToolExecutor` |
 | Is it allowed? | `ToolPermissionPolicy`, asked by `AgentToolStep` and `ToolExecutor` |
@@ -35,9 +35,8 @@ ChatController ─► DirectChatSession.answer      runs the first model turn
 
 ### Findings
 
-E-1 solved 13 and 14, and parts of two others. Of 1, the first turn still runs in
-`DirectChatSession` until E-2, so there are still two ways to stop. Of 15, a lookup can now be
-repeated, but an older result still loses all its text at once until E-6. The rest is open.
+E-1 and E-2 solved 1, 13 and 14, and part of 15: a lookup can now be repeated, but an older
+result still loses all its text at once until E-6. The rest is open.
 
 1. **Three places run model turns**, with no common limit and two ways to stop.
 2. **Any final text means success.** `AgentTaskEnding.complete` never looks at results.
@@ -397,12 +396,13 @@ completed or failed without a goal outcome; a test holds that.
 ## Migration
 
 One pull request per phase. Each has its own tests, a passing full gate, the GitHub check and
-a review of the whole diff before it is merged. The next phase starts after that.
+a review of the whole diff before the next phase starts.
 
-**Checkpoints of the project owner:**
+**Reviews of the project owner:**
 
-- **After E-2 and after E-5** the work stops. The next phase starts only when the owner has
-  reviewed the result and approved going on.
+- **E-1 to E-8 are reviewed together**, as decided on 2027-01-02. This replaces the stops after
+  E-2 and E-5. Each phase is a pull request on top of the one before. None is merged before that
+  review.
 - **Every test on a phone** needs the owner's separate approval before a build is installed. The
   approval of a phase does not include it.
 

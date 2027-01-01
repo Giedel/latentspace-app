@@ -8,7 +8,7 @@ import 'gateway/action_directory.dart';
 import 'gateway/action_gateway.dart';
 import 'gateway/assistant_instruction.dart';
 
-/// What the model reads and writes during one user request.
+/// What the model reads and writes during one user request, from its first turn.
 ///
 /// It builds each model request and keeps every call together with its answer.
 /// It decides nothing: [gateway] says whether a call may run, and the agent
@@ -21,10 +21,7 @@ class AgentConversation {
     required this._instruction,
     required this._history,
     required InferenceUserMessage request,
-    required InferenceModelMessage opening,
-    this.onText,
-  }) : _messages = [request, opening],
-       _waiting = [...opening.toolCalls];
+  }) : _messages = [request];
 
   /// Separates what the app adds to a message from what the user wrote.
   static const userMarker = '\n\nUser: ';
@@ -40,18 +37,21 @@ class AgentConversation {
   final String _instruction;
   final List<InferenceMessage> _history;
 
-  /// Receives everything the model has written since the first action.
+  /// Receives everything the model has written for this request, without its
+  /// [introduction], each time it grows.
   void Function(String text)? onText;
 
   /// Receives each function the model calls, with its own name for the step.
   void Function(String function, String? activity)? onActivity;
 
-  /// What the user was told before the first action. Saved with the task.
-  String introduction = '';
+  /// What the model wrote in its first turn before it called a function. Saved
+  /// with the task, apart from the answer.
+  String get introduction => _introduction;
+  String _introduction = '';
 
   /// This request, its calls, and their results.
   final List<InferenceMessage> _messages;
-  List<InferenceToolCall> _waiting;
+  List<InferenceToolCall> _waiting = [];
   List<InferenceToolResult> _results = [];
 
   /// What the model wrote between its steps.
@@ -60,9 +60,9 @@ class AgentConversation {
   /// Answers the model could not read in full in its last turn.
   final Set<Map<String, Object?>> _shortened = Set.identity();
 
-  /// Model turns of this request, including the opening one.
+  /// Model turns of this request so far.
   int get turns => _turns;
-  int _turns = 1;
+  int _turns = 0;
 
   /// The first call that has no answer yet.
   InferenceToolCall? get nextCall => _waiting.firstOrNull;
@@ -144,7 +144,11 @@ class AgentConversation {
       if (text.isNotEmpty) return _written(text);
       throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
     }
-    if (text.isNotEmpty) _comments.add(text);
+    if (_turns == 1) {
+      _introduction = text;
+    } else if (text.isNotEmpty) {
+      _comments.add(text);
+    }
     _waiting = [...message.toolCalls];
     return null;
   }

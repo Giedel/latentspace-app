@@ -484,13 +484,13 @@ stream of text deltas and tool calls. Chat (13.5) and the agent (13.7) use it.
 
 ### 13.5 Direct chat
 
-Every message goes straight to the model. `DirectChatSession` sends it with `inspectDomain`
+Every message goes straight to the model. `AgentRunner` sends it with `inspectDomain`
 and six common read-only lookups (schedule, notes, transactions, budgets, spending). No
 fixed rule looks at the user's words, before or after the model does:
 
 - Text is the answer and streams immediately.
-- A tool call hands the request to `AgentRunner` with native steps (13.7), including
-  permissions and audit. The call itself authorizes nothing.
+- A tool call makes `AgentRunner` go on with native steps (13.7), including permissions and
+  audit. The call itself authorizes nothing.
 - The instruction starts with `assistantInstruction`, worded by the project owner. The
   domain list comes from `ApplicationKnowledgeCatalog`. Neither changes during a chat. Time, page, and memories travel with each message, so the prepared part stays
   valid. The app's line is in square brackets and spells out the weekday and month: with
@@ -530,8 +530,8 @@ fixed rule looks at the user's words, before or after the model does:
 
 ### 13.7 Native agent steps
 
-- When the model calls a function, `DirectChatSession` returns an `AgentConversation`
-  holding the conversation and that call. It builds each further model request.
+- `DirectChatSession` opens an `AgentConversation` for each message, with the instruction
+  and history it has read ahead. It builds every model request, from the first turn on.
 - `ActionGateway` decides about each call. A call that cannot run is refused with the
   reason; it is never changed into another one. The model works out dates and times itself
   from the current time it is given, and each result says what was really saved.
@@ -548,7 +548,7 @@ fixed rule looks at the user's words, before or after the model does:
   step: its name, and below it the outcome read from the stored result (`activitySteps`),
   such as "Added Dentist, Fri 1 Jan, 16:00". Names can be wrong; outcomes cannot come from
   the model. Both are read from the stored task, live and after a restart.
-- `AgentRunner.runTask(conversation: ...)` is the only loop. It runs each further model turn,
+- `AgentRunner.runTask(conversation: ...)` is the only loop. It runs every model turn,
   and applies permission, `ToolExecutor`, audit, and cancellation to each call.
 - `AgentLimits` holds the limits of one request: 24 model turns, 20 actions that ran, and 6
   turns in a row without progress. At a limit the model gets one last turn without functions.
