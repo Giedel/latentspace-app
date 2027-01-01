@@ -8,6 +8,8 @@ folder that is deleted after each request, notifications are not scheduled, and 
 is replaced by two fixed pages.
 
 - `evaluation_cases.dart`: the requests and what a correct result looks like.
+- `evaluation_steps.dart`: requests that need several steps. Each has its own data.
+- `evaluation_failure.dart`: a tool that saves and then reports an error.
 - `evaluation_world.dart`: the made-up data each request starts from.
 - `evaluation_case.dart`: scoring. A change nobody asked for is a wrong change.
 - `evaluation_runner.dart`: runs one request. Permission questions are answered at once.
@@ -33,6 +35,10 @@ adb shell run-as com.latentspace.app rm cache/evaluation_1.jsonl
 ```
 
 `--dart-define=EVAL_ONLY=delete/` runs only the requests whose id contains that text.
+
+`--dart-define=EVAL_ONLY=steps/` runs only the five requests in several steps. Each may take up
+to ten minutes. Nothing here depends on the new agent engine: the commit that added them can be
+applied to the version before it, and the same rules then score both.
 
 The model does not always answer the same way, so run the set more than once before
 comparing results.

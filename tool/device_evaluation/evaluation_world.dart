@@ -50,7 +50,8 @@ Future<void> seedWorld(ProviderContainer container, DateTime now) async {
   }
 }
 
-const _tables = [
+/// What the 41 single requests are compared by, as in the baseline.
+const usualTables = [
   'notes',
   'schedule_events',
   'reminders',
@@ -61,13 +62,21 @@ const _tables = [
   'memory_items',
 ];
 
+const allTables = [
+  ...usualTables,
+  'todo_lists',
+  'finance_bills',
+  'finance_goals',
+];
+
 /// All live rows and workspace files as readable text, by table and id.
 Future<Map<(String, String), String>> readWorld(
   AppDatabase database,
   Directory files,
+  List<String> tables,
 ) async {
   final world = <(String, String), String>{};
-  for (final table in _tables) {
+  for (final table in tables) {
     final rows = await database
         .customSelect(
           table == 'finance_transactions'
@@ -116,6 +125,13 @@ String _describe(String table, Map<String, Object?> row) {
           '${DateTime.fromMillisecondsSinceEpoch(row['occurred_at']! as int, isUtc: true).toIso8601String().substring(0, 10)} '
           'category ${row['category']}',
     'finance_categories' => '${row['kind']} ${row['name']}',
+    'todo_lists' => '${row['name']}',
+    'finance_bills' =>
+      '${row['name']} ${row['amount_minor']} ${row['currency']} '
+          '${row['next_due_on']}',
+    'finance_goals' =>
+      '${row['name']} ${row['saved_minor']} of ${row['target_minor']} '
+          '${row['currency']}',
     'finance_budgets' => '${row['amount_minor']} ${row['currency']}',
     _ => '${row['memory_key']} ${row['value']}',
   };
