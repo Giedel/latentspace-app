@@ -61,7 +61,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('library-open-todos')));
+        openTodosPage(tester.element(find.byType(LibraryPage))).ignore();
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('todos-completed')));
         await tester.pumpAndSettle();

@@ -16,6 +16,7 @@ import 'package:latentspace/features/memory/pages/memory_page.dart';
 import 'package:latentspace/features/memory/providers/memory_providers.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
 import 'package:latentspace/features/planner/providers/calendar_providers.dart';
+import 'package:latentspace/features/todos/providers/todos_providers.dart';
 import 'package:latentspace/shared/widgets/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,44 +50,56 @@ Future<void> _pump(
 
 void main() {
   group('a skeleton stands in while loading', () {
-    for (final (name, page, loading) in [
+    for (final (name, page, loading, skeletons) in [
       (
         'Library',
         const LibraryPage(),
-        activeNotesProvider.overrideWith((ref) => Completer<Never>().future),
+        [
+          activeNotesProvider.overrideWith((ref) => Completer<Never>().future),
+          todosProvider.overrideWith((ref) => Completer<Never>().future),
+        ],
+        // The to-dos and the notes each have their own.
+        2,
       ),
       (
         'Memory',
         const MemoryPage(),
-        memoriesListProvider.overrideWith((ref) => Completer<Never>().future),
+        [memoriesListProvider.overrideWith((ref) => Completer<Never>().future)],
+        1,
       ),
       (
         'Planner',
         const PlannerPage(),
-        calendarDataProvider.overrideWith((ref) => Completer<Never>().future),
+        [calendarDataProvider.overrideWith((ref) => Completer<Never>().future)],
+        1,
       ),
       (
         'Finances',
         const FinancesPage(),
-        financeMonthDataProvider.overrideWith(
-          (ref) => Completer<Never>().future,
-        ),
+        [
+          financeMonthDataProvider.overrideWith(
+            (ref) => Completer<Never>().future,
+          ),
+        ],
+        1,
       ),
       (
         'Task History',
         const TaskHistoryPage(),
-        terminalTasksProvider.overrideWith((ref) => const Stream.empty()),
+        [terminalTasksProvider.overrideWith((ref) => const Stream.empty())],
+        1,
       ),
       (
         'Task Detail',
         const TaskDetailPage(taskId: 'task'),
-        taskByIdProvider.overrideWith((ref, id) => const Stream.empty()),
+        [taskByIdProvider.overrideWith((ref, id) => const Stream.empty())],
+        1,
       ),
     ]) {
       testWidgets('on $name', (tester) async {
-        await _pump(tester, page, [loading]);
+        await _pump(tester, page, loading);
 
-        expect(find.byType(AppSkeleton), findsOneWidget);
+        expect(find.byType(AppSkeleton), findsNWidgets(skeletons));
         expect(find.byType(CircularProgressIndicator), findsNothing);
       });
     }
@@ -100,7 +113,7 @@ void main() {
           (ref) => loads++ == 0 ? _failing() : Stream.value([_task]),
         ),
       ]);
-      expect(find.text('Task history is unavailable'), findsOneWidget);
+      expect(find.text('Assistant activity is unavailable'), findsOneWidget);
       expect(find.textContaining('raw database failure'), findsNothing);
 
       await tester.tap(find.text('Try again'));

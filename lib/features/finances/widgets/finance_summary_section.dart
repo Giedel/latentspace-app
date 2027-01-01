@@ -48,6 +48,15 @@ class FinanceSummarySection extends ConsumerWidget {
       month: month,
     );
 
+    final leftOut = financeLeftOutNotice(
+      [
+        for (final total in summary.currencyTotals) total.currency,
+        for (final budget in summary.budgetProgress) budget.currency,
+      ],
+      target: targetCurrency,
+      rates: rates,
+    );
+
     return Column(
       key: const ValueKey('finances-summary'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,6 +72,14 @@ class FinanceSummarySection extends ConsumerWidget {
           _SafeToSpendCard(
             perDayMinor: dailyRemaining,
             currency: targetCurrency,
+          ),
+        ],
+        if (leftOut != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          _FinanceNotice(
+            key: const ValueKey('finances-left-out'),
+            icon: Symbols.currency_exchange_rounded,
+            message: leftOut,
           ),
         ],
         if (summary.hasUncategorizedSpending) ...[
@@ -272,10 +289,7 @@ class _ChangeLine extends StatelessWidget {
 
 /// Sum of each budget's remaining daily allowance.
 class _SafeToSpendCard extends StatelessWidget {
-  const _SafeToSpendCard({
-    required this.perDayMinor,
-    required this.currency,
-  });
+  const _SafeToSpendCard({required this.perDayMinor, required this.currency});
 
   final int perDayMinor;
   final String currency;
@@ -294,10 +308,7 @@ class _SafeToSpendCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Remaining budget',
-                  style: theme.textTheme.labelMedium,
-                ),
+                Text('Remaining budget', style: theme.textTheme.labelMedium),
                 Text.rich(
                   TextSpan(
                     text: financeMoneyLabel(perDayMinor, currency),

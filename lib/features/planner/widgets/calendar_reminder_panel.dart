@@ -40,8 +40,9 @@ class CalendarReminderPanel extends ConsumerWidget {
     if (linkedId != null) {
       for (final note in notes) {
         if (note.id == linkedId) {
-          final (:done, :total) =
-              ReminderNoteLinksController.checklistProgress(note);
+          final (:done, :total) = ReminderNoteLinksController.checklistProgress(
+            note,
+          );
           return (note: note, done: done, total: total);
         }
       }
@@ -56,8 +57,9 @@ class CalendarReminderPanel extends ConsumerWidget {
           noteTitle.contains(normalized) ||
           normalized.contains(noteTitle);
       if (!matches) continue;
-      final (:done, :total) =
-          ReminderNoteLinksController.checklistProgress(note);
+      final (:done, :total) = ReminderNoteLinksController.checklistProgress(
+        note,
+      );
       if (total > 0) return (note: note, done: done, total: total);
     }
     return null;
@@ -103,7 +105,13 @@ class CalendarReminderPanel extends ConsumerWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   const SectionHeader(title: 'Reminders'),
-                  for (final item in reminders.take(_maxShown))
+                  for (final (index, item)
+                      in reminders.take(_maxShown).indexed) ...[
+                    // The missed ones come first.
+                    if (index == 0 && data.missedReminders.isNotEmpty)
+                      const _GroupLabel('Missed'),
+                    if (index > 0 && index == data.missedReminders.length)
+                      const _GroupLabel('Coming up'),
                     Builder(
                       builder: (context) {
                         final match = _matchingChecklistNote(
@@ -137,8 +145,7 @@ class CalendarReminderPanel extends ConsumerWidget {
                                 ),
                                 onPressed: () => Navigator.of(context).push(
                                   AppPageRoute<void>(
-                                    destination:
-                                        ApplicationDestinationId.notes,
+                                    destination: ApplicationDestinationId.notes,
                                     builder: (_) =>
                                         NoteEditorPage(noteId: match.note.id),
                                   ),
@@ -149,10 +156,28 @@ class CalendarReminderPanel extends ConsumerWidget {
                         );
                       },
                     ),
+                  ],
                 ],
               ),
             );
           },
         );
+  }
+}
+
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
   }
 }

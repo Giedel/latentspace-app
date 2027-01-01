@@ -87,7 +87,7 @@ void main() {
     occurredAt: on ?? DateTime(2026, 12, 5),
   );
 
-  testWidgets('compares with the month before and says what is safe to spend', (
+  testWidgets('compares with the month before and says what is left per day', (
     tester,
   ) async {
     final food = await finance.createCategory(name: 'Food', kind: 'expense');
@@ -104,15 +104,14 @@ void main() {
       find.text('50% less spent than by this day in November'),
       findsOneWidget,
     );
-    // $100 for the 22nd to the 31st.
+    // $100 left of a monthly budget, for each of the 31 days of the month.
     expect(
       find.descendant(
         of: key('finances-safe-to-spend-USD'),
-        matching: find.text(r'$10.00'),
+        matching: find.text(r'$3.22/day'),
       ),
       findsOneWidget,
     );
-    expect(find.text(r'$100.00 left in your budgets for 10 days'), findsOne);
     await close(tester);
   });
 
@@ -309,7 +308,7 @@ void main() {
     await spend('Then', 4200, on: DateTime(2026, 10, 5));
     await pump(tester);
     expect(find.text('No finances yet'), findsNothing);
-    expect(find.text('No activity in December 2026.'), findsOneWidget);
+    expect(key('finances-net-USD'), findsOneWidget);
     expect(key('finances-cash-flow-USD'), findsOneWidget);
     await close(tester);
   });

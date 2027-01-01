@@ -448,7 +448,6 @@ class _AttentionRow extends StatelessWidget {
             FilledButton.tonal(
               onPressed: onTap,
               style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
                 minimumSize: const Size(0, AppSizes.minTapTarget),
               ),
               child: Text(label, semanticsLabel: '$label $title'),

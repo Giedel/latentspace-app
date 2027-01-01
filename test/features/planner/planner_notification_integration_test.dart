@@ -299,7 +299,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('planner-add')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('planner-type-reminder')));
+    await tester.tap(find.byKey(const ValueKey('planner-add-reminder')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('planner-title-field')),

@@ -18,6 +18,7 @@ import 'package:latentspace/features/shell/widgets/assistant_trigger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../helpers/home_scroll.dart';
 import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
@@ -187,18 +188,22 @@ void main() {
     await _closeApp(tester);
   });
 
-  testWidgets('to-dos open from Notes and by the assistant', (tester) async {
+  testWidgets('to-dos open from Home and by the assistant', (tester) async {
     await _pumpApp(tester);
     final gateway = _container.read(appNavigationGatewayProvider);
-    await _openDestination(tester, ApplicationDestinationId.notes);
-    await tester.tap(find.byKey(const ValueKey('library-open-todos')));
-    await tester.pumpAndSettle();
+    await tapOnHome(
+      tester,
+      find.descendant(
+        of: find.byKey(const ValueKey('home-todos')),
+        matching: find.text('See all'),
+      ),
+    );
     expect(find.byType(TodosPage), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
     expect(gateway.currentView.destination, ApplicationDestinationId.todos);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(gateway.currentView.destination, ApplicationDestinationId.notes);
+    expect(gateway.currentView.destination, ApplicationDestinationId.home);
 
     await _openDestination(tester, ApplicationDestinationId.todos);
     expect(find.byType(TodosPage), findsOneWidget);

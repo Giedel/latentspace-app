@@ -3,13 +3,17 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/finance/exchange_rate_service.dart';
 import 'package:latentspace/core/finance/finance_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/finances/models/finance_month_data.dart';
 import 'package:latentspace/features/finances/pages/finances_page.dart';
 import 'package:latentspace/features/finances/providers/finance_providers.dart';
+import 'package:latentspace/features/settings/controllers/currency_controller.dart';
+import 'package:latentspace/features/shell/pages/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -64,6 +68,7 @@ void main() {
     WidgetTester tester, {
     List<Override> overrides = const [],
     double textScale = 1,
+    Widget home = const Scaffold(body: FinancesPage()),
   }) async {
     tester.view.physicalSize = const Size(520, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -83,7 +88,7 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
-          home: const Scaffold(body: FinancesPage()),
+          home: home,
         ),
       ),
     );
@@ -104,13 +109,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openTransactionForm(WidgetTester tester) async {
+    await tapVisible(tester, find.byKey(const ValueKey('finances-add-fab')));
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('finances-add-transaction')),
+    );
+  }
+
+  Finder inSummary(String text) => find.descendant(
+    of: find.byKey(const ValueKey('finances-summary')),
+    matching: find.textContaining(text),
+  );
+
   testWidgets('shows centered empty cards for every section when empty', (
     tester,
   ) async {
     await pumpFinances(tester);
 
     expect(find.text('Summary'), findsOneWidget);
-    expect(find.text('No activity in December 2026.'), findsOneWidget);
+    // Net, income and expenses.
+    expect(inSummary(r'$0.00'), findsNWidgets(3));
     expect(find.text('Transactions'), findsOneWidget);
     expect(find.text('No transactions this month.'), findsOneWidget);
     expect(find.text('Budgets'), findsOneWidget);
@@ -133,10 +152,6 @@ void main() {
 
     await pumpFinances(tester);
 
-    Finder inSummary(String text) => find.descendant(
-      of: find.byKey(const ValueKey('finances-summary')),
-      matching: find.text(text),
-    );
     expect(inSummary('Income'), findsOneWidget);
     expect(inSummary('Expenses'), findsOneWidget);
     expect(inSummary(r'$2,500.00'), findsOneWidget);
@@ -232,7 +247,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('flags uncategorized spending and multiple currencies', (
+  testWidgets('flags uncategorized spending and amounts without a rate', (
     tester,
   ) async {
     await seedTransaction(amountMinor: 1000, currency: 'USD', note: 'Cash');
@@ -243,7 +258,10 @@ void main() {
       occurredAt: DateTime(2026, 12, 6),
     );
 
-    await pumpFinances(tester);
+    await pumpFinances(
+      tester,
+      overrides: [exchangeRatesProvider.overrideWith((ref) async => null)],
+    );
 
     expect(
       find.text(
@@ -251,10 +269,11 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(inSummary(r'$10.00'), findsNWidgets(2));
     expect(
       find.text(
-        'Amounts in different currencies are shown separately; there is no '
-        'single total.',
+        'Amounts in EUR are not included, because no exchange rate is '
+        'available.',
       ),
       findsOneWidget,
     );
@@ -262,13 +281,34 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('converts other currencies when there is a rate', (tester) async {
+    await seedTransaction(amountMinor: 1000, currency: 'USD', note: 'Cash');
+    await seedTransaction(amountMinor: 2000, currency: 'EUR', note: 'Cafe');
+
+    await pumpFinances(
+      tester,
+      overrides: [
+        exchangeRatesProvider.overrideWith(
+          (ref) async => ExchangeRatesSnapshot(
+            baseCurrency: 'USD',
+            rates: const {'EUR': 0.5},
+            updatedAtUtc: now.toUtc(),
+          ),
+        ),
+      ],
+    );
+
+    // $10 and 20 euro at 2 dollars each.
+    expect(inSummary(r'$50.00'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('finances-left-out')), findsNothing);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('adds a transaction from the sheet', (tester) async {
     await pumpFinances(tester);
 
-    await tapVisible(
-      tester,
-      find.byKey(const ValueKey('finances-add-transaction')),
-    );
+    await openTransactionForm(tester);
 
     expect(find.text('New transaction'), findsOneWidget);
 
@@ -291,10 +331,7 @@ void main() {
     final salary = await seedCategory('Freelance', kind: 'income');
     await pumpFinances(tester);
 
-    await tapVisible(
-      tester,
-      find.byKey(const ValueKey('finances-add-transaction')),
-    );
+    await openTransactionForm(tester);
     await tester.tap(find.byKey(const ValueKey('finance-kind-income')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -394,7 +431,7 @@ void main() {
     await pumpFinances(tester);
 
     expect(find.text('Groceries'), findsWidgets);
-    expect(find.text(r'$123.45 of $500.00'), findsOneWidget);
+    expect(find.textContaining(r'$123.45 of $500.00'), findsOneWidget);
     expect(find.text(r'$376.55 left'), findsOneWidget);
     expect(find.text('24%'), findsOneWidget);
 
@@ -418,7 +455,7 @@ void main() {
     );
     await tapVisible(tester, find.byKey(const ValueKey('finance-budget-save')));
 
-    expect(find.text(r'$0.00 of $50.00'), findsOneWidget);
+    expect(find.textContaining(r'$0.00 of $50.00'), findsOneWidget);
     expect(find.text('0%'), findsOneWidget);
     final budgets = await database.financeBudgetDao.getActiveBudgets();
     expect(budgets.single.amountMinor, 5000);
@@ -427,7 +464,13 @@ void main() {
   });
 
   testWidgets('manages categories: add, rename and delete', (tester) async {
-    await pumpFinances(tester);
+    // The button is in the header of the app.
+    await pumpFinances(
+      tester,
+      overrides: readyAppOverrides(database).skip(1).toList(),
+      home: const AppShell(),
+    );
+    await tapVisible(tester, find.byKey(const ValueKey('nav-finances')));
 
     await tapVisible(
       tester,
@@ -494,10 +537,7 @@ void main() {
       ],
     );
 
-    await tapVisible(
-      tester,
-      find.byKey(const ValueKey('finances-add-transaction')),
-    );
+    await openTransactionForm(tester);
     await tester.enterText(
       find.byKey(const ValueKey('finance-amount-field')),
       '10',

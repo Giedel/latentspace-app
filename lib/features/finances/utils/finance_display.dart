@@ -1,4 +1,5 @@
 import '../../../core/finance/bill_schedule.dart';
+import '../../../core/finance/exchange_rate_service.dart';
 import '../../../core/finance/finance_errors.dart';
 import '../../../core/finance/finance_insights.dart';
 import '../../../core/finance/finance_summary.dart';
@@ -237,4 +238,27 @@ int _minorPerUnit(String currency) {
     scale *= 10;
   }
   return scale;
+}
+
+/// Says which of [currencies] a total in [target] leaves out, because no
+/// exchange rate is known for them. Null when nothing is left out.
+String? financeLeftOutNotice(
+  Iterable<String> currencies, {
+  required String target,
+  required ExchangeRatesSnapshot? rates,
+}) {
+  final leftOut = {
+    for (final currency in currencies)
+      if (currency != target &&
+          rates?.convertMinorUnits(
+                minorUnits: 0,
+                fromCurrency: currency,
+                toCurrency: target,
+              ) ==
+              null)
+        currency,
+  }.toList()..sort();
+  if (leftOut.isEmpty) return null;
+  return 'Amounts in ${leftOut.join(', ')} are not included, because no '
+      'exchange rate is available.';
 }

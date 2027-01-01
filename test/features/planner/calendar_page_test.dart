@@ -12,9 +12,11 @@ import 'package:latentspace/features/planner/providers/calendar_providers.dart';
 import 'package:latentspace/features/planner/providers/planner_providers.dart';
 import 'package:latentspace/features/shell/controllers/shell_navigation_controller.dart';
 import 'package:latentspace/features/shell/models/shell_destination.dart';
+import 'package:latentspace/features/shell/pages/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+import '../../helpers/ready_app.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -45,6 +47,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     List<Override> overrides = const [],
+    Widget home = const Scaffold(body: PlannerPage()),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -71,7 +74,7 @@ void main() {
             ),
             child: child!,
           ),
-          home: const Scaffold(body: PlannerPage()),
+          home: home,
         ),
       ),
     );
@@ -83,6 +86,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
+
+  /// Bringing a day of the week strip into view would swipe to another week.
+  Future<void> tapDay(WidgetTester tester, int day) async {
+    await tester.tap(key('calendar-day-12-$day'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Marks an hour, and opens the form from the block that appears there.
+  Future<void> createAtHour(WidgetTester tester, int hour) async {
+    await tap(tester, key('calendar-hour-$hour'));
+    await tap(tester, find.textContaining('New event · $hour:00'));
   }
 
   /// Unmounts the page, so its database streams end before the test does.
@@ -113,14 +128,11 @@ void main() {
     allDay: true,
   );
 
-  testWidgets('an open day invites to plan and shows the current time', (
-    tester,
-  ) async {
+  testWidgets('an open day says so and shows the current time', (tester) async {
     await pump(tester);
 
-    expect(find.text('Your day is wide open'), findsOneWidget);
+    expect(find.textContaining('nothing planned'), findsOneWidget);
     expect(key('calendar-now'), findsOneWidget);
-    expect(key('calendar-today'), findsNothing);
     await close(tester);
   });
 
@@ -139,7 +151,7 @@ void main() {
     expect(find.text('09:00 – 10:00 · Room 2'), findsOneWidget);
     expect(find.text('3h free'), findsOneWidget);
     expect(find.text('Day 2 of 3'), findsOneWidget);
-    expect(find.text('Due 18:00'), findsOneWidget);
+    expect(find.text('Pack bags'), findsOneWidget);
 
     await tap(tester, key('calendar-show-todos'));
     expect(find.text('Pack bags'), findsNothing);
@@ -162,16 +174,27 @@ void main() {
   testWidgets('moves through days and weeks and back to today', (tester) async {
     await event('Dentist', DateTime(2026, 12, 24, 8));
     await event('Later', DateTime(2026, 12, 29, 8));
-    await pump(tester);
+    // The button for today is in the header of the app.
+    await pump(
+      tester,
+      overrides: readyAppOverrides(database).skip(1).toList(),
+      home: const AppShell(),
+    );
+    await tap(tester, key('nav-calendar'));
+    expect(key('calendar-today'), findsNothing);
 
-    await tap(tester, key('calendar-day-12-24'));
+    await tapDay(tester, 24);
     expect(find.text('Dentist'), findsOneWidget);
     expect(key('calendar-now'), findsNothing);
 
-    await tap(tester, key('calendar-day-12-22'));
+    await tapDay(tester, 22);
     await tap(tester, key('calendar-next'));
     expect(find.text('Later'), findsOneWidget);
 
+    expect(
+      tester.getSize(key('calendar-today')).height,
+      greaterThanOrEqualTo(48),
+    );
     await tap(tester, key('calendar-today'));
     expect(find.text('Later'), findsNothing);
     expect(key('calendar-now'), findsOneWidget);
@@ -200,7 +223,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tap(tester, key('calendar-hour-14'));
+    await createAtHour(tester, 14);
     await tester.enterText(key('planner-title-field'), 'Lunch');
     await tester.enterText(key('planner-location-field'), 'Cafe');
     await tap(tester, key('planner-color-teal'));
@@ -217,8 +240,9 @@ void main() {
 
   testWidgets('saves a whole-day event with a reminder', (tester) async {
     await pump(tester);
-    await tap(tester, key('calendar-day-12-24'));
+    await tapDay(tester, 24);
     await tap(tester, key('planner-add'));
+    await tap(tester, key('planner-add-event'));
     await tester.enterText(key('planner-title-field'), 'Holiday');
     await tap(tester, key('planner-all-day'));
     expect(find.text('Last day'), findsOneWidget);
@@ -241,7 +265,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tap(tester, key('calendar-hour-11'));
+    await createAtHour(tester, 11);
     await tester.enterText(key('planner-title-field'), 'Soon');
     await tap(tester, find.text('No reminder'));
     await tap(tester, find.text('1 day before').last);
@@ -320,7 +344,7 @@ void main() {
 
     fails = false;
     await tap(tester, find.text('Try again'));
-    expect(find.text('Your day is wide open'), findsOneWidget);
+    expect(find.textContaining('nothing planned'), findsOneWidget);
     await close(tester);
   });
 
