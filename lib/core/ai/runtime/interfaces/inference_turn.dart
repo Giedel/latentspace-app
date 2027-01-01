@@ -77,7 +77,11 @@ sealed class InferenceMessage {
 }
 
 class InferenceUserMessage extends InferenceMessage {
-  const InferenceUserMessage(this.text);
+  const InferenceUserMessage(this.text, {this.isFromApp = false});
+
+  /// Whether the app added this during a request. It then starts no new
+  /// exchange, so the request before it must be kept.
+  final bool isFromApp;
 
   final String text;
 }

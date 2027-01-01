@@ -86,6 +86,9 @@ class ActionGateway {
   /// Null until the model opens a domain.
   ActionDomain? get openDomain => _open?.domain;
 
+  /// What the model opened its domain for, or null.
+  DomainAction? get openAction => _open?.action;
+
   /// Opened functions that find their item from the user's words.
   List<String> get targetTools => [
     for (final tool in _open == null ? const <AgentTool>[] : _tools)

@@ -36,6 +36,7 @@ class ActionSession {
     required InferenceUserMessage request,
     required InferenceModelMessage opening,
     this.onText,
+    this.givesSecondTurn = const bool.fromEnvironment('SECOND_TURN'),
     DateTime Function()? clock,
   }) : _gateway = ActionGateway(_directory, clock: clock),
        _messages = [request, opening],
@@ -62,6 +63,10 @@ class ActionSession {
   /// Receives each function the model calls, with its own name for the step.
   void Function(String function, String? activity)? onActivity;
 
+  /// Experiment before E-1: whether the model gets one more turn when it opened
+  /// a domain for a change and then only wrote text.
+  final bool givesSecondTurn;
+
   /// What the user was told before the first action. Saved with the task.
   String introduction = '';
 
@@ -83,6 +88,18 @@ class ActionSession {
   /// Successful calls that would give nothing new if repeated.
   final Set<String> _completedCalls = {};
   final Set<String> _lookups = {};
+
+  /// The change a domain was opened for, until a changing function is called.
+  /// It only says what the model meant to do, never that it was done.
+  ({String domain, DomainAction action})? _intendedChange;
+
+  /// Changes for which a function was called, whatever came of it.
+  final Set<({String domain, DomainAction action})> _triedChanges = {};
+  final Set<String> _succeededChanges = {};
+  bool _hadSecondTurn = false;
+
+  /// From the second turn until the model calls a function for the change.
+  bool _isCatchingUp = false;
 
   /// What the user did not allow. It is not asked again in this request.
   final Set<String> _deniedCalls = {};
@@ -120,16 +137,84 @@ class ActionSession {
         _results = [];
       }
 
-      final reply = _withWrittenCall(await _runTurn(runTurn));
+      final isSecondTurn = _messages.last == _secondTurnNote;
+      final InferenceModelMessage reply;
+      try {
+        reply = _withWrittenCall(await _runTurn(runTurn));
+      } on InferenceFailureException catch (error) {
+        // No room for the extra turn: the first answer still stands.
+        if (!isSecondTurn || error.kind != InferenceFailureKind.contextLimit) {
+          rethrow;
+        }
+        return FinalAnswerResponse(answer: _written());
+      }
       final text = reply.text.trim();
       if (reply.toolCalls.isEmpty) {
+        if (isSecondTurn && (text.isEmpty || text == _comments.last)) {
+          return FinalAnswerResponse(answer: _written());
+        }
         if (text.isEmpty) break;
+        if (turn + 1 < _maxTurnsPerStep && _startSecondTurn()) {
+          _comments.add(text);
+          continue;
+        }
         return FinalAnswerResponse(answer: _written(text));
       }
       if (text.isNotEmpty) _comments.add(text);
       _pending = [...reply.toolCalls];
     }
     throw const InferenceFailureException(InferenceFailureKind.invalidOutput);
+  }
+
+  /// Adds the note for one more turn, if a change was intended and no function
+  /// was called for it. At most once per request.
+  bool _startSecondTurn() {
+    final change = _intendedChange;
+    if (!givesSecondTurn || _hadSecondTurn || change == null) return false;
+    _hadSecondTurn = _isCatchingUp = true;
+    _messages.add(
+      _secondTurnNote = InferenceUserMessage(
+        '[This note is from the app, not the user. You opened '
+        '${change.domain} to ${change.action.name} something, but called no '
+        'function for it, so it has not been done. If you know everything it '
+        'needs, call the function now. If something is missing or unclear, '
+        'ask the user for it; never make it up. If the user wanted no such '
+        'change, call nothing. Never repeat what is already done.]',
+        isFromApp: true,
+      ),
+    );
+    return true;
+  }
+
+  InferenceUserMessage? _secondTurnNote;
+
+  /// Remembers what the model means to change, and whether it tried to.
+  void _trackIntent(InferenceToolCall call, {required bool opened}) {
+    final domain = _gateway.openDomain;
+    final action = _gateway.openAction;
+    if (opened) {
+      if (domain == null || action == null) return;
+      final change = (domain: domain.name, action: action);
+      _intendedChange =
+          action == DomainAction.read || _triedChanges.contains(change)
+          ? _intendedChange
+          : change;
+      return;
+    }
+    if (!_isChange(call.name)) return;
+    _intendedChange = null;
+    _isCatchingUp = false;
+    if (domain != null && action != null) {
+      _triedChanges.add((domain: domain.name, action: action));
+    }
+  }
+
+  bool _isChange(String toolName) {
+    final tool = _directory
+        .ownerOf(toolName)
+        ?.tools
+        .firstWhere((tool) => tool.name == toolName);
+    return tool != null && DomainAction.of(tool) != DomainAction.read;
   }
 
   /// The model sometimes writes the call to open a domain as text. Read as the
@@ -178,6 +263,16 @@ class ActionSession {
         });
         continue;
       }
+      if (_isCatchingUp && _succeededChanges.contains(call.name)) {
+        _reply(const {
+          'status': 'already_done',
+          'error':
+              'This function already succeeded. Do only what is still '
+              'missing.',
+        });
+        continue;
+      }
+      if (!opens) _trackIntent(call, opened: false);
       switch (_gateway.handle(call)) {
         case final ActionRequested requested:
           final (:arguments, :refusal) = await _prepare(requested);
@@ -191,7 +286,10 @@ class ActionSession {
             activity: activity,
           );
         case GatewayReply(:final response):
-          hasOpened = hasOpened || opens && response['status'] == 'opened';
+          if (opens && response['status'] == 'opened') {
+            hasOpened = true;
+            _trackIntent(call, opened: true);
+          }
           _reply(response);
       }
     }
@@ -288,6 +386,7 @@ class ActionSession {
       if (risk != ToolRisk.safe) _completedCalls.removeAll(_lookups);
       _completedCalls.add(key);
       if (risk == ToolRisk.safe) _lookups.add(key);
+      if (_isChange(outcome.toolName)) _succeededChanges.add(outcome.toolName);
     }
     final result = ActionValues.resultForModel(
       outcome.output,

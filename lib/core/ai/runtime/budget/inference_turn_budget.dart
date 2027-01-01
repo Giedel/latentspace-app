@@ -68,7 +68,7 @@ extension InferenceTurnBudget on InferenceInputBudget {
     while (validateTurn(current()) != null) {
       // Drop one whole past exchange so results never lose their calls.
       final nextRequest = messages.indexWhere(
-        (message) => message is InferenceUserMessage,
+        (message) => message is InferenceUserMessage && !message.isFromApp,
         1,
       );
       if (nextRequest == -1) break;

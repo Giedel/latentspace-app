@@ -22,6 +22,9 @@ class RecordingEngine implements StructuredInferenceEngine {
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) async* {
     final watch = Stopwatch()..start();
     final said = StringBuffer();
+    if (request.messages.last case InferenceUserMessage(isFromApp: true)) {
+      said.write('(second turn) ');
+    }
     try {
       await for (final event
           in (_engine as StructuredInferenceEngine).generateTurn(request)) {
