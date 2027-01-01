@@ -544,6 +544,7 @@ class _DelayedCompletionTaskRepository extends AgentTaskRepository {
   @override
   Future<bool> markCompleted(
     String id, {
+    required GoalOutcome goalOutcome,
     String? resultPayload,
     DateTime? completedAt,
   }) async {
@@ -553,6 +554,7 @@ class _DelayedCompletionTaskRepository extends AgentTaskRepository {
     await beforeCommitGate.future;
     return super.markCompleted(
       id,
+      goalOutcome: goalOutcome,
       resultPayload: resultPayload,
       completedAt: completedAt,
     );
@@ -616,11 +618,13 @@ class _CommitThenPauseTaskRepository extends AgentTaskRepository {
   @override
   Future<bool> markCompleted(
     String id, {
+    required GoalOutcome goalOutcome,
     String? resultPayload,
     DateTime? completedAt,
   }) async {
     final result = await super.markCompleted(
       id,
+      goalOutcome: goalOutcome,
       resultPayload: resultPayload,
       completedAt: completedAt,
     );
@@ -638,12 +642,14 @@ class _ExternalCancelBeforeCompleteTaskRepository extends AgentTaskRepository {
   @override
   Future<bool> markCompleted(
     String id, {
+    required GoalOutcome goalOutcome,
     String? resultPayload,
     DateTime? completedAt,
   }) async {
     await super.markCancelled(id, completedAt: completedAt);
     return super.markCompleted(
       id,
+      goalOutcome: goalOutcome,
       resultPayload: resultPayload,
       completedAt: completedAt,
     );
@@ -2589,11 +2595,19 @@ void main() {
     expect(await taskRepo.markCancelled(cancelledTask.id), isTrue);
     expect(await taskRepo.markCancelled(cancelledTask.id), isFalse);
     expect(
-      await taskRepo.markCompleted(cancelledTask.id, resultPayload: 'late'),
+      await taskRepo.markCompleted(
+        cancelledTask.id,
+        goalOutcome: GoalOutcome.allConfirmed,
+        resultPayload: 'late',
+      ),
       isFalse,
     );
     expect(
-      await taskRepo.markFailed(cancelledTask.id, errorDetails: 'late'),
+      await taskRepo.markFailed(
+        cancelledTask.id,
+        goalOutcome: GoalOutcome.notAchieved,
+        errorDetails: 'late',
+      ),
       isFalse,
     );
     final persistedCancelled = await taskRepo.findById(cancelledTask.id);
@@ -2606,12 +2620,17 @@ void main() {
     );
     await taskRepo.markRunning(completedTask.id);
     expect(
-      await taskRepo.markCompleted(completedTask.id, resultPayload: 'done'),
+      await taskRepo.markCompleted(
+        completedTask.id,
+        goalOutcome: GoalOutcome.allConfirmed,
+        resultPayload: 'done',
+      ),
       isTrue,
     );
     expect(
       await taskRepo.markCompleted(
         completedTask.id,
+        goalOutcome: GoalOutcome.allConfirmed,
         resultPayload: 'overwrite',
       ),
       isFalse,
@@ -2713,6 +2732,7 @@ void main() {
       (_) async* {
         await taskRepo.markCompleted(
           runner.activeTaskId!,
+          goalOutcome: GoalOutcome.unverified,
           resultPayload: 'Completed externally',
         );
         throw const InferenceEngineException(

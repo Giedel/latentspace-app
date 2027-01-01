@@ -530,6 +530,12 @@ abstract final class SchedulingToolSupport {
     ReminderAlert.scheduled || ReminderAlert.notNeeded => const {},
   };
 
+  /// What a rejected time can be about.
+  static const _times = {
+    ...{'start_at', 'end_at', 'all_day', 'trigger_at', 'due_at'},
+    'remind_minutes_before',
+  };
+
   /// Converts expected domain errors into the tool error contract.
   ///
   /// Unexpected database errors are deliberately not caught here; the
@@ -541,12 +547,18 @@ abstract final class SchedulingToolSupport {
     } on PastReminderException {
       throw const ToolValidationException(
         'The reminder time has already passed. Choose a time in the future.',
+        arguments: _times,
       );
     } on ListNameTakenException {
-      throw const ToolValidationException('A list with this name exists');
+      throw const ToolValidationException(
+        'A list with this name exists',
+        arguments: {'name'},
+      );
     } on SchedulingValidationException {
       throw const ToolValidationException(
         'The scheduling request was rejected as invalid',
+        // The argument schema already checks the texts.
+        arguments: {..._times, 'recurrence_rule', 'event_id', 'todo_id'},
       );
     } on StateError {
       throw const ToolExecutionException(

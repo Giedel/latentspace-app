@@ -127,7 +127,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
       final note = (await database.notesDao.findById('note-1'))!;
       expect(note.title, 'Existing note');
       expect(note.content, 'Existing body');

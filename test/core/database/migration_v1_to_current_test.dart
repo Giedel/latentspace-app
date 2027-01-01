@@ -126,7 +126,7 @@ void main() {
     // Open with AppDatabase so Drift runs every migration step.
     final db = AppDatabase(NativeDatabase(dbFile));
     final versionRow = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(versionRow.read<int>('user_version'), 10);
+    expect(versionRow.read<int>('user_version'), 11);
 
     final integrityRow = await db
         .customSelect('PRAGMA integrity_check')

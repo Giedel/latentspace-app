@@ -224,12 +224,12 @@ void main() {
     expect(session.continuation, isNull);
   });
 
-  test('a question back to the user creates no task', () async {
+  test('a question back after opening an area changed nothing', () async {
     engine.script.add(const [InferenceTextDelta('What time?')]);
     final result = await run('add');
     expect(result.finalAnswer, 'What time?');
-    expect(result.taskId, isEmpty);
-    expect(await tasks(), isEmpty);
+    expect(result.goalOutcome, GoalOutcome.noChange);
+    expect((await tasks()).single.status, AgentTaskStatus.completed);
     expect(runner.isRunning, isFalse);
   });
 
@@ -288,9 +288,9 @@ void main() {
         );
         expect(prompts, isEmpty);
         expect(await left(), hasLength(2));
-        // Its words are shown as they are. No step ran, so none is listed.
+        // Its words are shown as they are, next to what really happened.
         expect(result.finalAnswer, 'Deleted it.');
-        expect(result.taskId, isEmpty);
+        expect(result.goalOutcome, GoalOutcome.notAchieved);
       },
     );
 
@@ -365,7 +365,7 @@ void main() {
       engine.script.add([InferenceTextDelta(words)]);
       final result = await run('delete', request: 'Delete my groceries note');
       expect(result.finalAnswer, words);
-      expect(result.taskId, isEmpty, reason: 'nothing ran');
+      expect(result.goalOutcome, GoalOutcome.noChange);
       expect(engine.requests, hasLength(1), reason: 'nothing pushed it on');
     }
     expect(await notes(), hasLength(1));
@@ -747,7 +747,7 @@ void main() {
     },
   );
 
-  test('a wrong call is corrected before any task exists', () async {
+  test('a wrong call that is never corrected is stored', () async {
     engine.script.addAll([
       [_call('create_note')],
       const [InferenceTextDelta('What should the note say?')],
@@ -755,7 +755,7 @@ void main() {
     final result = await run('add');
     expect(result.status, AgentTaskStatus.completed);
     expect(lastResult()['status'], 'not_executed');
-    expect(await tasks(), isEmpty);
+    expect((await tasks()).single.goalOutcome, GoalOutcome.notAchieved.wire);
   });
 
   test('endless wrong calls stop with a failure', () async {
@@ -765,7 +765,7 @@ void main() {
     final result = await run('add');
     expect(result.status, AgentTaskStatus.failed);
     expect(engine.requests.length, lessThan(10));
-    expect(await tasks(), isEmpty);
+    expect((await tasks()).single.status, AgentTaskStatus.failed);
   });
 
   test('cancelling works before and after the first action', () async {
@@ -773,7 +773,10 @@ void main() {
     await pumpEventQueue();
     await runner.cancelActiveTask();
     expect((await running).status, AgentTaskStatus.cancelled);
-    expect(await tasks(), isEmpty);
+    final stopped = (await tasks()).single;
+    expect(stopped.status, AgentTaskStatus.cancelled);
+    expect(stopped.goalOutcome, isNull);
+    await db.agentTaskDao.deleteTask(stopped.id);
 
     await engine._open.last.close();
     engine.script.add([_call('list_notes')]);

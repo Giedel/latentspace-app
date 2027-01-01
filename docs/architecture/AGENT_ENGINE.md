@@ -1,9 +1,10 @@
 # Agent engine
 
 **Status:** Design approved by the project owner on 2027-01-01, and extended for long requests
-on 2027-01-02. **Of "Target design", E-1 to E-4 are built:** the one loop from the first turn on, its
-limits, one way to stop, the checked status changes, tools that state what they do, and the
-execution outcomes with their check after an error. Each phase updates this file.
+on 2027-01-02. **Of "Target design", E-1 to E-5 are built:** the one loop from the first turn on, its
+limits, one way to stop, the checked status changes, tools that state what they do, the
+execution outcomes with their check after an error, and the goal outcome with the rules for
+retries and the line in the chat. Each phase updates this file.
 **Findings read at:** `main` `1f47949`, the version before E-1
 
 The engine turns one chat message into an answer, and into changes to the user's data when
@@ -23,7 +24,8 @@ ChatController ─► DirectChatSession.open        instruction, history, this m
                     ├─ ActionGateway       may this call run?
                     ├─ AgentToolStep ─► ToolExecutor ─► tool ─► domain service
                     │                    then compares the stored data
-                    └─ AgentTaskEnding     final text = completed
+                    └─ AgentTaskEnding ─► TaskEvidence
+                         stores how it ended, and what the evidence supports
 ```
 
 | Question | Who answers it today |
@@ -33,16 +35,12 @@ ChatController ─► DirectChatSession.open        instruction, history, this m
 | Is this call valid? | `ActionGateway`, `AgentToolStep` and `ToolExecutor` |
 | Is it allowed? | `ToolPermissionPolicy`, asked by `AgentToolStep` and `ToolExecutor` |
 | Did it work? | `AgentToolStep`, which compares the stored data through `ChecksChange` |
-| Was the request fulfilled? | Nobody. Any final text is stored as `completed` |
+| What does the evidence support? | `TaskEvidence`, from the stored intents and calls |
 
 ### Findings
 
-E-1 to E-4 solved 1, 6, 7, 8, 9, 11, 12, 13 and 14. They solved a part of two others:
-
-- **3:** a refused call is stored, but only once a task is running. E-5 starts the task for it.
-- **15:** a lookup can be repeated, but an older result still loses all its text at once until E-6.
-
-The rest is open.
+E-1 to E-5 solved 1 to 9 and 11 to 14, and a part of 15: a lookup can be repeated, but an older
+result still loses all its text at once until E-6. 10 and 16 are open.
 
 1. **Three places run model turns**, with no common limit and two ways to stop.
 2. **Any final text means success.** `AgentTaskEnding.complete` never looks at results.
@@ -221,7 +219,10 @@ a lookup, "returned its data" takes the place of "was confirmed":
   was confirmed.
 - After `unclear_target`, the same call used one of the items it was offered, and was
   confirmed.
-- After `not_run` or `temporary_failure`, the identical call was confirmed.
+- The identical call was confirmed later, whatever the failure was, except a denial.
+- After `unavailable`, because its area was not open, the function was called again and was
+  confirmed, and every argument that both calls have is the same. The model could not know the
+  arguments before, so it may add some or name them differently.
 - After `outcome_unknown`, a check of the stored data showed the requested state.
 
 A success with another item or other values settles nothing. Deleting note B does not make up
@@ -285,7 +286,8 @@ the gateway decides whether it may run. Each tool declares what repeating it doe
   cannot be told, it is blocked.
 - **`adds` with an unknown outcome** blocks that tool for the rest of the request, with any
   arguments. The model could otherwise create the same item under slightly different words.
-- At most three failed attempts per tool, and the limits above.
+- At most three failed attempts of a tool **in a row**, and the limits above. A success starts the
+  count again. Otherwise three corrected mistakes would end a request with many items.
 
 ### After an error
 
@@ -509,7 +511,7 @@ Measured on 2027-01-01 on unchanged `main`. An empty cell means that it was not 
 | `flutter analyze` | No issues, also with the new test file |
 | Every test: 248 files | 2757 passed, **148 failed**, 0 skipped |
 | Engine and other core tests: `test/core`, 176 files | 2258 passed, 0 failed |
-| Characterization tests for findings 1 to 5, 11 and 12 | 10 passed, in `test/core/ai/agent/agent_engine_baseline_test.dart` |
+| Characterization tests for findings 1 to 5, 11 and 12 | 10 passed. Each phase replaced those of the findings it solved |
 | Device evaluation, right results | Run 1: 16 of 41. Run 2: 19 of 41. Right in both: 15 |
 | Unasked changes | Run 1: 1. Run 2: 0 |
 | First words | Median 2.2 s and 2.3 s, slowest 56.4 s. Within 5 s: 29 and 35 of 41 |

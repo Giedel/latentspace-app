@@ -243,10 +243,32 @@ void main() {
     expect(ready().existsSync(), isFalse);
   });
 
+  test('upgrades a backup from before tasks had a goal outcome', () async {
+    final backup = await backupThenChange();
+    final old = sqlite3.open(backup.file.path);
+    schemaV11Removals.forEach(old.execute);
+    old
+      ..execute(
+        'INSERT INTO agent_tasks (id, user_request, status, created_at) '
+        "VALUES ('task-1', 'Plan my week', 'completed', 1767225600)",
+      )
+      ..userVersion = 10
+      ..close();
+
+    await restore.prepare(backup);
+    await DatabaseRestore.applyPending(support);
+
+    final database = AppDatabase(NativeDatabase(databaseIn(support)));
+    final task = (await database.agentTaskDao.findById('task-1'))!;
+    expect(task.status, 'completed');
+    expect(task.goalOutcome, isNull);
+    await database.close();
+  });
+
   test('upgrades a backup with an older schema', () async {
     final backup = await backupThenChange();
     final old = sqlite3.open(backup.file.path);
-    schemaV10Removals.forEach(old.execute);
+    [...schemaV11Removals, ...schemaV10Removals].forEach(old.execute);
     for (final table in ['events', 'links', 'tags', 'items']) {
       old.execute('DROP TABLE memory_$table');
     }

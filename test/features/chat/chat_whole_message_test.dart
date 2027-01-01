@@ -103,7 +103,7 @@ void main() {
     ]);
     expect(state().hasActiveAgent, isTrue);
     expect(state().agent.introduction, 'I will save it.');
-    expect(await tasks(), isEmpty, reason: 'nothing was asked to run yet');
+    expect(await tasks(), hasLength(1), reason: 'it is going to add a note');
 
     await then([
       call('create_note', {'title': 'Trip', 'content': 'Pack'}),

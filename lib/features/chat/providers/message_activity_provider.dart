@@ -23,6 +23,7 @@ final messageActivityProvider = FutureProvider.autoDispose
       if (task == null) return null;
       return TaskActivity(
         status: task.status,
+        goalOutcome: task.goalOutcome,
         completedAt: task.completedAt,
         events: await eventDao.getForTask(task.id),
         toolCalls: await toolCallDao.getForTask(task.id),

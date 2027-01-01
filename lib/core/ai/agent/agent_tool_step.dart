@@ -15,6 +15,8 @@ import 'agent_response.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'cancellation_manager.dart';
+import 'gateway/action_values.dart';
+import 'task_evidence.dart';
 import 'tools/agent_tool.dart';
 import 'tools/change_check.dart';
 import 'tools/tool_arguments.dart';
@@ -26,7 +28,7 @@ import 'tools/tool_registry.dart';
 
 /// What every tool step of one task shares.
 class AgentToolRun {
-  const AgentToolRun({
+  AgentToolRun({
     required this.task,
     required this.attempt,
     required this.registry,
@@ -53,6 +55,9 @@ class AgentToolRun {
   final FilesystemActionJournal? filesystemActions;
   final ToolPermissionHandler? onPermissionRequest;
   final ToolPermissionDecisionHandler? onPermissionDecision;
+
+  /// For each call with an unknown outcome, the stored data from before it ran.
+  final Map<String, Object?> beforeUnknown = {};
 }
 
 /// Runs one tool call: validation, permission, execution and audit.
@@ -115,14 +120,35 @@ class AgentToolStep {
     );
 
     var approvalState = ApprovalState.notRequired;
+    var hasStarted = false;
+    Object? before;
 
     Future<AgentStepObservation> settle(SettledCall settled) async {
       _logToolDiagnostic(call.toolName, settled.diagnostic);
+      if (hasStarted && settled.outcome == ExecutionOutcome.outcomeUnknown) {
+        run.beforeUnknown[_keyOf(call)] = before;
+      }
+      final rejected = settled.outcome == ExecutionOutcome.invalidArguments
+          ? {
+              ...settled.rejected,
+              ...rejectedArguments(
+                ActionValues.problemForModel(settled.modelDetail ?? ''),
+                {
+                  ...?call.asked?.keys,
+                  ...call.arguments.keys,
+                  ...?(tool?.parameterSchema['properties'] as Map?)?.keys
+                      .cast<String>(),
+                },
+              ),
+            }
+          : const <String>{};
       final isCancelledNow = _cancellation.isTokenCancelled;
       final completedAt = DateTime.now();
       await _toolCallDao.complete(
         toolCallId,
-        resultJson: jsonEncode(settled.toAuditJson()),
+        resultJson: jsonEncode(
+          settled.toAuditJson(asked: call.asked, rejected: rejected),
+        ),
         errorDetails: settled.userMessage,
         completedAt: completedAt,
       );
@@ -152,6 +178,9 @@ class AgentToolStep {
         arguments: call.arguments,
         output: settled.toModelObservation(),
         outcome: settled.outcome,
+        confirmation: settled.confirmation,
+        asked: call.asked,
+        rejected: rejected,
       );
     }
 
@@ -164,10 +193,12 @@ class AgentToolStep {
       toolCallId: toolCallId,
       cancellation: _cancellation.activeCancellation,
     );
-    var hasStarted = false;
-    Object? before;
-
     try {
+      if (call.checksFirst) {
+        final known = await _checkAgain(run, tool!, context, call);
+        _cancellation.throwIfCancelled();
+        if (known != null) return await settle(known);
+      }
       var mayRun = false;
       if (tool != null) {
         final validationErrors = ToolArgumentValidator.validate(
@@ -320,6 +351,43 @@ class AgentToolStep {
     }
   }
 
+  static String _keyOf(ToolCallResponse call) =>
+      jsonEncode([call.toolName, call.arguments]);
+
+  /// What the stored data says about a call that ran before with an unknown
+  /// outcome. Null when it clearly changed nothing, so it may run once more.
+  Future<SettledCall?> _checkAgain(
+    AgentToolRun run,
+    AgentTool tool,
+    ToolContext context,
+    ToolCallResponse call,
+  ) async {
+    if (tool case final ChecksChange check) {
+      try {
+        final before = run.beforeUnknown[_keyOf(call)];
+        final after = await check.stored(context, call.arguments);
+        final state = check.compare(
+          call.arguments,
+          before: before,
+          after: after,
+          result: null,
+        );
+        if (state == ChangeState.asRequested && !call.isIncomplete) {
+          return const SettledCall.success({
+            'notice': 'The stored data shows it was done before.',
+          }, confirmation: Confirmation.confirmed);
+        }
+        if (state == ChangeState.other && before == after) return null;
+      } catch (error, stackTrace) {
+        _logCheckFailure(call.toolName, error, stackTrace);
+      }
+    }
+    return unknownOutcome(
+      const ToolExecutionException('The stored data does not tell'),
+      toolName: call.toolName,
+    );
+  }
+
   static String _outcomeJson(ExecutionOutcome outcome) => jsonEncode({
     SettledCall.auditKey: {'outcome': outcome.wire},
   });
@@ -330,6 +398,8 @@ class AgentToolStep {
     ToolCallResponse call, {
     required ExecutionOutcome outcome,
     required String reason,
+    Set<String> rejected = const {},
+    Set<String> offered = const {},
   }) async {
     final now = DateTime.now();
     final toolCallId = _uuid.v4();
@@ -338,6 +408,7 @@ class AgentToolStep {
       outcome: outcome,
       modelMessage: reason,
       userMessage: '"$safeToolName" did not run.',
+      offered: offered,
     );
     await _toolCallDao.insertToolCall(
       AgentToolCallsCompanion.insert(
@@ -351,7 +422,7 @@ class AgentToolStep {
               ? ApprovalState.denied
               : ApprovalState.notRequired,
         ),
-        resultJson: Value(jsonEncode(refused.toAuditJson())),
+        resultJson: Value(jsonEncode(refused.toAuditJson(rejected: rejected))),
         errorDetails: Value(refused.userMessage),
         startedAt: now,
         completedAt: Value(now),

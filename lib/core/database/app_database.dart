@@ -160,7 +160,7 @@ class AppDatabase extends _$AppDatabase {
     : super(_openConnection(beforeOpen));
 
   static const fileName = 'latentspace.sqlite';
-  static const currentSchemaVersion = 10;
+  static const currentSchemaVersion = 11;
 
   /// Every trigger the app creates. A restore refuses any other, so when one of
   /// these changes, keep the old text here for older backups.
@@ -288,6 +288,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(todoItems, todoItems.listId);
           }
           await _createRedesignIndexes();
+        }
+        if (from < 11) {
+          await m.addColumn(agentTasks, agentTasks.goalOutcome);
         }
       },
       beforeOpen: (details) async {

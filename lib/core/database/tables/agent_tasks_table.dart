@@ -53,6 +53,11 @@ class AgentTasks extends Table {
   TextColumn get validationStatus =>
       text().withDefault(const Constant('not_required'))();
 
+  /// One of the values in `GoalOutcome`, written together with the status
+  /// completed or failed. Null for every other task, and for one from before this
+  /// column.
+  TextColumn get goalOutcome => text().nullable()();
+
   TextColumn get resultPayload => text().nullable()();
 
   TextColumn get errorDetails => text().nullable()();

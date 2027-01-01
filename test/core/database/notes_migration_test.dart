@@ -29,7 +29,7 @@ void main() {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
 
       final columns = await database
           .customSelect('PRAGMA table_info(notes)')
@@ -178,7 +178,7 @@ void main() {
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
 
       final columns = await upgraded
           .customSelect('PRAGMA table_info(notes)')

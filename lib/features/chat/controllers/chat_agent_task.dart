@@ -413,6 +413,7 @@ class ChatAgentTask {
               phase: phase,
               taskId: () => result.taskId.isEmpty ? null : result.taskId,
               taskStatus: () => result.status,
+              goalOutcome: () => result.goalOutcome?.wire,
               finalAnswer: () => result.finalAnswer,
               errorMessage: () => problem,
               permissionRequest: () => null,

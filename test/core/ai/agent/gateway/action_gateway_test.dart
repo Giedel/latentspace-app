@@ -42,14 +42,25 @@ void main() {
     await database.close();
   });
 
-  GatewayDecision call(
+  /// Each call is a model turn of its own.
+  Future<GatewayDecision> call(
     String name, [
     Map<String, Object?> arguments = const {},
-  ]) => gateway.handle(InferenceToolCall(name: name, arguments: arguments));
+  ]) {
+    gateway.startTurn();
+    return gateway.decide(
+      InferenceToolCall(name: name, arguments: arguments),
+      isShortened: (_) => false,
+    );
+  }
+
   Map<String, Object?> reply(GatewayDecision decision) =>
       (decision as GatewayReply).response;
-  Map<String, Object?> open(String domain, [String action = 'add']) =>
-      reply(call('inspectDomain', {'domain': domain, 'action': action}));
+  Future<Map<String, Object?>> open(
+    String domain, [
+    String action = 'add',
+  ]) async =>
+      reply(await call('inspectDomain', {'domain': domain, 'action': action}));
   List<String> declared() => [
     for (final tool in gateway.declarations) tool.name,
   ];
@@ -59,7 +70,7 @@ void main() {
   );
 
   group('directory', () {
-    test('what a tool declares fits its risk and how it is undone', () {
+    test('what a tool declares fits its risk and how it is undone', () async {
       for (final tool in registry.all) {
         final ToolBehavior(:operation, :repeat) = tool.behavior;
         expect(
@@ -86,7 +97,7 @@ void main() {
       }
     });
 
-    test('puts every registry tool in exactly one domain', () {
+    test('puts every registry tool in exactly one domain', () async {
       final everything = ActionDirectory(registry, environment: withFileAccess);
       final listed = [
         for (final domain in everything.domains)
@@ -95,7 +106,7 @@ void main() {
       expect(listed, [for (final tool in registry.all) tool.name]);
     });
 
-    test('offers files only when a workspace is available', () {
+    test('offers files only when a workspace is available', () async {
       expect(directory.find('filesystem'), isNull);
       final withFiles = ActionDirectory(registry, environment: withFileAccess);
       expect(withFiles.find('filesystem'), isNotNull);
@@ -103,52 +114,73 @@ void main() {
   });
 
   group('open domain', () {
-    test('starts with lookups, then declares only what was opened last', () {
-      expect(declared().first, 'inspectDomain');
-      expect(declared(), hasLength(7));
-      for (final tool in directory.directLookups) {
-        expect(tool.risk, ToolRisk.safe, reason: tool.name);
-      }
-      expect(call('list_upcoming'), isA<ActionRequested>());
-      expect(reply(call('delete_note', {'id': 'a'}))['status'], 'not_executed');
-      open('calendar');
-      expect(declared(), isNot(contains('delete_event')));
-      expect(declared(), containsAll(['create_reminder', 'list_upcoming']));
-      open('notes');
-      expect(declared(), contains('create_note'));
-      expect(declared(), isNot(contains('create_reminder')));
-    });
+    test(
+      'starts with lookups, then declares only what was opened last',
+      () async {
+        expect(declared().first, 'inspectDomain');
+        expect(declared(), hasLength(7));
+        for (final tool in directory.directLookups) {
+          expect(tool.risk, ToolRisk.safe, reason: tool.name);
+        }
+        expect(await call('list_upcoming'), isA<ActionRequested>());
+        expect(
+          reply(await call('delete_note', {'id': 'a'}))['status'],
+          'not_executed',
+        );
+        await open('calendar');
+        expect(declared(), isNot(contains('delete_event')));
+        expect(declared(), containsAll(['create_reminder', 'list_upcoming']));
+        await open('notes');
+        expect(declared(), contains('create_note'));
+        expect(declared(), isNot(contains('create_reminder')));
+      },
+    );
 
-    test('a former page name from an older chat opens the renamed domain', () {
-      expect(open('planner')['status'], 'opened');
-      expect(gateway.openDomain?.name, 'calendar');
-      expect(open('library')['status'], 'opened');
-      expect(gateway.openDomain?.name, 'notes');
-    });
+    test(
+      'a former page name from an older chat opens the renamed domain',
+      () async {
+        expect((await open('planner'))['status'], 'opened');
+        expect(gateway.openDomain?.name, 'calendar');
+        expect((await open('library'))['status'], 'opened');
+        expect(gateway.openDomain?.name, 'notes');
+      },
+    );
 
-    test('tells the model to find the item itself before changing it', () {
-      expect(open('notes', 'delete')['next'], contains('find the item'));
-      expect(open('notes', 'add')['next'], isNot(contains('find the item')));
-    });
+    test(
+      'tells the model to find the item itself before changing it',
+      () async {
+        expect(
+          (await open('notes', 'delete'))['next'],
+          contains('find the item'),
+        );
+        expect(
+          (await open('notes', 'add'))['next'],
+          isNot(contains('find the item')),
+        );
+      },
+    );
 
-    test('a date range for expenses is offered only for reading them', () {
-      Iterable<Object?> filters() =>
-          (gateway.declarations
-                      .firstWhere((tool) => tool.name == 'list_transactions')
-                      .parameters['properties']!
-                  as Map)
-              .keys;
-      expect(filters(), ['step']);
-      open('finances', 'read');
-      expect(filters(), containsAll(['from', 'to']));
-      for (final action in ['change', 'delete']) {
-        open('finances', action);
-        expect(filters(), ['step', 'limit']);
-      }
-    });
+    test(
+      'a date range for expenses is offered only for reading them',
+      () async {
+        Iterable<Object?> filters() =>
+            (gateway.declarations
+                        .firstWhere((tool) => tool.name == 'list_transactions')
+                        .parameters['properties']!
+                    as Map)
+                .keys;
+        expect(filters(), ['step']);
+        await open('finances', 'read');
+        expect(filters(), containsAll(['from', 'to']));
+        for (final action in ['change', 'delete']) {
+          await open('finances', action);
+          expect(filters(), ['step', 'limit']);
+        }
+      },
+    );
 
-    test('explains the domain, with dates worked out where needed', () {
-      final planner = open('calendar');
+    test('explains the domain, with dates worked out where needed', () async {
+      final planner = await open('calendar');
       expect(planner['status'], 'opened');
       expect(
         planner['dates'],
@@ -160,127 +192,149 @@ void main() {
         'Last month 2026-11. Write times as local time, e.g. '
         '2026-12-29T09:00.',
       );
-      expect(open('notes'), isNot(contains('dates')));
+      expect(await open('notes'), isNot(contains('dates')));
     });
 
-    test('every tool is reachable through exactly its own action', () {
+    test('every tool is reachable through exactly its own action', () async {
       for (final domain in directory.domains) {
         for (final tool in domain.tools) {
-          open(domain.name, DomainAction.of(tool).name);
+          await open(domain.name, DomainAction.of(tool).name);
           gateway = ActionGateway(directory);
-          open(domain.name, DomainAction.of(tool).name);
+          await open(domain.name, DomainAction.of(tool).name);
           expect(declared(), contains(tool.name));
         }
       }
-      expect(open('notes', 'other')['error'], contains('read'));
+      expect((await open('notes', 'other'))['error'], contains('read'));
     });
 
-    test('a to-do can also be finished after opening delete', () {
-      open('todos', 'delete');
+    test('a to-do can also be finished after opening delete', () async {
+      await open('todos', 'delete');
       expect(declared(), containsAll(['delete_todo', 'complete_todo']));
       expect(declared(), isNot(contains('update_todo')));
     });
 
-    test('a wrong guess is accepted where only one action exists', () {
-      expect(open('navigation', 'add')['status'], 'opened');
+    test('a wrong guess is accepted where only one action exists', () async {
+      expect((await open('navigation', 'add'))['status'], 'opened');
       expect(declared(), contains('open_app_destination'));
     });
 
-    test('says why a known area cannot be used', () {
+    test('says why a known area cannot be used', () async {
       for (final (name, reason) in [
         ('projects', 'This app has no projects.'),
         ('settings', 'Only the user can use Settings, on its page in the app.'),
         ('filesystem', contains('Filesystem cannot be used for this request.')),
       ]) {
-        expect(open(name), {'status': 'unavailable', 'error': reason});
+        expect(await open(name), {'status': 'unavailable', 'error': reason});
       }
-      expect(reply(call('read_file', {'path': 'a'}))['status'], 'unavailable');
+      expect(
+        reply(await call('read_file', {'path': 'a'}))['status'],
+        'unavailable',
+      );
       expect(gateway.openDomain, isNull);
     });
 
-    test('rejects unknown domains and opens the others as often as needed', () {
-      expect(open('recipes')['status'], 'not_executed');
-      expect(reply(call('inspectDomain'))['status'], 'not_executed');
-      for (final name in ['calendar', 'notes', 'calendar', 'notes', 'todos']) {
-        expect(open(name)['status'], 'opened');
-      }
-      expect(open('todos')['status'], 'opened', reason: 'already open');
-      expect(open('finances')['status'], 'opened');
-      expect(gateway.openDomain?.name, 'finances');
-    });
-
-    test('every domain fits the budget with room for the conversation', () {
-      const estimator = InferenceTokenEstimator();
-      final withFiles = ActionDirectory(registry, environment: withFileAccess);
-      for (final domain in withFiles.domains) {
-        for (final action in domain.actions) {
-          gateway = ActionGateway(withFiles);
-          open(domain.name, action.name);
-          final size = [
-            for (final tool in gateway.declarations)
-              estimator.estimate(jsonEncode(tool.toJson())),
-          ].reduce((a, b) => a + b);
-          // Naming its step costs each function a little on top.
-          final names = 20 * gateway.declarations.length;
-          expect(
-            size,
-            lessThan(1000 + names),
-            reason: '${domain.name} ${action.name}',
-          );
+    test(
+      'rejects unknown domains and opens the others as often as needed',
+      () async {
+        expect((await open('recipes'))['status'], 'not_executed');
+        expect(reply(await call('inspectDomain'))['status'], 'not_executed');
+        for (final name in [
+          'calendar',
+          'notes',
+          'calendar',
+          'notes',
+          'todos',
+        ]) {
+          expect((await open(name))['status'], 'opened');
         }
-      }
-    });
+        expect(
+          (await open('todos'))['status'],
+          'opened',
+          reason: 'already open',
+        );
+        expect((await open('finances'))['status'], 'opened');
+        expect(gateway.openDomain?.name, 'finances');
+      },
+    );
+
+    test(
+      'every domain fits the budget with room for the conversation',
+      () async {
+        const estimator = InferenceTokenEstimator();
+        final withFiles = ActionDirectory(
+          registry,
+          environment: withFileAccess,
+        );
+        for (final domain in withFiles.domains) {
+          for (final action in domain.actions) {
+            gateway = ActionGateway(withFiles);
+            await open(domain.name, action.name);
+            final size = [
+              for (final tool in gateway.declarations)
+                estimator.estimate(jsonEncode(tool.toJson())),
+            ].reduce((a, b) => a + b);
+            // Naming its step costs each function a little on top.
+            final names = 20 * gateway.declarations.length;
+            expect(
+              size,
+              lessThan(1000 + names),
+              reason: '${domain.name} ${action.name}',
+            );
+          }
+        }
+      },
+    );
   });
 
   group('actions', () {
     test('passes on a valid call without running it', () async {
-      open('notes');
+      await open('notes');
       final decision =
-          call('create_note', {'content': 'Milk'}) as ActionRequested;
+          await call('create_note', {'content': 'Milk'}) as ActionRequested;
       expect(decision.toolName, 'create_note');
       expect(decision.arguments, {'content': 'Milk'});
       expect(await database.select(database.notes).get(), isEmpty);
     });
 
-    test('names the right domain when the tool is not open', () {
-      expect(reply(call('create_note'))['error'], contains('notes'));
-      open('calendar');
-      expect(reply(call('create_note'))['error'], contains('notes'));
-      expect(reply(call('drop_database'))['status'], 'not_executed');
+    test('names the right domain when the tool is not open', () async {
+      expect(reply(await call('create_note'))['error'], contains('notes'));
+      await open('calendar');
+      expect(reply(await call('create_note'))['error'], contains('notes'));
+      expect(reply(await call('drop_database'))['status'], 'not_executed');
     });
 
-    test('says what is wrong and repeats the parameters', () {
-      open('finances');
+    test('says what is wrong and repeats the parameters', () async {
+      await open('finances');
       final response = reply(
-        call('create_transaction', {'kind': 'gift', 'amount': 5}),
+        await call('create_transaction', {'kind': 'gift', 'amount': 5}),
       );
       expect(response['status'], 'not_executed');
       expect(response['error'], contains('currency'));
 
-      final missing = reply(call('create_transaction', {'kind': 'gift'}));
+      final missing = reply(await call('create_transaction', {'kind': 'gift'}));
       expect(missing['error'], contains('amount is required'));
       expect(missing['error'], contains('kind must be one of'));
       expect('$missing', isNot(contains('minor')));
       expect((missing['parameters']! as Map)['properties'], contains('amount'));
     });
 
-    test('every call names its step, which no tool receives', () {
+    test('every call names its step, which no tool receives', () async {
       for (final tool in gateway.declarations) {
         expect(tool.parameters['required'], contains('step'));
       }
-      final decision = call('list_notes', {
+      final decision = await call('list_notes', {
         'step': 'Looking through your notes',
         'limit': 5,
       }) as ActionRequested;
       expect(decision.arguments, {'limit': 5});
-      open('notes');
+      await open('notes');
       for (final tool in gateway.declarations) {
         expect(tool.parameters['required'], contains('step'));
       }
     });
 
-    test('tells the model which code everyday currency words mean', () {
-      open('finances');
+    test('tells the model which code everyday currency words mean', () async {
+      await open('finances');
       final tool = gateway.declarations.firstWhere(
         (tool) => tool.name == 'create_transaction',
       );
@@ -288,7 +342,7 @@ void main() {
       expect('${properties['currency']}', contains('PHP for pesos'));
       expect(tool.parameters['required'], isNot(contains('occurred_at')));
       final corrected = reply(
-        call('create_transaction', {
+        await call('create_transaction', {
           'kind': 'expense',
           'amount': 5,
           'currency': 'pesos',
@@ -297,49 +351,61 @@ void main() {
       expect(corrected['error'], contains('PHP for pesos'));
     });
 
-    test('converts decimal amounts by currency', () {
-      open('finances');
-      Object? minor(Object amount, String currency) =>
-          (call('create_transaction', {
+    test('converts decimal amounts by currency', () async {
+      await open('finances');
+      Future<Object?> minor(Object amount, String currency) async =>
+          (await call('create_transaction', {
             'kind': 'expense',
             'amount': amount,
             'currency': currency,
             'occurred_at': '2026-12-28',
           }) as ActionRequested).arguments['amount_minor'];
-      expect(minor(12.5, 'usd'), 1250);
-      expect(minor(12, 'USD'), 1200);
-      expect(minor('1,200.05', 'USD'), 120005);
-      expect(minor(500, 'JPY'), 500);
-      expect(minor(500.0, 'JPY'), 500);
-      expect(minor(12.0, 'USD'), 1200);
-      expect(minor(0.29, 'EUR'), 29);
+      expect(await minor(12.5, 'usd'), 1250);
+      expect(await minor(12, 'USD'), 1200);
+      expect(await minor('1,200.05', 'USD'), 120005);
+      expect(await minor(500, 'JPY'), 500);
+      expect(await minor(500.0, 'JPY'), 500);
+      expect(await minor(12.0, 'USD'), 1200);
+      expect(await minor(0.29, 'EUR'), 29);
     });
 
-    test('never guesses at unusable amounts', () {
-      open('finances');
-      Map<String, Object?> rejected(Map<String, Object?> arguments) => reply(
-        call('create_transaction', {
-          'kind': 'expense',
-          'currency': 'USD',
-          'occurred_at': '2026-12-28',
-          ...arguments,
-        }),
-      );
-      for (final amount in <Object>[-5, 0, 1.234, 'ten']) {
-        expect(rejected({'amount': amount})['status'], 'not_executed');
+    test('never guesses at unusable amounts', () async {
+      Future<Map<String, Object?>> rejected(
+        Map<String, Object?> arguments,
+      ) async {
+        // Each in a request of its own, because failures in a row are limited.
+        gateway = ActionGateway(directory);
+        await open('finances');
+        return reply(
+          await call('create_transaction', {
+            'kind': 'expense',
+            'currency': 'USD',
+            'occurred_at': '2026-12-28',
+            ...arguments,
+          }),
+        );
       }
-      expect(rejected({'amount_minor': 5})['error'], contains('use amount'));
+
+      for (final amount in <Object>[-5, 0, 1.234, 'ten']) {
+        final reply = await rejected({'amount': amount});
+        expect(reply['status'], 'not_executed');
+        expect(reply['error'], contains('amount'));
+      }
       expect(
-        (() {
-          open('finances', 'change');
-          return reply(call('update_transaction', {'id': 'a', 'amount': 5}));
-        })()['error'],
+        (await rejected({'amount_minor': 5}))['error'],
+        contains('use amount'),
+      );
+      await open('finances', 'change');
+      expect(
+        reply(
+          await call('update_transaction', {'id': 'a', 'amount': 5}),
+        )['error'],
         contains('currency'),
       );
     });
   });
 
-  test('results show money and local times instead of raw values', () {
+  test('results show money and local times instead of raw values', () async {
     final at = DateTime(2026, 12, 29, 9);
     final result = ActionValues.resultForModel(now: DateTime(2026, 12, 29), {
       'amount_minor': 1250,

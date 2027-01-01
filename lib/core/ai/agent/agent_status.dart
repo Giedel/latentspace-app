@@ -37,6 +37,38 @@ abstract final class AgentTaskStatus {
   static const retryable = <String>{failed, interrupted};
 }
 
+/// What the stored evidence says about the goal of a task, next to its status.
+///
+/// None of them says that the user got what they wanted. `AGENT_ENGINE.md`, "Goal
+/// outcome", has the rules.
+enum GoalOutcome {
+  /// Everything the assistant tried is done, and the stored data confirms it.
+  allConfirmed('all_confirmed'),
+
+  /// Something was looked up, and nothing else was tried.
+  lookedUp('looked_up'),
+
+  /// Something is done, and something else is not.
+  partial('partial'),
+
+  /// Something may have been changed, but nothing confirms it.
+  unverified('unverified'),
+
+  /// Something was tried, and nothing came of it.
+  notAchieved('not_achieved'),
+
+  /// The assistant was going to change something, but never tried.
+  noChange('no_change');
+
+  const GoalOutcome(this.wire);
+
+  /// The stored value.
+  final String wire;
+
+  static GoalOutcome? fromWire(String? wire) =>
+      values.where((value) => value.wire == wire).firstOrNull;
+}
+
 /// Human review state for a completed task result.
 abstract final class AgentValidationStatus {
   static const notRequired = 'not_required';
@@ -50,6 +82,9 @@ abstract final class AgentValidationStatus {
 /// Observable event types written to the activity timeline.
 abstract final class AgentEventType {
   static const taskStarted = 'TASK_STARTED';
+
+  /// An area was opened for an action. Says what was meant, not what happened.
+  static const intentRecorded = 'INTENT_RECORDED';
   static const toolStarted = 'TOOL_STARTED';
   static const toolFinished = 'TOOL_FINISHED';
   static const permissionRequested = 'PERMISSION_REQUESTED';
@@ -85,6 +120,10 @@ abstract final class AgentEventMetadata {
   /// The assistant's own name for a step. It says what was meant, not what
   /// happened.
   static const activity = 'activity';
+
+  /// The area and the action of an intent.
+  static const area = 'area';
+  static const action = 'action';
 
   /// Cancellation was already requested when the tool Future settled.
   static const observedAtToolSettlement = 'observed_at_tool_settlement';

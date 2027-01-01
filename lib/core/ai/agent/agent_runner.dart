@@ -27,6 +27,7 @@ import 'agent_tool_step.dart';
 import 'cancellation_manager.dart';
 import 'gateway/action_directory.dart';
 import 'gateway/action_gateway.dart';
+import 'task_evidence.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_executor.dart';
 import 'tools/tool_outcome.dart';
@@ -95,6 +96,8 @@ class AgentRunner {
   late final AgentTaskEnding _ending = AgentTaskEnding(
     taskRepository: taskRepository,
     eventRepository: eventRepository,
+    toolCallDao: toolCallDao,
+    behaviorOf: (name) => toolRegistry.find(name)?.behavior,
     cancellation: _cancellationManager,
   );
 
@@ -116,8 +119,9 @@ class AgentRunner {
   /// Runs [conversation] from its first turn until the model answers or a limit
   /// is reached.
   ///
-  /// The task is only created once the model asks to run a tool. Until then the
-  /// result has an empty task id, so a plain answer leaves no record.
+  /// The task is only created once the model calls a function, or opens an area
+  /// to change something. Until then the result has an empty task id, so a plain
+  /// answer leaves no record.
   ///
   /// At a limit the result is failed, with what the assistant said last.
   ///
@@ -155,7 +159,7 @@ class AgentRunner {
 
     AgentTask? task;
 
-    // Creates the task when the first action is about to run.
+    // Creates the task when there is something to record.
     Future<AgentToolRun> start() async {
       final existingActive = await taskRepository.findActiveTask();
       if (existingActive != null) {
@@ -291,7 +295,7 @@ class AgentRunner {
     }
   }
 
-  /// The agent loop. [start] is called once, before the first action runs.
+  /// The agent loop. [start] is called once, when there is something to record.
   ///
   /// A limit counts as reached only when the model wants to go on, so an answer
   /// in the last allowed turn still finishes the request.
@@ -326,15 +330,24 @@ class AgentRunner {
             case GatewayReply(
               :final response,
               :final outcome,
+              :final opened,
               :final restoresText,
             ):
-              await _recordRefusal(run, call, outcome, response);
+              final startsTask =
+                  outcome != null ||
+                  opened != null && opened.action != DomainAction.read;
+              if (startsTask) run ??= await start();
+              if (run != null) {
+                await _recordReply(run, call, decision, activity);
+              }
               conversation.answer(response);
               hasProgress = hasProgress || restoresText;
             case ActionRequested(
               :final toolName,
               :final arguments,
               :final isIncomplete,
+              :final asked,
+              :final checksFirst,
             ):
               if (actions >= limits.actions) {
                 return stopAt(AgentLimit.actions);
@@ -347,6 +360,10 @@ class AgentRunner {
                   arguments: arguments,
                   activity: activity,
                   isIncomplete: isIncomplete,
+                  asked: jsonEncode(asked) == jsonEncode(arguments)
+                      ? null
+                      : asked,
+                  checksFirst: checksFirst,
                 ),
               );
               _throwIfCancelled();
@@ -395,14 +412,14 @@ class AgentRunner {
       call != null;
       call = conversation.nextCall
     ) {
-      await _recordRefusal(
-        run,
-        call,
-        call.name == ActionDirectory.inspectDomain
-            ? null
-            : ExecutionOutcome.notRun,
-        notRun,
-      );
+      if (run != null && call.name != ActionDirectory.inspectDomain) {
+        await _recordReply(
+          run,
+          call,
+          const GatewayReply(notRun, outcome: ExecutionOutcome.notRun),
+          ActionGateway.activityOf(call),
+        );
+      }
       conversation.answer(notRun);
     }
     _throwIfCancelled();
@@ -424,28 +441,44 @@ class AgentRunner {
     return conversation.addLast(reply);
   }
 
-  /// Stores a call that was refused. [outcome] is null for one that only opens
-  /// an area, which is no step of its own.
-  Future<void> _recordRefusal(
-    AgentToolRun? run,
+  /// Stores what the model wanted: an area it opened, or a call that was
+  /// refused.
+  Future<void> _recordReply(
+    AgentToolRun run,
     InferenceToolCall call,
-    ExecutionOutcome? outcome,
-    Map<String, Object?> response,
+    GatewayReply reply,
+    String? activity,
   ) async {
-    if (run == null || outcome == null) return;
+    if (reply.opened case (:final area, :final action)) {
+      final now = DateTime.now();
+      await eventRepository.append(
+        taskId: run.task.id,
+        attemptNumber: run.attempt,
+        eventType: AgentEventType.intentRecorded,
+        description: 'Opened $area to ${action.name}.',
+        status: AgentEventStatus.success,
+        metadataJson: TaskEvidence.intentJson(area: area, action: action.name),
+        startedAt: now,
+        completedAt: now,
+      );
+    }
+    final outcome = reply.outcome;
+    if (outcome == null) return;
     await _toolStep.recordRefusal(
       run,
       ToolCallResponse(
         toolName: call.name,
         arguments: {...call.arguments}..remove(ActionGateway.activity),
-        activity: ActionGateway.activityOf(call),
+        activity: activity,
       ),
       outcome: outcome,
-      reason: '${response['error'] ?? 'Its result was given again.'}',
+      reason: '${reply.response['error'] ?? 'Its result was given again.'}',
+      rejected: reply.rejected,
+      offered: reply.offered,
     );
   }
 
-  /// Turns before the first action belong to no stored task yet.
+  /// Turns before that belong to no stored task yet.
   InferenceOperation _operation(AgentToolRun? run) => run == null
       ? InferenceOperation(
           id: 'chat:${_uuid.v4()}',

@@ -20,17 +20,23 @@ class AgentToolCallDao extends DatabaseAccessor<AppDatabase>
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
+  /// Times are stored in whole seconds, so the order of writing decides the rest.
+  static final _inOrder = <OrderClauseGenerator<$AgentToolCallsTable>>[
+    (t) => OrderingTerm.asc(t.startedAt),
+    (t) => OrderingTerm.asc(t.rowId),
+  ];
+
   Future<List<AgentToolCall>> getForTask(String taskId) {
     return (select(agentToolCalls)
           ..where((t) => t.taskId.equals(taskId))
-          ..orderBy([(t) => OrderingTerm.asc(t.startedAt)]))
+          ..orderBy(_inOrder))
         .get();
   }
 
   Stream<List<AgentToolCall>> watchForTask(String taskId) {
     return (select(agentToolCalls)
           ..where((t) => t.taskId.equals(taskId))
-          ..orderBy([(t) => OrderingTerm.asc(t.startedAt)]))
+          ..orderBy(_inOrder))
         .watch();
   }
 

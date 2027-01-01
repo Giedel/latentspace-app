@@ -8,8 +8,10 @@ import '../../../core/reversal/journal_recovery_service.dart';
 import '../../../core/reversal/recovery_assessment.dart';
 import '../../../core/services/agent_workspace_providers.dart';
 import '../../../core/services/service_providers.dart';
+import '../../../shared/agent_status_display.dart';
 
-/// All finished tasks, newest first (ordering is provided by the DAO).
+/// All finished tasks, newest first (ordering is provided by the DAO), see
+/// [isInHistory].
 ///
 /// Auto-disposed so the query stream is released once the history page is
 /// unmounted. The task detail page keeps its own per-task subscriptions alive
@@ -26,8 +28,19 @@ final terminalTasksProvider = StreamProvider.autoDispose<List<AgentTask>>((
           AgentTaskStatus.interrupted,
           AgentTaskStatus.cancelled,
         },
+      )
+      .map(
+        (tasks) => [
+          for (final task in tasks)
+            if (isInHistory(task)) task,
+        ],
       );
 });
+
+/// Whether a finished [task] is listed. A request where the assistant only asked
+/// something back is conversation, and not a task of its own.
+bool isInHistory(AgentTask task) =>
+    taskResult(task.status, task.goalOutcome) != TaskResult.nothingChanged;
 
 final taskByIdProvider = StreamProvider.autoDispose.family<AgentTask?, String>((
   ref,

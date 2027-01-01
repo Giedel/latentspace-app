@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 class TaskActivity {
   const TaskActivity({
     required this.status,
+    this.goalOutcome,
     this.completedAt,
     this.events = const [],
     this.toolCalls = const [],
@@ -14,6 +15,9 @@ class TaskActivity {
 
   /// One of the values in `AgentTaskStatus`.
   final String status;
+
+  /// One of the values in `GoalOutcome`, or null if nobody judged the task.
+  final String? goalOutcome;
   final DateTime? completedAt;
   final List<AgentEvent> events;
   final List<AgentToolCall> toolCalls;

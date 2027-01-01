@@ -1,4 +1,5 @@
 import '../../cancellation/cancellation_cleanup_result.dart';
+import 'agent_status.dart';
 
 /// User decision for an explicit tool permission prompt.
 enum ToolPermissionGrant {
@@ -41,6 +42,7 @@ class AgentRunResult {
   const AgentRunResult({
     required this.taskId,
     required this.status,
+    this.goalOutcome,
     this.finalAnswer,
     this.errorDetails,
     this.stepsUsed = 0,
@@ -49,6 +51,9 @@ class AgentRunResult {
 
   final String taskId;
   final String status;
+
+  /// The stored goal outcome. Null without a task, and for a cancelled one.
+  final GoalOutcome? goalOutcome;
   final String? finalAnswer;
   final String? errorDetails;
 
@@ -65,6 +70,7 @@ class AgentRunResult {
     return AgentRunResult(
       taskId: taskId,
       status: status,
+      goalOutcome: goalOutcome,
       finalAnswer: finalAnswer,
       errorDetails: errorDetails,
       stepsUsed: stepsUsed,

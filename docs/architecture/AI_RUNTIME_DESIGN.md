@@ -548,7 +548,8 @@ fixed rule looks at the user's words, before or after the model does:
   never receive it. If it holds a function name, chat shows a plain phrase such as
   "Creating a note" instead (`stepLabel`). It is saved in the metadata of the step's first event.
 - Chat shows the first sentence, then one activity line, then the outcome. The line names the
-  current step while it runs and says "Worked for ..." afterwards. It opens to one row per
+  current step while it runs. Afterwards it says what the stored data supports, such as
+  "Worked for 8s" or "Partly done" (`AGENT_ENGINE.md`, "What the user sees"). It opens to one row per
   step: its name, and below it the outcome read from the stored result (`activitySteps`),
   such as "Added Dentist, Fri 1 Jan, 16:00". Names can be wrong; outcomes cannot come from
   the model. Both are read from the stored task, live and after a restart.
@@ -557,13 +558,15 @@ fixed rule looks at the user's words, before or after the model does:
 - `AgentLimits` holds the limits of one request: 24 model turns, 20 actions that ran, and 6
   turns in a row without progress. At a limit the model gets one last turn without functions.
   Its words are shown and stored, and the task is stored as failed with a plain reason.
-- The task is created only when the model asks to run a tool. A reply without any action
-  returns an empty task id and leaves no activity.
+- The task is created when the model opens an area to add, change or delete something, or
+  calls any other function, even one that is refused. Any other reply returns an empty task
+  id and leaves no activity.
 - After a failed step the model reads the error and answers itself. The step stays failed in
-  the audit and in its row, even if the model claims success and the task completes.
+  the audit and in its row, and the goal outcome of the task counts it, whatever the model
+  claims. Later changes of the same model turn are not run.
 - A denied permission is told to the model, which then answers. The same action is not asked
   again in that request, and after a denial nothing else goes online either. Chat shows
-  "Skipped". The task is not stored as cancelled, because that would undo earlier steps.
+  "Not done" or "Partly done". The task is not stored as cancelled, because that would undo earlier steps.
 - An identical successful call is not run twice; the model is told so. If the result of a
   lookup was shortened to save space, the model gets the stored result again.
 - A tool that implements `FindsTarget` (changing or deleting a transaction, event, to-do,

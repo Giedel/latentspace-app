@@ -81,6 +81,7 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
   Future<int> updateStatus(
     String id,
     String status, {
+    String? goalOutcome,
     String? resultPayload,
     String? errorDetails,
     DateTime? startedAt,
@@ -98,6 +99,9 @@ class AgentTaskDao extends DatabaseAccessor<AppDatabase>
     return query.write(
       AgentTasksCompanion(
         status: Value(status),
+        goalOutcome: goalOutcome == null
+            ? const Value.absent()
+            : Value(goalOutcome),
         resultPayload: resultPayload == null
             ? const Value.absent()
             : Value(resultPayload),

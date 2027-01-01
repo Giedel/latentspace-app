@@ -47,6 +47,7 @@ class ConversationMessageView extends ConsumerWidget {
                   : finishedActivityLabel(
                       saved!.status,
                       saved.toolCalls,
+                      goalOutcome: saved.goalOutcome,
                       elapsed: saved.workedSince(message.createdAt),
                     ),
               isWorking:

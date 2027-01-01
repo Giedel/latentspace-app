@@ -1,9 +1,12 @@
 import '../../database/app_database.dart';
+import '../../database/daos/agent_tool_call_dao.dart';
 import '../../database/repositories/agent_event_repository.dart';
 import '../../database/repositories/agent_task_repository.dart';
 import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'cancellation_manager.dart';
+import 'task_evidence.dart';
+import 'tools/agent_tool.dart';
 
 /// Stores how a task ended, exactly once.
 ///
@@ -13,12 +16,16 @@ class AgentTaskEnding {
   AgentTaskEnding({
     required AgentTaskRepository taskRepository,
     required AgentEventRepository eventRepository,
+    required this._toolCallDao,
+    required this._behaviorOf,
     required this._cancellation,
   }) : _tasks = taskRepository,
        _events = eventRepository;
 
   final AgentTaskRepository _tasks;
   final AgentEventRepository _events;
+  final AgentToolCallDao _toolCallDao;
+  final ToolBehavior? Function(String toolName) _behaviorOf;
   final CancellationManager _cancellation;
 
   /// Whether the running task is stored as completed, after which it can no
@@ -53,12 +60,25 @@ class AgentTaskEnding {
     String answer, {
     required int stepsUsed,
   }) async {
+    final goalOutcome = await _judge(taskId, isFinished: true);
     final now = DateTime.now();
     final didComplete = await _cancellation.raceWithCancel(
-      _tasks.markCompleted(taskId, resultPayload: answer, completedAt: now),
+      _tasks.markCompleted(
+        taskId,
+        goalOutcome: goalOutcome,
+        resultPayload: answer,
+        completedAt: now,
+      ),
     );
     if (didComplete) {
-      return _completed(taskId, attempt, now, stepsUsed, answer);
+      return _completed(
+        taskId,
+        attempt,
+        now,
+        stepsUsed,
+        answer,
+        goalOutcome,
+      );
     }
     final persisted = await _tasks.findById(taskId);
     final ended = await _alreadyEnded(
@@ -85,9 +105,11 @@ class AgentTaskEnding {
     int stepsUsed = 0,
     String? answer,
   }) async {
+    final goalOutcome = await _judge(taskId, isFinished: false);
     final now = DateTime.now();
     if (await _tasks.markFailed(
       taskId,
+      goalOutcome: goalOutcome,
       errorDetails: errorDetails,
       resultPayload: answer,
       completedAt: now,
@@ -103,6 +125,7 @@ class AgentTaskEnding {
       return AgentRunResult(
         taskId: taskId,
         status: AgentTaskStatus.failed,
+        goalOutcome: goalOutcome,
         finalAnswer: answer,
         errorDetails: errorDetails,
         stepsUsed: stepsUsed,
@@ -124,11 +147,20 @@ class AgentTaskEnding {
         AgentRunResult(
           taskId: taskId,
           status: persisted.status,
+          goalOutcome: GoalOutcome.fromWire(persisted.goalOutcome),
           finalAnswer: persisted.resultPayload,
           errorDetails: persisted.errorDetails ?? errorDetails,
           stepsUsed: stepsUsed,
         );
   }
+
+  /// Calculates the goal outcome from what is stored, so it can be repeated.
+  Future<GoalOutcome> _judge(String taskId, {required bool isFinished}) async =>
+      TaskEvidence.fromStored(
+        events: await _events.getForTask(taskId),
+        calls: await _toolCallDao.getForTask(taskId),
+        behaviorOf: _behaviorOf,
+      ).goalOutcome(isFinished: isFinished);
 
   /// The result of a task that was completed or cancelled before this call.
   Future<AgentRunResult?> _alreadyEnded(
@@ -147,6 +179,7 @@ class AgentTaskEnding {
         endedAt,
         stepsUsed,
         task.resultPayload ?? answer,
+        GoalOutcome.fromWire(task.goalOutcome),
       ),
       AgentTaskStatus.cancelled => await _cancelled(
         task.id,
@@ -164,6 +197,7 @@ class AgentTaskEnding {
     DateTime at,
     int stepsUsed,
     String? answer,
+    GoalOutcome? goalOutcome,
   ) async {
     isCompleted = true;
     await _events.appendIfAbsent(
@@ -177,6 +211,7 @@ class AgentTaskEnding {
     return AgentRunResult(
       taskId: taskId,
       status: AgentTaskStatus.completed,
+      goalOutcome: goalOutcome,
       finalAnswer: answer,
       stepsUsed: stepsUsed,
     );

@@ -129,7 +129,10 @@ abstract final class NotesToolSupport {
     try {
       return await operation();
     } on ArgumentError {
-      throw const ToolValidationException('Invalid note arguments');
+      throw const ToolValidationException(
+        'Invalid note arguments',
+        arguments: {'title', 'content'},
+      );
     } on StateError {
       throw const ToolExecutionException(
         'The note operation could not be completed',

@@ -312,7 +312,7 @@ void main() {
       expect(result.status, AgentTaskStatus.completed);
     });
 
-    test('six turns in which nothing ran, and no task is stored', () async {
+    test('six turns in which nothing ran', () async {
       for (var i = 0; i < 5; i++) {
         engine.calls([_call('no_such_function')]);
       }
@@ -323,8 +323,8 @@ void main() {
       expect(result.status, AgentTaskStatus.failed);
       expect(result.finalAnswer, 'I could not do this.');
       expect(result.errorDetails, AgentLimit.turnsWithoutProgress.reason);
-      expect(result.taskId, isEmpty);
-      expect(await db.agentTaskDao.getByStatuses(AgentTaskStatus.all), isEmpty);
+      expect(result.goalOutcome, GoalOutcome.noChange);
+      expect(await ran(result), isEmpty);
     });
 
     test('an action starts the count of idle turns again', () async {
