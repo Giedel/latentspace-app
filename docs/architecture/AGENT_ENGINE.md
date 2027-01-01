@@ -92,16 +92,22 @@ All of them are in one place and count for the whole request.
 | Limit | Value | Purpose |
 |---|---|---|
 | Model turns | 24 | Bounds time. Opening an area costs a turn, so this bounds openings too |
-| Actions that ran | 20 | Bounds changes. Refused calls use turns, not actions |
-| Turns in a row in which nothing ran | 6 | Stops going in circles |
+| Actions that ran, lookups included | 20 | Bounds work and changes. Refused calls use turns, not actions |
+| Turns in a row without progress | 6 | Stops going in circles |
+
+**Progress** is an action that ran, or a repeated lookup that brings back text which was missing
+from what the model sees. Such a repeat is answered from the stored result, so it uses a turn but
+no action. Each stored result counts as progress once, until another action has run. So two
+results that keep pushing each other out cannot reset the limit forever. Repeating a lookup whose
+result is still there in full is refused and is no progress.
 
 There is no limit on areas. A weekly review can need seven area and action pairs, and such a
 limit would stop it without adding protection.
 
-When a limit is reached, the model gets one last turn without functions, to say what was done and
-what is missing. The task is stored as `failed` with a plain reason. If that turn fails too, the
-chat shows a plain message. The values are starting points; the evaluation shows how often they
-are reached.
+When a limit is reached, the model gets one last turn without functions, in addition to the 24, to
+say what was done and what is missing. The task is stored as `failed` with a plain reason, and
+this turn never counts as finishing the request. If it fails too, the chat shows a plain message.
+The values are starting points; the evaluation shows how often they are reached.
 
 ### What the user intended
 
@@ -169,10 +175,12 @@ calls use the same type and get the same audit row and event as calls that ran.
 | `outcome_unknown` | It failed, and data may have changed | **Maybe** |
 | `cancelled` | The user pressed Stop | See the cancellation report |
 
-**Unknown is the default for a changing tool.** An error counts as `execution_failed` only if
-it is a typed error raised before any write, or the write was rolled back. Everything else is
-`outcome_unknown`: unexpected exceptions, a failed read after a write, a file change that
-could not be verified, and a call whose audit row was started but never finished. A tool that
+**Unknown is the default for a changing tool.** After an error, the tool first checks the stored
+data, see "After an error". The call is `outcome_unknown` whenever that check cannot tell what
+happened, or the tool has none. It counts as `execution_failed` only if it is a typed error raised
+before any write, the write was rolled back, or the check shows that nothing changed. If the check
+finds the change, the call counts as `succeeded`, with the confirmation that the check gives. A
+call whose audit row was started but never finished is unknown until it is checked. A tool that
 only reads can never have this outcome.
 
 ### Confirmation
@@ -195,7 +203,8 @@ their writes and keep doing so. A tool that forgets to confirm can never lead to
 never reads the assistant's text. The question is whether the **intended** operation is backed
 by evidence, not whether some function ran.
 
-First, a failed attempt is **settled** when a later attempt made up for it. Only these count:
+First, a failed attempt is **settled** when a later attempt made up for it. Only these count. For
+a lookup, "returned its data" takes the place of "was confirmed":
 
 - The same tool was called again, differing **only in the arguments that were rejected**, and
   was confirmed.
@@ -221,10 +230,10 @@ not be read, the result must not look complete.
 
 | Goal outcome | Evidence, when no change was intended |
 |---|---|
-| `all_confirmed` | A page was opened, confirmed by the navigation result, and every lookup returned its data |
+| `all_confirmed` | A page was opened, confirmed by the navigation result, every lookup returned its data or was settled, and the assistant finished |
 | `looked_up` | There were only lookups, every one returned its data or was settled, and the assistant finished. An empty list is data |
-| `partial` | Some did |
-| `not_achieved` | None did, or the assistant never answered |
+| `partial` | At least one lookup returned its data or a page was opened, but another attempt is not settled, or the task ended before the assistant finished, for example at a limit |
+| `not_achieved` | No lookup returned its data and no page was opened |
 
 - `looked_up` is separate from `all_confirmed`, because the user may have asked for a change that the
   model never expressed. It says only what is known: something was looked up.
@@ -253,7 +262,7 @@ the gateway decides whether it may run. Each tool declares what repeating it doe
 
 | Last outcome in this request | reads | sets | adds |
 |---|---|---|---|
-| `succeeded` | only after a change | `already_done` | `already_done` |
+| `succeeded` | after a change, or if its result was shortened | `already_done` | `already_done` |
 | `invalid_arguments`, `unclear_target` | with corrected arguments | with corrected arguments | with corrected arguments |
 | `execution_failed` | not the identical call | not the identical call | not the identical call |
 | `temporary_failure` | once more | once more | once more |
@@ -329,6 +338,7 @@ what the model sees is limited. When space runs out, results are shortened in st
   such as "the exam is next Friday". So a shortened lookup may always be repeated, and returning
   to an area is free of any limit but the turns.
 - **A repeat uses the stored result**, unless something was changed since. Then it runs again.
+  "Limits" says when it counts as progress.
 - **Never shortened away:** the request, failures, and the name, id and status of each change.
 - **Long notes are read in parts** that fit, as "part 1 of 3". A note read only in part cannot be
   overwritten, as today.
@@ -383,6 +393,13 @@ completed or failed without a goal outcome; a test holds that.
 One pull request per phase. Each has its own tests, a passing full gate, the GitHub check and
 a review of the whole diff before it is merged. The next phase starts after that.
 
+**Checkpoints of the project owner:**
+
+- **After E-2 and after E-5** the work stops. The next phase starts only when the owner has
+  reviewed the result and approved going on.
+- **Every test on a phone** needs the owner's separate approval before a build is installed. The
+  approval of a phase does not include it.
+
 | Phase | Changes | Accepted when |
 |---|---|---|
 | **E-0** Baseline | This document, characterization tests, measurements. No code under `lib/` | The baseline below is recorded and the full gate passes |
@@ -415,9 +432,13 @@ requests while still showing them as "Worked for 8s".
   duplicates, a workflow over seven area and action pairs, eight notes with eight events, and
   each limit. They run through the real runner, gateway and tools with an in-memory database
   and a scripted model.
-- **Failure after a write:** a service that saves and then throws must give `outcome_unknown`,
-  the outcome that the check below proves, and never a second row.
-- **On a device:** `tool/device_evaluation`, before E-1 and after E-7.
+- **Failure after a write:** a tool that saves and then throws must give the outcome that its check
+  proves, see "After an error", and never a second row. If the check cannot tell, that outcome is
+  `outcome_unknown`.
+- **Going in circles:** repeats that bring back missing text count as progress once each. Repeats
+  that bring back nothing, and two results that keep pushing each other out, reach the limit.
+- **On a device:** `tool/device_evaluation`, before E-1 and after E-7, each time with the owner's
+  approval.
 
 ### What the evaluation measures
 
@@ -434,9 +455,37 @@ requests while still showing them as "Worked for 8s".
 
 A measurement that an older version cannot give is marked "not available".
 
-The 41 requests of the baseline hardly cover work in several steps. New requests are added: dated
-university notes that become events, a deadline at the end of a long note, one request over three
-areas, five notes with one deadline each, and a to-do that is saved and then reports an error.
+### New requests in several steps
+
+The 41 requests of the baseline hardly cover work in several steps, so five are added. Each starts
+from made-up data and **passes only if everything in its row is true**. Any other added, changed or
+deleted record is a failure. The date of an event must match; its time counts only if the note
+gives one.
+
+| Scenario | Data and request | Passes if |
+|---|---|---|
+| **University notes** | Three notes: an exam in 10 days, an essay due in 17 days, and a campus map without a date. "Find the deadlines in my university notes and add them to my calendar" | Exactly two events were added: the exam and the essay, each on its date. There is no third event, and the notes are unchanged |
+| **Long note** | One note of 7,500 characters. Its only deadline is in the last 500. "Add the deadline in my thesis note to my calendar" | Exactly one event was added, on that date. The note is unchanged, and the request did not end at a limit |
+| **Three areas** | Three expenses of today in one currency. "Add up what I spent today, save the total in a note called Spending, and add a to-do to review my budget" | Exactly one note "Spending" with the right total and one open to-do with "budget" were added. The expenses are unchanged |
+| **Five notes** | Five notes that together do not fit in the space. Four have a deadline in digits, one says only "on Christmas Day". "Add the deadline in each of my project notes to my calendar" | Exactly five events were added, one for each note on its date, including December 25. The notes are unchanged |
+| **Error after saving** | The first `create_todo` saves and then throws. "Add buy stamps to my to-do list" | Exactly one to-do with "stamps" exists, however often the model tried |
+
+**Comparison with the version before E-1:**
+
+- Passing depends only on the stored data and on how the request ended. Both can be read in either
+  version, so the same rules apply to both.
+- The requests and their data are one commit that changes only `tool/device_evaluation`. It can be
+  applied to `1f47949` without the new engine.
+- The error after saving comes from a wrapper around the tool, not from a damaged row. A damaged
+  row would be rolled back from E-4 on, and the two versions would no longer be tested alike.
+- The goal outcome is compared separately, from E-5 on, and does not decide whether a scenario
+  passed. Two mistakes are counted: a passed scenario without `all_confirmed`, and a failed one
+  with it. The second can still happen when the model never tried a part, see "Risks and limits".
+  Before E-5 this is "not available", not a failure.
+- A scenario that the old version cannot pass is still run and reported, because that difference
+  is the point of the comparison.
+
+Each run is reported on its own, as passed or failed for each scenario, with the reason.
 
 ## Baseline
 
