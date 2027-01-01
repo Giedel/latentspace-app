@@ -1,4 +1,5 @@
 import '../../../../scheduling/scheduling_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_exceptions.dart';
@@ -21,6 +22,13 @@ class DeleteTodoListTool implements AgentTool, NamesTarget, FindsTarget {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.todos,
+    ToolOperation.delete,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility =>

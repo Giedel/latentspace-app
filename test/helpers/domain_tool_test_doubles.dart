@@ -1,6 +1,7 @@
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
 
 /// In-memory stand-in for a future domain service.
 ///
@@ -60,6 +61,13 @@ class FakeDomainTool implements AgentTool {
 
   /// Test double: it stores values only in memory, so it has no durable
   /// side effects to reverse.
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
+
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
 

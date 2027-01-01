@@ -1,5 +1,6 @@
 import '../../../../memory/memory_models.dart';
 import '../../../../memory/memory_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -23,6 +24,13 @@ class CorrectMemoryTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.change;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.memory,
+    ToolOperation.change,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

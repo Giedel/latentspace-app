@@ -8,6 +8,7 @@ import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
 import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry.dart';
+import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
 import 'package:latentspace/core/ai/runtime/budget/inference_token_estimator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import 'package:latentspace/core/database/app_database.dart';
@@ -29,7 +30,7 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(database)],
     );
     registry = container.read(toolRegistryProvider);
-    directory = ActionDirectory(registry.availableIn(const ToolEnvironment()));
+    directory = ActionDirectory(registry);
     gateway = ActionGateway(
       directory,
       clock: () => DateTime(2026, 12, 28, 17, 40),
@@ -53,9 +54,40 @@ void main() {
     for (final tool in gateway.declarations) tool.name,
   ];
 
+  const withFileAccess = ToolEnvironment(
+    capabilities: {ToolCapability.fileSystem},
+  );
+
   group('directory', () {
+    test('what a tool declares fits its risk and how it is undone', () {
+      for (final tool in registry.all) {
+        final ToolBehavior(:operation, :repeat) = tool.behavior;
+        expect(
+          operation.isChange,
+          tool.reversibility != ToolReversibility.noSideEffects,
+          reason: tool.name,
+        );
+        expect(
+          operation.isLookup,
+          repeat == RepeatEffect.reads,
+          reason: tool.name,
+        );
+        expect(
+          operation.isChange,
+          tool.risk == ToolRisk.change || tool.risk == ToolRisk.destructive,
+          reason: tool.name,
+        );
+        if (operation == ToolOperation.delete) {
+          expect(tool.risk, ToolRisk.destructive, reason: tool.name);
+        }
+        if (operation == ToolOperation.add) {
+          expect(repeat, RepeatEffect.adds, reason: tool.name);
+        }
+      }
+    });
+
     test('puts every registry tool in exactly one domain', () {
-      final everything = ActionDirectory(registry);
+      final everything = ActionDirectory(registry, environment: withFileAccess);
       final listed = [
         for (final domain in everything.domains)
           for (final tool in domain.tools) tool.name,
@@ -65,11 +97,7 @@ void main() {
 
     test('offers files only when a workspace is available', () {
       expect(directory.find('filesystem'), isNull);
-      final withFiles = ActionDirectory(
-        registry.availableIn(
-          const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
-        ),
-      );
+      final withFiles = ActionDirectory(registry, environment: withFileAccess);
       expect(withFiles.find('filesystem'), isNotNull);
     });
   });
@@ -158,8 +186,20 @@ void main() {
       expect(declared(), contains('open_app_destination'));
     });
 
+    test('says why a known area cannot be used', () {
+      for (final (name, reason) in [
+        ('projects', 'This app has no projects.'),
+        ('settings', 'Only the user can use Settings, on its page in the app.'),
+        ('filesystem', contains('Filesystem cannot be used for this request.')),
+      ]) {
+        expect(open(name), {'status': 'unavailable', 'error': reason});
+      }
+      expect(reply(call('read_file', {'path': 'a'}))['status'], 'unavailable');
+      expect(gateway.openDomain, isNull);
+    });
+
     test('rejects unknown domains and opens the others as often as needed', () {
-      expect(open('projects')['status'], 'not_executed');
+      expect(open('recipes')['status'], 'not_executed');
       expect(reply(call('inspectDomain'))['status'], 'not_executed');
       for (final name in ['calendar', 'notes', 'calendar', 'notes', 'todos']) {
         expect(open(name)['status'], 'opened');
@@ -171,11 +211,7 @@ void main() {
 
     test('every domain fits the budget with room for the conversation', () {
       const estimator = InferenceTokenEstimator();
-      final withFiles = ActionDirectory(
-        registry.availableIn(
-          const ToolEnvironment(capabilities: {ToolCapability.fileSystem}),
-        ),
-      );
+      final withFiles = ActionDirectory(registry, environment: withFileAccess);
       for (final domain in withFiles.domains) {
         for (final action in domain.actions) {
           gateway = ActionGateway(withFiles);

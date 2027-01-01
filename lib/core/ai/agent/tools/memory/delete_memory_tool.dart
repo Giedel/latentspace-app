@@ -1,5 +1,6 @@
 import '../../../../memory/memory_models.dart';
 import '../../../../memory/memory_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_exceptions.dart';
@@ -22,6 +23,13 @@ class DeleteMemoryTool implements AgentTool, NamesTarget {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.memory,
+    ToolOperation.delete,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.irreversible;

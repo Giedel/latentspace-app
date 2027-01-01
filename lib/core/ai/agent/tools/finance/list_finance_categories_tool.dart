@@ -1,4 +1,5 @@
 import '../../../../finance/finance_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -21,6 +22,13 @@ class ListFinanceCategoriesTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.finances,
+    ToolOperation.find,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

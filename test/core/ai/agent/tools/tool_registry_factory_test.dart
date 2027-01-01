@@ -4,6 +4,7 @@ import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/agent/tools/filesystem_tools.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_registry_factory.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_reversibility.dart';
+import 'package:latentspace/core/ai/application_knowledge/application_knowledge_models.dart';
 
 import '../../../../helpers/domain_tool_test_doubles.dart';
 
@@ -26,6 +27,13 @@ class _NamedTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.notes,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

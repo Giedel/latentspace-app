@@ -1,5 +1,6 @@
 import '../../../../memory/memory_models.dart';
 import '../../../../memory/memory_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -23,6 +24,13 @@ class ListMemoriesTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.memory,
+    ToolOperation.find,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

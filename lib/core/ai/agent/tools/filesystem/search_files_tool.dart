@@ -1,3 +1,4 @@
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/sandbox_file_system.dart';
 import '../../../../filesystem/workspace_path.dart';
@@ -20,6 +21,13 @@ class SearchFilesTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.filesystem,
+    ToolOperation.find,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

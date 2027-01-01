@@ -1,8 +1,9 @@
 # Agent engine
 
 **Status:** Design approved by the project owner on 2027-01-01, and extended for long requests
-on 2027-01-02. **Of "Target design", E-1 and E-2 are built:** the one loop from the first turn on, its
-limits, one way to stop, and the checked status changes. Each phase updates this file.
+on 2027-01-02. **Of "Target design", E-1 to E-3 are built:** the one loop from the first turn on, its
+limits, one way to stop, the checked status changes, and tools that state what they do. Each phase
+updates this file.
 **Findings read at:** `main` `1f47949`, the version before E-1
 
 The engine turns one chat message into an answer, and into changes to the user's data when
@@ -27,7 +28,7 @@ ChatController ─► DirectChatSession.open        instruction, history, this m
 | Question | Who answers it today |
 |---|---|
 | What happens next? | `AgentRunner` |
-| What can the assistant do? | `ToolRegistry`, `ApplicationKnowledgeCatalog` and `ActionDirectory` |
+| What can the assistant do? | The tools, through `AgentTool.behavior`. `ActionDirectory` groups them |
 | Is this call valid? | `ActionGateway`, `AgentToolStep` and `ToolExecutor` |
 | Is it allowed? | `ToolPermissionPolicy`, asked by `AgentToolStep` and `ToolExecutor` |
 | Did it work? | The tool: no exception means yes |
@@ -35,8 +36,8 @@ ChatController ─► DirectChatSession.open        instruction, history, this m
 
 ### Findings
 
-E-1 and E-2 solved 1, 13 and 14, and part of 15: a lookup can now be repeated, but an older
-result still loses all its text at once until E-6. The rest is open.
+E-1 to E-3 solved 1, 7, 8, 9, 13 and 14, and part of 15: a lookup can now be repeated, but an
+older result still loses all its text at once until E-6. The rest is open.
 
 1. **Three places run model turns**, with no common limit and two ways to stop.
 2. **Any final text means success.** `AgentTaskEnding.complete` never looks at results.

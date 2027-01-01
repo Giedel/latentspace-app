@@ -838,8 +838,10 @@ become a proactive assistant within the LatentSpace environment.
 
 The agent has access to a static `ApplicationKnowledge` catalog that describes:
 - **Navigation Destinations:** All user-facing pages and their purposes.
-- **Data Models:** The structure of user data (Notes, Events, etc.).
-- **Capabilities:** What the assistant can and cannot do.
+- **Areas:** The parts of the app, their limitations, and whether the assistant or only the
+  user can use them.
+
+What the assistant can do in an area is stated by the tools (`AgentTool.behavior`), not here.
 
 ### 14.2 Context Awareness
 

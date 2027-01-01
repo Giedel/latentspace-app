@@ -109,8 +109,6 @@ class ActionGateway {
   /// Something the model should know about the call that is running.
   String? _remark;
 
-  static const _rangeLookups = {'list_transactions', 'list_upcoming'};
-
   /// The time every step of this request uses.
   DateTime get now => _clock();
 
@@ -161,7 +159,7 @@ class ActionGateway {
       'properties': {...schema['properties']! as Map}
         ..removeWhere(
           (key, _) =>
-              _rangeLookups.contains(tool.name) &&
+              tool.behavior.operation == ToolOperation.find &&
                   (key == 'from' || key == 'to') ||
               // Asked about yesterday, the model looked at one entry only.
               _open == null && key == 'limit',
@@ -307,7 +305,7 @@ class ActionGateway {
     Map<String, Object?> earlier, {
     required bool isShortened,
   }) {
-    if (isShortened && DomainAction.of(tool) == DomainAction.read) {
+    if (isShortened && tool.behavior.operation.isLookup) {
       // A copy, because the conversation tracks each answer on its own.
       final again = _succeeded[key] = {...earlier};
       return GatewayReply(again, restoresText: _restored.add(key));
@@ -408,6 +406,9 @@ class ActionGateway {
   GatewayDecision _inspect(Object? name, Object? actionName) {
     final domain = directory.find(name);
     if (domain == null) {
+      if (directory.whyUnavailable(name) case final reason?) {
+        return _unavailable(reason);
+      }
       return _reject(
         'Unknown domain. Use one of: '
         '${directory.domains.map((domain) => domain.name).join(', ')}.',
@@ -455,6 +456,9 @@ class ActionGateway {
   GatewayDecision _request(InferenceToolCall call) {
     final owner = directory.ownerOf(call.name);
     if (owner == null) {
+      if (directory.whyToolUnavailable(call.name) case final reason?) {
+        return _unavailable(reason);
+      }
       return _reject('Unknown function. Call inspectDomain first.');
     }
     final tool = owner.tools.firstWhere((tool) => tool.name == call.name);
@@ -512,9 +516,6 @@ class ActionGateway {
     );
   }
 
-  /// These keep the day of the item when they are given only a time.
-  static const _keepsDay = {'update_event', 'update_reminder'};
-
   /// Refuses times that would be saved as another moment than the model meant.
   List<String> _timeProblems(AgentTool tool, Map<String, Object?> given) {
     final example = '${now.toIso8601String().substring(0, 10)}T16:00';
@@ -523,8 +524,7 @@ class ActionGateway {
         if (value is String && key.endsWith('_at'))
           if (_zone.hasMatch(value.trim()))
             '$key must be local time without a time zone, e.g. $example'
-          else if (SchedulingToolSupport.isTimeOnly(value) &&
-              !_keepsDay.contains(tool.name))
+          else if (SchedulingToolSupport.isTimeOnly(value) && tool is! KeepsDay)
             '$key needs the date too, e.g. $example',
     ];
   }
@@ -546,6 +546,9 @@ class ActionGateway {
             )
           : value,
   };
+
+  GatewayReply _unavailable(String reason) =>
+      GatewayReply({'status': 'unavailable', 'error': reason});
 
   /// Says plainly that nothing ran, so the model cannot report success.
   GatewayReply _reject(String error, {AgentTool? tool}) => GatewayReply({

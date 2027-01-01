@@ -1,5 +1,6 @@
 import '../../../../finance/finance_service.dart';
 import '../../../../finance/money.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_reversibility.dart';
@@ -21,6 +22,13 @@ class DeleteBudgetTool implements AgentTool, NamesTarget {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.finances,
+    ToolOperation.delete,
+    RepeatEffect.sets,
+  );
 
   @override
   ToolReversibility get reversibility =>

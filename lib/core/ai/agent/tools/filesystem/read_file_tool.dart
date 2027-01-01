@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
@@ -20,6 +21,13 @@ class ReadFileTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.filesystem,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

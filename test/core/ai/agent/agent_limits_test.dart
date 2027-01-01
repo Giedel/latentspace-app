@@ -9,7 +9,6 @@ import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
-import 'package:latentspace/core/ai/agent/tools/agent_tool.dart';
 import 'package:latentspace/core/ai/runtime/inference_coordinator.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
@@ -110,11 +109,7 @@ void main() {
       userRequest: 'request',
       conversation: AgentConversation(
         gateway: ActionGateway(
-          ActionDirectory(
-            container
-                .read(toolRegistryProvider)
-                .availableIn(const ToolEnvironment()),
-          ),
+          ActionDirectory(container.read(toolRegistryProvider)),
         ),
         budget: inference.inputBudget,
         instruction: 'Chat',

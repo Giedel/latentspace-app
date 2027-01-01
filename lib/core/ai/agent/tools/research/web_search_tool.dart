@@ -1,4 +1,5 @@
 import '../../../../research/research_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -22,6 +23,13 @@ class WebSearchTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.external;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.research,
+    ToolOperation.read,
+    RepeatEffect.reads,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;

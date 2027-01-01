@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../../../../filesystem/workspace_path.dart';
 import '../agent_tool.dart';
@@ -19,6 +20,13 @@ class CreateFileTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.destructive;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.filesystem,
+    ToolOperation.add,
+    RepeatEffect.adds,
+  );
 
   @override
   ToolReversibility get reversibility =>

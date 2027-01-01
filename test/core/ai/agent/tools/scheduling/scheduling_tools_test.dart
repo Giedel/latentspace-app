@@ -69,25 +69,25 @@ void main() {
     await database.close();
   });
 
-  test('exposes the read tools before the write tools', () {
+  test('registers the tools area by area, in the order the model sees', () {
     final tools = createSchedulingTools(service, notifications);
 
     expect(tools.map((tool) => tool.name), [
       'list_upcoming',
       'read_event',
       'read_reminder',
-      'read_todo',
       'create_event',
       'update_event',
       'delete_event',
       'create_reminder',
       'update_reminder',
       'delete_reminder',
+      'list_todos',
+      'read_todo',
       'create_todo',
       'update_todo',
-      'complete_todo',
       'delete_todo',
-      'list_todos',
+      'complete_todo',
       'create_todo_list',
       'rename_todo_list',
       'delete_todo_list',

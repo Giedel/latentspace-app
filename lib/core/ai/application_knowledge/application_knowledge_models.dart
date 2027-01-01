@@ -1,7 +1,7 @@
 /// Immutable models for the verified application-knowledge layer.
 ///
 /// These entries describe what the application actually exposes and what the
-/// assistant can actually do. They never grant tools or permissions; the
+/// areas it has. What the assistant can do there is declared by the tools; the
 /// registry and permission policy remain the source of truth for execution.
 library;
 
@@ -37,27 +37,16 @@ enum ApplicationAreaId {
   projects,
 }
 
-/// Explicit classification of what an area or operation really is.
-enum ApplicationCapabilityKind {
-  availableFeature,
-  availableReadOperation,
-  availableWriteOperation,
-  availableNavigationOperation,
-  uiOnlyFeature,
-  unavailableFeature,
-  permissionRequiredOperation,
-}
+/// Who can use an area.
+enum ApplicationAreaAccess {
+  /// The assistant too, through the tools that declare this area.
+  assistant,
 
-/// How the existing permission policy treats an operation.
-enum ApplicationPermissionRequirement {
-  /// Allowed by the standard permission policy without extra prompting.
-  standardPolicy,
+  /// Only the user, on its page.
+  userOnly,
 
-  /// Requires user approval under the default permission mode.
-  userApprovalRequired,
-
-  /// Asks before going online; one approval can cover the whole request.
-  internetApprovalRequired,
+  /// Nobody: the app does not have it.
+  unavailable,
 }
 
 /// One verified navigation destination.
@@ -79,32 +68,6 @@ class ApplicationDestination {
   final bool requiresTaskId;
 }
 
-/// One capability backed by a registered agent tool.
-class ApplicationOperation {
-  const ApplicationOperation({
-    required this.id,
-    required this.toolName,
-    required this.description,
-    required this.capabilityKinds,
-    required this.permissionRequirement,
-    this.permissionNote,
-  });
-
-  final String id;
-  final String toolName;
-  final String description;
-  final Set<ApplicationCapabilityKind> capabilityKinds;
-  final ApplicationPermissionRequirement permissionRequirement;
-  final String? permissionNote;
-
-  bool get isRead => capabilityKinds.contains(
-    ApplicationCapabilityKind.availableReadOperation,
-  );
-  bool get isWrite => capabilityKinds.contains(
-    ApplicationCapabilityKind.availableWriteOperation,
-  );
-}
-
 /// One verified application area or feature.
 class ApplicationArea {
   const ApplicationArea({
@@ -113,8 +76,7 @@ class ApplicationArea {
     required this.purpose,
     required this.aliases,
     required this.limitations,
-    required this.capabilityKinds,
-    this.operations = const [],
+    this.access = ApplicationAreaAccess.assistant,
   });
 
   final ApplicationAreaId id;
@@ -122,8 +84,7 @@ class ApplicationArea {
   final String purpose;
   final List<String> aliases;
   final List<String> limitations;
-  final Set<ApplicationCapabilityKind> capabilityKinds;
-  final List<ApplicationOperation> operations;
+  final ApplicationAreaAccess access;
 }
 
 /// One cross-feature relationship verified against schema and services.

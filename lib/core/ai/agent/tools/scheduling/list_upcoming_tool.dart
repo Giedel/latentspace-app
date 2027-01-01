@@ -1,4 +1,5 @@
 import '../../../../scheduling/scheduling_service.dart';
+import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
 import '../tool_arguments.dart';
@@ -22,6 +23,14 @@ class ListUpcomingTool implements AgentTool {
 
   @override
   String get risk => ToolRisk.safe;
+
+  @override
+  ToolBehavior get behavior => const ToolBehavior(
+    ApplicationAreaId.calendar,
+    ToolOperation.find,
+    RepeatEffect.reads,
+    isCommon: true,
+  );
 
   @override
   ToolReversibility get reversibility => ToolReversibility.noSideEffects;
