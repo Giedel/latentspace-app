@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:latentspace/core/ai/agent/gateway/action_gateway.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_engine.dart';
 import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 
@@ -9,6 +10,10 @@ class RecordingEngine implements StructuredInferenceEngine {
   RecordingEngine(this._engine);
 
   final InferenceEngine _engine;
+
+  /// Awaited just before an extra turn starts, to record what was done until
+  /// then.
+  Future<void> Function()? beforeSecondTurn;
   final List<String> _turns = [];
 
   /// The model's turns since the last call.
@@ -20,11 +25,15 @@ class RecordingEngine implements StructuredInferenceEngine {
 
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) async* {
-    final watch = Stopwatch()..start();
     final said = StringBuffer();
+    if (request.systemInstruction.contains(ActionGateway.actFirstInstruction)) {
+      said.write('(act first) ');
+    }
     if (request.messages.last case InferenceUserMessage(isFromApp: true)) {
       said.write('(second turn) ');
+      await beforeSecondTurn?.call();
     }
+    final watch = Stopwatch()..start();
     try {
       await for (final event
           in (_engine as StructuredInferenceEngine).generateTurn(request)) {

@@ -86,7 +86,12 @@ class EvaluationResult {
     required this.total,
     this.stopTime,
     this.error,
+    this.beforeSecondTurn,
   });
+
+  /// What the same request had achieved when an extra turn started. Without
+  /// that turn it would have ended there. Null when there was none.
+  final EvaluationResult? beforeSecondTurn;
 
   final EvaluationCase test;
   final List<DataChange> changes;
@@ -163,5 +168,6 @@ class EvaluationResult {
         '${call.name} ${call.arguments}${call.succeeded ? '' : ' (not done)'}',
     ],
     'prompts': prompts,
+    'before_second_turn': ?beforeSecondTurn?.toJson(),
   };
 }

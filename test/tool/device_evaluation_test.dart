@@ -7,6 +7,7 @@ import 'package:latentspace/core/ai/runtime/interfaces/inference_turn.dart';
 import '../../tool/device_evaluation/evaluation_case.dart';
 import '../../tool/device_evaluation/evaluation_cases.dart';
 import '../../tool/device_evaluation/evaluation_runner.dart';
+import '../../tool/device_evaluation/recording_engine.dart';
 
 /// Stands in for the model: answers each turn from [script].
 class _Model implements StructuredInferenceEngine {
@@ -24,16 +25,22 @@ class _Model implements StructuredInferenceEngine {
 
 void main() {
   late _Model model;
+  late RecordingEngine recording;
   late EvaluationRunner runner;
   late Directory temporary;
   final cases = evaluationCases(DateTime.now());
 
   setUp(() async {
     model = _Model();
-    final inference = InferenceCoordinator(model);
+    recording = RecordingEngine(model);
+    final inference = InferenceCoordinator(recording);
     await inference.loadModel('model');
     temporary = Directory.systemTemp.createTempSync('evaluation_test_');
-    runner = EvaluationRunner(inference: inference, temporary: temporary);
+    runner = EvaluationRunner(
+      inference: inference,
+      temporary: temporary,
+      recording: recording,
+    );
   });
   tearDown(() => temporary.deleteSync(recursive: true));
 
@@ -68,6 +75,44 @@ void main() {
     ]);
     expect(result.isCorrect, isFalse);
     expect(result.wrongChanges.single.table, 'notes');
+  });
+
+  // Run with and without --dart-define=ACT_FIRST=true and SECOND_TURN=true.
+  test('each experiment can be told apart in the recording', () async {
+    const actsFirst = bool.fromEnvironment('ACT_FIRST');
+    const givesSecondTurn = bool.fromEnvironment('SECOND_TURN');
+    recording.takeTurns();
+    final result = await run('add/two_things', [
+      call('inspectDomain', {'domain': 'todos', 'action': 'add'}),
+      call('create_todo', {'title': 'Buy balloons'}),
+      call('inspectDomain', {'domain': 'notes', 'action': 'add'}),
+      const InferenceTextDelta('I have added both.'),
+      call('create_note', {'title': 'Party', 'content': 'cake and music'}),
+      const InferenceTextDelta('Both are saved.'),
+    ]);
+    final turns = recording.takeTurns();
+    expect(turns.first, isNot(contains('(act first)')));
+    expect(
+      turns.skip(1),
+      everyElement(
+        actsFirst ? contains('(act first)') : isNot(contains('(act first)')),
+      ),
+    );
+    expect(
+      turns.where((turn) => turn.contains('(second turn)')),
+      hasLength(givesSecondTurn ? 1 : 0),
+    );
+
+    expect(result.isCorrect, givesSecondTurn);
+    final before = result.beforeSecondTurn;
+    expect(result.toJson().containsKey('before_second_turn'), givesSecondTurn);
+    if (!givesSecondTurn) return;
+    // Without the extra turn only the to-do would have been added.
+    expect(before!.isCorrect, isFalse);
+    expect(before.changes.single.table, 'todo_items');
+    expect(before.calls.single.name, 'create_todo');
+    expect(before.answer, contains('I have added both.'));
+    expect(before.total, lessThanOrEqualTo(result.total));
   });
 
   test('file requests stay in the temporary folder', () async {

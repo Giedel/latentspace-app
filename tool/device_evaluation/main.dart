@@ -22,6 +22,12 @@ const _run = String.fromEnvironment('EVAL_RUN', defaultValue: '1');
 /// Runs only cases whose id contains this.
 const _only = String.fromEnvironment('EVAL_ONLY');
 
+/// Experiments this build has switched on. Kept with every result.
+const _flags = [
+  if (bool.fromEnvironment('ACT_FIRST')) 'ACT_FIRST',
+  if (bool.fromEnvironment('SECOND_TURN')) 'SECOND_TURN',
+];
+
 final _status = ValueNotifier('Loading the model…');
 
 void main() {
@@ -83,6 +89,7 @@ Future<void> _evaluate() async {
   final runner = EvaluationRunner(
     inference: app.read(inferenceCoordinatorProvider),
     temporary: temporary,
+    recording: engine,
   );
   // Android pauses an app that is not on screen, which looks like a hang.
   var wasHidden = false;
@@ -95,7 +102,11 @@ Future<void> _evaluate() async {
       debugPrint('EVALUATION repeats ${test.id}: the app was not on screen');
       result = await _measure(runner, engine, test, () => wasHidden = false);
     }
-    final line = jsonEncode({...result.toJson(), 'turns': engine.takeTurns()});
+    final line = jsonEncode({
+      ...result.toJson(),
+      'flags': _flags,
+      'turns': engine.takeTurns(),
+    });
     file.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
     debugPrint('EVALUATION ${index + 1}/${cases.length} ${test.id}');
   }

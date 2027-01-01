@@ -22,6 +22,7 @@ import '../../test/core/notifications/fake_notification_gateway.dart';
 import '../../test/core/research/research_test_fakes.dart';
 import 'evaluation_case.dart';
 import 'evaluation_world.dart';
+import 'recording_engine.dart';
 
 /// Runs one request through the real chat, model, and tools.
 ///
@@ -31,11 +32,13 @@ class EvaluationRunner {
   EvaluationRunner({
     required this.inference,
     required this.temporary,
+    this.recording,
     this.limit = const Duration(minutes: 3),
   });
 
   final InferenceCoordinator inference;
   final Directory temporary;
+  final RecordingEngine? recording;
 
   /// A request that takes longer is stopped and counts as an error.
   final Duration limit;
@@ -117,8 +120,27 @@ class EvaluationRunner {
 
     String? error;
     Duration? stopTime;
+    EvaluationResult? beforeSecondTurn;
+    recording?.beforeSecondTurn = () async {
+      final words = state().streamingContent ?? '';
+      final introduction = state().agent.introduction;
+      beforeSecondTurn = EvaluationResult(
+        test: test,
+        changes: compareWorlds(before, await readWorld(database, base)),
+        answer: words.startsWith(introduction)
+            ? words.substring(introduction.length).trim()
+            : words.trim(),
+        introduction: introduction,
+        calls: await _calls(database),
+        prompts: [...prompts],
+        firstWords: firstWords,
+        total: clock.elapsed,
+      );
+    };
     try {
       for (final message in test.messages) {
+        // Only an extra turn for the last message can be compared.
+        beforeSecondTurn = null;
         // People need a moment to type, and the app uses it to get ready.
         await _untilPrepared();
         firstWords = null;
@@ -159,7 +181,9 @@ class EvaluationRunner {
       total: clock.elapsed,
       stopTime: stopTime,
       error: error,
+      beforeSecondTurn: beforeSecondTurn,
     );
+    recording?.beforeSecondTurn = null;
     subscription.close();
     return result;
   }

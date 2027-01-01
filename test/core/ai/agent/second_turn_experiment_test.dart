@@ -36,6 +36,13 @@ List<InferenceTurnEvent> _call(
 List<InferenceTurnEvent> _open(String domain, String action) =>
     _call(ActionDirectory.inspectDomain, {'domain': domain, 'action': action});
 
+List<List<int>> _orders(List<int> items) => items.isEmpty
+    ? [[]]
+    : [
+        for (final item in items)
+          for (final rest in _orders([...items]..remove(item))) [item, ...rest],
+      ];
+
 /// Replays one list of events per turn. Without a script it never answers.
 class _Engine implements StructuredInferenceEngine {
   final script = <List<InferenceTurnEvent>>[];
@@ -333,6 +340,111 @@ void main() {
     final todos = await db.select(db.todoItems).get();
     expect(todos.map((todo) => todo.title), ['Balloons']);
     expect(result.status, AgentTaskStatus.completed);
+  });
+
+  group('a change from before the note is never made again', () {
+    final reopen = _open('notes', 'add');
+    final again = _call('create_note', {'title': 'Party!', 'content': 'cake'});
+    final missing = _call('create_todo', {'title': 'Balloons'});
+
+    Future<List<String>> todos() async => [
+      for (final todo in await db.select(db.todoItems).get()) todo.title,
+    ];
+
+    /// The note was saved and the to-do only announced. Then [turns] follow.
+    Future<AgentRunResult> runAfterNote(List<List<InferenceTurnEvent>> turns) =>
+        run('add', [
+          _call('create_note', {'title': 'Party', 'content': 'cake'}),
+          _open('todos', 'add'),
+          _say('I added both.'),
+          ...turns,
+          for (var i = 0; i < 10; i++) _say('Both are saved.'),
+        ]);
+
+    test('in the same reply, after the missing change', () async {
+      await runAfterNote([
+        [...missing, ...reopen, ...again],
+      ]);
+      expect(engine.notes, hasLength(1));
+      expect(await todos(), ['Balloons']);
+      expect(await titles(), ['Party']);
+    });
+
+    test('in a later turn, after the missing change', () async {
+      await runAfterNote([missing, reopen, again]);
+      expect(await todos(), ['Balloons']);
+      expect(await titles(), ['Party']);
+      final results = engine.requests.last.messages
+          .whereType<InferenceToolResultsMessage>()
+          .expand((message) => message.results);
+      final refused = results.last.response;
+      expect(refused['status'], 'not_executed');
+      expect(refused['error'], contains('already'));
+    });
+
+    test('after the missing change was refused', () async {
+      await runAfterNote([
+        [
+          ..._call('create_todo', {'due_at': 'soon'}),
+          ...reopen,
+          ...again,
+        ],
+      ]);
+      expect(await todos(), isEmpty);
+      expect(await titles(), ['Party']);
+    });
+
+    test('in any order of calls, in one reply or one by one', () async {
+      final calls = [missing, reopen, again, _open('todos', 'add'), again];
+      final orders = _orders([0, 1, 2, 3, 4]);
+      expect(orders, hasLength(120));
+      for (final order in orders) {
+        for (final inOneReply in [true, false]) {
+          await db.delete(db.notes).go();
+          engine.script.clear();
+          final turns = [for (final i in order) calls[i]];
+          await runAfterNote(
+            inOneReply
+                ? [
+                    [for (final turn in turns) ...turn],
+                  ]
+                : turns,
+          );
+          expect(await titles(), ['Party'], reason: '$order $inOneReply');
+        }
+      }
+    });
+
+    test('a second item is not deleted instead', () async {
+      await note('Groceries');
+      await note('Trip');
+      await run('delete', [
+        _call('delete_note', {'item': 'Groceries'}),
+        _open('todos', 'add'),
+        _say('Done.'),
+        [
+          ...missing,
+          ..._open('notes', 'delete'),
+          ..._call('delete_note', {'item': 'Trip'}),
+        ],
+        _say('Done.'),
+      ]);
+      expect(prompts, hasLength(1));
+      expect(await titles(), ['Trip']);
+      expect(await todos(), ['Balloons']);
+    });
+
+    test('but the missing change may have several items', () async {
+      await runAfterNote([
+        [
+          ...missing,
+          ..._call('create_todo', {'title': 'Candles'}),
+          // Identical calls are refused as always.
+          ...missing,
+        ],
+      ]);
+      expect(await todos(), unorderedEquals(['Balloons', 'Candles']));
+    });
   });
 
   test('Stop during the extra turn ends the request', () async {

@@ -103,8 +103,10 @@ class ActionSession {
   final Set<String> _succeededChanges = {};
   bool _hadSecondTurn = false;
 
-  /// From the second turn until the model calls a function for the change.
-  bool _isCatchingUp = false;
+  /// Changing functions that had succeeded before the second turn. They stay
+  /// blocked until the request ends: the note must never lead to doing one of
+  /// them again, whatever the arguments and the order of calls.
+  Set<String> _lockedChanges = const {};
 
   /// What the user did not allow. It is not asked again in this request.
   final Set<String> _deniedCalls = {};
@@ -178,7 +180,8 @@ class ActionSession {
   bool _startSecondTurn() {
     final change = _intendedChange;
     if (!givesSecondTurn || _hadSecondTurn || change == null) return false;
-    _hadSecondTurn = _isCatchingUp = true;
+    _hadSecondTurn = true;
+    _lockedChanges = {..._succeededChanges};
     _messages.add(
       _secondTurnNote = InferenceUserMessage(
         '[This note is from the app, not the user. You opened '
@@ -214,7 +217,6 @@ class ActionSession {
     }
     if (!_isChange(call.name)) return;
     _intendedChange = null;
-    _isCatchingUp = false;
     if (domain != null && action != null) {
       _triedChanges.add((domain: domain.name, action: action));
     }
@@ -274,12 +276,13 @@ class ActionSession {
         });
         continue;
       }
-      if (_isCatchingUp && _succeededChanges.contains(call.name)) {
-        _reply(const {
-          'status': 'already_done',
+      if (_lockedChanges.contains(call.name)) {
+        // Not "already done": the model may have meant another item.
+        _reply({
+          'status': 'not_executed',
           'error':
-              'This function already succeeded. Do only what is still '
-              'missing.',
+              '${call.name} already succeeded earlier in this request, so '
+              'this call was not run. Say what was not done.',
         });
         continue;
       }
