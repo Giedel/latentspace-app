@@ -13,6 +13,7 @@ import '../../../../finance/finance_summary.dart';
 import '../../../../finance/money.dart';
 import '../../../../matching/word_matcher.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
@@ -448,6 +449,75 @@ abstract final class FinanceToolSupport {
         : normalized;
     return {'note': text, 'note_truncated': truncated};
   }
+
+  /// Compares a transaction with what creating or changing it asked for.
+  static ChangeState compareTransaction(
+    Object? stored,
+    Map<String, Object?> arguments,
+  ) => ChangeState.of(
+    isAsRequested:
+        stored is FinanceTransaction &&
+        hasValue(arguments['kind'], stored.kind) &&
+        hasValue(arguments['amount_minor'], stored.amountMinor) &&
+        hasValue(arguments['currency'], stored.currency) &&
+        hasText(optionalId(arguments, 'category_id'), stored.categoryId) &&
+        (arguments['clear_category'] != true || stored.categoryId == null) &&
+        hasValue(arguments['note'], stored.note) &&
+        hasValue(optionalDate(arguments, 'occurred_at'), stored.occurredAt),
+  );
+
+  /// Compares a budget with what creating or changing it asked for.
+  static ChangeState compareBudget(
+    Object? stored,
+    Map<String, Object?> arguments,
+  ) => ChangeState.of(
+    isAsRequested:
+        stored is FinanceBudget &&
+        hasText(optionalId(arguments, 'category_id'), stored.categoryId) &&
+        hasValue(arguments['amount_minor'], stored.amountMinor) &&
+        hasValue(arguments['currency'], stored.currency),
+  );
+
+  /// Compares a bill with what creating or changing it asked for.
+  static ChangeState compareBill(
+    Object? stored,
+    Map<String, Object?> arguments,
+  ) => ChangeState.of(
+    isAsRequested:
+        stored is FinanceBill &&
+        hasText(ToolArguments.optionalString(arguments, 'name'), stored.name) &&
+        hasValue(arguments['amount_minor'], stored.amountMinor) &&
+        hasValue(arguments['currency'], stored.currency) &&
+        hasValue(optionalFrequency(arguments)?.name, stored.frequency) &&
+        hasValue(optionalDate(arguments, 'due_on'), stored.nextDueOn) &&
+        hasText(optionalId(arguments, 'category_id'), stored.categoryId) &&
+        hasValue(arguments['show_on_calendar'], stored.showOnCalendar),
+  );
+
+  /// Compares a goal with what creating or changing it asked for.
+  static ChangeState compareGoal(
+    Object? stored,
+    Map<String, Object?> arguments,
+  ) => ChangeState.of(
+    isAsRequested:
+        stored is FinanceGoal &&
+        hasText(ToolArguments.optionalString(arguments, 'name'), stored.name) &&
+        hasValue(arguments['target_minor'], stored.targetMinor) &&
+        hasValue(arguments['saved_minor'], stored.savedMinor) &&
+        hasValue(arguments['currency'], stored.currency) &&
+        hasValue(optionalDate(arguments, 'target_date'), stored.targetDate),
+  );
+
+  /// Compares a category with what creating or changing it asked for.
+  static ChangeState compareCategory(
+    Object? stored,
+    Map<String, Object?> arguments,
+  ) => ChangeState.of(
+    isAsRequested:
+        stored is FinanceCategory &&
+        hasText(ToolArguments.optionalString(arguments, 'name'), stored.name) &&
+        hasValue(arguments['kind'], stored.kind),
+  );
 
   /// Converts expected finance errors into the tool error contract.
   ///

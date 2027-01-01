@@ -6,6 +6,7 @@ class ToolCallResponse {
     required this.toolName,
     required this.arguments,
     this.activity,
+    this.isIncomplete = false,
   });
 
   final String toolName;
@@ -13,23 +14,28 @@ class ToolCallResponse {
 
   /// The model's own name for this step, if it gave one.
   final String? activity;
+
+  /// Whether part of what the model asked for was already left out, such as a
+  /// category that does not exist.
+  final bool isIncomplete;
 }
 
-/// Record of one completed or failed tool invocation passed back to the model
-/// in subsequent steps.
+/// How one call ended, as passed back to the model in the next step.
 class AgentStepObservation {
   const AgentStepObservation({
     required this.toolName,
     required this.arguments,
     required this.output,
-    required this.isError,
+    required this.outcome,
   });
 
   final String toolName;
   final Map<String, Object?> arguments;
   final Map<String, Object?> output;
-  final bool isError;
+  final ExecutionOutcome outcome;
+
+  bool get isError => outcome != ExecutionOutcome.succeeded;
 
   /// Whether the user did not allow the call, so nothing ran.
-  bool get isDenied => output['error_code'] == ToolErrorCode.permissionDenied;
+  bool get isDenied => outcome == ExecutionOutcome.permissionDenied;
 }

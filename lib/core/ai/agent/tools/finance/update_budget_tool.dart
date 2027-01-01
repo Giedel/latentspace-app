@@ -2,13 +2,14 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Updates an active budget and returns a compact summary.
-class UpdateBudgetTool implements AgentTool {
+class UpdateBudgetTool implements AgentTool, ChecksChange {
   UpdateBudgetTool(this._finance);
 
   final FinanceService _finance;
@@ -81,4 +82,16 @@ class UpdateBudgetTool implements AgentTool {
       return ToolResult(FinanceToolSupport.updatedBudgetResult(budget));
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getBudget(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareBudget(after, arguments);
 }

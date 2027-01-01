@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../ai/agent/agent_status.dart';
+import '../ai/agent/tools/tool_outcome.dart';
 import '../conversations/conversation_status.dart';
 import '../database/app_database.dart';
 import '../database/daos/agent_task_dao.dart';
@@ -198,13 +199,14 @@ class CancelledInteractionCleanup {
       );
     }
 
-    final keptChanges = await _keptChanges(taskId);
-    if (keptChanges.isNotEmpty) {
+    final remaining = await _remainingChanges(taskId);
+    if (remaining.kept.isNotEmpty || remaining.unclear.isNotEmpty) {
       return CancellationCleanupResult(
         taskId: taskId,
         status: CancellationCleanupStatus.preservedForRecovery,
         reversal: reversal,
-        keptChanges: keptChanges,
+        keptChanges: remaining.kept,
+        unclearChanges: remaining.unclear,
         detail: 'changes_not_undone',
       );
     }
@@ -401,15 +403,16 @@ class CancelledInteractionCleanup {
         );
       }
 
-      final keptChanges = await _keptChanges(taskId);
-      if (keptChanges.isNotEmpty) {
+      final remaining = await _remainingChanges(taskId);
+      if (remaining.kept.isNotEmpty || remaining.unclear.isNotEmpty) {
         return CancellationCleanupResult(
           taskId: taskId,
           status: CancellationCleanupStatus.preservedForRecovery,
           reversal: reversal,
           discardedSnapshotFiles: discardedFiles,
           preservedSnapshotRows: snapshotIds.length,
-          keptChanges: keptChanges,
+          keptChanges: remaining.kept,
+          unclearChanges: remaining.unclear,
           detail: 'changes_not_undone',
         );
       }
@@ -488,16 +491,30 @@ class CancelledInteractionCleanup {
     });
   }
 
-  /// Completed changes of the task that nothing can undo.
-  Future<List<String>> _keptChanges(String taskId) async => [
-    for (final call in await _toolCalls.getForTask(taskId))
-      if ((call.riskLevel == ToolRisk.change ||
-              call.riskLevel == ToolRisk.destructive) &&
-          call.resultJson != null &&
-          call.errorDetails == null &&
-          !_undoableTools.contains(call.toolName))
-        call.toolName,
-  ];
+  /// Changes of the task that nothing can undo: those that were made, and those
+  /// where an error left it open whether they were made.
+  Future<({List<String> kept, List<String> unclear})> _remainingChanges(
+    String taskId,
+  ) async {
+    final kept = <String>[];
+    final unclear = <String>[];
+    for (final call in await _toolCalls.getForTask(taskId)) {
+      final result = call.resultJson;
+      if ((call.riskLevel != ToolRisk.change &&
+              call.riskLevel != ToolRisk.destructive) ||
+          result == null ||
+          _undoableTools.contains(call.toolName)) {
+        continue;
+      }
+      if (call.errorDetails == null) {
+        kept.add(call.toolName);
+      } else if (outcomeOf(result)?.outcome ==
+          ExecutionOutcome.outcomeUnknown) {
+        unclear.add(call.toolName);
+      }
+    }
+    return (kept: kept, unclear: unclear);
+  }
 
   /// Proves that [messageId] belongs to [task] and to no other task.
   Future<_MessageOwnership> _validateMessage({

@@ -3,13 +3,14 @@ import '../../../../memory/memory_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'memory_tool_support.dart';
 
 /// Updates an existing normal-sensitivity memory with a new revision.
-class CorrectMemoryTool implements AgentTool {
+class CorrectMemoryTool implements AgentTool, ChecksChange {
   CorrectMemoryTool(this._memory);
 
   final MemoryService _memory;
@@ -89,4 +90,22 @@ class CorrectMemoryTool implements AgentTool {
       });
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async =>
+      (await _memory.getById(MemoryToolSupport.requireId(arguments)))?.item;
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => ChangeState.of(
+    isAsRequested:
+        after is MemoryItem && MemoryToolSupport.hasValueOf(after, arguments),
+  );
 }

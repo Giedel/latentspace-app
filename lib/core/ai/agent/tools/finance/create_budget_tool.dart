@@ -2,12 +2,13 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a category budget and returns a compact summary.
-class CreateBudgetTool implements AgentTool {
+class CreateBudgetTool implements AgentTool, ChecksChange {
   CreateBudgetTool(this._finance);
 
   final FinanceService _finance;
@@ -76,6 +77,7 @@ class CreateBudgetTool implements AgentTool {
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();
       final budget = await _finance.createBudget(
+        id: context.toolCallId,
         categoryId: categoryId,
         amountMinor: amountMinor,
         currency: currency,
@@ -83,4 +85,21 @@ class CreateBudgetTool implements AgentTool {
       return ToolResult(FinanceToolSupport.createdBudgetResult(budget));
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _finance.getBudget(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareBudget(after, arguments);
 }

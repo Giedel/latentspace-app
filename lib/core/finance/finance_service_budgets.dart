@@ -7,6 +7,7 @@ mixin _BudgetOperations on _FinanceCore {
   /// The database allows one active budget per category; a second one fails
   /// with [FinanceErrorCode.budgetAlreadyExists].
   Future<FinanceBudget> createBudget({
+    String? id,
     required String categoryId,
     required int amountMinor,
     required String currency,
@@ -15,7 +16,7 @@ mixin _BudgetOperations on _FinanceCore {
     _validateBudgetAmount(amountMinor);
     _validateCurrency(currency);
     final now = _clock();
-    final id = _uuid.v4();
+    final newId = id ?? _uuid.v4();
     return _runWrite(
       () => _budgets.transaction(() async {
         final existing = await _budgets.findActiveBudgetForCategory(categoryId);
@@ -27,7 +28,7 @@ mixin _BudgetOperations on _FinanceCore {
         }
         await _budgets.insertBudget(
           FinanceBudgetsCompanion.insert(
-            id: id,
+            id: newId,
             categoryId: categoryId,
             amountMinor: amountMinor,
             currency: currency,
@@ -35,14 +36,20 @@ mixin _BudgetOperations on _FinanceCore {
             updatedAt: now,
           ),
         );
-        final created = await _budgets.findById(id);
+        final created = await _budgets.findById(newId);
         if (created == null) {
-          throw StateError('Failed to read back budget $id');
+          throw StateError('Failed to read back budget $newId');
         }
         return created;
       }),
       onSqlite: _budgetWriteError,
     );
+  }
+
+  /// Returns the active budget, or null when it is missing or deleted.
+  Future<FinanceBudget?> getBudget(String id) async {
+    final budget = await _budgets.findById(id);
+    return budget == null || budget.deletedAt != null ? null : budget;
   }
 
   /// Updates the active budget's limit or currency and returns the stored row.

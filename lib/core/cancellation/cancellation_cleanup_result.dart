@@ -39,6 +39,7 @@ class CancellationCleanupResult {
     this.preservedSnapshotRows = 0,
     this.preservedJournalEntries = 0,
     this.keptChanges = const [],
+    this.unclearChanges = const [],
     this.detail,
   }) : assert(removedMessages >= 0 && removedMessages <= 2),
        assert(discardedSnapshotFiles >= 0),
@@ -69,6 +70,9 @@ class CancellationCleanupResult {
 
   /// Tool names of completed changes that cannot be undone, in call order.
   final List<String> keptChanges;
+
+  /// Tool names of changes that reported an error and may have been made.
+  final List<String> unclearChanges;
 
   /// Fixed, content-free code explaining a non-success status.
   final String? detail;

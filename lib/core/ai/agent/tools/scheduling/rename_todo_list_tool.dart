@@ -1,13 +1,15 @@
+import '../../../../database/app_database.dart' show TodoList;
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Renames an active to-do list.
-class RenameTodoListTool implements AgentTool, FindsTarget {
+class RenameTodoListTool implements AgentTool, ChecksChange, FindsTarget {
   RenameTodoListTool(this._scheduling);
 
   final SchedulingService _scheduling;
@@ -71,4 +73,20 @@ class RenameTodoListTool implements AgentTool, FindsTarget {
     );
     return ToolResult({'id': list.id, 'name': list.name, 'updated': true});
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _scheduling.getList(SchedulingToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => ChangeState.of(
+    isAsRequested:
+        after is TodoList &&
+        hasText(ToolArguments.requireString(arguments, 'name'), after.name),
+  );
 }

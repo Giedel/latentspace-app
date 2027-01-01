@@ -37,21 +37,21 @@ mixin _ListOperations on _SchedulingCore {
   }
 
   /// Creates a list. Throws [ListNameTakenException] for a name in use.
-  Future<TodoList> createList(String name) async {
+  Future<TodoList> createList(String name, {String? id}) async {
     final resolved = _validateListName(name);
     final now = _clock();
-    final id = _uuid.v4();
+    final newId = id ?? _uuid.v4();
     return _lists.transaction(() async {
       await _requireFreeName(resolved);
       await _lists.insertList(
         TodoListsCompanion.insert(
-          id: id,
+          id: newId,
           name: resolved,
           createdAt: now,
           updatedAt: now,
         ),
       );
-      return _requireActiveList(id);
+      return _requireActiveList(newId);
     });
   }
 

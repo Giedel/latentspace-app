@@ -4,6 +4,7 @@ part of 'finance_service.dart';
 mixin _GoalOperations on _FinanceCore {
   /// Creates a goal of [targetMinor], optionally to reach by [targetDate].
   Future<FinanceGoal> createGoal({
+    String? id,
     required String name,
     required int targetMinor,
     required String currency,
@@ -15,24 +16,26 @@ mixin _GoalOperations on _FinanceCore {
     _validateSaved(savedMinor);
     _validateCurrency(currency);
     final now = _clock();
-    final id = _uuid.v4();
-    return _runWrite(() async {
-      await _goals.insertGoal(
-        FinanceGoalsCompanion.insert(
-          id: id,
-          name: resolvedName,
-          targetMinor: targetMinor,
-          savedMinor: Value(savedMinor),
-          currency: currency,
-          targetDate: Value(
-            targetDate == null ? null : _normalizeDate(targetDate),
+    final newId = id ?? _uuid.v4();
+    return _runWrite(
+      () => _goals.transaction(() async {
+        await _goals.insertGoal(
+          FinanceGoalsCompanion.insert(
+            id: newId,
+            name: resolvedName,
+            targetMinor: targetMinor,
+            savedMinor: Value(savedMinor),
+            currency: currency,
+            targetDate: Value(
+              targetDate == null ? null : _normalizeDate(targetDate),
+            ),
+            createdAt: now,
+            updatedAt: now,
           ),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-      return _requireActiveGoal(id);
-    });
+        );
+        return _requireActiveGoal(newId);
+      }),
+    );
   }
 
   /// Returns the active goal, or null when it is missing or deleted.
@@ -79,23 +82,25 @@ mixin _GoalOperations on _FinanceCore {
     final resolvedName = name == null ? null : _validateName(name);
     if (targetMinor != null) _validatePositiveAmount(targetMinor);
     if (savedMinor != null) _validateSaved(savedMinor);
-    return _runWrite(() async {
-      await _goals.updateGoal(
-        id,
-        FinanceGoalsCompanion(
-          name: Value.absentIfNull(resolvedName),
-          targetMinor: Value.absentIfNull(targetMinor),
-          savedMinor: Value.absentIfNull(savedMinor),
-          targetDate: clearTargetDate
-              ? const Value(null)
-              : Value.absentIfNull(
-                  targetDate == null ? null : _normalizeDate(targetDate),
-                ),
-          updatedAt: Value(_clock()),
-        ),
-      );
-      return _requireActiveGoal(id);
-    });
+    return _runWrite(
+      () => _goals.transaction(() async {
+        await _goals.updateGoal(
+          id,
+          FinanceGoalsCompanion(
+            name: Value.absentIfNull(resolvedName),
+            targetMinor: Value.absentIfNull(targetMinor),
+            savedMinor: Value.absentIfNull(savedMinor),
+            targetDate: clearTargetDate
+                ? const Value(null)
+                : Value.absentIfNull(
+                    targetDate == null ? null : _normalizeDate(targetDate),
+                  ),
+            updatedAt: Value(_clock()),
+          ),
+        );
+        return _requireActiveGoal(id);
+      }),
+    );
   }
 
   /// Adds [amountMinor] to what is saved, or takes it out when negative.

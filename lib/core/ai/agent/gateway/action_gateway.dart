@@ -6,6 +6,7 @@ import '../agent_status.dart';
 import '../tools/agent_tool.dart';
 import '../tools/scheduling/scheduling_tool_support.dart';
 import '../tools/tool_arguments.dart';
+import '../tools/tool_outcome.dart';
 import 'action_directory.dart';
 import 'action_values.dart';
 
@@ -19,9 +20,12 @@ sealed class GatewayDecision {
 /// Covers an opened domain, a call that has to be corrected, and a call that
 /// must not run again.
 class GatewayReply extends GatewayDecision {
-  const GatewayReply(this.response, {this.restoresText = false});
+  const GatewayReply(this.response, {this.outcome, this.restoresText = false});
 
   final Map<String, Object?> response;
+
+  /// Why the call did not run, or null when it only opened an area.
+  final ExecutionOutcome? outcome;
 
   /// Whether [response] is a stored result whose text the model had lost, and
   /// this is the first time it gets it back since an action ran.
@@ -36,7 +40,11 @@ class ActionRequested extends GatewayDecision {
     this.arguments, {
     this.targetWords,
     this.categoryName,
+    this.isIncomplete = false,
   });
+
+  /// Whether the category the model named does not exist and was left out.
+  final bool isIncomplete;
 
   /// The category the model named. The application must look up its id.
   final String? categoryName;
@@ -284,19 +292,29 @@ class ActionGateway {
           ? (items: [(id: words, label: words)], isCertain: true)
           : await (tool as FindsTarget).findTargets(words);
       if (!found.isCertain || found.items.length != 1) {
-        return GatewayReply(_unclearItem(words, found));
+        return GatewayReply(
+          _unclearItem(words, found),
+          outcome: ExecutionOutcome.unclearTarget,
+        );
       }
       arguments = {...arguments, 'id': found.items.single.id};
     }
     final key = _key(requested.toolName, arguments);
     if (_deniedCalls.contains(key) ||
         _isOnlineDenied && tool.risk == ToolRisk.external) {
-      return const GatewayReply(_denied);
+      return const GatewayReply(
+        _denied,
+        outcome: ExecutionOutcome.permissionDenied,
+      );
     }
     if (_succeeded[key] case final earlier?) {
       return _repeated(key, tool, earlier, isShortened: isShortened(earlier));
     }
-    return ActionRequested(requested.toolName, arguments);
+    return ActionRequested(
+      requested.toolName,
+      arguments,
+      isIncomplete: _remark != null,
+    );
   }
 
   GatewayReply _repeated(
@@ -308,14 +326,18 @@ class ActionGateway {
     if (isShortened && tool.behavior.operation.isLookup) {
       // A copy, because the conversation tracks each answer on its own.
       final again = _succeeded[key] = {...earlier};
-      return GatewayReply(again, restoresText: _restored.add(key));
+      return GatewayReply(
+        again,
+        outcome: ExecutionOutcome.alreadyDone,
+        restoresText: _restored.add(key),
+      );
     }
     return GatewayReply({
       'status': 'already_done',
       'error':
           'This exact call already succeeded.'
           '${isShortened ? '' : ' Its result is above.'}',
-    });
+    }, outcome: ExecutionOutcome.alreadyDone);
   }
 
   /// Shows the model what [words] could mean, so that it can pick or ask.
@@ -362,7 +384,11 @@ class ActionGateway {
     }
     _collectIds(result);
     final answer = {
-      'status': outcome.isError ? 'failed' : 'done',
+      'status': switch (outcome.outcome) {
+        ExecutionOutcome.succeeded => 'done',
+        ExecutionOutcome.outcomeUnknown => 'unknown',
+        _ => 'failed',
+      },
       ...result,
       if (!outcome.isError) 'remark': ?_remark,
     };
@@ -457,15 +483,19 @@ class ActionGateway {
     final owner = directory.ownerOf(call.name);
     if (owner == null) {
       if (directory.whyToolUnavailable(call.name) case final reason?) {
-        return _unavailable(reason);
+        return _unavailable(reason, outcome: ExecutionOutcome.unavailable);
       }
-      return _reject('Unknown function. Call inspectDomain first.');
+      return _reject(
+        'Unknown function. Call inspectDomain first.',
+        outcome: ExecutionOutcome.unavailable,
+      );
     }
     final tool = owner.tools.firstWhere((tool) => tool.name == call.name);
     if (!_tools.contains(tool)) {
       return _reject(
         '${call.name} is not open. Call inspectDomain with domain '
         '${owner.name} and action ${DomainAction.of(tool).name} first.',
+        outcome: ExecutionOutcome.unavailable,
       );
     }
     final schema = tool.parameterSchema;
@@ -482,7 +512,11 @@ class ActionGateway {
     if (tool is FindsTarget) {
       targetWords = '${given[_item] ?? given['id'] ?? ''}'.trim();
       if (targetWords.isEmpty) {
-        return _reject('item is required: its name or id', tool: tool);
+        return _reject(
+          'item is required: its name or id',
+          tool: tool,
+          outcome: ExecutionOutcome.invalidArguments,
+        );
       }
       given = {...given, 'id': 'to be found'}..remove(_item);
     }
@@ -506,7 +540,11 @@ class ActionGateway {
           ActionValues.problemForModel(error),
     ];
     if (problems.isNotEmpty) {
-      return _reject(problems.join('; '), tool: tool);
+      return _reject(
+        problems.join('; '),
+        tool: tool,
+        outcome: ExecutionOutcome.invalidArguments,
+      );
     }
     return ActionRequested(
       call.name,
@@ -547,15 +585,22 @@ class ActionGateway {
           : value,
   };
 
-  GatewayReply _unavailable(String reason) =>
-      GatewayReply({'status': 'unavailable', 'error': reason});
+  GatewayReply _unavailable(String reason, {ExecutionOutcome? outcome}) =>
+      GatewayReply({
+        'status': 'unavailable',
+        'error': reason,
+      }, outcome: outcome);
 
   /// Says plainly that nothing ran, so the model cannot report success.
-  GatewayReply _reject(String error, {AgentTool? tool}) => GatewayReply({
+  GatewayReply _reject(
+    String error, {
+    AgentTool? tool,
+    ExecutionOutcome? outcome,
+  }) => GatewayReply({
     'status': 'not_executed',
     'error': error,
     if (tool != null) 'parameters': _schemaFor(tool),
-  });
+  }, outcome: outcome);
 
   static String _firstSentence(String description) {
     final end = description.indexOf('. ');

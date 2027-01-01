@@ -120,10 +120,18 @@ class CancellationReport {
           reasonLines: reasonLines,
         );
       case CancellationCleanupStatus.preservedForRecovery
-          when cleanup.keptChanges.isNotEmpty:
+          when cleanup.keptChanges.isNotEmpty ||
+              cleanup.unclearChanges.isNotEmpty:
         return _build(
           tone: CancellationReportTone.warning,
-          statusLines: [_keptLine(cleanup.keptChanges)],
+          statusLines: [
+            if (cleanup.keptChanges.isNotEmpty)
+              'Finished before you stopped, and not undone: '
+                  '${_named(cleanup.keptChanges)}.',
+            if (cleanup.unclearChanges.isNotEmpty)
+              'Reported an error, and may have been saved: '
+                  '${_named(cleanup.unclearChanges)}.',
+          ],
           summary: cleanup.reversal,
           reasonLines: reasonLines,
           retentionLine: 'The task was kept in your history.',
@@ -166,19 +174,17 @@ class CancellationReport {
     );
   }
 
-  /// Names changes that were finished before the stop and stay in place.
-  static String _keptLine(List<String> toolNames) {
+  /// The changes as the user knows them, each once.
+  static String _named(List<String> toolNames) {
     final counts = <String, int>{};
     for (final name in toolNames) {
       final label = toolActivityLabel(name);
       counts[label] = (counts[label] ?? 0) + 1;
     }
-    final labels = [
+    return [
       for (final MapEntry(:key, :value) in counts.entries)
         value == 1 ? key : '$key ($value times)',
-    ];
-    return 'Finished before you stopped, and not undone: '
-        '${labels.join(', ')}.';
+    ].join(', ');
   }
 
   static List<String> _countLines(ReversalSummary summary) {

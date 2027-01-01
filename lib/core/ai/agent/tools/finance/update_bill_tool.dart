@@ -2,13 +2,15 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Updates an active recurring bill.
-class UpdateBillTool implements AgentTool, FindsTarget, FindsCategory {
+class UpdateBillTool
+    implements AgentTool, ChecksChange, FindsTarget, FindsCategory {
   UpdateBillTool(this._finance);
 
   final FinanceService _finance;
@@ -121,4 +123,16 @@ class UpdateBillTool implements AgentTool, FindsTarget, FindsCategory {
       });
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getBill(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareBill(after, arguments);
 }

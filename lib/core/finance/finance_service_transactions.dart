@@ -8,6 +8,7 @@ mixin _TransactionOperations on _FinanceCore {
   /// [categoryId] must name an active category; omitting it leaves the
   /// transaction uncategorized.
   Future<FinanceTransaction> createTransaction({
+    String? id,
     required String kind,
     required int amountMinor,
     required String currency,
@@ -22,12 +23,12 @@ mixin _TransactionOperations on _FinanceCore {
     if (categoryId != null) await _requireActiveCategory(categoryId);
     final occurred = _normalizeDate(occurredAt);
     final now = _clock();
-    final id = _uuid.v4();
+    final newId = id ?? _uuid.v4();
     return _runWrite(
       () => _transactions.transaction(() async {
         await _transactions.insertTransaction(
           FinanceTransactionsCompanion.insert(
-            id: id,
+            id: newId,
             kind: resolvedKind,
             amountMinor: amountMinor,
             currency: currency,
@@ -42,9 +43,9 @@ mixin _TransactionOperations on _FinanceCore {
             updatedAt: now,
           ),
         );
-        final created = await _transactions.findById(id);
+        final created = await _transactions.findById(newId);
         if (created == null) {
-          throw StateError('Failed to read back transaction $id');
+          throw StateError('Failed to read back transaction $newId');
         }
         return created;
       }),

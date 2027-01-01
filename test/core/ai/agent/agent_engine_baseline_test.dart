@@ -2,10 +2,9 @@
 //
 // These tests describe today's behaviour, not the wanted one. Each names the
 // finding in docs/architecture/AGENT_ENGINE.md and the phase that changes it.
-// That phase replaces the test on purpose. Finding 1 was replaced in E-1 by
-// agent_limits_test.dart.
-import 'dart:convert';
-
+// That phase replaces the test on purpose: finding 1 in E-1 by
+// agent_limits_test.dart, findings 11 and 12 in E-4 by
+// execution_outcomes_test.dart and change_outcomes_test.dart.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_runner.dart';
@@ -126,8 +125,6 @@ void main() {
       db.agentTaskDao.getByStatuses(AgentTaskStatus.all);
   Future<List<AgentToolCall>> callsOf(AgentRunResult result) =>
       db.agentToolCallDao.getForTask(result.taskId);
-  Map<String, Object?> resultOf(AgentToolCall call) =>
-      jsonDecode(call.resultJson!) as Map<String, Object?>;
   bool failed(AgentToolCall call) => call.errorDetails != null;
 
   Future<List<Note>> notes() =>
@@ -135,10 +132,6 @@ void main() {
   Future<void> note(String title) => container
       .read(notesServiceProvider)
       .createNote(title: title, content: 'Body');
-
-  Future<int> rows(String table) async =>
-      (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle())
-          .read<int>('n');
 
   test('finding 2: a claim after a failure is stored as completed and shown as '
       'work (E-5)', () async {
@@ -164,17 +157,20 @@ void main() {
     );
   });
 
-  test('finding 3: a refused call leaves no trace (E-4, E-5)', () async {
-    engine
-      ..calls([_call('create_note')])
-      ..says('I saved your note.');
-    final result = await run(_open('notes', 'add'));
+  test(
+    'finding 3: a request with only a refused call leaves no trace (E-5)',
+    () async {
+      engine
+        ..calls([_call('create_note')])
+        ..says('I saved your note.');
+      final result = await run(_open('notes', 'add'));
 
-    expect(result.status, AgentTaskStatus.completed);
-    expect(result.taskId, isEmpty);
-    expect(await tasks(), isEmpty);
-    expect(await notes(), isEmpty);
-  });
+      expect(result.status, AgentTaskStatus.completed);
+      expect(result.taskId, isEmpty);
+      expect(await tasks(), isEmpty);
+      expect(await notes(), isEmpty);
+    },
+  );
 
   test(
     'finding 4: later changes of a turn run after one failed (E-5)',
@@ -207,110 +203,6 @@ void main() {
       final result = await run(_open('notes', 'change'));
 
       expect((await callsOf(result)).map(failed), [true, true, true, true]);
-    },
-  );
-
-  group('finding 11: success can be less than was asked (E-4)', () {
-    test('a reminder that cannot alert', () async {
-      notifications
-        ..permissionGranted = false
-        ..grantOnRequest = false;
-      engine
-        ..calls([
-          _call('create_reminder', {
-            'title': 'Call',
-            'trigger_at': '2030-05-07T16:00',
-          }),
-        ])
-        ..says('I will remind you.');
-      final result = await run(_open('calendar', 'add'));
-      final call = (await callsOf(result)).single;
-
-      expect(failed(call), isFalse);
-      expect(resultOf(call)['alert'], 'off');
-      expect(result.status, AgentTaskStatus.completed);
-    });
-
-    test('a transaction without the category that was named', () async {
-      engine
-        ..calls([
-          _call('create_transaction', {
-            'kind': 'expense',
-            'amount': 120,
-            'currency': 'PHP',
-            'category': 'Zebra',
-            'occurred_at': '2026-12-27',
-          }),
-        ])
-        ..says('Added to Zebra.');
-      final result = await run(_open('finances', 'add'));
-
-      expect((await callsOf(result)).map(failed), [false]);
-      final saved = await container
-          .read(financeServiceProvider)
-          .listTransactions();
-      expect(saved.single.categoryId, isNull);
-    });
-
-    test('a memory that was already there', () async {
-      final save = _call('save_memory', {
-        'kind': 'preference',
-        'value': 'Likes tea',
-      });
-      for (var i = 0; i < 2; i++) {
-        engine
-          ..calls([save])
-          ..says('Saved.');
-      }
-      await run(_open('memory', 'add'));
-      final second = (await callsOf(await run(_open('memory', 'add')))).single;
-
-      expect(failed(second), isFalse);
-      expect(resultOf(second)['outcome'], 'duplicate');
-      expect(await rows('memory_items'), 1);
-    });
-
-    test('a failed to-do leaves the list it made', () async {
-      await db.customStatement(
-        'CREATE TRIGGER no_todos BEFORE INSERT ON todo_items '
-        "BEGIN SELECT RAISE(ABORT, 'full'); END",
-      );
-      engine
-        ..calls([
-          _call('create_todo', {'title': 'Milk', 'list': 'Shopping'}),
-        ])
-        ..says('That did not work.');
-      final result = await run(_open('todos', 'add'));
-
-      expect((await callsOf(result)).map(failed), [true]);
-      expect(await rows('todo_items'), 0);
-      expect(await rows('todo_lists'), 1);
-    });
-  });
-
-  test(
-    'finding 12: an error after the write invites a second copy (E-4, E-5)',
-    () async {
-      // The row is stored, but reading it back fails.
-      await db.customStatement(
-        'CREATE TRIGGER unreadable AFTER INSERT ON todo_items '
-        "BEGIN UPDATE todo_items SET created_at = 'broken' WHERE id = NEW.id; END",
-      );
-      final create = _call('create_todo', {'title': 'Milk'});
-      engine
-        ..calls([create])
-        ..calls([create])
-        ..says('I could not save it.');
-      final result = await run(_open('todos', 'add'));
-      final calls = await callsOf(result);
-
-      expect(calls.map(failed), [true, true]);
-      expect(
-        calls.map((call) => resultOf(call)['error_code']),
-        everyElement('execution_failed'),
-        reason: 'nothing says that data may have changed',
-      );
-      expect(await rows('todo_items'), 2);
     },
   );
 }

@@ -25,9 +25,11 @@ import 'agent_status.dart';
 import 'agent_task_ending.dart';
 import 'agent_tool_step.dart';
 import 'cancellation_manager.dart';
+import 'gateway/action_directory.dart';
 import 'gateway/action_gateway.dart';
 import 'tools/agent_tool.dart';
 import 'tools/tool_executor.dart';
+import 'tools/tool_outcome.dart';
 import 'tools/tool_permissions.dart';
 import 'tools/tool_registry.dart';
 
@@ -303,8 +305,7 @@ class AgentRunner {
 
     Future<({String? answer, AgentLimit? limit})> stopAt(
       AgentLimit limit,
-    ) async =>
-        (answer: await _lastWords(conversation, _operation(run)), limit: limit);
+    ) async => (answer: await _lastWords(conversation, run), limit: limit);
 
     while (true) {
       if (conversation.nextCall != null) {
@@ -322,10 +323,19 @@ class AgentRunner {
             isShortened: conversation.isShortened,
           );
           switch (decision) {
-            case GatewayReply(:final response, :final restoresText):
+            case GatewayReply(
+              :final response,
+              :final outcome,
+              :final restoresText,
+            ):
+              await _recordRefusal(run, call, outcome, response);
               conversation.answer(response);
               hasProgress = hasProgress || restoresText;
-            case ActionRequested(:final toolName, :final arguments):
+            case ActionRequested(
+              :final toolName,
+              :final arguments,
+              :final isIncomplete,
+            ):
               if (actions >= limits.actions) {
                 return stopAt(AgentLimit.actions);
               }
@@ -336,6 +346,7 @@ class AgentRunner {
                   toolName: toolName,
                   arguments: arguments,
                   activity: activity,
+                  isIncomplete: isIncomplete,
                 ),
               );
               _throwIfCancelled();
@@ -373,19 +384,32 @@ class AgentRunner {
   /// Returns null when that fails too. The user then sees the plain reason.
   Future<String?> _lastWords(
     AgentConversation conversation,
-    InferenceOperation operation,
+    AgentToolRun? run,
   ) async {
-    while (conversation.nextCall != null) {
-      conversation.answer(const {
-        'status': 'not_executed',
-        'error': 'The limit of this request was reached, so it was not done.',
-      });
+    const notRun = {
+      'status': 'not_executed',
+      'error': 'The limit of this request was reached, so it was not done.',
+    };
+    for (
+      var call = conversation.nextCall;
+      call != null;
+      call = conversation.nextCall
+    ) {
+      await _recordRefusal(
+        run,
+        call,
+        call.name == ActionDirectory.inspectDomain
+            ? null
+            : ExecutionOutcome.notRun,
+        notRun,
+      );
+      conversation.answer(notRun);
     }
     _throwIfCancelled();
     final InferenceModelMessage reply;
     try {
       reply = await _model.run(
-        operation,
+        _operation(run),
         conversation.nextTurn(isLast: true),
         onText: conversation.showText,
       );
@@ -398,6 +422,27 @@ class AgentRunner {
     }
     _throwIfCancelled();
     return conversation.addLast(reply);
+  }
+
+  /// Stores a call that was refused. [outcome] is null for one that only opens
+  /// an area, which is no step of its own.
+  Future<void> _recordRefusal(
+    AgentToolRun? run,
+    InferenceToolCall call,
+    ExecutionOutcome? outcome,
+    Map<String, Object?> response,
+  ) async {
+    if (run == null || outcome == null) return;
+    await _toolStep.recordRefusal(
+      run,
+      ToolCallResponse(
+        toolName: call.name,
+        arguments: {...call.arguments}..remove(ActionGateway.activity),
+        activity: ActionGateway.activityOf(call),
+      ),
+      outcome: outcome,
+      reason: '${response['error'] ?? 'Its result was given again.'}',
+    );
   }
 
   /// Turns before the first action belong to no stored task yet.

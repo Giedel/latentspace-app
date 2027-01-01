@@ -2,13 +2,15 @@ import '../../../../notes/notes_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'notes_tool_support.dart';
 
 /// Soft-deletes an active note.
-class DeleteNoteTool implements AgentTool, NamesTarget, FindsTarget {
+class DeleteNoteTool
+    implements AgentTool, ChecksChange, NamesTarget, FindsTarget {
   DeleteNoteTool(this._notes);
 
   final NotesService _notes;
@@ -87,4 +89,16 @@ class DeleteNoteTool implements AgentTool, NamesTarget, FindsTarget {
       return ToolResult({'id': note.id, 'title': note.title, 'deleted': true});
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _notes.getActiveNote(ToolArguments.requireString(arguments, 'id').trim());
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => deletedState(before, after);
 }

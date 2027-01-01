@@ -142,10 +142,10 @@ abstract final class ResearchToolSupport {
       FetchFailureKind.tooManyRedirects => const ToolExecutionException(
         'Too many redirects.',
       ),
-      FetchFailureKind.timeout => const ToolExecutionException(
+      FetchFailureKind.timeout => const ToolTemporaryException(
         'The request timed out.',
       ),
-      FetchFailureKind.networkFailure => const ToolExecutionException(
+      FetchFailureKind.networkFailure => const ToolTemporaryException(
         'The network request failed.',
       ),
       FetchFailureKind.responseTooLarge => const ToolExecutionException(

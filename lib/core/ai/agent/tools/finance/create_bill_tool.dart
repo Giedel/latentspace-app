@@ -2,13 +2,14 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a recurring bill.
-class CreateBillTool implements AgentTool, FindsCategory {
+class CreateBillTool implements AgentTool, ChecksChange, FindsCategory {
   CreateBillTool(this._finance);
 
   final FinanceService _finance;
@@ -99,6 +100,7 @@ class CreateBillTool implements AgentTool, FindsCategory {
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();
       final bill = await _finance.createBill(
+        id: context.toolCallId,
         name: name,
         amountMinor: amountMinor,
         currency: currency,
@@ -113,4 +115,21 @@ class CreateBillTool implements AgentTool, FindsCategory {
       });
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _finance.getBill(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareBill(after, arguments);
 }

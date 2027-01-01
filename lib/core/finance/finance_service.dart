@@ -33,6 +33,10 @@ part 'finance_service_transactions.dart';
 /// [_TransactionOperations], [_BudgetOperations], [_BillOperations],
 /// [_GoalOperations] and [_SummaryOperations], sharing the validation helpers of [_FinanceCore].
 ///
+/// Every write shares one transaction with reading it back, so an error inside
+/// an operation means that nothing was saved. A create operation takes an
+/// optional id, so a caller that got an error can look up whether it was saved.
+///
 /// Invalid input and missing or soft-deleted targets fail with
 /// [FinanceException] carrying a safe message, never a raw database error.
 /// Reads return null or an empty list instead.

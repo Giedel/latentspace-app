@@ -403,4 +403,24 @@ void main() {
     ]);
     expect(report.messageText, isNot(contains('No changes were left')));
   });
+
+  test('a change that may have been saved is named as unsure', () {
+    final report = CancellationReport.fromRunResult(
+      const AgentRunResult(
+        taskId: 'task-1',
+        status: AgentTaskStatus.cancelled,
+        cancellationCleanup: CancellationCleanupResult(
+          taskId: 'task-1',
+          status: CancellationCleanupStatus.preservedForRecovery,
+          unclearChanges: ['create_transaction'],
+          detail: 'changes_not_undone',
+        ),
+      ),
+    )!;
+
+    expect(
+      report.lines.first,
+      'Reported an error, and may have been saved: creating a transaction.',
+    );
+  });
 }

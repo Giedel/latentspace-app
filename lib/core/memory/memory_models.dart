@@ -253,6 +253,7 @@ class MemoryLinkInput {
 /// `MemoryService.contribute`.
 class MemoryContribution {
   const MemoryContribution({
+    this.id,
     required this.value,
     required this.kind,
     required this.source,
@@ -265,6 +266,10 @@ class MemoryContribution {
     this.workspaceId,
     this.expiresAt,
   });
+
+  /// The id a new memory gets, so a caller that got an error can look up
+  /// whether it was saved. Random when null.
+  final String? id;
 
   final String value;
   final MemoryKind kind;

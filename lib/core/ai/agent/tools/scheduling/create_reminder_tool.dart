@@ -1,14 +1,16 @@
+import '../../../../database/app_database.dart' show Reminder;
 import '../../../../notifications/reminder_notification_service.dart';
 import '../../../../scheduling/scheduling_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'scheduling_tool_support.dart';
 
 /// Creates a reminder and returns a bounded summary.
-class CreateReminderTool implements AgentTool {
+class CreateReminderTool implements AgentTool, ChecksChange {
   CreateReminderTool(this._scheduling, this._notifications);
 
   final SchedulingService _scheduling;
@@ -85,6 +87,7 @@ class CreateReminderTool implements AgentTool {
     context.throwIfCancelled();
     final reminder = await SchedulingToolSupport.guard(
       () => _scheduling.createReminder(
+        id: context.toolCallId,
         title: title,
         triggerAt: triggerAt,
         eventId: eventId,
@@ -98,5 +101,30 @@ class CreateReminderTool implements AgentTool {
       ...SchedulingToolSupport.createdReminderResult(reminder),
       ...SchedulingToolSupport.alertNotice(alert),
     });
+  }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _scheduling.getReminder(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) {
+    if (after is! Reminder) return ChangeState.other;
+    return SchedulingToolSupport.compareReminder(
+      after,
+      arguments,
+      triggerAt: SchedulingToolSupport.requireInstant(arguments, 'trigger_at'),
+      result: result,
+    );
   }
 }

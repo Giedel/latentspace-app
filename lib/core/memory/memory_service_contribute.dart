@@ -80,7 +80,7 @@ mixin _ContributeOperations on _MemoryCore {
           );
         }
 
-        final id = _uuid.v4();
+        final id = input.id ?? _uuid.v4();
         await _items.insertItem(
           MemoryItemsCompanion.insert(
             id: id,
@@ -149,6 +149,14 @@ mixin _ContributeOperations on _MemoryCore {
       _storageFailure();
     }
   }
+
+  /// The live memory that [contribute] would return as a duplicate of [value] in
+  /// [workspaceId], or null.
+  Future<MemoryItem?> findSame(String value, {String? workspaceId}) =>
+      _findActiveInWorkspaceByHash(
+        _policy.hashOf(_policy.normalizeValue(value)),
+        _policy.validateWorkspaceId(workspaceId),
+      );
 
   /// Replaces the value of one memory with a new revision.
   ///

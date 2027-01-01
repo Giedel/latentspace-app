@@ -20,6 +20,7 @@ class _FailingCreateNotesService extends NotesService {
 
   @override
   Future<Note> createNote({
+    String? id,
     String? title,
     required String content,
     String? richContent,

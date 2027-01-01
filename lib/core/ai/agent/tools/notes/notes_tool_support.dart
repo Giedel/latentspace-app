@@ -1,5 +1,7 @@
 import '../../../../database/app_database.dart' show Note;
 import '../../../../notes/note_document.dart';
+import '../change_check.dart';
+import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 
 /// Shared limits, formatting, and error adaptation for Notes tools.
@@ -100,6 +102,23 @@ abstract final class NotesToolSupport {
       'content_length': content.length,
       'untrusted_content_notice': untrustedContentNotice,
     };
+  }
+
+  /// Compares a note with what creating or changing it asked for.
+  static ChangeState compare(Object? stored, Map<String, Object?> arguments) {
+    final content = ToolArguments.optionalString(arguments, 'content');
+    return ChangeState.of(
+      isAsRequested:
+          stored is Note &&
+          hasText(
+            ToolArguments.optionalString(arguments, 'title'),
+            stored.title,
+          ) &&
+          hasValue(arguments['pinned'], stored.pinnedAt != null) &&
+          (content == null ||
+              content == readableContent(stored) ||
+              contentFrom(content).content == stored.content),
+    );
   }
 
   /// Converts expected domain errors into the tool error contract.

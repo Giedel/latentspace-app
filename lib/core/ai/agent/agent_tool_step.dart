@@ -16,6 +16,7 @@ import 'agent_runner_models.dart';
 import 'agent_status.dart';
 import 'cancellation_manager.dart';
 import 'tools/agent_tool.dart';
+import 'tools/change_check.dart';
 import 'tools/tool_arguments.dart';
 import 'tools/tool_exceptions.dart';
 import 'tools/tool_executor.dart';
@@ -115,50 +116,59 @@ class AgentToolStep {
 
     var approvalState = ApprovalState.notRequired;
 
-    Future<AgentStepObservation> recordFailure(
-      Object error,
-      StackTrace stackTrace,
-    ) async {
-      final outcome = toolOutcomeFromException(
-        error,
-        toolName: call.toolName,
-        stackTrace: stackTrace,
-      );
-      _logToolDiagnostic(call.toolName, outcome.diagnostic);
-      final cancelledAtSettlement = _cancellation.isTokenCancelled;
+    Future<AgentStepObservation> settle(SettledCall settled) async {
+      _logToolDiagnostic(call.toolName, settled.diagnostic);
+      final isCancelledNow = _cancellation.isTokenCancelled;
       final completedAt = DateTime.now();
       await _toolCallDao.complete(
         toolCallId,
-        resultJson: jsonEncode(outcome.toAuditJson()),
-        errorDetails: outcome.userMessage,
+        resultJson: jsonEncode(settled.toAuditJson()),
+        errorDetails: settled.userMessage,
         completedAt: completedAt,
       );
-      final cancellationObservedAtPersistenceCheckpoint =
-          _cancellation.isTokenCancelled;
+      final isCancelledLater = _cancellation.isTokenCancelled;
       await _events.append(
         taskId: task.id,
         attemptNumber: attempt,
         eventType: AgentEventType.toolFinished,
-        description: '$safeToolName failed: ${outcome.userMessage}',
-        status: AgentEventStatus.failed,
+        description: settled.isError
+            ? '$safeToolName failed: ${settled.userMessage}'
+            : '$safeToolName succeeded',
+        status: settled.isError
+            ? AgentEventStatus.failed
+            : AgentEventStatus.success,
         toolCallId: toolCallId,
         metadataJson: _toolOutcomeMetadata(
-          outcome: AgentEventMetadata.failed,
-          cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint:
-              cancellationObservedAtPersistenceCheckpoint,
+          outcome: settled.isError
+              ? AgentEventMetadata.failed
+              : AgentEventMetadata.completed,
+          cancelledAtSettlement: isCancelledNow,
+          cancellationObservedAtPersistenceCheckpoint: isCancelledLater,
         ),
         completedAt: completedAt,
       );
       return AgentStepObservation(
         toolName: safeToolName,
         arguments: call.arguments,
-        output: outcome.toModelObservation(),
-        isError: true,
+        output: settled.toModelObservation(),
+        outcome: settled.outcome,
       );
     }
 
+    final context = ToolContext(
+      fileSystem: run.fileSystem,
+      snapshots: run.snapshots,
+      filesystemActions: run.filesystemActions,
+      taskId: task.id,
+      workspaceId: task.workspaceId,
+      toolCallId: toolCallId,
+      cancellation: _cancellation.activeCancellation,
+    );
+    var hasStarted = false;
+    Object? before;
+
     try {
+      var mayRun = false;
       if (tool != null) {
         final validationErrors = ToolArgumentValidator.validate(
           call.arguments,
@@ -181,6 +191,7 @@ class AgentToolStep {
           } else {
             approvalState = decision.state;
           }
+          mayRun = approvalState != ApprovalState.denied;
         }
       }
 
@@ -188,49 +199,19 @@ class AgentToolStep {
       await _toolCallDao.setApprovalState(toolCallId, approvalState);
       _cancellation.throwIfCancelled();
 
+      if (tool case final ChecksChange check when mayRun) {
+        before = await _readBefore(check, context, call.arguments);
+        _cancellation.throwIfCancelled();
+      }
+      hasStarted = true;
       final result = await run.executor.execute(
         toolName: call.toolName,
         arguments: call.arguments,
-        context: ToolContext(
-          fileSystem: run.fileSystem,
-          snapshots: run.snapshots,
-          filesystemActions: run.filesystemActions,
-          taskId: task.id,
-          workspaceId: task.workspaceId,
-          toolCallId: toolCallId,
-          cancellation: _cancellation.activeCancellation,
-        ),
+        context: context,
         approvalState: approvalState,
       );
-      final cancelledAtSettlement = _cancellation.isTokenCancelled;
-      final completedAt = DateTime.now();
-      await _toolCallDao.complete(
-        toolCallId,
-        resultJson: jsonEncode(result.toJson()),
-        completedAt: completedAt,
-      );
-      final cancellationObservedAtPersistenceCheckpoint =
-          _cancellation.isTokenCancelled;
-      await _events.append(
-        taskId: task.id,
-        attemptNumber: attempt,
-        eventType: AgentEventType.toolFinished,
-        description: '$safeToolName succeeded',
-        status: AgentEventStatus.success,
-        toolCallId: toolCallId,
-        metadataJson: _toolOutcomeMetadata(
-          outcome: AgentEventMetadata.completed,
-          cancelledAtSettlement: cancelledAtSettlement,
-          cancellationObservedAtPersistenceCheckpoint:
-              cancellationObservedAtPersistenceCheckpoint,
-        ),
-        completedAt: completedAt,
-      );
-      return AgentStepObservation(
-        toolName: safeToolName,
-        arguments: call.arguments,
-        output: result.toJson(),
-        isError: false,
+      return await settle(
+        await _confirm(tool!, context, call, before: before, result: result),
       );
     } on TaskCancelledSignal {
       final cancelledAt = DateTime.now();
@@ -240,6 +221,7 @@ class AgentToolStep {
       await _toolCallDao.setApprovalState(toolCallId, resolvedApprovalState);
       await _toolCallDao.complete(
         toolCallId,
+        resultJson: _outcomeJson(ExecutionOutcome.cancelled),
         errorDetails: 'Cancelled before tool execution',
         completedAt: cancelledAt,
       );
@@ -264,6 +246,7 @@ class AgentToolStep {
       await _toolCallDao.setApprovalState(toolCallId, ApprovalState.denied);
       await _toolCallDao.complete(
         toolCallId,
+        resultJson: _outcomeJson(ExecutionOutcome.notRun),
         errorDetails: PermissionRequestFailure.userMessage,
         completedAt: failedAt,
       );
@@ -283,7 +266,16 @@ class AgentToolStep {
       // is a real cancellation. A tool must not be able to cancel its task by
       // throwing on its own.
       if (!_cancellation.isTokenCancelled) {
-        return recordFailure(error, stackTrace);
+        return settle(
+          await _explain(
+            error,
+            stackTrace,
+            hasStarted ? tool : null,
+            context,
+            call,
+            before: before,
+          ),
+        );
       }
       final cancelledAt = DateTime.now();
       final resolvedApprovalState = approvalState == ApprovalState.pending
@@ -292,6 +284,7 @@ class AgentToolStep {
       await _toolCallDao.setApprovalState(toolCallId, resolvedApprovalState);
       await _toolCallDao.complete(
         toolCallId,
+        resultJson: _outcomeJson(ExecutionOutcome.cancelled),
         errorDetails: 'Cancelled before the tool completed',
         completedAt: cancelledAt,
       );
@@ -314,9 +307,202 @@ class AgentToolStep {
       );
       throw const TaskCancelledSignal();
     } on ToolException catch (error, stackTrace) {
-      return recordFailure(error, stackTrace);
+      return settle(
+        await _explain(
+          error,
+          stackTrace,
+          hasStarted ? tool : null,
+          context,
+          call,
+          before: before,
+        ),
+      );
     }
   }
+
+  static String _outcomeJson(ExecutionOutcome outcome) => jsonEncode({
+    SettledCall.auditKey: {'outcome': outcome.wire},
+  });
+
+  /// Stores a call that did not run, with [outcome] and what the model was told.
+  Future<void> recordRefusal(
+    AgentToolRun run,
+    ToolCallResponse call, {
+    required ExecutionOutcome outcome,
+    required String reason,
+  }) async {
+    final now = DateTime.now();
+    final toolCallId = _uuid.v4();
+    final safeToolName = sanitizeToolNameForMessage(call.toolName);
+    final refused = SettledCall.failure(
+      outcome: outcome,
+      modelMessage: reason,
+      userMessage: '"$safeToolName" did not run.',
+    );
+    await _toolCallDao.insertToolCall(
+      AgentToolCallsCompanion.insert(
+        id: toolCallId,
+        taskId: run.task.id,
+        toolName: safeToolName,
+        riskLevel: Value(run.registry.find(call.toolName)?.risk ?? 'unknown'),
+        argumentsJson: jsonEncode(call.arguments),
+        approvalState: Value(
+          outcome == ExecutionOutcome.permissionDenied
+              ? ApprovalState.denied
+              : ApprovalState.notRequired,
+        ),
+        resultJson: Value(jsonEncode(refused.toAuditJson())),
+        errorDetails: Value(refused.userMessage),
+        startedAt: now,
+        completedAt: Value(now),
+      ),
+    );
+    await _events.append(
+      taskId: run.task.id,
+      attemptNumber: run.attempt,
+      eventType: AgentEventType.toolFinished,
+      description: '$safeToolName did not run',
+      status: AgentEventStatus.failed,
+      toolCallId: toolCallId,
+      metadataJson: call.activity == null
+          ? null
+          : jsonEncode({AgentEventMetadata.activity: call.activity}),
+      startedAt: now,
+      completedAt: now,
+    );
+  }
+
+  /// Nothing ran yet, so a failed read here changes nothing.
+  Future<Object?> _readBefore(
+    ChecksChange check,
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    try {
+      return await check.stored(context, arguments);
+    } on ToolException {
+      rethrow;
+    } catch (error) {
+      throw ToolExecutionException('Reading the stored data failed: $error');
+    }
+  }
+
+  /// A call that returned a result. Returning proves nothing by itself, so a
+  /// change is compared with what is stored now.
+  Future<SettledCall> _confirm(
+    AgentTool tool,
+    ToolContext context,
+    ToolCallResponse call, {
+    required Object? before,
+    required ToolResult result,
+  }) async {
+    final operation = tool.behavior.operation;
+    if (operation.isLookup) return SettledCall.success(result.data);
+    // The page that opened is the result itself.
+    if (!operation.isChange) {
+      return SettledCall.success(
+        result.data,
+        confirmation: Confirmation.confirmed,
+      );
+    }
+    var confirmation = Confirmation.unconfirmed;
+    if (tool case final ChecksChange check) {
+      try {
+        final after = await check.stored(context, call.arguments);
+        confirmation = switch (check.compare(
+          call.arguments,
+          before: before,
+          after: after,
+          result: result,
+        )) {
+          ChangeState.asRequested when !call.isIncomplete =>
+            Confirmation.confirmed,
+          ChangeState.asRequested ||
+          ChangeState.partly => Confirmation.incomplete,
+          ChangeState.other when before != after => Confirmation.incomplete,
+          ChangeState.other => Confirmation.unconfirmed,
+        };
+      } catch (error, stackTrace) {
+        _logCheckFailure(call.toolName, error, stackTrace);
+      }
+    }
+    return SettledCall.success(result.data, confirmation: confirmation);
+  }
+
+  /// A call that ended with [error]. An error does not say whether something was
+  /// saved, so the stored data is checked before anything may be repeated.
+  ///
+  /// [started] is null when the tool never ran.
+  Future<SettledCall> _explain(
+    ToolException error,
+    StackTrace stackTrace,
+    AgentTool? started,
+    ToolContext context,
+    ToolCallResponse call, {
+    required Object? before,
+  }) async {
+    final nothingChanged = toolOutcomeFromException(
+      error,
+      toolName: call.toolName,
+      stackTrace: stackTrace,
+    );
+    final isBeforeAnyWrite =
+        error is ToolValidationException ||
+        error is ToolPermissionException ||
+        error is UnknownToolException;
+    if (started == null ||
+        !started.behavior.operation.isChange ||
+        isBeforeAnyWrite) {
+      return nothingChanged;
+    }
+    final unknown = unknownOutcome(
+      error,
+      toolName: call.toolName,
+      stackTrace: stackTrace,
+    );
+    if (started is! ChecksChange) return unknown;
+    final check = started as ChecksChange;
+    try {
+      final after = await check.stored(context, call.arguments);
+      final state = check.compare(
+        call.arguments,
+        before: before,
+        after: after,
+        result: null,
+      );
+      final isComplete = state == ChangeState.asRequested && !call.isIncomplete;
+      if (state == ChangeState.other) {
+        if (before == after) return nothingChanged;
+        // A changed record that is not as requested could be anyone's change. A
+        // new one has the id of this call.
+        if (before != null) return unknown;
+      }
+      _logToolDiagnostic(call.toolName, nothingChanged.diagnostic);
+      return SettledCall.success(
+        {
+          'notice': isComplete
+              ? 'It reported an error, but the stored data shows it was done.'
+              : 'It reported an error. Only a part was saved. Look it up.',
+        },
+        confirmation: isComplete
+            ? Confirmation.confirmed
+            : Confirmation.incomplete,
+      );
+    } catch (error, stackTrace) {
+      _logCheckFailure(call.toolName, error, stackTrace);
+      return unknown;
+    }
+  }
+
+  void _logCheckFailure(String toolName, Object error, StackTrace stackTrace) =>
+      _logToolDiagnostic(
+        toolName,
+        ToolDiagnostic(
+          exceptionType: error.runtimeType.toString(),
+          message: 'The stored data could not be checked: $error',
+          stackTrace: stackTrace,
+        ),
+      );
 
   Future<String> _requestPermission(
     AgentToolRun run, {

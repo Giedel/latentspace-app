@@ -188,6 +188,24 @@ void main() {
       AgentEventStatus.failed,
       'Did not work: the details were wrong',
     ),
+    (
+      'create_event',
+      '{"status":"error","error_code":"outcome_unknown"}',
+      AgentEventStatus.failed,
+      'Reported an error. It may have been saved',
+    ),
+    (
+      'update_note',
+      '{"status":"error","error_code":"unclear_target"}',
+      AgentEventStatus.failed,
+      'Not done: it was not clear which one',
+    ),
+    (
+      'create_event',
+      '{"status":"error","error_code":"unknown_tool"}',
+      AgentEventStatus.failed,
+      'Did not work: this is not available',
+    ),
   ]) {
     testWidgets('a step shows its result, not a claim: $detail', (
       tester,

@@ -310,7 +310,7 @@ void expectObservation(
     expect(observed.keys.toSet(), {
       'error',
       'error_code',
-      if (errorCode == ToolErrorCode.invalidArguments) 'details',
+      if (errorCode == ExecutionOutcome.invalidArguments.wire) 'details',
     });
   }
 }
@@ -407,7 +407,10 @@ Future<void> _expectExecuted(
         ? ApprovalState.notRequired
         : ApprovalState.approved,
     argumentsJson: jsonEncode(_domainArguments),
-    resultJson: jsonEncode({'stored': 'stored:hello'}),
+    resultJson: jsonEncode({
+      'stored': 'stored:hello',
+      'execution': {'outcome': 'succeeded'},
+    }),
     checkErrorDetails: true,
   );
 
@@ -454,9 +457,10 @@ Future<void> _expectBlocked(
 
   final deniedAudit = jsonEncode({
     'status': 'error',
-    'error_code': ToolErrorCode.permissionDenied,
+    'error_code': ExecutionOutcome.permissionDenied.wire,
     'message': 'Permission denied for "$_domainToolName".',
     'diagnostic': {'type': 'ToolPermissionException'},
+    'execution': {'outcome': ExecutionOutcome.permissionDenied.wire},
   });
   final call = (await harness.toolCalls(scenario.result.taskId)).single;
   expectToolCall(
@@ -540,7 +544,10 @@ Future<void> _expectRepeatedExecutions(
       risk: harness.tool.risk,
       approvalState: ApprovalState.approved,
       argumentsJson: jsonEncode(calls[i]),
-      resultJson: jsonEncode({'stored': 'stored:${calls[i]['value']}'}),
+      resultJson: jsonEncode({
+        'stored': 'stored:${calls[i]['value']}',
+        'execution': {'outcome': 'succeeded'},
+      }),
       checkErrorDetails: true,
     );
   }
@@ -603,11 +610,12 @@ Future<void> _expectInvalidArguments(
   final call = (await harness.toolCalls(scenario.result.taskId)).single;
   final audit = jsonEncode({
     'status': 'error',
-    'error_code': ToolErrorCode.invalidArguments,
+    'error_code': ExecutionOutcome.invalidArguments.wire,
     'message':
         'Invalid arguments for "$_domainToolName". '
         'Check the tool schema and retry.',
     'diagnostic': {'type': 'ToolValidationException'},
+    'execution': {'outcome': ExecutionOutcome.invalidArguments.wire},
   });
   expectToolCall(
     call,
@@ -640,7 +648,7 @@ Future<void> _expectInvalidArguments(
   expectObservation(
     lastObservationFromPrompt(harness.engine.prompts.last),
     isError: true,
-    errorCode: ToolErrorCode.invalidArguments,
+    errorCode: ExecutionOutcome.invalidArguments.wire,
   );
 
   // Only the model learns which rule was broken, so it can correct the call.
@@ -685,9 +693,10 @@ Future<void> _expectExecutionFailure(
   final call = (await harness.toolCalls(scenario.result.taskId)).single;
   final audit = jsonEncode({
     'status': 'error',
-    'error_code': ToolErrorCode.executionFailed,
+    'error_code': ExecutionOutcome.executionFailed.wire,
     'message': 'Tool "$_domainToolName" failed.',
     'diagnostic': {'type': 'ToolExecutionException'},
+    'execution': {'outcome': ExecutionOutcome.executionFailed.wire},
   });
   expectToolCall(
     call,
@@ -719,7 +728,7 @@ Future<void> _expectExecutionFailure(
   expectObservation(
     lastObservationFromPrompt(harness.engine.prompts.last),
     isError: true,
-    errorCode: ToolErrorCode.executionFailed,
+    errorCode: ExecutionOutcome.executionFailed.wire,
   );
 
   final task = await harness.task(scenario.result.taskId);
@@ -754,7 +763,10 @@ Future<void> _expectCancelledDuringExecution(_DomainScenario scenario) async {
     risk: ToolRisk.safe,
     approvalState: ApprovalState.notRequired,
     argumentsJson: jsonEncode(_domainArguments),
-    resultJson: jsonEncode({'stored': 'stored:hello'}),
+    resultJson: jsonEncode({
+      'stored': 'stored:hello',
+      'execution': {'outcome': 'succeeded'},
+    }),
     checkErrorDetails: true,
   );
 
@@ -811,7 +823,10 @@ void main() {
       risk: ToolRisk.safe,
       approvalState: ApprovalState.notRequired,
       argumentsJson: jsonEncode({'value': 'hello'}),
-      resultJson: jsonEncode({'stored': 'stored:hello'}),
+      resultJson: jsonEncode({
+        'stored': 'stored:hello',
+        'execution': {'outcome': 'succeeded'},
+      }),
     );
 
     final events = await harness.events(result.taskId);
@@ -991,7 +1006,9 @@ void main() {
         risk: ToolRisk.destructive,
         approvalState: ApprovalState.denied,
         argumentsJson: jsonEncode(_domainArguments),
-        resultJson: null,
+        resultJson: jsonEncode({
+          'execution': {'outcome': ExecutionOutcome.notRun.wire},
+        }),
         errorDetails: 'Permission request could not be completed',
         checkResultJson: true,
         checkErrorDetails: true,
@@ -1077,7 +1094,9 @@ void main() {
           risk: ToolRisk.destructive,
           approvalState: ApprovalState.denied,
           argumentsJson: jsonEncode(_domainArguments),
-          resultJson: null,
+          resultJson: jsonEncode({
+            'execution': {'outcome': ExecutionOutcome.cancelled.wire},
+          }),
           errorDetails: 'Cancelled before tool execution',
           checkResultJson: true,
           checkErrorDetails: true,
@@ -1149,7 +1168,9 @@ void main() {
         risk: ToolRisk.destructive,
         approvalState: ApprovalState.approved,
         argumentsJson: jsonEncode(_domainArguments),
-        resultJson: null,
+        resultJson: jsonEncode({
+          'execution': {'outcome': ExecutionOutcome.cancelled.wire},
+        }),
         errorDetails: 'Cancelled before tool execution',
         checkResultJson: true,
         checkErrorDetails: true,
@@ -1375,11 +1396,12 @@ void main() {
       final call = (await harness.toolCalls(result.taskId)).single;
       final audit = jsonEncode({
         'status': 'error',
-        'error_code': ToolErrorCode.unknownTool,
+        'error_code': ExecutionOutcome.unavailable.wire,
         'message':
             'Unknown tool: "$_domainToolName". '
             'Use one of the tools listed in the prompt.',
         'diagnostic': {'type': 'UnknownToolException'},
+        'execution': {'outcome': ExecutionOutcome.unavailable.wire},
       });
       expectToolCall(
         call,
@@ -1413,7 +1435,7 @@ void main() {
       expectObservation(
         lastObservationFromPrompt(harness.engine.prompts.last),
         isError: true,
-        errorCode: ToolErrorCode.unknownTool,
+        errorCode: ExecutionOutcome.unavailable.wire,
       );
       expectNoRawDetails(harness.engine.prompts.last, [
         'ToolCapability',
@@ -1444,11 +1466,11 @@ void main() {
       expect(harness.permissionRequests, isEmpty);
       final call = (await harness.toolCalls(result.taskId)).single;
       expect(call.approvalState, ApprovalState.notRequired);
-      expect(call.resultJson, contains(ToolErrorCode.unknownTool));
+      expect(call.resultJson, contains(ExecutionOutcome.unavailable.wire));
       expectObservation(
         lastObservationFromPrompt(harness.engine.prompts.last),
         isError: true,
-        errorCode: ToolErrorCode.unknownTool,
+        errorCode: ExecutionOutcome.unavailable.wire,
       );
     });
 
@@ -1480,7 +1502,10 @@ void main() {
         risk: ToolRisk.safe,
         approvalState: ApprovalState.notRequired,
         argumentsJson: jsonEncode(_domainArguments),
-        resultJson: jsonEncode({'stored': 'stored:hello'}),
+        resultJson: jsonEncode({
+          'stored': 'stored:hello',
+          'execution': {'outcome': 'succeeded'},
+        }),
         checkErrorDetails: true,
       );
 
@@ -1596,7 +1621,7 @@ void main() {
       expect(call.riskLevel, ToolRisk.destructive);
       expect(call.approvalState, ApprovalState.denied);
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(auditResult['error_code'], ToolErrorCode.permissionDenied);
+      expect(auditResult['error_code'], ExecutionOutcome.permissionDenied.wire);
       expect(call.errorDetails, 'Permission was denied for "delete_note".');
       expect(harness.engine.prompts, hasLength(2));
     });
@@ -1643,7 +1668,10 @@ void main() {
         expect(call.approvalState, ApprovalState.notRequired);
         final auditResult =
             jsonDecode(call.resultJson!) as Map<String, Object?>;
-        expect(auditResult['error_code'], ToolErrorCode.invalidArguments);
+        expect(
+          auditResult['error_code'],
+          ExecutionOutcome.invalidArguments.wire,
+        );
         expect(
           call.errorDetails,
           '"create_note" could not run because its input was invalid.',
@@ -1651,7 +1679,7 @@ void main() {
         expectObservation(
           lastObservationFromPrompt(harness.engine.prompts.last),
           isError: true,
-          errorCode: ToolErrorCode.invalidArguments,
+          errorCode: ExecutionOutcome.invalidArguments.wire,
         );
       },
     );
@@ -1671,7 +1699,7 @@ void main() {
       expect(result.status, AgentTaskStatus.completed);
       final call = (await harness.toolCalls(result.taskId)).single;
       final auditResult = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(auditResult['error_code'], ToolErrorCode.executionFailed);
+      expect(auditResult['error_code'], ExecutionOutcome.executionFailed.wire);
       expect(call.errorDetails, '"create_note" could not complete.');
       expectNoRawDetails(
         [
@@ -1684,7 +1712,7 @@ void main() {
       expectObservation(
         lastObservationFromPrompt(harness.engine.prompts.last),
         isError: true,
-        errorCode: ToolErrorCode.executionFailed,
+        errorCode: ExecutionOutcome.executionFailed.wire,
       );
     });
 
@@ -1717,7 +1745,7 @@ void main() {
       expect(call.toolName, 'delete_note');
       expect(call.riskLevel, ToolRisk.destructive);
       expect(call.approvalState, ApprovalState.denied);
-      expect(call.resultJson, isNull);
+      expect(outcomeOf(call.resultJson)?.outcome, ExecutionOutcome.cancelled);
       expect(call.errorDetails, 'Cancelled before tool execution');
 
       final events = await harness.events(result.taskId);
@@ -1819,6 +1847,7 @@ class _FailingNotesService extends NotesService {
 
   @override
   Future<Note> createNote({
+    String? id,
     String? title,
     required String content,
     String? richContent,

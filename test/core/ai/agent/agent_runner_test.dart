@@ -808,7 +808,13 @@ void main() {
     expect(call.toolName, 'fake_domain_write');
     expect(call.riskLevel, ToolRisk.safe);
     expect(call.approvalState, ApprovalState.notRequired);
-    expect(call.resultJson, jsonEncode({'stored': 'stored:hello'}));
+    expect(
+      call.resultJson,
+      jsonEncode({
+        'stored': 'stored:hello',
+        'execution': {'outcome': 'succeeded'},
+      }),
+    );
     expect(call.errorDetails, isNull);
     expect(call.completedAt, isNotNull);
 
@@ -992,12 +998,12 @@ void main() {
     );
     expect(
       (jsonDecode(calls[0].resultJson!) as Map<String, Object?>)['error_code'],
-      ToolErrorCode.unknownTool,
+      ExecutionOutcome.unavailable.wire,
     );
     expect(calls[1].errorDetails, '"read_file" could not complete.');
     expect(
       (jsonDecode(calls[1].resultJson!) as Map<String, Object?>)['error_code'],
-      ToolErrorCode.executionFailed,
+      ExecutionOutcome.executionFailed.wire,
     );
   });
 
@@ -1242,7 +1248,13 @@ void main() {
       expect(calls, hasLength(1));
       expect(calls.first.approvalState, ApprovalState.notRequired);
       expect(calls.first.completedAt, isNotNull);
-      expect(calls.first.resultJson, jsonEncode({'ok': true}));
+      expect(
+        calls.first.resultJson,
+        jsonEncode({
+          'ok': true,
+          'execution': {'outcome': 'succeeded'},
+        }),
+      );
       expect(calls.first.errorDetails, isNull);
 
       final task = await taskRepo.findById(result.taskId);
@@ -1393,7 +1405,10 @@ void main() {
 
       final calls = await database.agentToolCallDao.getForTask(result.taskId);
       expect(calls, hasLength(1));
-      expect(calls.single.resultJson, isNull);
+      expect(
+        outcomeOf(calls.single.resultJson)?.outcome,
+        ExecutionOutcome.cancelled,
+      );
       expect(calls.single.errorDetails, contains('Cancelled'));
       expect(calls.single.completedAt, isNotNull);
 
@@ -1595,7 +1610,13 @@ void main() {
 
       final calls = await database.agentToolCallDao.getForTask(result.taskId);
       expect(calls, hasLength(1));
-      expect(calls.single.resultJson, jsonEncode({'ok': true}));
+      expect(
+        calls.single.resultJson,
+        jsonEncode({
+          'ok': true,
+          'execution': {'outcome': 'succeeded'},
+        }),
+      );
 
       final events = await eventRepo.getForTask(result.taskId);
       expect(events[2].status, AgentEventStatus.success);
@@ -1933,7 +1954,10 @@ void main() {
     expect(calls.first.approvalState, ApprovalState.denied);
     expect(calls.first.completedAt, isNotNull);
     expect(calls.first.errorDetails, 'Cancelled before tool execution');
-    expect(calls.first.resultJson, isNull);
+    expect(
+      outcomeOf(calls.first.resultJson)?.outcome,
+      ExecutionOutcome.cancelled,
+    );
 
     final events = await eventRepo.getForTask(result.taskId);
     expect(events.map((e) => e.eventType), [
@@ -1984,7 +2008,7 @@ void main() {
       calls.first.errorDetails,
       'Permission request could not be completed',
     );
-    expect(calls.first.resultJson, isNull);
+    expect(outcomeOf(calls.first.resultJson)?.outcome, ExecutionOutcome.notRun);
 
     final task = await taskRepo.findById(result.taskId);
     expect(task?.status, AgentTaskStatus.failed);
@@ -2214,7 +2238,7 @@ void main() {
       expect(
         (jsonDecode(calls.first.resultJson!)
             as Map<String, Object?>)['error_code'],
-        ToolErrorCode.invalidArguments,
+        ExecutionOutcome.invalidArguments.wire,
       );
       expect(calls.first.approvalState, isNot(ApprovalState.pending));
 
@@ -2863,7 +2887,7 @@ void main() {
     expect(
       (jsonDecode(toolCalls.single.resultJson!)
           as Map<String, Object?>)['error_code'],
-      ToolErrorCode.permissionDenied,
+      ExecutionOutcome.permissionDenied.wire,
     );
   });
 
@@ -3005,16 +3029,17 @@ void main() {
     final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
     expect(audit, {
       'status': 'error',
-      'error_code': ToolErrorCode.executionFailed,
+      'error_code': ExecutionOutcome.executionFailed.wire,
       'message': 'Tool "failing_probe" failed.',
       'diagnostic': {'type': 'ToolExecutionException'},
+      'execution': {'outcome': ExecutionOutcome.executionFailed.wire},
     });
     expect(call.errorDetails, '"failing_probe" could not complete.');
     expect(call.resultJson, isNot(contains('RAW_SECRET')));
     expect(call.approvalState, ApprovalState.notRequired);
     expect(call.completedAt, isNotNull);
 
-    expect(engine.prompts[1], contains(ToolErrorCode.executionFailed));
+    expect(engine.prompts[1], contains(ExecutionOutcome.executionFailed.wire));
     expect(engine.prompts[1], isNot(contains('RAW_SECRET')));
   });
 
@@ -3047,14 +3072,14 @@ void main() {
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
           .single;
       final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(audit['error_code'], ToolErrorCode.unknownTool);
+      expect(audit['error_code'], ExecutionOutcome.unavailable.wire);
       expect(audit['diagnostic'], {'type': 'UnknownToolException'});
       expect(
         call.errorDetails,
         'The assistant tried to use an unavailable tool.',
       );
       expect(call.approvalState, ApprovalState.notRequired);
-      expect(engine.prompts[1], contains(ToolErrorCode.unknownTool));
+      expect(engine.prompts[1], contains(ExecutionOutcome.unavailable.wire));
     },
   );
 
@@ -3162,7 +3187,7 @@ void main() {
     expect(call.toolName, 'evil_tool');
     expect(call.approvalState, ApprovalState.denied);
     expect(call.errorDetails, 'Permission request could not be completed');
-    expect(call.resultJson, isNull);
+    expect(outcomeOf(call.resultJson)?.outcome, ExecutionOutcome.notRun);
     expect(call.completedAt, isNotNull);
 
     final events = await eventRepo.getForTask(result.taskId);
@@ -3232,14 +3257,17 @@ void main() {
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
           .single;
       final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(audit['error_code'], ToolErrorCode.invalidArguments);
+      expect(audit['error_code'], ExecutionOutcome.invalidArguments.wire);
       expect(audit['diagnostic'], {'type': 'ToolValidationException'});
       expect(
         call.errorDetails,
         '"create_file" could not run because its input was invalid.',
       );
       expect(call.approvalState, isNot(ApprovalState.pending));
-      expect(engine.prompts[1], contains(ToolErrorCode.invalidArguments));
+      expect(
+        engine.prompts[1],
+        contains(ExecutionOutcome.invalidArguments.wire),
+      );
       expect(engine.prompts[1], contains('arguments.content is required'));
       expect(call.resultJson, isNot(contains('is required')));
       expect(call.errorDetails, isNot(contains('is required')));
@@ -3280,7 +3308,7 @@ void main() {
       final call = (await database.agentToolCallDao.getForTask(result.taskId))
           .single;
       final audit = jsonDecode(call.resultJson!) as Map<String, Object?>;
-      expect(audit['error_code'], ToolErrorCode.permissionDenied);
+      expect(audit['error_code'], ExecutionOutcome.permissionDenied.wire);
       expect(audit['message'], 'Permission denied for "edit_file".');
       expect(call.approvalState, ApprovalState.denied);
       expect(call.errorDetails, 'Permission was denied for "edit_file".');
@@ -3317,6 +3345,7 @@ void main() {
         'content': 'hello',
         'size_bytes': 5,
         'encoding': 'utf-8',
+        'execution': {'outcome': 'succeeded'},
       }),
     );
     expect(call.errorDetails, isNull);

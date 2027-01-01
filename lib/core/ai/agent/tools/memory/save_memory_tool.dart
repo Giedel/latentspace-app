@@ -5,6 +5,7 @@ import '../../../../memory/memory_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
@@ -13,7 +14,7 @@ import 'memory_tool_support.dart';
 /// Saves a derived memory through [MemoryService.contribute].
 ///
 /// Writes are marked [MemoryOrigin.agent] so retention and policy rules apply.
-class SaveMemoryTool implements AgentTool {
+class SaveMemoryTool implements AgentTool, ChecksChange {
   SaveMemoryTool(this._memory);
 
   final MemoryService _memory;
@@ -104,6 +105,7 @@ class SaveMemoryTool implements AgentTool {
       try {
         result = await _memory.contribute(
           MemoryContribution(
+            id: context.toolCallId,
             value: value,
             kind: kind,
             origin: MemoryOrigin.agent,
@@ -180,4 +182,32 @@ class SaveMemoryTool implements AgentTool {
       offset += MemoryQuery.maxLimit;
     }
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    final created = id == null ? null : await _memory.getById(id);
+    if (created != null) return created.item;
+    // Saving what is already known keeps the memory there is.
+    return MemoryToolSupport.guard(
+      () => _memory.findSame(
+        ToolArguments.requireString(arguments, 'value'),
+        workspaceId: context.workspaceId,
+      ),
+    );
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => ChangeState.of(
+    isAsRequested:
+        after is MemoryItem && MemoryToolSupport.hasValueOf(after, arguments),
+  );
 }

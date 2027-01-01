@@ -2,12 +2,13 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a savings goal.
-class CreateGoalTool implements AgentTool {
+class CreateGoalTool implements AgentTool, ChecksChange {
   CreateGoalTool(this._finance);
 
   final FinanceService _finance;
@@ -85,6 +86,7 @@ class CreateGoalTool implements AgentTool {
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();
       final goal = await _finance.createGoal(
+        id: context.toolCallId,
         name: name,
         targetMinor: targetMinor,
         currency: currency,
@@ -97,4 +99,21 @@ class CreateGoalTool implements AgentTool {
       });
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _finance.getGoal(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareGoal(after, arguments);
 }

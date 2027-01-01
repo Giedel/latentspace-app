@@ -2,12 +2,13 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Creates a finance transaction and returns a compact summary.
-class CreateTransactionTool implements AgentTool, FindsCategory {
+class CreateTransactionTool implements AgentTool, ChecksChange, FindsCategory {
   CreateTransactionTool(this._finance, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
 
@@ -95,6 +96,7 @@ class CreateTransactionTool implements AgentTool, FindsCategory {
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();
       final transaction = await _finance.createTransaction(
+        id: context.toolCallId,
         kind: kind,
         amountMinor: amountMinor,
         currency: currency,
@@ -107,4 +109,21 @@ class CreateTransactionTool implements AgentTool, FindsCategory {
       );
     });
   }
+
+  @override
+  Future<Object?> stored(
+    ToolContext context,
+    Map<String, Object?> arguments,
+  ) async {
+    final id = context.toolCallId;
+    return id == null ? null : _finance.getTransaction(id);
+  }
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => FinanceToolSupport.compareTransaction(after, arguments);
 }

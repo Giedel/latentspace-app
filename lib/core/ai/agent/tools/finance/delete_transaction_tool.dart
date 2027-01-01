@@ -2,11 +2,13 @@ import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Soft-deletes an active finance transaction.
-class DeleteTransactionTool implements AgentTool, NamesTarget, FindsTarget {
+class DeleteTransactionTool
+    implements AgentTool, ChecksChange, NamesTarget, FindsTarget {
   DeleteTransactionTool(this._finance);
 
   final FinanceService _finance;
@@ -74,4 +76,16 @@ class DeleteTransactionTool implements AgentTool, NamesTarget, FindsTarget {
       return ToolResult(FinanceToolSupport.deletedResult(id));
     });
   }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getTransaction(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => deletedState(before, after);
 }

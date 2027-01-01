@@ -335,12 +335,15 @@ The tool layer is general rather than filesystem-specific:
 - `createAgentToolRegistry` is the single app-scoped composition point. Domain tools
   receive services through constructors; tools never look up providers, repositories, or
   the database.
-- `ToolExecutor` validates arguments before policy evaluation and execution. Ordinary
-  tool failures produce a `ToolExecutionOutcome` with a stable `ToolErrorCode`
-  (`unknown_tool`, `invalid_arguments`, `permission_denied`, `execution_failed`), a safe
-  model message, a user message, and an internal `ToolDiagnostic`. For rejected arguments
-  the model also gets the validator's reason, so it can correct the call. Audit JSON
-  persists only the status, code, safe message, and capped exception type.
+- `ToolExecutor` validates arguments before policy evaluation and execution.
+- `AgentToolStep` settles every call, also a refused one, as a `SettledCall` with one
+  `ExecutionOutcome`. A changing tool implements `ChecksChange`, so the stored data decides
+  whether a change is confirmed, and what an error left behind. `AGENT_ENGINE.md`, "Execution
+  outcomes" and "After an error", has the rules.
+- A failure also has a safe model message, a user message, and an internal `ToolDiagnostic`.
+  For rejected arguments the model gets the validator's reason, so it can correct the call.
+  `result_json` keeps the result or the code, safe message and capped exception type, and
+  under `execution` the outcome and its confirmation.
 
 ---
 

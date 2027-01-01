@@ -5,10 +5,10 @@ import 'package:latentspace/core/ai/agent/tools/tool_exceptions.dart';
 import 'package:latentspace/core/ai/agent/tools/tool_outcome.dart';
 
 void main() {
-  group('ToolExecutionOutcome.success', () {
+  group('SettledCall.success', () {
     test('preserves the original data as the model observation', () {
       const data = <String, Object?>{'path': 'notes.txt', 'content': 'hello'};
-      const outcome = ToolExecutionOutcome.success(data);
+      const outcome = SettledCall.success(data);
 
       expect(outcome.isError, isFalse);
       expect(outcome.data, data);
@@ -16,14 +16,14 @@ void main() {
     });
   });
 
-  group('ToolExecutionOutcome.failure', () {
+  group('SettledCall.failure', () {
     const diagnostic = ToolDiagnostic(
       exceptionType: 'ToolExecutionException',
       message: 'RAW_SECRET original exception message',
       stackTrace: _FakeStackTrace(),
     );
-    const outcome = ToolExecutionOutcome.failure(
-      errorCode: ToolErrorCode.executionFailed,
+    const outcome = SettledCall.failure(
+      outcome: ExecutionOutcome.executionFailed,
       modelMessage: 'Tool "read_file" failed.',
       userMessage: 'Reading the file could not complete.',
       diagnostic: diagnostic,
@@ -42,7 +42,7 @@ void main() {
     test('model observation contains the error and the stable code', () {
       expect(outcome.toModelObservation(), {
         'error': 'Tool "read_file" failed.',
-        'error_code': ToolErrorCode.executionFailed,
+        'error_code': 'execution_failed',
       });
     });
 
@@ -66,20 +66,21 @@ void main() {
     test('audit json keeps only structured error information', () {
       expect(outcome.toAuditJson(), {
         'status': 'error',
-        'error_code': ToolErrorCode.executionFailed,
+        'error_code': 'execution_failed',
         'message': 'Tool "read_file" failed.',
         'diagnostic': {'type': 'ToolExecutionException'},
+        'execution': {'outcome': 'execution_failed'},
       });
     });
 
     test('failure always carries all three required values', () {
-      final outcome = ToolExecutionOutcome.failure(
-        errorCode: ToolErrorCode.permissionDenied,
+      final outcome = SettledCall.failure(
+        outcome: ExecutionOutcome.permissionDenied,
         modelMessage: 'Permission denied for "edit_file".',
         userMessage: 'Permission was denied for "edit_file".',
       );
 
-      expect(outcome.errorCode, isNotNull);
+      expect(outcome.outcome, isNotNull);
       expect(outcome.modelMessage, isNotNull);
       expect(outcome.userMessage, isNotNull);
       expect(outcome.isError, isTrue);
@@ -87,8 +88,8 @@ void main() {
 
     test('persisted diagnostic metadata is capped', () {
       final longType = 'X' * 500;
-      final capped = ToolExecutionOutcome.failure(
-        errorCode: ToolErrorCode.executionFailed,
+      final capped = SettledCall.failure(
+        outcome: ExecutionOutcome.executionFailed,
         modelMessage: 'Tool "read_file" failed.',
         userMessage: 'Reading the file could not complete.',
         diagnostic: ToolDiagnostic(exceptionType: longType, message: 'detail'),
@@ -112,7 +113,7 @@ void main() {
         stackTrace: stackTrace,
       );
 
-      expect(outcome.errorCode, ToolErrorCode.unknownTool);
+      expect(outcome.outcome, ExecutionOutcome.unavailable);
       expect(outcome.modelMessage, contains('Unknown tool'));
       expect(outcome.modelMessage, isNot(contains('\n')));
       expect(outcome.modelMessage, isNot(contains('\t')));
@@ -128,7 +129,7 @@ void main() {
         toolName: 'create_file',
       );
 
-      expect(outcome.errorCode, ToolErrorCode.invalidArguments);
+      expect(outcome.outcome, ExecutionOutcome.invalidArguments);
       expect(outcome.modelMessage, contains('create_file'));
       expect(outcome.modelMessage, isNot(contains('RAW_SECRET')));
       expect(outcome.userMessage, isNot(contains('RAW_SECRET')));
@@ -143,7 +144,7 @@ void main() {
         toolName: 'edit_file',
       );
 
-      expect(outcome.errorCode, ToolErrorCode.permissionDenied);
+      expect(outcome.outcome, ExecutionOutcome.permissionDenied);
       expect(outcome.modelMessage, contains('edit_file'));
       expect(outcome.modelMessage, isNot(contains('RAW_SECRET')));
       expect(outcome.modelMessage, isNot(contains('not allowed')));
@@ -160,7 +161,7 @@ void main() {
         stackTrace: stackTrace,
       );
 
-      expect(outcome.errorCode, ToolErrorCode.executionFailed);
+      expect(outcome.outcome, ExecutionOutcome.executionFailed);
       expect(outcome.modelMessage, contains('read_file'));
       expect(outcome.modelMessage, isNot(contains('RAW_SECRET')));
       expect(outcome.userMessage, isNot(contains('RAW_SECRET')));
@@ -173,7 +174,7 @@ void main() {
         toolName: 'custom_tool',
       );
 
-      expect(outcome.errorCode, ToolErrorCode.executionFailed);
+      expect(outcome.outcome, ExecutionOutcome.executionFailed);
       expect(outcome.modelMessage, isNot(contains('RAW_SECRET')));
       expect(outcome.userMessage, isNot(contains('RAW_SECRET')));
       expect(outcome.diagnostic?.exceptionType, '_CustomToolException');
@@ -217,11 +218,10 @@ void main() {
     });
 
     group('sanitizes tool names in messages', () {
-      ToolExecutionOutcome outcomeFor(String toolName) =>
-          toolOutcomeFromException(
-            const ToolValidationException('raw validator detail'),
-            toolName: toolName,
-          );
+      SettledCall outcomeFor(String toolName) => toolOutcomeFromException(
+        const ToolValidationException('raw validator detail'),
+        toolName: toolName,
+      );
 
       String quotedName(String message) =>
           RegExp(r'"([^"]*)"').firstMatch(message)!.group(1)!;

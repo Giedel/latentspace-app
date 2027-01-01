@@ -1,14 +1,16 @@
+import '../../../../database/app_database.dart' show FinanceGoal;
 import '../../../../finance/finance_service.dart';
 import '../../../application_knowledge/application_knowledge_models.dart';
 import '../../agent_status.dart';
 import '../agent_tool.dart';
+import '../change_check.dart';
 import '../tool_arguments.dart';
 import '../tool_exceptions.dart';
 import '../tool_reversibility.dart';
 import 'finance_tool_support.dart';
 
 /// Adds money to a savings goal, or takes some out.
-class AddToGoalTool implements AgentTool, FindsTarget {
+class AddToGoalTool implements AgentTool, ChecksChange, FindsTarget {
   AddToGoalTool(this._finance);
 
   final FinanceService _finance;
@@ -71,20 +73,43 @@ class AddToGoalTool implements AgentTool, FindsTarget {
     Map<String, Object?> arguments,
   ) async {
     final id = FinanceToolSupport.requireId(arguments);
-    final amount = FinanceToolSupport.requireInt(arguments, 'amount_minor');
-    if (amount < 1) {
-      throw const ToolValidationException('amount_minor must be above zero');
-    }
-    final isTakenOut =
-        ToolArguments.optionalString(arguments, 'direction') == 'take_out';
+    final amount = _amountIn(arguments);
 
     return FinanceToolSupport.guard(() async {
       context.throwIfCancelled();
-      final goal = await _finance.addToGoal(id, isTakenOut ? -amount : amount);
+      final goal = await _finance.addToGoal(id, amount);
       return ToolResult({
         ...FinanceToolSupport.goalSummary(goal),
         'updated': true,
       });
     });
+  }
+
+  @override
+  Future<Object?> stored(ToolContext context, Map<String, Object?> arguments) =>
+      _finance.getGoal(FinanceToolSupport.requireId(arguments));
+
+  @override
+  ChangeState compare(
+    Map<String, Object?> arguments, {
+    required Object? before,
+    required Object? after,
+    required ToolResult? result,
+  }) => ChangeState.of(
+    isAsRequested:
+        before is FinanceGoal &&
+        after is FinanceGoal &&
+        after.savedMinor == before.savedMinor + _amountIn(arguments),
+  );
+
+  /// What the call adds, below zero when it takes money out.
+  int _amountIn(Map<String, Object?> arguments) {
+    final amount = FinanceToolSupport.requireInt(arguments, 'amount_minor');
+    if (amount < 1) {
+      throw const ToolValidationException('amount_minor must be above zero');
+    }
+    return ToolArguments.optionalString(arguments, 'direction') == 'take_out'
+        ? -amount
+        : amount;
   }
 }

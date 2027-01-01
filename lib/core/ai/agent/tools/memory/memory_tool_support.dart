@@ -39,6 +39,13 @@ abstract final class MemoryToolSupport {
       item.sensitivity == MemorySensitivity.normal.wire &&
       item.workspaceId == normalizeWorkspaceId(workspaceId);
 
+  /// Whether [item] holds the value the call asked to save.
+  static bool hasValueOf(MemoryItem item, Map<String, Object?> arguments) =>
+      item.value ==
+      const MemoryPolicy().normalizeValue(
+        ToolArguments.requireString(arguments, 'value'),
+      );
+
   /// Reads and trims a required memory id argument.
   static String requireId(Map<String, Object?> arguments) {
     final id = ToolArguments.requireString(arguments, 'id').trim();

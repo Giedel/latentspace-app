@@ -37,6 +37,18 @@ class FilesystemActionRecord {
   final int affectedFiles;
 }
 
+/// What one call did to the workspace, compared with what it recorded first.
+enum FilesystemCallState {
+  /// Every path is as the call wanted it.
+  made,
+
+  /// Every path is as it was before the call.
+  unchanged,
+
+  /// Neither, for example after a partly finished move.
+  unclear,
+}
+
 class _PriorEntry {
   const _PriorEntry({required this.path, required this.state, this.snapshotId});
 
@@ -484,6 +496,40 @@ class FilesystemActionJournal {
       return false;
     }
     return true;
+  }
+
+  /// What the call [toolCallId] of [taskId] did to the workspace.
+  ///
+  /// A mutation is recorded before it happens, so a call without an entry
+  /// changed nothing. Throws when a recorded path cannot be read.
+  Future<FilesystemCallState> stateOfCall({
+    required String taskId,
+    required String toolCallId,
+  }) async {
+    final entry = (await _journal.getForTask(taskId))
+        .where((entry) => entry.toolCallId == toolCallId)
+        .firstOrNull;
+    final priorJson = entry?.priorStateJson;
+    if (entry == null) return FilesystemCallState.unchanged;
+    if (priorJson == null) return FilesystemCallState.unclear;
+    final prior = FilesystemPriorManifest.decode(priorJson);
+    final expected = FilesystemExpectedManifest.decode(entry.expectedStateJson);
+    final probe = FilesystemStateProbe(_fileSystem, maxBytes: maxBytes);
+    var isMade = true;
+    var isUnchanged = true;
+    for (final path in expected.paths) {
+      final current = await probe.read(path.path);
+      isMade = isMade && current == path.state;
+      isUnchanged =
+          isUnchanged &&
+          prior.paths.any(
+            (before) => before.path == path.path && before.state == current,
+          );
+    }
+    if (isMade) return FilesystemCallState.made;
+    return isUnchanged
+        ? FilesystemCallState.unchanged
+        : FilesystemCallState.unclear;
   }
 
   /// Marks [record] unresolved after its mutation failed or could not be
