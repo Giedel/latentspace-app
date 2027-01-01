@@ -368,9 +368,10 @@ class ActionGateway {
       ...result,
       if (!outcome.isError) 'remark': ?_remark,
     };
+    // A change makes earlier lookups outdated, so those may run again. Also
+    // after an error, because something may have been saved before it.
+    if (risk != ToolRisk.safe) _lookups.forEach(_succeeded.remove);
     if (!outcome.isError) {
-      // A change makes earlier lookups outdated, so those may run again.
-      if (risk != ToolRisk.safe) _lookups.forEach(_succeeded.remove);
       _succeeded[key] = answer;
       if (risk == ToolRisk.safe) _lookups.add(key);
     }

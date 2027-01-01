@@ -471,6 +471,26 @@ void main() {
     });
   });
 
+  test('a lookup runs again after a change that reported an error', () async {
+    // The row is stored, but reading it back fails.
+    await db.customStatement(
+      'CREATE TRIGGER unreadable AFTER INSERT ON todo_items '
+      "BEGIN UPDATE todo_items SET created_at = 'broken' WHERE id = NEW.id; END",
+    );
+    engine
+      ..calls([_open('todos', 'add')])
+      ..calls([
+        _call('create_todo', {'title': 'Milk'}),
+      ])
+      ..calls([_open('notes', 'read')])
+      ..calls([_call('list_notes')])
+      ..says('Something went wrong.');
+    final result = await run([_call('list_notes')]);
+
+    // The second list_notes ran, instead of being answered from before.
+    expect(await ran(result), ['list_notes', 'create_todo', 'list_notes']);
+  });
+
   test('after a refusal another area can be opened in the same turn', () async {
     await note('Groceries', 'milk');
     engine
