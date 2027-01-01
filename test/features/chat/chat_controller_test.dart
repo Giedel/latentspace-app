@@ -137,7 +137,7 @@ void main() {
     subscription.close();
   });
 
-  test('cancelChat stops generation and marks the message cancelled', () async {
+  test('stop ends generation and marks the message cancelled', () async {
     final engine = _ControllableEngine();
     final container = buildContainer(engine);
     final controller = container.read(chatControllerProvider.notifier);
@@ -147,7 +147,7 @@ void main() {
     engine.emit('partial answer');
     await _pump();
 
-    await controller.cancelChat();
+    await controller.stop();
     await _waitFor(container, (state) => !state.isGenerating);
 
     expect(engine.cancelCalled, isTrue);

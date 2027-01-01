@@ -139,16 +139,7 @@ class _AssistantComposerState extends ConsumerState<AssistantComposer> {
     unawaited(ref.read(voiceInputControllerProvider.notifier).cancel());
   }
 
-  void _stop() {
-    final state = ref.read(chatControllerProvider);
-    final chat = ref.read(chatControllerProvider.notifier);
-    // Checked first: a task started from a message also counts as generating.
-    if (state.hasActiveAgent) {
-      unawaited(chat.cancelAgentTask());
-    } else if (state.isGenerating) {
-      unawaited(chat.cancelChat());
-    }
-  }
+  void _stop() => unawaited(ref.read(chatControllerProvider.notifier).stop());
 
   @override
   Widget build(BuildContext context) {

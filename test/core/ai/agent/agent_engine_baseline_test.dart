@@ -41,6 +41,11 @@ class _Engine implements StructuredInferenceEngine {
   final script = <List<InferenceTurnEvent>>[];
   final requests = <InferenceTurnRequest>[];
 
+  /// What the model does in its first turn. That turn is kept apart, so
+  /// [requests] holds the turns after it.
+  List<InferenceTurnEvent>? opening;
+  late InferenceTurnRequest openingRequest;
+
   void calls(List<InferenceToolCall> calls) =>
       script.add([InferenceToolCallsRequested(calls)]);
 
@@ -48,6 +53,11 @@ class _Engine implements StructuredInferenceEngine {
 
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    if (opening case final events?) {
+      opening = null;
+      openingRequest = request;
+      return Stream.fromIterable(events);
+    }
     requests.add(request);
     return Stream.fromIterable(script.removeAt(0));
   }
@@ -94,24 +104,28 @@ void main() {
     await db.close();
   });
 
-  Future<AgentRunResult> run(InferenceToolCall opening) => runner.runTask(
-    userRequest: 'request',
-    conversation: AgentConversation(
-      gateway: ActionGateway(
-        ActionDirectory(
-          container
-              .read(toolRegistryProvider)
-              .availableIn(const ToolEnvironment()),
+  Future<AgentRunResult> run(InferenceToolCall opening) {
+    engine.opening = [
+      InferenceToolCallsRequested([opening]),
+    ];
+    return runner.runTask(
+      userRequest: 'request',
+      conversation: AgentConversation(
+        gateway: ActionGateway(
+          ActionDirectory(
+            container
+                .read(toolRegistryProvider)
+                .availableIn(const ToolEnvironment()),
+          ),
         ),
+        budget: inference.inputBudget,
+        instruction: 'Chat',
+        history: const [],
+        request: const InferenceUserMessage('request'),
       ),
-      budget: inference.inputBudget,
-      instruction: 'Chat',
-      history: const [],
-      request: const InferenceUserMessage('request'),
-      opening: InferenceModelMessage(toolCalls: [opening]),
-    ),
-    onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
-  );
+      onPermissionDecision: (_) async => ToolPermissionGrant.allowOnce,
+    );
+  }
 
   Future<List<AgentTask>> tasks() =>
       db.agentTaskDao.getByStatuses(AgentTaskStatus.all);

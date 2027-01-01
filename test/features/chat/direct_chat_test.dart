@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/ai/agent/agent_coordinator.dart';
+import 'package:latentspace/core/ai/agent/agent_model_turn.dart';
 import 'package:latentspace/core/ai/agent/agent_runner_models.dart';
 import 'package:latentspace/core/ai/agent/agent_status.dart';
 import 'package:latentspace/core/ai/agent/attached_text.dart';
+import 'package:latentspace/core/ai/agent/cancellation_manager.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_directory.dart';
 import 'package:latentspace/core/ai/agent/agent_conversation.dart';
 import 'package:latentspace/core/ai/agent/gateway/action_values.dart';
@@ -62,8 +64,19 @@ class _Engine implements StructuredInferenceEngine {
   Future<void> dispose() async {}
 }
 
-/// Records handed-off requests instead of running a real agent.
+/// Runs the first turn like the real agent. Once the model calls a function, it
+/// records the request and returns [result] instead of running anything.
 class _Agent implements AgentCoordinator {
+  _Agent(this._inference);
+
+  final InferenceCoordinator _inference;
+  final _cancellation = CancellationManager();
+  late final _model = AgentModelTurn(
+    inference: _inference,
+    cancellation: _cancellation,
+    timeout: null,
+  );
+
   final requests = <String>[];
   final messageIds = <String?>[];
   final fileAccess = <Object?>[];
@@ -75,17 +88,55 @@ class _Agent implements AgentCoordinator {
   );
 
   @override
+  Future<void> cancelActiveTask({String? expectedTaskId}) async {
+    _cancellation.cancel();
+    await _model.cancel();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName != #runTask) {
       return super.noSuchMethod(invocation);
     }
+    return _run(invocation);
+  }
+
+  Future<AgentRunResult> _run(Invocation invocation) async {
+    final conversation =
+        invocation.namedArguments[#conversation] as AgentConversation;
+    _cancellation.begin();
+    try {
+      final answer = conversation.add(
+        await _model.run(
+          const InferenceOperation(
+            id: 'opening',
+            kind: InferenceOperationKind.chat,
+          ),
+          conversation.nextTurn(),
+          onText: conversation.showText,
+        ),
+      );
+      if (answer != null) {
+        return AgentRunResult(
+          taskId: '',
+          status: AgentTaskStatus.completed,
+          finalAnswer: answer,
+        );
+      }
+    } on TaskCancelledSignal {
+      return const AgentRunResult(
+        taskId: '',
+        status: AgentTaskStatus.cancelled,
+      );
+    } finally {
+      _cancellation.reset();
+    }
+    conversation.onActivity?.call(conversation.nextCall!.name, null);
     requests.add(invocation.namedArguments[#userRequest] as String);
     messageIds.add(invocation.namedArguments[#assistantMessageId] as String?);
     fileAccess.add(invocation.namedArguments[#enableFilesystem]);
-    expect(invocation.namedArguments[#conversation], isA<AgentConversation>());
-    final running = gate;
-    if (running != null) return running.future.then((_) => result);
-    return Future.value(result);
+    await gate?.future;
+    return result;
   }
 }
 
@@ -98,8 +149,8 @@ void main() {
   setUp(() async {
     database = createTestDatabase();
     engine = _Engine();
-    agent = _Agent();
     final coordinator = InferenceCoordinator(engine);
+    agent = _Agent(coordinator);
     await coordinator.loadModel('model');
     container = ProviderContainer(
       overrides: [
@@ -161,7 +212,7 @@ void main() {
     await send('Why is the sky blue?');
     expect(state().preApprovalProgress, PreApprovalProgress.thinking);
     engine.turn.add(const InferenceTextDelta('Because '));
-    await until(() => state().streamingContent == 'Because ');
+    await until(() => state().streamingContent == 'Because');
     expect(state().preApprovalProgress, isNull);
     await reply(const [InferenceTextDelta('of scattering.')]);
 
@@ -413,7 +464,7 @@ void main() {
     await send('Tell me a story');
     engine.turn.add(const InferenceTextDelta('Once'));
     await until(() => state().streamingContent == 'Once');
-    await chat().cancelChat();
+    await chat().stop();
     expect(state().isBusy, isFalse);
     expect(agent.requests, isEmpty);
 
@@ -514,24 +565,12 @@ void main() {
             InferenceModelMessage(text: 'answer $i'),
           ],
         ]);
-    final answer = session.answer(
-      operation: const InferenceOperation(
-        id: 'a',
-        kind: InferenceOperationKind.chat,
-      ),
-      message: 'Latest',
-      context: 'Now',
-      onText: (_) {},
-    );
-    await until(() => engine.requests.isNotEmpty);
-    engine.turn.add(const InferenceTextDelta('ok'));
-    await engine.turn.close();
-    expect(await answer, isNull);
+    final request = session.open(message: 'Latest', context: 'Now').nextTurn();
+    expect(session.isStarted, isFalse, reason: 'the history went with it');
 
-    final request = engine.requests.single;
     final history = request.preface.history;
     final budget = small.inputBudget;
-    final used = engine.requests.single.preface;
+    final used = request.preface;
     final fixed = budget.estimatePreface(
       InferenceTurnPreface(
         systemInstruction: used.systemInstruction,

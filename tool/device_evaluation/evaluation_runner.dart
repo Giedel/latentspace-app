@@ -144,10 +144,7 @@ class EvaluationRunner {
         if (test.stop) {
           await _until(() => firstWords != null || !state().isBusy, test.limit);
           final stopping = Stopwatch()..start();
-          // The same choice as the Stop button.
-          await (state().hasActiveAgent
-              ? chat.cancelAgentTask()
-              : chat.cancelChat());
+          await chat.stop();
           await _until(() => !state().isBusy, test.limit);
           stopTime = stopping.elapsed;
         }
@@ -157,8 +154,7 @@ class EvaluationRunner {
       error = state().errorMessage ?? state().agent.errorMessage;
     } on TimeoutException {
       error = 'took longer than ${test.limit.inMinutes} minutes';
-      await chat.cancelAgentTask();
-      await chat.cancelChat();
+      await chat.stop();
       await _until(() => !state().isBusy, test.limit);
     }
     final introduction = state().agent.introduction;

@@ -171,7 +171,7 @@ void main() {
 
       final sendFuture = controller.sendMessage('Hello with slow memory');
       await retrieveStarted.future;
-      await controller.cancelChat();
+      await controller.stop();
       retrieveCompleter.complete(MemoryRetrievalResult.empty);
       await sendFuture;
       await _pump();
@@ -397,7 +397,7 @@ void main() {
     await engine.started.future;
     expect(container.read(chatControllerProvider).isGenerating, isTrue);
 
-    await controller.cancelChat();
+    await controller.stop();
     await sendFuture;
 
     expect(engine.cancelCalled, isTrue);
@@ -421,7 +421,7 @@ void main() {
     await engine.started.future;
     engine.cancelErrorToThrow = StateError('native cancellation failed');
 
-    await expectLater(controller.cancelChat(), completes);
+    await expectLater(controller.stop(), completes);
     await sendFuture;
 
     final state = container.read(chatControllerProvider);
@@ -467,7 +467,7 @@ void main() {
 
     final oldSend = controller.sendMessage('Old conversation request');
     await manager.firstContextStarted.future;
-    await controller.cancelChat();
+    await controller.stop();
     final other = await manager.createConversation(title: 'New conversation');
     expect(controller.openConversation(other.id), isTrue);
 
@@ -522,7 +522,7 @@ void main() {
         PreApprovalProgress.thinking,
       );
 
-      await controller.cancelChat();
+      await controller.stop();
       await sendFuture;
       final state = container.read(chatControllerProvider);
       expect(state.preApprovalProgress, isNull);
@@ -585,7 +585,7 @@ void main() {
     final sendFuture = controller.sendMessage('Hello');
     await engine.started.future;
     engine.cancelErrorToThrow = StateError('cancellation failed');
-    await controller.cancelChat();
+    await controller.stop();
     await sendFuture;
 
     final state = container.read(chatControllerProvider);
@@ -614,9 +614,14 @@ void main() {
     await _waitFor(container, (state) => !state.isBusy);
 
     final state = container.read(chatControllerProvider);
-    expect(state.agent.phase.name, 'failed');
-    expect(state.isGenerating, isFalse);
-    expect(state.agent.errorMessage, isNotNull);
+    // The agent also runs the first turn, so nothing was started or asked.
+    expect(engine.prompts, isEmpty);
+    expect(state.agent.phase.name, 'idle');
+    expect(state.errorMessage, isNotNull);
+    final messages = await database.conversationDao.getMessages(
+      state.conversationId!,
+    );
+    expect(messages.last.status, ConversationMessageStatus.failed);
   });
 }
 

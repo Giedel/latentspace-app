@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../../../core/ai/agent/agent_conversation.dart';
 import '../../../core/ai/agent/agent_coordinator.dart';
 import '../../../core/ai/agent/agent_runner_models.dart';
 import '../../../core/ai/agent/agent_status.dart';
+import '../../../core/ai/runtime/inference_failure.dart';
 import '../../../core/cancellation/cancellation_cleanup_result.dart';
 import '../../../core/cancellation/cancellation_report_reason.dart';
 import '../../../core/conversations/conversation_manager.dart';
@@ -17,9 +19,9 @@ import '../../agent/models/agent_task_session_state.dart';
 import '../../agent/models/cancellation_report.dart';
 import '../models/chat_state.dart';
 
-/// The Agent Task side of a chat: runs one task at a time, follows its stored
-/// progress, asks the user what it needs to know, and saves the outcome as the
-/// assistant's message.
+/// Runs the messages of a chat, one at a time: shows the words as they come,
+/// follows the stored progress once there is a task, asks the user for
+/// permission, and saves the outcome as the assistant's message.
 ///
 /// Works on the state of the chat it belongs to.
 class ChatAgentTask {
@@ -38,7 +40,13 @@ class ChatAgentTask {
   StreamSubscription<List<AgentToolCall>>? _toolCallSubscription;
   Completer<ToolPermissionGrant>? _permissionCompleter;
   bool _disposed = false;
-  int _runSerial = 0;
+
+  /// The message that is being answered, until its outcome is saved.
+  Future<void>? _running;
+
+  /// Whether the model called a function. Until then it is only talking, and
+  /// the chat shows no activity.
+  bool _hasActed = false;
 
   ChatState get _state => _readState();
   set _state(ChatState next) => _writeState(next);
@@ -51,26 +59,133 @@ class ChatAgentTask {
     _resolvePendingPromptsAsCancelled();
   }
 
-  /// Runs [request] and saves its outcome. Returns whether it completed and no
-  /// newer task has replaced it.
+  bool get isRunning => _running != null;
+
+  /// Answers [request] and saves the outcome. Returns whether the assistant
+  /// finished its reply.
   Future<bool> run(
     String request, {
     required ({String conversationId, String userMessageId}) interaction,
     required String assistantMessageId,
     required AgentConversation conversation,
     required bool enableFilesystem,
-    required String introduction,
   }) async {
-    final conversationId = interaction.conversationId;
-    final run = ++_runSerial;
-    // Reset the previous run before starting this one so its subscriptions and
-    // pending prompts never leak into the new run.
-    stopWatching();
-    _resolvePendingPromptsAsCancelled();
+    final done = Completer<void>();
+    _running = done.future;
+    _hasActed = false;
+    final buffer = StreamingMessageBuffer(
+      manager: _manager,
+      messageId: assistantMessageId,
+    );
     _state = _state.copyWith(
       isGenerating: true,
-      isStartingAgent: true,
+      // The last request's activity does not belong to this answer.
+      agent: const AgentTaskSessionState(),
+      streamingMessageId: () => assistantMessageId,
+      streamingContent: () => '',
       errorMessage: () => null,
+      preApprovalProgress: () => PreApprovalProgress.thinking,
+    );
+    conversation.onText = (text) {
+      if (_disposed) return;
+      if (!_hasActed) buffer.update(text);
+      _state = _state.copyWith(
+        streamingContent: () => _joinReply(conversation.introduction, text),
+        preApprovalProgress: () => null,
+      );
+    };
+    conversation.onActivity = (function, activity) {
+      if (_disposed) return;
+      if (!_hasActed) {
+        _hasActed = true;
+        unawaited(buffer.release());
+        _showActivity(request, assistantMessageId, conversation.introduction);
+      }
+      _state = _state.copyWith(
+        agent: _state.agent.copyWith(activity: stepLabel(function, activity)),
+      );
+    };
+
+    try {
+      final result = await _execute(
+        request,
+        interaction: interaction,
+        assistantMessageId: assistantMessageId,
+        conversation: conversation,
+        enableFilesystem: enableFilesystem,
+      );
+      await buffer.release();
+      if (_disposed) return false;
+      await _finish(
+        result,
+        assistantMessageId: assistantMessageId,
+        introduction: conversation.introduction,
+        spoken: buffer.content,
+      );
+      return !_disposed && result.status == AgentTaskStatus.completed;
+    } finally {
+      _running = null;
+      done.complete();
+    }
+  }
+
+  /// Runs the request. Every problem becomes a failed result.
+  Future<AgentRunResult> _execute(
+    String request, {
+    required ({String conversationId, String userMessageId}) interaction,
+    required String assistantMessageId,
+    required AgentConversation conversation,
+    required bool enableFilesystem,
+  }) async {
+    AgentRunResult failed(String message) => AgentRunResult(
+      taskId: _state.agent.taskId ?? '',
+      status: AgentTaskStatus.failed,
+      errorDetails: message,
+    );
+    try {
+      return await _ref
+          .read(agentCoordinatorProvider)
+          .runTask(
+            userRequest: request,
+            conversationId: interaction.conversationId,
+            userMessageId: interaction.userMessageId,
+            assistantMessageId: assistantMessageId,
+            conversation: conversation,
+            enableFilesystem: enableFilesystem,
+            onTaskCreated: _handleTaskCreated,
+            onPermissionDecision: _handlePermissionDecision,
+          );
+    } on AgentTaskStartCancelledException {
+      return const AgentRunResult(
+        taskId: '',
+        status: AgentTaskStatus.cancelled,
+      );
+    } on AgentRunnerBusyException catch (error) {
+      return failed(error.message);
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not answer the message.',
+        name: 'ChatAgentTask',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return failed(
+        _hasActed
+            ? 'Failed to start task: $error'
+            : inferenceFailureMessage(classifyInferenceFailure(error)),
+      );
+    }
+  }
+
+  /// From the first function on, the chat shows what the assistant is doing.
+  void _showActivity(
+    String request,
+    String assistantMessageId,
+    String introduction,
+  ) {
+    _state = _state.copyWith(
+      isStartingAgent: true,
+      streamingContent: () => introduction,
       preApprovalProgress: () => null,
       agent: AgentTaskSessionState(
         phase: AgentSessionPhase.submitting,
@@ -79,72 +194,6 @@ class ChatAgentTask {
         introduction: introduction,
       ),
     );
-    conversation.introduction = introduction;
-    conversation.onText = (text) {
-      if (_disposed || run != _runSerial) return;
-      _state = _state.copyWith(
-        streamingMessageId: () => assistantMessageId,
-        streamingContent: () => _joinReply(introduction, text),
-      );
-    };
-    conversation.onText?.call('');
-    conversation.onActivity = (function, activity) {
-      if (_disposed || run != _runSerial) return;
-      _state = _state.copyWith(
-        agent: _state.agent.copyWith(activity: stepLabel(function, activity)),
-      );
-    };
-
-    try {
-      final result = await _ref
-          .read(agentCoordinatorProvider)
-          .runTask(
-            userRequest: request,
-            conversationId: conversationId,
-            userMessageId: interaction.userMessageId,
-            assistantMessageId: assistantMessageId,
-            conversation: conversation,
-            enableFilesystem: enableFilesystem,
-            onTaskCreated: _handleTaskCreated,
-            onPermissionDecision: _handlePermissionDecision,
-          );
-      if (_disposed || run != _runSerial) return false;
-      await _finishAgentRun(
-        result,
-        run: run,
-        assistantMessageId: assistantMessageId,
-        introduction: introduction,
-      );
-    } on AgentTaskStartCancelledException {
-      await _finishAgentRun(
-        const AgentRunResult(taskId: '', status: AgentTaskStatus.cancelled),
-        run: run,
-        assistantMessageId: assistantMessageId,
-      );
-    } on AgentRunnerBusyException catch (error) {
-      await _finishAgentRun(
-        AgentRunResult(
-          taskId: '',
-          status: AgentTaskStatus.failed,
-          errorDetails: error.message,
-        ),
-        run: run,
-        assistantMessageId: assistantMessageId,
-      );
-    } catch (error) {
-      await _finishAgentRun(
-        AgentRunResult(
-          taskId: _state.agent.taskId ?? '',
-          status: AgentTaskStatus.failed,
-          errorDetails: 'Failed to start task: $error',
-        ),
-        run: run,
-        assistantMessageId: assistantMessageId,
-      );
-    }
-    return !_disposed &&
-        run == _runSerial &&
-        _state.agent.phase == AgentSessionPhase.completed;
   }
 
   /// What the assistant said it would do, followed by the outcome.
@@ -153,16 +202,42 @@ class ChatAgentTask {
     if (text.trim().isNotEmpty) text.trim(),
   ].join('\n\n');
 
-  Future<void> cancel() async {
-    if (!_state.hasActiveAgent) return;
-    final taskId = _state.agent.taskId;
-    _state = _state.copyWith(
-      agent: _state.agent.copyWith(phase: AgentSessionPhase.cancelling),
-    );
+  /// Stops the message that is being answered.
+  ///
+  /// Completes once the chat is free again if the assistant was only talking.
+  /// Once it acts, the running action and the cleanup may take a while, and the
+  /// chat shows that it is stopping.
+  Future<void> stop() async {
+    final running = _running;
+    if (running == null) return;
+    final wasTalking = !_hasActed;
+    if (!wasTalking) {
+      _state = _state.copyWith(
+        agent: _state.agent.copyWith(phase: AgentSessionPhase.cancelling),
+      );
+    }
     _resolvePendingPromptsAsCancelled();
-    await _ref
-        .read(agentCoordinatorProvider)
-        .cancelActiveTask(expectedTaskId: taskId);
+    var failed = false;
+    try {
+      await _ref
+          .read(agentCoordinatorProvider)
+          .cancelActiveTask(expectedTaskId: _state.agent.taskId);
+    } catch (error, stackTrace) {
+      failed = true;
+      developer.log(
+        'Could not stop cleanly.',
+        name: 'ChatAgentTask',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    if (wasTalking) await running;
+    if (failed && !_disposed) {
+      _state = _state.copyWith(
+        errorMessage: () =>
+            'Could not stop the response cleanly. Please try again.',
+      );
+    }
   }
 
   void resolvePermission(ToolPermissionGrant grant) {
@@ -272,93 +347,126 @@ class ChatAgentTask {
     }
   }
 
-  Future<void> _finishAgentRun(
+  /// Saves the outcome as the assistant's message, then frees the chat.
+  ///
+  /// [spoken] is what the model wrote before it was stopped or failed without
+  /// calling a function.
+  Future<void> _finish(
     AgentRunResult result, {
-    required int run,
     required String assistantMessageId,
-    String introduction = '',
+    required String introduction,
+    required String spoken,
   }) async {
-    if (_disposed || run != _runSerial) return;
-
-    // Prepare the report before leaving an active phase: a new task is refused
-    // while the session is busy, so it cannot start during this await.
-    final report = await _prepareCancellationReport(result);
-
-    // Re-check after the only await: a stale run or a disposed controller must
-    // never write state or finalize a message.
-    if (_disposed || run != _runSerial) return;
-
+    final report = _hasActed ? await _prepareCancellationReport(result) : null;
+    if (_disposed) return;
     final phase = switch (result.status) {
       AgentTaskStatus.completed => AgentSessionPhase.completed,
       AgentTaskStatus.cancelled => AgentSessionPhase.cancelled,
       _ => AgentSessionPhase.failed,
     };
-    // Nothing ran, so there is no activity to show.
-    final answeredWithoutTask =
-        phase == AgentSessionPhase.completed && result.taskId.isEmpty;
+    final problem = phase == AgentSessionPhase.failed
+        ? result.errorDetails ?? 'Task ended with status "${result.status}".'
+        : null;
+
+    String orElse(String fallback) {
+      final answer = result.finalAnswer?.trim() ?? '';
+      return answer.isEmpty ? fallback : answer;
+    }
+
+    // Cleanup removes the linked messages together with the cancelled task.
+    // Only `cleaned` proves this run handled them; every other status keeps
+    // normal finalization.
+    final isRemoved =
+        result.cancellationCleanup?.status == CancellationCleanupStatus.cleaned;
+    final isSaved =
+        isRemoved ||
+        await _save(assistantMessageId, phase, switch (phase) {
+          _ when !_hasActed => orElse(spoken),
+          AgentSessionPhase.completed => _joinReply(
+            introduction,
+            orElse('Agent task completed.'),
+          ),
+          AgentSessionPhase.cancelled => switch (report?.messageText) {
+            final text? when text.isNotEmpty => text,
+            _ => orElse('Agent task cancelled.'),
+          },
+          _ => _joinReply(introduction, orElse(problem!)),
+        });
+    if (_disposed) return;
+
+    // Without a task and a problem there is no activity to show.
+    final showsActivity =
+        _hasActed &&
+        !(phase == AgentSessionPhase.completed && result.taskId.isEmpty);
+    final error = isSaved
+        ? (_hasActed ? null : problem)
+        : 'Could not save the assistant response.';
     _state = _state.copyWith(
       isGenerating: false,
       isStartingAgent: false,
       streamingMessageId: () => null,
       streamingContent: () => null,
-      agent: answeredWithoutTask
-          ? const AgentTaskSessionState()
-          : _state.agent.copyWith(
+      preApprovalProgress: () => null,
+      errorMessage: error == null ? null : () => error,
+      agent: showsActivity
+          ? _state.agent.copyWith(
               phase: phase,
               taskId: () => result.taskId.isEmpty ? null : result.taskId,
               taskStatus: () => result.status,
               finalAnswer: () => result.finalAnswer,
-              errorMessage: () => phase == AgentSessionPhase.failed
-                  ? (result.errorDetails ??
-                        'Task ended with status "${result.status}".')
-                  : null,
+              errorMessage: () => problem,
               permissionRequest: () => null,
               cancellationReport: () => report,
-            ),
+            )
+          : const AgentTaskSessionState(),
     );
     _resolvePendingPromptsAsCancelled();
     stopWatching();
+  }
 
-    // Cleanup removes the linked messages together with the cancelled task.
-    // Only `cleaned` proves this run handled them; every other status keeps
-    // normal finalization.
-    if (result.cancellationCleanup?.status ==
-        CancellationCleanupStatus.cleaned) {
-      return;
-    }
-
-    final content = result.finalAnswer?.trim();
-    if (phase == AgentSessionPhase.completed) {
-      await _manager.completeAssistantMessage(
-        assistantMessageId,
-        content: _joinReply(
-          introduction,
-          (content == null || content.isEmpty)
-              ? 'Agent task completed.'
-              : content,
+  /// Returns false when the message could not be saved as it should be.
+  Future<bool> _save(
+    String messageId,
+    AgentSessionPhase phase,
+    String content,
+  ) async {
+    try {
+      await switch (phase) {
+        AgentSessionPhase.completed => _manager.completeAssistantMessage(
+          messageId,
+          content: content,
         ),
-      );
-    } else if (phase == AgentSessionPhase.cancelled) {
-      final reportText = report?.messageText;
-      await _manager.cancelAssistantMessage(
-        assistantMessageId,
-        content: (reportText != null && reportText.isNotEmpty)
-            ? reportText
-            : (content == null || content.isEmpty)
-            ? 'Agent task cancelled.'
-            : content,
-      );
-    } else {
-      await _manager.failAssistantMessage(
-        assistantMessageId,
-        content: _joinReply(
-          introduction,
-          (content == null || content.isEmpty)
-              ? _state.agent.errorMessage ?? 'Agent task failed.'
-              : content,
+        AgentSessionPhase.cancelled => _manager.cancelAssistantMessage(
+          messageId,
+          content: content,
         ),
+        _ => _manager.failAssistantMessage(messageId, content: content),
+      };
+      return true;
+    } catch (error, stackTrace) {
+      developer.log(
+        'Could not save the assistant response.',
+        name: 'ChatAgentTask',
+        error: error,
+        stackTrace: stackTrace,
       );
     }
+    if (phase != AgentSessionPhase.failed) {
+      try {
+        await _manager.failAssistantMessage(
+          messageId,
+          content: 'Could not save the assistant response.',
+        );
+      } catch (error, stackTrace) {
+        developer.log(
+          'Could not save that the response failed.',
+          name: 'ChatAgentTask',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    return false;
   }
 
   void _resolvePendingPromptsAsCancelled() {

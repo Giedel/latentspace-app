@@ -289,64 +289,42 @@ class StreamingMessageBuffer {
   final ConversationManager _manager;
   final String messageId;
   final Duration flushInterval;
-  final StringBuffer _content = StringBuffer();
+  String _content = '';
   Timer? _timer;
   Future<void>? _pendingFlush;
-  bool _finished = false;
+  bool _released = false;
 
-  String get content => _content.toString();
+  String get content => _content;
 
-  void append(String token) {
-    if (_finished || token.isEmpty) return;
-    _content.write(token);
+  /// Replaces what was written so far, and saves it after a short while.
+  void update(String content) {
+    if (_released || content == _content) return;
+    _content = content;
     _timer ??= Timer(flushInterval, () {
       _timer = null;
-      unawaited(flush());
+      unawaited(_flush());
     });
   }
 
-  Future<void> flush() async {
-    if (_finished) return;
-    _timer?.cancel();
-    _timer = null;
-    final current = _pendingFlush;
-    if (current != null) {
-      await current;
-      return;
-    }
-    final future = _manager.updateAssistantContent(messageId, content);
-    _pendingFlush = future;
+  Future<void> _flush() async {
+    if (_released || _pendingFlush != null) return;
+    final future = _pendingFlush = _manager.updateAssistantContent(
+      messageId,
+      content,
+    );
     try {
       await future;
     } finally {
-      if (identical(_pendingFlush, future)) {
-        _pendingFlush = null;
-      }
+      _pendingFlush = null;
     }
   }
 
-  Future<void> complete() => _finish(
-    (content) => _manager.completeAssistantMessage(messageId, content: content),
-  );
-
-  Future<void> cancel() => _finish(
-    (content) => _manager.cancelAssistantMessage(messageId, content: content),
-  );
-
-  Future<void> fail() => _finish(
-    (content) => _manager.failAssistantMessage(messageId, content: content),
-  );
-
-  /// Stops writing without finishing the message, so another owner can.
+  /// Stops writing. Once this completes, the message can be finished without a
+  /// late write changing it again.
   Future<void> release() async {
-    _finished = true;
+    _released = true;
     _timer?.cancel();
     _timer = null;
     await _pendingFlush;
-  }
-
-  Future<void> _finish(Future<void> Function(String content) persist) async {
-    await release();
-    await persist(content);
   }
 }

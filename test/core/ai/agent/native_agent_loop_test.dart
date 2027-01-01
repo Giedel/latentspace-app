@@ -31,10 +31,20 @@ InferenceToolCallsRequested _call(
 class _Engine implements StructuredInferenceEngine {
   final script = <List<InferenceTurnEvent>>[];
   final requests = <InferenceTurnRequest>[];
+
+  /// What the model does in its first turn. That turn is kept apart, so
+  /// [requests] holds the turns after it.
+  List<InferenceTurnEvent>? opening;
+  late InferenceTurnRequest openingRequest;
   final _open = <StreamController<InferenceTurnEvent>>[];
 
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    if (opening case final events?) {
+      opening = null;
+      openingRequest = request;
+      return Stream.fromIterable(events);
+    }
     requests.add(request);
     if (script.isNotEmpty) return Stream.fromIterable(script.removeAt(0));
     _open.add(StreamController());
@@ -85,6 +95,7 @@ void main() {
   late AgentConversation session;
   Future<AgentRunResult> run(
     String action, {
+    String? answer,
     InferenceToolCall? opening,
     List<InferenceToolCall> others = const [],
     ToolPermissionGrant grant = ToolPermissionGrant.allowOnce,
@@ -93,37 +104,40 @@ void main() {
       InferenceUserMessage('Earlier'),
       InferenceModelMessage(text: 'Yes'),
     ],
-  }) => runner.runTask(
-    userRequest: 'request',
-    conversation: session = AgentConversation(
-      gateway: ActionGateway(
-        ActionDirectory(
-          container
-              .read(toolRegistryProvider)
-              .availableIn(const ToolEnvironment()),
-        ),
-      ),
-      budget: inference.inputBudget,
-      instruction: 'Chat',
-      history: history,
-      request: InferenceUserMessage(request),
-      opening: InferenceModelMessage(
-        toolCalls: [
+  }) {
+    engine.opening = [
+      InferenceTextDelta(answer ?? 'Let me look.'),
+      if (answer == null)
+        InferenceToolCallsRequested([
           opening ??
               InferenceToolCall(
                 name: ActionDirectory.inspectDomain,
                 arguments: {'domain': 'notes', 'action': action},
               ),
           ...others,
-        ],
-      ),
-      onText: texts.add,
-    )..introduction = 'Let me look.',
-    onPermissionDecision: (request) async {
-      prompts.add(request);
-      return grant;
-    },
-  );
+        ]),
+    ];
+    return runner.runTask(
+      userRequest: 'request',
+      conversation: session = AgentConversation(
+        gateway: ActionGateway(
+          ActionDirectory(
+            container
+                .read(toolRegistryProvider)
+                .availableIn(const ToolEnvironment()),
+          ),
+        ),
+        budget: inference.inputBudget,
+        instruction: 'Chat',
+        history: history,
+        request: InferenceUserMessage(request),
+      )..onText = texts.add,
+      onPermissionDecision: (request) async {
+        prompts.add(request);
+        return grant;
+      },
+    );
+  }
 
   Future<List<AgentTask>> tasks() =>
       db.agentTaskDao.getByStatuses(AgentTaskStatus.all);
@@ -162,10 +176,43 @@ void main() {
     // Nothing the model already read has changed, so nothing is read again.
     final request = engine.requests.single;
     expect(request.systemInstruction, 'Chat');
+    expect(engine.openingRequest.systemInstruction, 'Chat');
+    expect(engine.openingRequest.tools, hasLength(request.tools.length));
     expect((request.messages.first as InferenceUserMessage).text, 'Earlier');
     expect(lastResult()['status'], 'done');
     expect(session.continuation, hasLength(6));
   });
+
+  test('an answer in the first turn leaves no record', () async {
+    // A plain answer needs no task, so a stored one is not in its way.
+    final other = await AgentTaskRepository(db.agentTaskDao)
+        .create(userRequest: 'Another one');
+    final result = await run('', answer: 'The sky scatters blue light.');
+
+    expect(result.status, AgentTaskStatus.completed);
+    expect(result.taskId, isEmpty);
+    expect(result.finalAnswer, 'The sky scatters blue light.');
+    expect(session.introduction, isEmpty);
+    expect(session.turns, 1);
+    expect(session.continuation, hasLength(4));
+    expect((await tasks()).map((task) => task.id), [other.id]);
+  });
+
+  test(
+    'a call the model writes as text is a call in the first turn too',
+    () async {
+      engine.script.add(const [InferenceTextDelta('What should it say?')]);
+      final result = await run(
+        '',
+        answer: 'inspectDomain: {"domain": "notes", "action": "add"}',
+      );
+      expect(result.finalAnswer, 'What should it say?');
+      expect(
+        engine.requests.single.tools.map((tool) => tool.name),
+        contains('create_note'),
+      );
+    },
+  );
 
   test('opening an action declares only its tools', () async {
     engine.script.addAll([

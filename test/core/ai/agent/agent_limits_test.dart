@@ -38,6 +38,11 @@ class _Engine implements StructuredInferenceEngine {
   final _script = <Stream<InferenceTurnEvent> Function()>[];
   final requests = <InferenceTurnRequest>[];
 
+  /// What the model does in its first turn. That turn is kept apart, so
+  /// [requests] holds the turns after it.
+  List<InferenceTurnEvent>? opening;
+  late InferenceTurnRequest openingRequest;
+
   void calls(List<InferenceToolCall> calls) =>
       _script.add(() => Stream.value(InferenceToolCallsRequested(calls)));
   void says(String text) =>
@@ -48,6 +53,11 @@ class _Engine implements StructuredInferenceEngine {
 
   @override
   Stream<InferenceTurnEvent> generateTurn(InferenceTurnRequest request) {
+    if (opening case final events?) {
+      opening = null;
+      openingRequest = request;
+      return Stream.fromIterable(events);
+    }
     requests.add(request);
     return _script.removeAt(0)();
   }
@@ -95,6 +105,7 @@ void main() {
       settingsRepository: SettingsRepository(db.settingsDao),
       limits: limits,
     );
+    engine.opening = [InferenceToolCallsRequested(opening)];
     return runner.runTask(
       userRequest: 'request',
       conversation: AgentConversation(
@@ -109,7 +120,6 @@ void main() {
         instruction: 'Chat',
         history: const [],
         request: const InferenceUserMessage('request'),
-        opening: InferenceModelMessage(toolCalls: opening),
       ),
       onPermissionDecision: (_) async => grant,
     );

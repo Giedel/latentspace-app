@@ -140,6 +140,7 @@ class _StubCoordinator extends AgentCoordinator {
     void Function(String taskId)? onTaskCreated,
   }) async {
     runs++;
+    conversation.onActivity?.call('inspectDomain', null);
     await onRun?.call(assistantMessageId);
     return result;
   }
