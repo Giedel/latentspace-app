@@ -13,6 +13,7 @@ import 'package:latentspace/features/home/providers/home_clock_provider.dart';
 import 'package:latentspace/features/home/providers/home_providers.dart';
 import 'package:latentspace/features/library/pages/note_editor_page.dart';
 import 'package:latentspace/features/planner/providers/planner_providers.dart';
+import 'package:latentspace/features/settings/controllers/currency_controller.dart';
 import 'package:latentspace/features/todos/pages/todos_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -106,10 +107,11 @@ void main() {
     await pump(tester);
 
     expect(find.text('Good morning.'), findsOneWidget);
-    expect(find.text('All clear'), findsOneWidget);
+    expect(find.text('Getting started'), findsOneWidget);
+    expect(find.text('Needs attention'), findsNothing);
     expect(find.text('Nothing more today.'), findsOneWidget);
     expect(find.text('No open to-dos.'), findsOneWidget);
-    expect(find.text('No spending tracked this month.'), findsOneWidget);
+    expect(within('home-finances', find.text(r'$0.00')), findsNWidgets(2));
     expect(find.text('Your notes appear here.'), findsOneWidget);
     await close(tester);
   });
@@ -133,7 +135,7 @@ void main() {
       ),
     );
     expect((await scheduling.listOpenTodos()), isEmpty);
-    expect(find.text('All clear'), findsOneWidget);
+    expect(find.text('Needs attention'), findsNothing);
 
     await tap(tester, find.text('Undo'));
     expect((await scheduling.listOpenTodos()).single.id, todo.id);
@@ -256,7 +258,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('finances keep each currency on its own', (tester) async {
+  testWidgets('finances never leave out a currency silently', (tester) async {
     final category = await finance.createCategory(
       name: 'Food out',
       kind: 'expense',
@@ -275,19 +277,26 @@ void main() {
       amountMinor: 10000,
       currency: 'EUR',
     );
-    await pump(tester);
+    await pump(
+      tester,
+      overrides: [exchangeRatesProvider.overrideWith((ref) async => null)],
+    );
 
-    expect(within('home-finances', find.text('Spent')), findsNWidgets(2));
-    expect(within('home-finances', find.textContaining('40%')), findsOneWidget);
+    expect(within('home-finances', find.text(r'$25.00')), findsOneWidget);
     expect(
-      within('home-finances', find.text('Safe to spend')),
-      findsWidgets,
+      within(
+        'home-finances',
+        find.textContaining('Amounts in EUR are not included'),
+      ),
+      findsOneWidget,
     );
     expect(within('home-finances', find.text('Details')), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('notes show the pinned ones first and open', (tester) async {
+  testWidgets('notes keep a pinned one, show the newest first, and open', (
+    tester,
+  ) async {
     final pinned = await notes.createNote(title: 'Pinned', content: 'a');
     await notes.updateNote(pinned.id, isPinned: true);
     now = now.add(const Duration(minutes: 1));
@@ -303,7 +312,7 @@ void main() {
       },
     );
     expect(cards, findsNWidgets(3));
-    expect(tester.widget(cards.first).key, ValueKey('home-note-${pinned.id}'));
+    expect(tester.widget(cards.last).key, ValueKey('home-note-${pinned.id}'));
 
     await tap(tester, cards.first);
     expect(find.byType(NoteEditorPage), findsOneWidget);
@@ -383,7 +392,7 @@ void main() {
 
     fails = false;
     await tap(tester, find.text('Try again'));
-    expect(find.text('No spending tracked this month.'), findsOneWidget);
+    expect(within('home-finances', find.text('Spent')), findsOneWidget);
     await close(tester);
   });
 

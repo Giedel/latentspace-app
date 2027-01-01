@@ -80,13 +80,13 @@ class _SectionFabState extends State<SectionFab> {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              // A screen reader closes the menu with its button instead.
+              excludeFromSemantics: true,
               onTap: _close,
               child: AnimatedOpacity(
                 duration: duration,
                 opacity: _expanded ? 1 : 0,
-                child: ColoredBox(
-                  color: colors.scrim.withValues(alpha: 0.24),
-                ),
+                child: ColoredBox(color: colors.scrim.withValues(alpha: 0.24)),
               ),
             ),
           ),

@@ -17,6 +17,8 @@ import 'package:latentspace/features/history/providers/history_providers.dart';
 import 'package:latentspace/features/library/pages/library_page.dart';
 import 'package:latentspace/features/library/widgets/note_tile.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
+import 'package:latentspace/features/planner/providers/planner_providers.dart';
+import 'package:latentspace/features/planner/widgets/calendar_reminder_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_database.dart';
@@ -122,20 +124,22 @@ void main() {
     testWidgets('a saved note stays open, new or old', (tester) async {
       await pumpLibrary(tester);
 
+      await tester.tap(find.byKey(const ValueKey('library-add-fab')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('library-new-note')));
       await tester.pumpAndSettle();
       await tester.enterText(title, 'Trip');
       await tester.pump();
       await tester.tap(save);
       await tester.pumpAndSettle();
-      expect(find.text('Edit note'), findsOneWidget);
+      expect(tester.widget<TextField>(title).controller!.text, 'Trip');
       expect(find.byType(NoteTile), findsNWidgets(3));
 
       await tester.enterText(title, 'Trip to Rome');
       await tester.pump();
       await tester.tap(save);
       await tester.pumpAndSettle();
-      expect(find.text('Edit note'), findsOneWidget);
+      expect(tester.widget<TextField>(title).controller!.text, 'Trip to Rome');
 
       // Nothing is unsaved any more, so switching does not ask.
       await tester.tap(find.text('Books'));
@@ -313,15 +317,35 @@ void main() {
   });
 
   group('Planner', () {
-    Future<void> pumpPlanner(WidgetTester tester, double width) => pump(
+    final now = DateTime(2026, 12, 22, 10);
+
+    /// The agenda with two events, or the timeline with two due to-dos.
+    Future<void> pumpPlanner(
+      WidgetTester tester,
+      double width, {
+      bool showsAgenda = true,
+    }) => pump(
       tester,
       const PlannerPage(),
       width,
-      overrides: [opensAgendaView],
+      overrides: [
+        plannerClockProvider.overrideWithValue(() => now),
+        if (showsAgenda) opensAgendaView,
+      ],
       seed: () async {
         final scheduling = container.read(schedulingServiceProvider);
-        await scheduling.createTodo(title: 'Pay rent');
-        await scheduling.createTodo(title: 'Water plants');
+        for (final title in ['Pay rent', 'Water plants']) {
+          final at = now.add(const Duration(hours: 1));
+          if (showsAgenda) {
+            await scheduling.createEvent(
+              title: title,
+              startAt: at,
+              endAt: at.add(const Duration(hours: 1)),
+            );
+          } else {
+            await scheduling.createTodo(title: title, dueAt: at);
+          }
+        }
       },
     );
     final field = find.byKey(const ValueKey('planner-title-field'));
@@ -329,7 +353,7 @@ void main() {
     for (final width in [420.0, 700.0]) {
       testWidgets('uses a sheet at $width', (tester) async {
         await pumpPlanner(tester, width);
-        expect(find.text('Select an item'), findsNothing);
+        expect(field, findsNothing);
 
         await tester.tap(find.text('Pay rent'));
         await tester.pumpAndSettle();
@@ -341,11 +365,14 @@ void main() {
 
     testWidgets('edits beside the agenda at 1100', (tester) async {
       await pumpPlanner(tester, 1100);
-      expect(find.text('Select an item'), findsOneWidget);
+      // The reminders have the pane until something is opened.
+      final reminders = find.byType(CalendarReminderPanel);
+      expect(reminders, findsOneWidget);
 
       await tester.tap(find.text('Pay rent'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
+      expect(reminders, findsNothing);
       expect(find.text('Water plants'), findsOneWidget);
 
       await tester.enterText(field, 'Pay the rent');
@@ -367,7 +394,7 @@ void main() {
     });
 
     testWidgets('completing the open to-do clears the pane', (tester) async {
-      await pumpPlanner(tester, 1100);
+      await pumpPlanner(tester, 1100, showsAgenda: false);
       await tester.tap(find.text('Pay rent'));
       await tester.pumpAndSettle();
 
@@ -377,7 +404,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(field, findsNothing);
-      expect(find.text('Select an item'), findsOneWidget);
+      expect(find.byType(CalendarReminderPanel), findsOneWidget);
       await close(tester);
     });
   });

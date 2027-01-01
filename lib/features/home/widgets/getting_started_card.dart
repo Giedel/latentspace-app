@@ -136,39 +136,50 @@ class GettingStartedCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            // Wraps, because large text does not fit beside the button.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  'Getting started',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    child: Text(
-                      '$doneCount/${steps.length}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onPrimaryContainer,
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Getting started',
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xxs,
+                        ),
+                        child: Text(
+                          '$doneCount/${steps.length}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onPrimaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
                 TextButton(
                   key: const ValueKey('home-getting-started-dismiss'),
-                  onPressed: () =>
-                      ref.read(gettingStartedDismissedProvider.notifier).dismiss(),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.square(AppSizes.minTapTarget),
+                  ),
+                  onPressed: () => ref
+                      .read(gettingStartedDismissedProvider.notifier)
+                      .dismiss(),
                   child: const Text('Dismiss'),
                 ),
               ],
@@ -227,9 +238,7 @@ class _ChecklistRow extends StatelessWidget {
       onTap: step.done ? null : step.onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(
-          vertical: AppSpacing.sm,
-        ),
+        padding: const EdgeInsetsDirectional.symmetric(vertical: AppSpacing.sm),
         child: Row(
           children: [
             Container(

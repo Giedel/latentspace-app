@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latentspace/core/database/app_database.dart';
 import 'package:latentspace/core/database/database_providers.dart';
+import 'package:latentspace/core/scheduling/event_details.dart';
 import 'package:latentspace/core/scheduling/scheduling_service.dart';
 import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/features/planner/pages/planner_page.dart';
@@ -48,8 +49,9 @@ void main() {
     List<Override> overrides = const [],
     double textScale = 1,
     bool alwaysUse24HourFormat = true,
+    bool showsAgenda = true,
   }) async {
-    // These tests are about the agenda; calendar_page_test.dart has the rest.
+    // The agenda lists events and reminders. Due to-dos are on the timeline.
     tester.view.physicalSize = const Size(520, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -60,7 +62,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
           plannerClockProvider.overrideWithValue(() => now),
-          opensAgendaView,
+          if (showsAgenda) opensAgendaView,
           ...overrides,
         ],
         child: MaterialApp(
@@ -83,10 +85,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 10));
   }
 
-  Future<void> openAddSheet(WidgetTester tester) async {
+  Future<void> openAddSheet(
+    WidgetTester tester, {
+    String kind = 'event',
+  }) async {
     await tester.tap(find.byKey(const ValueKey('planner-add')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('planner-add-$kind')));
+    await tester.pumpAndSettle();
   }
+
+  Future<ScheduleEvent> seedEvent(String title, DateTime startAt) =>
+      scheduling.createEvent(
+        title: title,
+        startAt: startAt,
+        endAt: startAt.add(const Duration(minutes: 30)),
+      );
 
   Future<void> saveSheet(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('planner-save')));
@@ -98,24 +112,27 @@ void main() {
   ) async {
     await pumpPlanner(tester);
 
-    expect(find.text('Nothing planned yet'), findsOneWidget);
-    expect(find.text('Add your first item'), findsOneWidget);
+    expect(find.text('No upcoming events'), findsOneWidget);
+    expect(find.text('Add event'), findsOneWidget);
     expect(find.byType(PlannerItemTile), findsNothing);
 
     await disposeApp(tester);
   });
 
-  testWidgets('groups the upcoming list by day', (tester) async {
-    await seedTodo('Pay rent', dueAt: DateTime(2026, 12, 22, 18));
-    await seedTodo('Buy milk', dueAt: DateTime(2026, 12, 23, 9));
+  testWidgets('lists the upcoming events in order, each with its day', (
+    tester,
+  ) async {
+    await seedEvent('Buy milk', DateTime(2026, 12, 23, 9));
+    await seedEvent('Pay rent', DateTime(2026, 12, 22, 18));
 
     await pumpPlanner(tester);
 
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Tomorrow'), findsOneWidget);
-    expect(find.text('Pay rent'), findsOneWidget);
-    expect(find.text('Buy milk'), findsOneWidget);
-    expect(find.byType(PlannerItemTile), findsNWidgets(2));
+    expect(find.text('Today · 18:00 – 18:30'), findsOneWidget);
+    expect(find.text('Tomorrow · 09:00 – 09:30'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Pay rent')).dy,
+      lessThan(tester.getTopLeft(find.text('Buy milk')).dy),
+    );
 
     await disposeApp(tester);
   });
@@ -137,8 +154,9 @@ void main() {
     await pumpPlanner(tester);
 
     expect(find.text('Leave for dentist'), findsOneWidget);
+    // Its own row in the agenda, and the subtitle of the reminder.
     expect(find.text('Dentist appointment'), findsNWidgets(2));
-    expect(find.byType(PlannerItemTile), findsNWidgets(2));
+    expect(find.byType(PlannerItemTile), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -146,9 +164,6 @@ void main() {
   testWidgets('creates an event from the add sheet', (tester) async {
     await pumpPlanner(tester);
     await openAddSheet(tester);
-
-    await tester.tap(find.byKey(const ValueKey('planner-type-event')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('planner-title-field')),
       'Team sync',
@@ -169,7 +184,7 @@ void main() {
     await saveSheet(tester);
 
     expect(find.text('Give it a title.'), findsOneWidget);
-    expect(await database.todoItemDao.getActiveTodos(), isEmpty);
+    expect(await database.scheduleEventDao.getActiveEvents(), isEmpty);
 
     await disposeApp(tester);
   });
@@ -180,8 +195,8 @@ void main() {
       dueAt: DateTime(2026, 12, 22, 18),
     );
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-item-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('planner-title-field')),
@@ -201,8 +216,8 @@ void main() {
       dueAt: DateTime(2026, 12, 22, 18),
     );
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-complete-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-complete-todo:${todo.id}')));
     await tester.pumpAndSettle();
 
     expect(find.text('Water plants'), findsNothing);
@@ -219,21 +234,19 @@ void main() {
   testWidgets('deletes an item only after confirmation', (tester) async {
     final todo = await seedTodo('Old task', dueAt: DateTime(2026, 12, 22, 18));
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-menu-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byKey(const ValueKey('planner-form-delete')));
     await tester.pumpAndSettle();
 
     expect(find.text('Delete item?'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('planner-delete-cancel')));
     await tester.pumpAndSettle();
-    expect(find.text('Old task'), findsOneWidget);
+    expect(await database.todoItemDao.getActiveTodos(), hasLength(1));
 
-    await tester.tap(find.byKey(ValueKey('planner-menu-todo:${todo.id}')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byKey(const ValueKey('planner-form-delete')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('planner-delete-confirm')));
     await tester.pumpAndSettle();
@@ -244,30 +257,19 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('filters by item type', (tester) async {
+  testWidgets('lists events and reminders, but no to-dos', (tester) async {
     await seedTodo('A todo', dueAt: DateTime(2026, 12, 22, 18));
+    await seedEvent('An event', DateTime(2026, 12, 22, 18));
     await scheduling.createReminder(
       title: 'A reminder',
       triggerAt: DateTime(2026, 12, 22, 12),
     );
 
     await pumpPlanner(tester);
-    await tester.tap(find.byKey(const ValueKey('planner-filter-reminders')));
-    await tester.pumpAndSettle();
 
+    expect(find.text('An event'), findsOneWidget);
     expect(find.text('A reminder'), findsOneWidget);
     expect(find.text('A todo'), findsNothing);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('keeps an undated todo visible under Anytime', (tester) async {
-    await seedTodo('Someday task');
-
-    await pumpPlanner(tester);
-
-    expect(find.text('Anytime'), findsOneWidget);
-    expect(find.text('Someday task'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -295,7 +297,7 @@ void main() {
   });
 
   testWidgets('stays readable at a large text scale', (tester) async {
-    await seedTodo('Pay rent', dueAt: DateTime(2026, 12, 22, 18));
+    await seedEvent('Pay rent', DateTime(2026, 12, 22, 18));
     await scheduling.createReminder(
       title: 'Call the bank',
       triggerAt: DateTime(2026, 12, 22, 12),
@@ -315,10 +317,7 @@ void main() {
       tester,
       overrides: [schedulingServiceProvider.overrideWithValue(scheduling)],
     );
-    await openAddSheet(tester);
-
-    await tester.tap(find.byKey(const ValueKey('planner-type-reminder')));
-    await tester.pumpAndSettle();
+    await openAddSheet(tester, kind: 'reminder');
     await tester.enterText(
       find.byKey(const ValueKey('planner-title-field')),
       'Call mom',
@@ -332,10 +331,13 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('lists a missed reminder first, except under other filters', (
+  testWidgets('lists a missed reminder first, and says it was missed', (
     tester,
   ) async {
-    await seedTodo('Pay rent', dueAt: now.add(const Duration(hours: 2)));
+    await scheduling.createReminder(
+      title: 'Pay rent',
+      triggerAt: now.add(const Duration(hours: 2)),
+    );
     await scheduling.createReminder(
       title: 'Call mom',
       triggerAt: now.add(const Duration(minutes: 1)),
@@ -343,15 +345,10 @@ void main() {
     now = now.add(const Duration(minutes: 30));
     await pumpPlanner(tester);
 
-    expect(find.text('Missed'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Call mom')).dy,
-      lessThan(tester.getTopLeft(find.text('Pay rent')).dy),
-    );
-
-    await tester.tap(find.byKey(const ValueKey('planner-filter-todos')));
-    await tester.pumpAndSettle();
-    expect(find.text('Missed'), findsNothing);
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Missed'), lessThan(top('Call mom')));
+    expect(top('Call mom'), lessThan(top('Coming up')));
+    expect(top('Coming up'), lessThan(top('Pay rent')));
     await disposeApp(tester);
   });
 
@@ -367,9 +364,7 @@ void main() {
           ...overrides,
         ],
       );
-      await openAddSheet(tester);
-      await tester.tap(find.byKey(const ValueKey('planner-type-reminder')));
-      await tester.pumpAndSettle();
+      await openAddSheet(tester, kind: 'reminder');
       await tester.enterText(
         find.byKey(const ValueKey('planner-title-field')),
         'Call mom',
@@ -424,7 +419,7 @@ void main() {
       tester,
       overrides: [
         schedulingServiceProvider.overrideWithValue(
-          _FailingTodoService(database),
+          _FailingEventService(database),
         ),
       ],
     );
@@ -441,7 +436,7 @@ void main() {
     );
     expect(find.textContaining('raw write failure'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
-    expect(await database.todoItemDao.getActiveTodos(), isEmpty);
+    expect(await database.scheduleEventDao.getActiveEvents(), isEmpty);
 
     await disposeApp(tester);
   });
@@ -449,8 +444,8 @@ void main() {
   testWidgets('clears a todo due date from the edit sheet', (tester) async {
     final todo = await seedTodo('Pay rent', dueAt: DateTime(2026, 12, 22, 18));
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-item-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Clear Due date'));
     await tester.pumpAndSettle();
@@ -461,7 +456,8 @@ void main() {
 
     final row = await database.todoItemDao.findById(todo.id);
     expect(row!.dueAt, isNull);
-    expect(find.text('Anytime'), findsOneWidget);
+    // Nothing without a date is on the calendar.
+    expect(find.text('Pay rent'), findsNothing);
 
     await disposeApp(tester);
   });
@@ -543,9 +539,9 @@ void main() {
     );
 
     await pumpPlanner(tester);
-    await tester.tap(find.byTooltip('Actions for Weekly sync').first);
+    await tester.tap(find.text('Weekly sync').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byKey(const ValueKey('planner-form-delete')));
     await tester.pumpAndSettle();
 
     expect(find.text('Delete series?'), findsOneWidget);
@@ -576,9 +572,9 @@ void main() {
         ),
       ],
     );
-    await tester.tap(find.byTooltip('Actions for Mystery event'));
+    await tester.tap(find.text('Mystery event'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byKey(const ValueKey('planner-form-delete')));
     await tester.pumpAndSettle();
 
     expect(find.text('Delete event?'), findsOneWidget);
@@ -600,8 +596,8 @@ void main() {
       todoId: todo.id,
     );
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-complete-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-complete-todo:${todo.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -621,8 +617,8 @@ void main() {
       dueAt: DateTime(2026, 12, 22, 18),
     );
 
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(ValueKey('planner-complete-todo:${todo.id}')));
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-complete-todo:${todo.id}')));
     await tester.pumpAndSettle();
 
     // Leave the page while its undo snackbar is still visible.
@@ -631,7 +627,6 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
           plannerClockProvider.overrideWithValue(() => now),
-          opensAgendaView,
         ],
         child: const MaterialApp(home: Scaffold(body: SizedBox.shrink())),
       ),
@@ -657,13 +652,14 @@ void main() {
 
     await pumpPlanner(
       tester,
+      showsAgenda: false,
       overrides: [
         schedulingServiceProvider.overrideWithValue(
           _VanishingTodoService(database),
         ),
       ],
     );
-    await tester.tap(find.byKey(ValueKey('planner-item-todo:${todo.id}')));
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
 
     expect(find.text('This item is no longer available.'), findsOneWidget);
@@ -681,13 +677,14 @@ void main() {
 
     await pumpPlanner(
       tester,
+      showsAgenda: false,
       overrides: [
         schedulingServiceProvider.overrideWithValue(
           _UnreadableTodoService(database),
         ),
       ],
     );
-    await tester.tap(find.byKey(ValueKey('planner-item-todo:${todo.id}')));
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
 
     expect(
@@ -704,15 +701,16 @@ void main() {
 
     await pumpPlanner(
       tester,
+      showsAgenda: false,
       overrides: [
         schedulingServiceProvider.overrideWithValue(
           _FailingDeleteService(database),
         ),
       ],
     );
-    await tester.tap(find.byKey(ValueKey('planner-menu-todo:${todo.id}')));
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byKey(const ValueKey('planner-form-delete')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('planner-delete-confirm')));
     await tester.pumpAndSettle();
@@ -731,13 +729,14 @@ void main() {
 
     await pumpPlanner(
       tester,
+      showsAgenda: false,
       overrides: [
         schedulingServiceProvider.overrideWithValue(
           _FailingCompleteService(database),
         ),
       ],
     );
-    await tester.tap(find.byKey(ValueKey('planner-complete-todo:${todo.id}')));
+    await tester.tap(find.byKey(ValueKey('calendar-complete-todo:${todo.id}')));
     await tester.pumpAndSettle();
 
     expect(
@@ -749,91 +748,12 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('a non-todo filter hides the Anytime group', (tester) async {
-    await seedTodo('Someday task');
-
-    await pumpPlanner(tester);
-    await tester.tap(find.byKey(const ValueKey('planner-filter-events')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Anytime'), findsNothing);
-    expect(find.text('Someday task'), findsNothing);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('keeps a past-dated todo reachable under Overdue', (
-    tester,
-  ) async {
-    await seedTodo('Late task', dueAt: DateTime(2026, 12, 21, 9));
-
-    await pumpPlanner(tester);
-
-    expect(find.text('Overdue'), findsOneWidget);
-    expect(find.text('Late task'), findsOneWidget);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('shows the due date of an overdue todo, not only the time', (
-    tester,
-  ) async {
-    await seedTodo('Late task', dueAt: DateTime(2026, 12, 15, 9));
-
-    await pumpPlanner(tester);
-
-    expect(find.text('Overdue'), findsOneWidget);
-    expect(find.textContaining('Tue 15 Dec'), findsOneWidget);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('keeps a far-future todo reachable under Later', (tester) async {
-    await seedTodo('Plan next year', dueAt: DateTime(2027, 4, 1, 9));
-
-    await pumpPlanner(tester);
-
-    expect(find.text('Later'), findsOneWidget);
-    expect(find.text('Plan next year'), findsOneWidget);
-    expect(find.textContaining('1 Apr'), findsOneWidget);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('orders Anytime by creation, not by id', (tester) async {
-    await database.todoItemDao.insertTodo(
-      TodoItemsCompanion.insert(
-        id: 'a-newer',
-        title: 'Newer',
-        createdAt: DateTime(2026, 12, 22, 9),
-        updatedAt: DateTime(2026, 12, 22, 9),
-      ),
-    );
-    await database.todoItemDao.insertTodo(
-      TodoItemsCompanion.insert(
-        id: 'z-older',
-        title: 'Older',
-        createdAt: DateTime(2026, 12, 22, 8),
-        updatedAt: DateTime(2026, 12, 22, 8),
-      ),
-    );
-
-    await pumpPlanner(tester);
-
-    expect(
-      tester.getTopLeft(find.text('Older')).dy,
-      lessThan(tester.getTopLeft(find.text('Newer')).dy),
-    );
-
-    await disposeApp(tester);
-  });
-
   testWidgets('honors the 12-hour clock preference', (tester) async {
-    await seedTodo('Evening', dueAt: DateTime(2026, 12, 22, 18, 30));
+    await seedEvent('Evening', DateTime(2026, 12, 22, 18, 30));
 
     await pumpPlanner(tester, alwaysUse24HourFormat: false);
 
-    expect(find.text('6:30 PM'), findsOneWidget);
+    expect(find.textContaining('6:30 PM'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -841,8 +761,12 @@ void main() {
   testWidgets('the pickers start from the injected clock', (tester) async {
     // Far from the real date, so the test cannot pass without injection.
     now = DateTime(2031, 3, 15, 10, 30);
-    await pumpPlanner(tester);
-    await openAddSheet(tester);
+    final todo = await seedTodo('Pay rent', dueAt: now);
+    await pumpPlanner(tester, showsAgenda: false);
+    await tester.tap(find.byKey(ValueKey('calendar-lane-todo:${todo.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear Due date'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('No due date'));
     await tester.pumpAndSettle();
@@ -872,8 +796,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
 
     await disposeApp(tester);
   });
@@ -883,9 +805,6 @@ void main() {
   ) async {
     await pumpPlanner(tester);
     await openAddSheet(tester);
-
-    await tester.tap(find.byKey(const ValueKey('planner-type-event')));
-    await tester.pumpAndSettle();
 
     now = now.add(const Duration(hours: 1));
     await tester.tap(find.byKey(const ValueKey('planner-type-event')));
@@ -898,7 +817,7 @@ void main() {
 
   testWidgets('builds only the visible rows of a long agenda', (tester) async {
     for (var index = 0; index < 40; index++) {
-      await seedTodo('Task $index', dueAt: DateTime(2026, 12, 22, 10, index));
+      await seedEvent('Event $index', DateTime(2026, 12, 22, 11, index));
     }
 
     await pumpPlanner(tester);
@@ -907,18 +826,18 @@ void main() {
       find.byKey(const ValueKey('planner-agenda-list')),
     );
     expect(list.childrenDelegate, isA<SliverChildBuilderDelegate>());
-    expect(find.byType(PlannerItemTile).evaluate().length, lessThan(40));
+    expect(find.textContaining('Event ').evaluate().length, lessThan(40));
 
     await disposeApp(tester);
   });
 
   testWidgets('pull to refresh picks up items added elsewhere', (tester) async {
-    await seedTodo('First', dueAt: DateTime(2026, 12, 22, 12));
+    await seedEvent('First', DateTime(2026, 12, 22, 12));
 
     await pumpPlanner(tester);
     expect(find.text('Second'), findsNothing);
 
-    await seedTodo('Second', dueAt: DateTime(2026, 12, 22, 13));
+    await seedEvent('Second', DateTime(2026, 12, 22, 13));
     await tester.fling(
       find.byKey(const ValueKey('planner-agenda-list')),
       const Offset(0, 400),
@@ -932,12 +851,12 @@ void main() {
   });
 
   testWidgets('refreshes the agenda when the app resumes', (tester) async {
-    await seedTodo('First', dueAt: DateTime(2026, 12, 22, 12));
+    await seedEvent('First', DateTime(2026, 12, 22, 12));
 
     await pumpPlanner(tester);
     expect(find.text('Second'), findsNothing);
 
-    await seedTodo('Second', dueAt: DateTime(2026, 12, 22, 13));
+    await seedEvent('Second', DateTime(2026, 12, 22, 13));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
@@ -957,15 +876,20 @@ class _TestSchedulingService extends SchedulingService {
       );
 }
 
-class _FailingTodoService extends _TestSchedulingService {
-  _FailingTodoService(super.database);
+class _FailingEventService extends _TestSchedulingService {
+  _FailingEventService(super.database);
 
   @override
-  Future<TodoItem> createTodo({
+  Future<ScheduleEvent> createEvent({
     required String title,
-    String? details,
-    DateTime? dueAt,
-    String? listId,
+    String? description,
+    String? location,
+    required DateTime startAt,
+    required DateTime endAt,
+    String? recurrenceRule,
+    bool allDay = false,
+    EventColor? color,
+    Duration? reminderLead,
   }) {
     throw StateError('raw write failure');
   }
@@ -1005,11 +929,16 @@ class _FailingCompleteService extends _TestSchedulingService {
   }
 }
 
+/// Reads an event once, to open it, and fails after that.
 class _UnreadableEventService extends _TestSchedulingService {
   _UnreadableEventService(super.database);
 
+  bool _wasRead = false;
+
   @override
   Future<ScheduleEvent?> getEvent(String id) async {
-    throw StateError('raw event read failure');
+    if (_wasRead) throw StateError('raw event read failure');
+    _wasRead = true;
+    return super.getEvent(id);
   }
 }

@@ -192,11 +192,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('library-tabs')), findsOneWidget);
     expect(find.text('Alpha'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('library-todo-quick-input')),
-      findsOneWidget,
-    );
-
+    await tester.tap(find.byKey(const ValueKey('library-add-fab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-new-todo')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('library-todo-quick-input')),
       'Buy milk',
@@ -238,6 +237,8 @@ void main() {
     _useSurface(tester);
     await pumpLibrary(tester);
 
+    await tester.tap(find.byKey(const ValueKey('library-add-fab')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('library-new-note')));
     await tester.pumpAndSettle();
 

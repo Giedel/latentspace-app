@@ -49,9 +49,8 @@ void main() {
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: const TodosPage(),
@@ -101,6 +100,38 @@ void main() {
     double top(String title) => tester.getTopLeft(find.text(title)).dy;
     expect(top('Late'), lessThan(top('Soon')));
     expect(top('Soon'), lessThan(top('Whenever')));
+    await close(tester);
+  });
+
+  testWidgets('keeps a to-do that is due far ahead in reach', (tester) async {
+    await service.createTodo(title: 'Plan', dueAt: DateTime(2027, 4, 1, 9));
+    await pump(tester);
+
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.textContaining('1 Apr'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('orders to-dos without a date by creation, not by id', (
+    tester,
+  ) async {
+    for (final (id, title, hour) in [
+      ('a-newer', 'Newer', 9),
+      ('z-older', 'Older', 8),
+    ]) {
+      await database.todoItemDao.insertTodo(
+        TodoItemsCompanion.insert(
+          id: id,
+          title: title,
+          createdAt: DateTime(2026, 5, 6, hour),
+          updatedAt: DateTime(2026, 5, 6, hour),
+        ),
+      );
+    }
+    await pump(tester);
+
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    expect(top('Older'), lessThan(top('Newer')));
     await close(tester);
   });
 

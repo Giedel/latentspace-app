@@ -8,6 +8,7 @@ import 'package:latentspace/core/services/service_providers.dart';
 import 'package:latentspace/core/theme/app_theme.dart';
 import 'package:latentspace/features/finances/pages/finances_page.dart';
 import 'package:latentspace/features/finances/providers/finance_providers.dart';
+import 'package:latentspace/features/settings/controllers/currency_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_app.dart';
@@ -95,6 +96,10 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              // The currency of the sample data.
+              defaultCurrencyProvider.overrideWith(
+                () => CurrencyController(initial: 'EUR'),
+              ),
               appDatabaseProvider.overrideWithValue(database),
               financeServiceProvider.overrideWithValue(finance),
               financeClockProvider.overrideWithValue(() => sampleNow),

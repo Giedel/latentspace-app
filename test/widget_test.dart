@@ -29,7 +29,7 @@ void main() {
 
     expect(find.text(AppConstants.appTitle), findsWidgets);
     expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
-    expect(find.text(AppStrings.attentionEmpty), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-getting-started')), findsOneWidget);
     expect(find.text(AppStrings.assistantEntryHint), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
