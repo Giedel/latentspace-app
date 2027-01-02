@@ -1,16 +1,16 @@
 /// Configurable, model-independent inference input-budget policy.
 ///
-/// The defaults reflect the observed native runtime behavior: an input-token
-/// limit of 4096 with a 256-token safety margin and a 3840 estimated input
-/// budget. Output reserve is only subtracted when the configured runtime
-/// treats input and output tokens as one shared limit; separate input/output
-/// limits do not pay the reserve out of the input budget.
+/// LiteRT-LM has one limit for input and output together (`maxNumTokens`), which
+/// is 4096 tokens here. The defaults keep 256 of them for the answer and 256 as
+/// a safety margin, because sizes are estimated. That leaves 3584 for the input.
+///
+/// A runtime with separate limits does not pay the reserve out of its input.
 class InferenceBudgetPolicy {
   InferenceBudgetPolicy({
     this.inputLimitTokens = 4096,
     this.safetyMarginTokens = 256,
-    this.limitMode = InferenceLimitMode.separateInputAndOutput,
-    this.outputReserveTokens = 0,
+    this.limitMode = InferenceLimitMode.sharedTotalLimit,
+    this.outputReserveTokens = 256,
   }) {
     if (inputLimitTokens < 0) {
       throw ArgumentError.value(

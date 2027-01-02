@@ -20,8 +20,8 @@ class ReadNoteTool implements AgentTool {
 
   @override
   String get description =>
-      'Read one active note by id. Returns bounded content and indicates when '
-      'the note was truncated.';
+      'Read one active note by id. Long notes are returned in parts; pass '
+      'part to read the next part.';
 
   @override
   String get risk => ToolRisk.safe;
@@ -41,6 +41,7 @@ class ReadNoteTool implements AgentTool {
     'type': 'object',
     'properties': {
       'id': {'type': 'string', 'minLength': 1, 'maxLength': maxIdLength},
+      'part': {'type': 'integer', 'minimum': 1},
     },
     'required': ['id'],
     'additionalProperties': false,
@@ -58,6 +59,7 @@ class ReadNoteTool implements AgentTool {
     if (id.isEmpty) {
       throw const ToolValidationException('id must not be blank');
     }
+    final part = ToolArguments.optionalInt(arguments, 'part') ?? 1;
 
     return NotesToolSupport.guard(() async {
       final note = await _notes.getActiveNote(id);
@@ -66,7 +68,7 @@ class ReadNoteTool implements AgentTool {
           'Note not found or no longer active',
         );
       }
-      return ToolResult(NotesToolSupport.detail(note));
+      return ToolResult(NotesToolSupport.detail(note, part: part));
     });
   }
 }

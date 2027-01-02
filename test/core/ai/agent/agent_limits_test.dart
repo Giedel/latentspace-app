@@ -192,7 +192,7 @@ void main() {
       final result = await run([_open('finances', 'read')]);
 
       expect(result.errorDetails, isNull);
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
       expect(await ran(result), [
         'summarize_spending',
         'create_note',
@@ -229,7 +229,7 @@ void main() {
       engine.says('All eight exams are in your calendar.');
       final result = await run([_open('notes', 'read')]);
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
       expect(result.stepsUsed, 19);
       expect(await ran(result), hasLength(16));
       expect(await db.select(db.scheduleEvents).get(), hasLength(8));
@@ -284,7 +284,7 @@ void main() {
       createNotes(20);
       engine.says('Saved all 20.');
       final result = await run([_open('notes', 'add')]);
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
     });
 
     test('after the last turn, its calls still run', () async {
@@ -309,7 +309,7 @@ void main() {
       final result = await run([
         _open('notes', 'add'),
       ], limits: const AgentLimits(modelTurns: 3));
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
     });
 
     test('six turns in which nothing ran', () async {
@@ -338,7 +338,7 @@ void main() {
       }
       engine.says('Saved.');
       final result = await run([_open('notes', 'add')]);
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
     });
 
     final failures = <String, Stream<InferenceTurnEvent> Function()>{
@@ -418,11 +418,11 @@ void main() {
         ..says('Both say to bring the red folder.');
       final result = await run([_open('notes', 'read')]);
 
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
       final shortened = engine.requests[2].messages
           .whereType<InferenceToolResultsMessage>()
           .expand((message) => message.results)
-          .where((answer) => answer.response.containsKey('omitted'));
+          .where((answer) => answer.response.containsKey('shortened'));
       expect(shortened, isNotEmpty);
       final again = answers(engine.requests[3]).single;
       expect(again['status'], 'done');
@@ -476,7 +476,7 @@ void main() {
         _open('notes', 'read'),
       ], limits: const AgentLimits(turnsWithoutProgress: 2));
       expect(result.errorDetails, isNull);
-      expect(result.status, AgentTaskStatus.completed);
+      expect(result.status, AgentTaskStatus.completed, reason: '${result.errorDetails}');
       expect(await ran(result), ['read_note', 'read_note', 'list_notes']);
     });
   });

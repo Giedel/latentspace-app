@@ -108,9 +108,21 @@ class InferenceCoordinator {
   }) async* {
     _ensureReady();
     final engine = _structuredEngine;
-    _throwIfOverBudget(inputBudget.validateTurn(request));
+    _throwIfOverBudget(
+      inputBudget.validateTurn(request, heldTokens: _heldTokens(request)),
+    );
     yield* _runExclusive(operation, () => engine.generateTurn(request));
   }
+
+  /// The size of [request] in tokens: counted by the engine as far as it holds
+  /// the conversation, and estimated for the rest.
+  int estimateTurn(InferenceTurnRequest request) =>
+      inputBudget.estimateTurn(request, heldTokens: _heldTokens(request));
+
+  int? _heldTokens(InferenceTurnRequest request) => switch (_engine) {
+    final CountsTokens engine => engine.heldTokens(request.preface),
+    _ => null,
+  };
 
   /// Processes [preface] ahead of the turn that will use it.
   ///

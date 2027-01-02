@@ -1,10 +1,11 @@
 # Agent engine
 
 **Status:** Design approved by the project owner on 2027-01-01, and extended for long requests
-on 2027-01-02. **Of "Target design", E-1 to E-5 are built:** the one loop from the first turn on, its
+on 2027-01-02. **Of "Target design", E-1 to E-6 are built:** the one loop from the first turn on, its
 limits, one way to stop, the checked status changes, tools that state what they do, the
-execution outcomes with their check after an error, and the goal outcome with the rules for
-retries and the line in the chat. Each phase updates this file.
+execution outcomes with their check after an error, the goal outcome with the rules for
+retries and the line in the chat, and context management (stepwise result shortening, multi-part
+note reading, output token reserve, and real token counts from LiteRT-LM). Each phase updates this file.
 **Findings read at:** `main` `1f47949`, the version before E-1
 
 The engine turns one chat message into an answer, and into changes to the user's data when
@@ -39,8 +40,7 @@ ChatController ─► DirectChatSession.open        instruction, history, this m
 
 ### Findings
 
-E-1 to E-5 solved 1 to 9 and 11 to 14, and a part of 15: a lookup can be repeated, but an older
-result still loses all its text at once until E-6. 10 and 16 are open.
+E-1 to E-6 solved 1 to 16.
 
 1. **Three places run model turns**, with no common limit and two ways to stop.
 2. **Any final text means success.** `AgentTaskEnding.complete` never looks at results.

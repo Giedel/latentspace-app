@@ -199,19 +199,46 @@ void main() {
       );
     });
 
-    test('truncates large content and reports the original length', () async {
+    test('returns large notes in parts that reconstruct the full content', () async {
+      final original = List.generate(
+        9000,
+        (i) => String.fromCharCode(65 + (i % 26)),
+      ).join();
       final note = await service.createNote(
         title: 'Large',
-        content: 'x' * 9000,
+        content: original,
       );
 
-      final result = await ReadNoteTool(service)
-          .execute(const ToolContext(), {'id': note.id});
-      final output = result.toJson();
+      final tool = ReadNoteTool(service);
+      final part1 = (await tool.execute(const ToolContext(), {'id': note.id}))
+          .toJson();
+      final part2 = (await tool.execute(const ToolContext(), {
+        'id': note.id,
+        'part': 2,
+      })).toJson();
+      final part3 = (await tool.execute(const ToolContext(), {
+        'id': note.id,
+        'part': 3,
+      })).toJson();
 
-      expect(output['content_truncated'], isTrue);
-      expect((output['content'] as String).length, 8000);
-      expect(output['content_length'], 9000);
+      expect(part1['content_truncated'], isTrue);
+      expect(part1['content_length'], 9000);
+      expect(part1['part'], 1);
+      expect(part1['parts'], 3);
+      expect((part1['content'] as String).length, 3000);
+      expect(part2['part'], 2);
+      expect(part2['parts'], 3);
+      expect(part3['part'], 3);
+      expect(part3['parts'], 3);
+      expect(
+        '${part1['content']}${part2['content']}${part3['content']}',
+        original,
+      );
+
+      await expectLater(
+        tool.execute(const ToolContext(), {'id': note.id, 'part': 4}),
+        throwsA(isA<ToolValidationException>()),
+      );
     });
 
     test('keeps duplicate-content notes independently readable', () async {

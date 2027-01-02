@@ -593,8 +593,9 @@ reacts to them.
 
 ## 14. Inference Budgeting & Prompt Compaction (M7-T7)
 
-The agent operates with a 4096-token input limit (using a ~3840-token safe budget).
-To ensure reliability even with complex tasks and many tools, the following
+The agent operates with a 4096-token shared total limit (`sharedTotalLimit`): 256 tokens
+are reserved for the model's answer and 256 as a safety margin, leaving a 3584-token
+input budget. To ensure reliability even with complex tasks and many tools, the following
 deterministic budget-management subsystem is implemented:
 
 ### 14.1 InferenceInputBudget
@@ -602,14 +603,19 @@ deterministic budget-management subsystem is implemented:
 A centralized budget manager (`InferenceInputBudget`) ensures that generated prompts
 never exceed the physical token limit. It uses:
 
-- **Token Estimation:** Conservative character-to-token ratio estimation.
+- **Real token counts when held:** When `CountsTokens` is implemented (e.g. `LiteRtEngine`
+  via `conversation.getTokenCount()`), `InferenceCoordinator` uses the real token count for
+  the held preface (clamped to at least half the estimate as a safeguard).
+- **Token Estimation:** Conservative character-to-token ratio estimation for anything not
+  counted natively.
 - **Rejection:** A request that is still too large is refused before it reaches the engine.
 
-**Current status:** Phase 1 runtime implementation was completed. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
+**Current status:** Phase 1 runtime implementation and E-6 context budgeting are implemented. Real-device benchmarking remains unverified. LiteRT-LM is the currently implemented runtime.
 
-### 14.2 Structured Turn Budget
+### 14.2 Structured Turn Budget and Result Shortening
 
 `InferenceTurnBudget` estimates a whole structured turn, including declarations, calls,
-and results. `fitTurn` drops the oldest complete exchanges first, then the bodies of
-older tool results while keeping their status and error. It never changes the
-instruction, the declarations, the current request, or the latest message.
+and results, using `heldTokens` when available. `ResultShortening` (called by
+`AgentConversation`) shortens tool results in place in steps—full, excerpt (keeping digit
+lines first), then reference—while keeping failures, change status/id/title, and the user
+request intact. `read_note` returns long notes in 3,000-character parts (`part`/`parts`).

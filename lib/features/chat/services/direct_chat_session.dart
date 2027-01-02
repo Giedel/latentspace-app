@@ -114,6 +114,7 @@ class DirectChatSession {
       instruction: _systemInstruction,
       history: history,
       request: request,
+      estimateTurn: _inference.estimateTurn,
     );
   }
 

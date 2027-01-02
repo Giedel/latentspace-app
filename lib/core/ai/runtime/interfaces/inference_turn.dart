@@ -17,6 +17,13 @@ abstract interface class StructuredInferenceEngine implements InferenceEngine {
   Future<void> prepareTurn(InferenceTurnPreface preface);
 }
 
+/// Engine that can report the real token count of a preface it holds open.
+abstract interface class CountsTokens {
+  /// The real size of [preface] in tokens when the engine holds exactly that
+  /// conversation open and has counted it, otherwise null.
+  int? heldTokens(InferenceTurnPreface preface);
+}
+
 /// Everything the model reads before the message it answers.
 class InferenceTurnPreface {
   InferenceTurnPreface({

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../interfaces/inference_turn.dart';
 import 'inference_input_budget.dart';
@@ -6,9 +7,17 @@ import 'inference_input_budget.dart';
 /// Applies the shared input budget to a whole structured turn: instruction,
 /// declarations, history, calls, and results.
 extension InferenceTurnBudget on InferenceInputBudget {
-  int estimateTurn(InferenceTurnRequest request) =>
-      estimatePreface(request.preface) +
-      _estimateMessage(request.messages.last);
+  /// [heldTokens] is the real size of everything before the last message, when
+  /// the engine holds exactly that and has counted it.
+  int estimateTurn(InferenceTurnRequest request, {int? heldTokens}) {
+    final estimated = estimatePreface(request.preface);
+    // A count far below the estimate would be a mistake, and too much text
+    // would be sent because of it.
+    final preface = heldTokens == null
+        ? estimated
+        : max(heldTokens, estimated ~/ 2);
+    return preface + _estimateMessage(request.messages.last);
+  }
 
   int estimatePreface(InferenceTurnPreface preface) {
     var total = estimator.estimate(preface.systemInstruction);
@@ -22,9 +31,11 @@ extension InferenceTurnBudget on InferenceInputBudget {
   }
 
   /// Returns null when [request] fits, otherwise a content-free failure.
-  InferenceBudgetFailure? validateTurn(InferenceTurnRequest request) =>
-      _validate(
-        estimateTurn(request),
+  InferenceBudgetFailure? validateTurn(
+    InferenceTurnRequest request, {
+    int? heldTokens,
+  }) => _validate(
+        estimateTurn(request, heldTokens: heldTokens),
         messageCount: request.messages.length,
         toolCount: request.tools.length,
       );
@@ -52,51 +63,6 @@ extension InferenceTurnBudget on InferenceInputBudget {
         'budgetTokens': budgetTokens,
         'messageCount': messageCount,
         'toolCount': toolCount,
-      },
-    );
-  }
-
-  /// Shortens [request] until it fits, or returns null when it cannot.
-  ///
-  /// Old conversation goes first, then the bodies of older tool results. The
-  /// instruction, declarations, current request, and latest message are never
-  /// changed. Callers trim memory, which lives in the instruction.
-  InferenceTurnRequest? fitTurn(InferenceTurnRequest request) {
-    final messages = [...request.messages];
-    InferenceTurnRequest current() => request.copyWithMessages(messages);
-
-    while (validateTurn(current()) != null) {
-      // Drop one whole past exchange so results never lose their calls.
-      final nextRequest = messages.indexWhere(
-        (message) => message is InferenceUserMessage,
-        1,
-      );
-      if (nextRequest == -1) break;
-      messages.removeRange(0, nextRequest);
-    }
-
-    for (var i = 0; i < messages.length - 1; i++) {
-      if (validateTurn(current()) == null) break;
-      final message = messages[i];
-      if (message is InferenceToolResultsMessage) {
-        messages[i] = InferenceToolResultsMessage([
-          for (final result in message.results) _withoutBody(result),
-        ]);
-      }
-    }
-
-    final fitted = current();
-    return validateTurn(fitted) == null ? fitted : null;
-  }
-
-  /// Keeps whether the action worked, so the model cannot misremember it.
-  InferenceToolResult _withoutBody(InferenceToolResult result) {
-    return InferenceToolResult(
-      name: result.name,
-      response: {
-        for (final key in const ['status', 'error'])
-          if (result.response.containsKey(key)) key: result.response[key],
-        'omitted': 'Older result removed to save space.',
       },
     );
   }

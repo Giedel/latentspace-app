@@ -28,7 +28,7 @@ import 'litert_turn_codec.dart';
 /// All blocking work (model loading, inference) runs on a dedicated single-threaded
 /// background executor (`litert-runtime-worker`). Flutter method and event channel
 /// calls are dispatched on the platform (main) thread automatically by the Flutter engine.
-class LiteRtEngine implements StructuredInferenceEngine {
+class LiteRtEngine implements StructuredInferenceEngine, CountsTokens {
   static const _methodChannel = MethodChannel('com.latentspace/inference');
   static const _eventChannel = EventChannel('com.latentspace/token_stream');
 
@@ -41,7 +41,9 @@ class LiteRtEngine implements StructuredInferenceEngine {
   /// The conversation the native side was last known to hold open, and what it
   /// contains. Only a hint: the native side checks the id and rebuilds the
   /// conversation when it no longer has it.
-  ({int id, String prefaceKey})? _open;
+  ///
+  /// `tokens` is its real size, or null when it was not counted.
+  ({int id, String prefaceKey, int? tokens})? _open;
 
   /// Returns the absolute path to the default model directory inside the
   /// app's internal storage (`<context.filesDir>/models/litert`).
@@ -134,6 +136,10 @@ class LiteRtEngine implements StructuredInferenceEngine {
                 tools: request.tools,
               ),
             ),
+            tokens: switch (event['tokens']) {
+              final int tokens when tokens > 0 => tokens,
+              _ => null,
+            },
           );
           output.close();
           return;
@@ -170,7 +176,16 @@ class LiteRtEngine implements StructuredInferenceEngine {
         details: e.details?.toString(),
       );
     }
-    _open = (id: turnId, prefaceKey: key);
+    _open = (id: turnId, prefaceKey: key, tokens: null);
+  }
+
+  @override
+  int? heldTokens(InferenceTurnPreface preface) {
+    final open = _open;
+    return open?.tokens != null &&
+            open!.prefaceKey == LiteRtTurnCodec.prefaceKey(preface)
+        ? open.tokens
+        : null;
   }
 
   int? _continues(String prefaceKey) {
