@@ -545,6 +545,28 @@ recorded calls:
 In 2 of the first 6 the request was to open a page, and the model opened an area to add
 something. The line is true there too, but the intent was the wrong one.
 
+## Evaluation (E-8)
+
+Automated verification on `feat/agent-evaluation` (on top of E-7 `eb57fa8`), compared with the
+baseline (`d340949`). No Android device was connected, and installing a build on a phone requires
+the owner's separate approval, so the second `tool/device_evaluation` run is still pending.
+
+| Measurement | Baseline (`d340949`) | After E-1 to E-7 |
+|---|---|---|
+| `flutter analyze` | No issues | No issues |
+| `flutter analyze tool/device_evaluation` | Not recorded | No issues |
+| Core tests (`test/core`) | 2258 passed, 0 failed | **2559 passed, 0 failed** (+301) |
+| Task History tests (`test/features/history`) | Not recorded separately | **47 passed, 0 failed** |
+| Device evaluation (`tool/device_evaluation`) | Run 1: 16/41, Run 2: 19/41 | Pending owner approval & device |
+| Unasked changes (device) | Run 1: 1, Run 2: 0 | Pending owner approval & device |
+| False claims (device) | 6 in each run | Pending owner approval & device |
+
+**Remaining limits after E-1 to E-7:**
+- On-device evaluation of the 41 baseline requests and 5 multi-step requests (`tool/device_evaluation`)
+  has not been run yet on `feat/agent-evaluation`.
+- Real `conversation.getTokenCount()` behavior and latency on LiteRT-LM can only be verified on
+  device.
+
 ## Experiment: direct access (rejected)
 
 **Decision of the owner, 2027-01-01: not adopted.** The model keeps opening an area first. The
