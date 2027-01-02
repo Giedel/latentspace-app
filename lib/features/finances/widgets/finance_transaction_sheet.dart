@@ -10,6 +10,7 @@ import '../../../core/finance/money.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/app_haptics.dart';
 import '../models/finance_drafts.dart';
+import '../models/receipt_draft.dart';
 import '../providers/finance_providers.dart';
 import '../utils/finance_display.dart';
 import 'finance_form_fields.dart';
@@ -22,6 +23,7 @@ class FinanceTransactionSheet extends ConsumerStatefulWidget {
   const FinanceTransactionSheet({
     super.key,
     this.existing,
+    this.initialDraft,
     required this.categories,
     required this.defaultCurrency,
     required this.now,
@@ -29,6 +31,9 @@ class FinanceTransactionSheet extends ConsumerStatefulWidget {
 
   /// Null creates a transaction; otherwise the transaction to edit.
   final FinanceTransaction? existing;
+
+  /// Optional pre-fill values (for example from a scanned receipt).
+  final ReceiptDraft? initialDraft;
 
   /// Active categories offered in the form.
   final List<FinanceCategory> categories;
@@ -83,20 +88,21 @@ class _FinanceTransactionSheetState
   void initState() {
     super.initState();
     final existing = widget.existing;
+    final draft = widget.initialDraft;
     _kind = existing?.kind ?? 'expense';
     _amount = TextEditingController(
-      text: existing == null
-          ? ''
-          : financePlainAmount(existing.amountMinor, existing.currency),
+      text: existing != null
+          ? financePlainAmount(existing.amountMinor, existing.currency)
+          : (draft?.amountText ?? ''),
     );
     _currency = TextEditingController(
-      text: existing?.currency ?? widget.defaultCurrency,
+      text: existing?.currency ?? draft?.currency ?? widget.defaultCurrency,
     );
-    _note = TextEditingController(text: existing?.note ?? '');
+    _note = TextEditingController(text: existing?.note ?? draft?.note ?? '');
     _categoryId = existing?.categoryId;
-    _date = existing == null
-        ? financeDayOf(widget.now)
-        : financeDayOf(existing.occurredAt);
+    _date = existing != null
+        ? financeDayOf(existing.occurredAt)
+        : financeDayOf(draft?.date ?? widget.now);
   }
 
   @override
@@ -245,6 +251,16 @@ class _FinanceTransactionSheetState
               enabled: !_busy,
               onClose: () => Navigator.of(context).maybePop(),
             ),
+            if (!_isEditing && widget.initialDraft != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Scanned from receipt — please check details before saving.',
+                key: const ValueKey('finance-receipt-banner'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             FinanceKindSelector(
               kind: _kind,

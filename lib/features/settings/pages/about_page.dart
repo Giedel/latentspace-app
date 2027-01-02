@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -5,6 +6,8 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/assistant_badge.dart';
 import '../../../shared/widgets/app_reveal.dart';
+import '../../legal/pages/terms_page.dart';
+import '../widgets/settings_row.dart';
 
 /// Dedicated About page, opened from the About row in Settings.
 ///
@@ -72,6 +75,14 @@ class AboutPage extends StatelessWidget {
                 height: 1.5,
               ),
             ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          SettingsRow(
+            icon: Symbols.gavel_rounded,
+            title: AppStrings.termsRowTitle,
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const TermsPage())),
           ),
         ],
       ),

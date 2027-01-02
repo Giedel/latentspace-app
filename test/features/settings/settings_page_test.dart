@@ -63,11 +63,18 @@ void main() {
   ) async {
     _useSurface(tester);
     final container = await _pumpSettings(tester, speech: FakeSpeechService());
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    final voiceSwitch = find.descendant(
+      of: find.ancestor(
+        of: find.text(AppStrings.voiceCommandsTitle),
+        matching: find.byType(Row),
+      ),
+      matching: find.byType(Switch),
+    );
+    expect(tester.widget<Switch>(voiceSwitch).value, isFalse);
 
     await tester.tap(find.text(AppStrings.voiceCommandsTitle));
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<Switch>(voiceSwitch).value, isTrue);
     expect(
       await container
           .read(settingsRepositoryProvider)
@@ -174,6 +181,11 @@ void main() {
 
     final dropdownFinder = find.byKey(
       const ValueKey('permission-preset-dropdown'),
+    );
+    await tester.scrollUntilVisible(
+      dropdownFinder,
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.ensureVisible(dropdownFinder);
     await tester.pumpAndSettle();

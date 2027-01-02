@@ -15,6 +15,7 @@ import '../../library/pages/note_editor_page.dart';
 import '../../planner/models/planner_item.dart';
 import '../../planner/providers/planner_providers.dart';
 import '../../planner/widgets/planner_item_sheet.dart';
+import '../../settings/controllers/manual_input_controller.dart';
 import '../providers/home_providers.dart';
 
 /// Adds something without leaving Home.
@@ -71,6 +72,10 @@ class QuickAddRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showManual =
+        ref.watch(manualInputButtonsControllerProvider).value ?? false;
+    if (!showManual) return const SizedBox.shrink();
+
     final palette = AppCategoryColors.of(context);
     final actions = <_QuickAdd>[
       (

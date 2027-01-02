@@ -20,6 +20,7 @@ import '../../../shared/widgets/two_pane_layout.dart';
 import '../../planner/providers/planner_providers.dart';
 import '../../planner/providers/reminder_note_links_provider.dart';
 import '../../planner/utils/complete_todo.dart';
+import '../../settings/controllers/manual_input_controller.dart';
 import '../../todos/providers/todos_providers.dart';
 import '../providers/library_providers.dart';
 import '../providers/notes_view_mode_provider.dart';
@@ -628,24 +629,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             message: 'It opens here, beside your list.',
           ),
         ),
-        SectionFab(
-          fabKey: const ValueKey('library-add-fab'),
-          tooltip: 'Add to notes',
-          actions: [
-            SectionFabAction(
-              key: const ValueKey('library-new-note'),
-              icon: Symbols.edit_note_rounded,
-              label: 'Note',
-              onPressed: () => unawaited(_openEditor()),
-            ),
-            SectionFabAction(
-              key: const ValueKey('library-new-todo'),
-              icon: Symbols.check_box_rounded,
-              label: 'To-do',
-              onPressed: () => unawaited(_openAddTodo()),
-            ),
-          ],
-        ),
+        if (ref.watch(manualInputButtonsControllerProvider).value ?? false)
+          SectionFab(
+            fabKey: const ValueKey('library-add-fab'),
+            tooltip: 'Add to notes',
+            actions: [
+              SectionFabAction(
+                key: const ValueKey('library-new-note'),
+                icon: Symbols.edit_note_rounded,
+                label: 'Note',
+                onPressed: () => unawaited(_openEditor()),
+              ),
+              SectionFabAction(
+                key: const ValueKey('library-new-todo'),
+                icon: Symbols.check_box_rounded,
+                label: 'To-do',
+                onPressed: () => unawaited(_openAddTodo()),
+              ),
+            ],
+          ),
       ],
     );
   }

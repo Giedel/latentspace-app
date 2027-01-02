@@ -37,6 +37,9 @@ abstract final class AppStrings {
   static const String voiceCommandsSubtitle =
       'Without checking the text first. The assistant still asks for '
       'permission as set below.';
+  static const String manualInputTitle = 'Show manual input buttons';
+  static const String manualInputSubtitle =
+      'Show quick-add and + buttons on Home, Calendar, Notes, and Finances.';
   static const String permissionsSection = 'Permissions';
   static const String permissionPresetLabel = 'Permission preset';
   static const String dataSection = 'Data';
@@ -46,6 +49,10 @@ abstract final class AppStrings {
   static const String trashTitle = 'Trash';
   static const String aboutSection = 'About';
   static const String aboutRowTitle = 'About LatentSpace';
+  static const String termsRowTitle = 'Terms and Conditions';
+  static const String termsAcceptCheckbox =
+      'I have read and agree to the Terms and Conditions.';
+  static const String termsAcceptButton = 'Accept and continue';
   static const String settingsSearchHint = 'Search settings';
   static const String settingsSearchClear = 'Clear search';
   static const String settingsSearchEmptyTitle = 'No settings found';

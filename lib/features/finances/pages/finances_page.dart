@@ -13,6 +13,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../settings/controllers/currency_controller.dart';
+import '../../settings/controllers/manual_input_controller.dart';
 import '../models/finance_filter.dart';
 import '../models/finance_month_data.dart';
 import '../providers/finance_providers.dart';
@@ -30,6 +31,7 @@ import '../widgets/finance_spending_chart.dart';
 import '../widgets/finance_summary_section.dart';
 import '../widgets/finance_transaction_section.dart';
 import '../widgets/finance_transaction_sheet.dart';
+import '../widgets/scan_receipt_helper.dart';
 
 /// Finances: the month's summary, budgets and transactions.
 ///
@@ -121,6 +123,8 @@ class FinancesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(financeMonthDataProvider);
     final loaded = data.value;
+    final showManualInput =
+        ref.watch(manualInputButtonsControllerProvider).value ?? false;
 
     return Stack(
       children: [
@@ -180,32 +184,44 @@ class FinancesPage extends ConsumerWidget {
         if (loaded != null)
           SectionFab(
             fabKey: const ValueKey('finances-add-fab'),
-            tooltip: 'Add to finances',
+            tooltip: showManualInput ? 'Add to finances' : 'Scan receipt',
             actions: [
               SectionFabAction(
-                key: const ValueKey('finances-add-transaction'),
-                icon: Symbols.receipt_long_rounded,
-                label: 'Transaction',
-                onPressed: () => _openTransactionSheet(context, ref, loaded),
+                key: const ValueKey('finances-scan-receipt'),
+                icon: Symbols.document_scanner_rounded,
+                label: 'Scan receipt',
+                onPressed: () => scanReceiptToTransaction(
+                  context: context,
+                  ref: ref,
+                  data: loaded,
+                ),
               ),
-              SectionFabAction(
-                key: const ValueKey('finances-add-budget'),
-                icon: Symbols.savings_rounded,
-                label: 'Budget',
-                onPressed: () => _openBudgetSheet(context, ref, loaded),
-              ),
-              SectionFabAction(
-                key: const ValueKey('finances-add-bill'),
-                icon: Symbols.event_repeat_rounded,
-                label: 'Bill',
-                onPressed: () => _openBillSheet(context, ref, loaded),
-              ),
-              SectionFabAction(
-                key: const ValueKey('finances-add-goal'),
-                icon: Symbols.flag_rounded,
-                label: 'Goal',
-                onPressed: () => _openGoalSheet(context, ref),
-              ),
+              if (showManualInput) ...[
+                SectionFabAction(
+                  key: const ValueKey('finances-add-transaction'),
+                  icon: Symbols.receipt_long_rounded,
+                  label: 'Transaction',
+                  onPressed: () => _openTransactionSheet(context, ref, loaded),
+                ),
+                SectionFabAction(
+                  key: const ValueKey('finances-add-budget'),
+                  icon: Symbols.savings_rounded,
+                  label: 'Budget',
+                  onPressed: () => _openBudgetSheet(context, ref, loaded),
+                ),
+                SectionFabAction(
+                  key: const ValueKey('finances-add-bill'),
+                  icon: Symbols.event_repeat_rounded,
+                  label: 'Bill',
+                  onPressed: () => _openBillSheet(context, ref, loaded),
+                ),
+                SectionFabAction(
+                  key: const ValueKey('finances-add-goal'),
+                  icon: Symbols.flag_rounded,
+                  label: 'Goal',
+                  onPressed: () => _openGoalSheet(context, ref),
+                ),
+              ],
             ],
           ),
       ],

@@ -12,6 +12,8 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../backup/pages/your_data_page.dart';
 import '../../chat/controllers/voice_input_controller.dart';
 import '../../history/pages/task_history_page.dart';
+import '../../legal/pages/terms_page.dart';
+import '../controllers/manual_input_controller.dart';
 import '../controllers/permission_mode_controller.dart';
 import '../controllers/text_scale_controller.dart';
 import '../controllers/theme_controller.dart';
@@ -71,6 +73,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   void _openAbout() {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const AboutPage()));
+  }
+
+  void _openTerms() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const TermsPage()));
   }
 
   @override
@@ -138,6 +145,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final sendsSpokenMessages =
         ref.watch(voiceCommandControllerProvider).value ?? false;
     final voiceController = ref.read(voiceCommandControllerProvider.notifier);
+    final showManualInputButtons =
+        ref.watch(manualInputButtonsControllerProvider).value ?? false;
+    final manualInputController = ref.read(
+      manualInputButtonsControllerProvider.notifier,
+    );
 
     return [
       _SettingEntry(
@@ -169,6 +181,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           icon: Symbols.history_rounded,
           title: AppStrings.taskHistory,
           onTap: _openHistory,
+        ),
+      ),
+      _SettingEntry(
+        area: _SettingsArea.tools,
+        keywords: 'manual input buttons add fab quick create show hide',
+        child: SettingsRow(
+          key: const ValueKey('settings-manual-input-row'),
+          icon: Symbols.add_box_rounded,
+          title: AppStrings.manualInputTitle,
+          subtitle: AppStrings.manualInputSubtitle,
+          trailing: Switch(
+            key: const ValueKey('settings-manual-input-switch'),
+            value: showManualInputButtons,
+            onChanged: manualInputController.setEnabled,
+          ),
+          onTap: () =>
+              manualInputController.setEnabled(!showManualInputButtons),
         ),
       ),
       if (canSpeakMessage)
@@ -227,6 +256,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           icon: Symbols.info_rounded,
           title: AppStrings.aboutRowTitle,
           onTap: _openAbout,
+        ),
+      ),
+      _SettingEntry(
+        area: _SettingsArea.about,
+        keywords: 'terms conditions legal agreement policy privacy',
+        child: SettingsRow(
+          icon: Symbols.gavel_rounded,
+          title: AppStrings.termsRowTitle,
+          onTap: _openTerms,
         ),
       ),
     ];

@@ -9,4 +9,8 @@ abstract final class PreferenceKeys {
   static const String financeBudgetPeriods = 'finance_budget_periods';
   static const String notesTodoOrder = 'notes_todo_order';
   static const String reminderNoteLinks = 'planner_note_links';
+  static const String termsAcceptedVersion = 'legal_terms_accepted_version';
+  static const String termsAcceptedAt = 'legal_terms_accepted_at';
+  static const String lastCloudBackupAt = 'cloud_backup_last_at';
+  static const String showManualInputButtons = 'ui_show_manual_input_buttons';
 }

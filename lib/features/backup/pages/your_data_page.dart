@@ -15,6 +15,7 @@ import '../../trash/pages/trash_page.dart';
 import '../providers/backup_providers.dart';
 import '../providers/restore_providers.dart';
 import '../widgets/backup_tile.dart';
+import '../widgets/cloud_backup_section.dart';
 import 'restore_page.dart';
 
 /// Lets the user back up everything the app stores, and manage the backups.
@@ -117,6 +118,8 @@ class YourDataPage extends ConsumerWidget {
                         ],
                       ),
               ),
+              const SizedBox(height: AppSpacing.xxl),
+              const CloudBackupSection(),
             ],
           ),
         ),
