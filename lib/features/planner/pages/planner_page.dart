@@ -11,6 +11,7 @@ import '../../../shared/widgets/section_fab.dart';
 import '../../../shared/widgets/two_pane_layout.dart';
 import '../../shell/controllers/shell_navigation_controller.dart';
 import '../../shell/models/shell_destination.dart';
+import '../../settings/controllers/manual_input_controller.dart';
 import '../models/planner_item.dart';
 import '../providers/calendar_providers.dart';
 import '../providers/planner_providers.dart';
@@ -369,24 +370,25 @@ class _PlannerPageState extends ConsumerState<PlannerPage> {
           onCloseDetail: () => _show(null),
           placeholder: SingleChildScrollView(child: reminders),
         ),
-        SectionFab(
-          fabKey: const ValueKey('planner-add'),
-          tooltip: 'Add to calendar',
-          actions: [
-            SectionFabAction(
-              key: const ValueKey('planner-add-event'),
-              icon: Symbols.event_rounded,
-              label: 'Event',
-              onPressed: _openCreate,
-            ),
-            SectionFabAction(
-              key: const ValueKey('planner-add-reminder'),
-              icon: Symbols.notifications_rounded,
-              label: 'Reminder',
-              onPressed: _openCreateReminder,
-            ),
-          ],
-        ),
+        if (ref.watch(manualInputButtonsControllerProvider).value ?? false)
+          SectionFab(
+            fabKey: const ValueKey('planner-add'),
+            tooltip: 'Add to calendar',
+            actions: [
+              SectionFabAction(
+                key: const ValueKey('planner-add-event'),
+                icon: Symbols.event_rounded,
+                label: 'Event',
+                onPressed: _openCreate,
+              ),
+              SectionFabAction(
+                key: const ValueKey('planner-add-reminder'),
+                icon: Symbols.notifications_rounded,
+                label: 'Reminder',
+                onPressed: _openCreateReminder,
+              ),
+            ],
+          ),
       ],
     );
   }

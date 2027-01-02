@@ -31,6 +31,7 @@ import '../export/file_chooser.dart';
 import '../export/file_saver.dart';
 import '../filesystem/filesystem_reversal_handler.dart';
 import '../finance/finance_service.dart';
+import '../finance/receipt_ocr_service.dart';
 import '../memory/memory_retriever.dart';
 import '../memory/memory_service.dart';
 import '../navigation/app_navigation_gateway.dart';
@@ -180,6 +181,11 @@ final fileSaverProvider = Provider<FileSaver>((ref) => const PickerFileSaver());
 /// Lets the user pick a file from outside the app.
 final fileChooserProvider = Provider<FileChooser>(
   (ref) => const PickerFileChooser(),
+);
+
+/// On-device receipt OCR service. Tests override this with a fake.
+final receiptOcrServiceProvider = Provider<ReceiptOcrService>(
+  (ref) => const MlKitReceiptOcrService(),
 );
 
 /// Speech input and output of the device.

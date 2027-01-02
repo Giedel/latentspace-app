@@ -9,6 +9,7 @@ import 'core/theme/multiplier_text_scaler.dart';
 import 'features/backup/providers/restore_providers.dart';
 import 'features/history/pages/task_detail_page.dart';
 import 'features/history/pages/task_history_page.dart';
+import 'features/legal/providers/terms_providers.dart';
 import 'features/todos/pages/todos_page.dart';
 import 'shared/widgets/two_pane_layout.dart';
 import 'features/memory/pages/memory_page.dart';
@@ -35,6 +36,8 @@ class LatentSpaceApp extends ConsumerWidget {
     final restoreLocksApp = ref.watch(
       restoreControllerProvider.select((state) => state.locksApp),
     );
+    final termsAccepted =
+        ref.watch(termsAcceptanceControllerProvider).value ?? false;
     final navigation = ref.watch(appNavigationGatewayProvider);
 
     // Wire the shared navigation bridge to the real shell and page entry
@@ -113,7 +116,7 @@ class LatentSpaceApp extends ConsumerWidget {
                   // it is a sibling above the root Navigator's Overlay.
                   // A pending restore takes it away, because what it changed
                   // now would be replaced at the next start.
-                  if (startupReady && !restoreLocksApp)
+                  if (startupReady && !restoreLocksApp && termsAccepted)
                     Positioned.fill(
                       child: Overlay(
                         initialEntries: [

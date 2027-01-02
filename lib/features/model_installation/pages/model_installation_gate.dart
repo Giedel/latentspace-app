@@ -9,6 +9,8 @@ import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/glint_text.dart';
 import '../../backup/widgets/restore_result_notice.dart';
+import '../../legal/pages/terms_page.dart';
+import '../../legal/providers/terms_providers.dart';
 import '../../shell/pages/app_shell.dart';
 
 class ModelInstallationGate extends ConsumerStatefulWidget {
@@ -49,6 +51,12 @@ class _ModelInstallationGateState extends ConsumerState<ModelInstallationGate> {
       );
     }
     if (startup.isLoading) return const _ModelStartupCheckingPage();
+
+    final termsAccepted = ref.watch(termsAcceptanceControllerProvider);
+    if (termsAccepted.isLoading) return const _ModelStartupCheckingPage();
+    if (termsAccepted.hasError || termsAccepted.value != true) {
+      return const TermsPage(requireAcceptance: true);
+    }
 
     final state = lifecycle.value;
     if (state?.phase == ModelLifecyclePhase.downloading) {
