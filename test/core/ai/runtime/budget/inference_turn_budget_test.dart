@@ -65,53 +65,33 @@ void main() {
     expect(failure.diagnostics.toString(), isNot(contains('secret')));
   });
 
-  test('leaves a turn that already fits unchanged', () {
-    final request = turn([
-      const InferenceUserMessage('Old'),
-      const InferenceModelMessage(text: 'Reply'),
-      const InferenceUserMessage('New'),
-    ]);
-    expect(budget(100000).fitTurn(request)!.messages, request.messages);
+  test('default policy reserves room for the answer in a shared limit', () {
+    final policy = InferenceBudgetPolicy();
+    expect(policy.limitMode, InferenceLimitMode.sharedTotalLimit);
+    expect(policy.inputLimitTokens, 4096);
+    expect(policy.outputReserveTokens, 256);
+    expect(policy.safetyMarginTokens, 256);
+    expect(policy.effectiveInputBudgetTokens, 3584);
   });
 
-  test('drops whole old exchanges before touching current results', () {
-    final current = [
-      const InferenceUserMessage('New request'),
+  test('uses heldTokens when plausible, clamped against half the estimate', () {
+    final request = turn([
+      const InferenceUserMessage('Old request'),
       call('list_notes'),
       result('list_notes'),
-    ];
-    final request = turn([
-      InferenceUserMessage('Old request ${'x' * 300}'),
-      call('read_note'),
-      result('read_note'),
-      const InferenceModelMessage(text: 'Old answer'),
-      ...current,
+      const InferenceUserMessage('Follow up'),
     ]);
-    final limit = budget(100000).estimateTurn(turn(current));
-    expect(budget(limit).fitTurn(request)!.messages, current);
-  });
+    final large = budget(100000);
+    final prefaceEstimate = large.estimatePreface(request.preface);
+    final fullEstimate = large.estimateTurn(request);
 
-  test('then shortens older results but keeps whether they worked', () {
-    final request = turn([
-      const InferenceUserMessage('Request'),
-      call('create_todo'),
-      result('create_todo', status: 'failed'),
-      call('list_notes'),
-      result('list_notes'),
-    ]);
-    final limit = budget(100000).estimateTurn(request) - 40;
-    final fitted = budget(limit).fitTurn(request)!.messages;
-
-    final older = (fitted[2] as InferenceToolResultsMessage).results.single;
-    expect(older.name, 'create_todo');
-    expect(older.response['status'], 'failed');
-    expect(older.response, isNot(contains('body')));
-    expect(fitted.first, same(request.messages.first));
-    expect(fitted.last, same(request.messages.last));
-  });
-
-  test('returns null when the request itself cannot fit', () {
-    final request = turn([InferenceUserMessage('word ' * 200)]);
-    expect(budget(50).fitTurn(request), isNull);
+    expect(
+      large.estimateTurn(request, heldTokens: prefaceEstimate + 20),
+      fullEstimate + 20,
+    );
+    expect(
+      large.estimateTurn(request, heldTokens: 1),
+      fullEstimate - prefaceEstimate + prefaceEstimate ~/ 2,
+    );
   });
 }

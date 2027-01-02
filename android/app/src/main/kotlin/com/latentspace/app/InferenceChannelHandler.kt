@@ -234,7 +234,9 @@ class InferenceChannelHandler(
                     )
                 }
             },
-            onEnd = { emit(mapOf("turnId" to turn.id, "done" to true)) }
+            onEnd = {
+                emit(mapOf("turnId" to turn.id, "done" to true, "tokens" to heldTokens(turn.id)))
+            }
         )
     }
 
@@ -291,6 +293,18 @@ class InferenceChannelHandler(
             activeEngine.createConversation(turn.config).also { conversation = it }
         } finally {
             ExperimentalFlags.enableConversationConstrainedDecoding = false
+        }
+    }
+
+    /** Real size of the conversation that [turnId] left open, or null when it was not kept. */
+    private fun heldTokens(turnId: Int): Int? {
+        if (openTurnId != turnId) return null
+        return try {
+            conversation?.getTokenCount()?.also { Log.i(TAG, "event=native.turn.size tokens=$it") }
+        } catch (e: RuntimeException) {
+            // Only an estimate is used then.
+            Log.w(TAG, "Counting tokens failed: ${e.message}")
+            null
         }
     }
 

@@ -7,6 +7,7 @@ import '../runtime/interfaces/inference_turn.dart';
 import 'gateway/action_directory.dart';
 import 'gateway/action_gateway.dart';
 import 'gateway/assistant_instruction.dart';
+import 'result_shortening.dart';
 
 /// What the model reads and writes during one user request, from its first turn.
 ///
@@ -21,7 +22,9 @@ class AgentConversation {
     required this._instruction,
     required this._history,
     required InferenceUserMessage request,
-  }) : _messages = [request];
+    int Function(InferenceTurnRequest request)? estimateTurn,
+  }) : _messages = [request],
+       _estimateTurn = estimateTurn ?? _budget.estimateTurn;
 
   /// Separates what the app adds to a message from what the user wrote.
   static const userMarker = '\n\nUser: ';
@@ -31,6 +34,7 @@ class AgentConversation {
 
   final ActionGateway gateway;
   final InferenceInputBudget _budget;
+  final int Function(InferenceTurnRequest request) _estimateTurn;
 
   /// What the model has read so far. It is kept as it is until a domain is
   /// opened, so the engine continues the conversation without re-reading it.
@@ -100,33 +104,43 @@ class AgentConversation {
       _results = [];
     }
     final isReduced = isLast || gateway.openDomain != null;
-    final request = _budget.fitTurn(
-      InferenceTurnRequest(
-        systemInstruction: isLast
-            ? _lastInstruction
-            : isReduced
-            ? _openInstruction
-            : _instruction,
-        messages: [...isReduced ? _recent(_history) : _history, ..._messages],
-        tools: isLast ? const [] : gateway.declarations,
-      ),
+    final systemInstruction = isLast
+        ? _lastInstruction
+        : isReduced
+        ? _openInstruction
+        : _instruction;
+    final tools = isLast
+        ? const <InferenceToolDeclaration>[]
+        : gateway.declarations;
+    var history = isReduced ? _recent(_history) : _history;
+
+    InferenceTurnRequest build() => InferenceTurnRequest(
+      systemInstruction: systemInstruction,
+      messages: [...history, ..._messages],
+      tools: tools,
     );
-    if (request == null) {
+    int freeTokens() => _budget.budgetTokens - _estimateTurn(build());
+
+    // Drop whole old exchanges first, so results of this request keep room.
+    while (freeTokens() < 0 && history.isNotEmpty) {
+      final nextRequest = history.indexWhere(
+        (message) => message is InferenceUserMessage,
+        1,
+      );
+      history = nextRequest == -1 ? const [] : history.sublist(nextRequest);
+    }
+
+    final shortening = ResultShortening(
+      messages: _messages,
+      freeTokens: freeTokens,
+      isChange: gateway.isChange,
+      onShortened: _shortened.add,
+    );
+    if (!shortening.run()) {
       throw const InferenceFailureException(InferenceFailureKind.contextLimit);
     }
-    _rememberShortened(request);
     _turns++;
-    return request;
-  }
-
-  void _rememberShortened(InferenceTurnRequest request) {
-    final sent = Set<InferenceMessage>.identity()..addAll(request.messages);
-    _shortened.clear();
-    for (final message in _messages) {
-      if (message is InferenceToolResultsMessage && !sent.contains(message)) {
-        _shortened.addAll(message.results.map((result) => result.response));
-      }
-    }
+    return build();
   }
 
   /// Shows what the model is writing now after what it wrote before.

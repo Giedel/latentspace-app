@@ -157,6 +157,12 @@ class ActionGateway {
   /// Null until the model opens a domain.
   ActionDomain? get openDomain => _open?.domain;
 
+  /// Whether the tool named [name] changes data. Unknown tools are treated as
+  /// changes so their results are not shortened away.
+  bool isChange(String name) =>
+      name != ActionDirectory.inspectDomain &&
+      (directory.toolNamed(name)?.behavior.operation.isChange ?? true);
+
   /// Opened functions that find their item from the user's words.
   List<String> get targetTools => [
     for (final tool in _open == null ? const <AgentTool>[] : _tools)

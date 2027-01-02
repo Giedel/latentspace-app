@@ -5,13 +5,13 @@ import 'package:latentspace/core/ai/runtime/budget/inference_token_estimator.dar
 
 void main() {
   group('InferenceBudgetPolicy', () {
-    test('defaults to 4096 input limit, 256 margin, and 3840 estimate', () {
+    test('defaults to 4096 total limit, 256 output reserve, 256 margin', () {
       final policy = InferenceBudgetPolicy();
       expect(policy.inputLimitTokens, 4096);
       expect(policy.safetyMarginTokens, 256);
-      expect(policy.effectiveInputBudgetTokens, 3840);
-      expect(policy.limitMode, InferenceLimitMode.separateInputAndOutput);
-      expect(policy.outputReserveTokens, 0);
+      expect(policy.limitMode, InferenceLimitMode.sharedTotalLimit);
+      expect(policy.outputReserveTokens, 256);
+      expect(policy.effectiveInputBudgetTokens, 3584);
     });
 
     test('does not subtract output reserve for separate limits', () {
@@ -82,6 +82,7 @@ void main() {
           policy: InferenceBudgetPolicy(
             inputLimitTokens: 100,
             safetyMarginTokens: 20,
+            outputReserveTokens: 0,
           ),
           estimator: estimator,
         );

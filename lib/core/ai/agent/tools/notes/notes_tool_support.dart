@@ -11,6 +11,7 @@ abstract final class NotesToolSupport {
   static const int maxResultLimit = 50;
   static const int maxExcerptLength = 200;
   static const int maxReadContentLength = 8000;
+  static const int maxReadPartLength = 3000;
   static const int maxSearchQueryLength = 500;
 
   /// Tool-level cap for content accepted by the write tools.
@@ -90,16 +91,30 @@ abstract final class NotesToolSupport {
   static bool isTruncated(Note note) =>
       readableContent(note).length > maxReadContentLength;
 
-  static Map<String, Object?> detail(Note note) {
+  /// Number of [maxReadPartLength]-character parts needed for [content].
+  static int partCount(String content) =>
+      content.isEmpty ? 1 : (content.length + maxReadPartLength - 1) ~/ maxReadPartLength;
+
+  static Map<String, Object?> detail(Note note, {int part = 1}) {
     final content = readableContent(note);
-    final truncated = content.length > maxReadContentLength;
+    final parts = partCount(content);
+    if (part < 1 || part > parts) {
+      throw ToolValidationException(
+        'part must be between 1 and $parts',
+        arguments: const {'part'},
+      );
+    }
+    final isMultiPart = parts > 1;
+    final start = (part - 1) * maxReadPartLength;
+    final end = isMultiPart && part < parts
+        ? start + maxReadPartLength
+        : content.length;
     return {
       ...summary(note),
-      'content': truncated
-          ? content.substring(0, maxReadContentLength)
-          : content,
-      'content_truncated': truncated,
+      'content': content.substring(start, end),
+      'content_truncated': isMultiPart,
       'content_length': content.length,
+      if (isMultiPart) ...{'part': part, 'parts': parts},
       'untrusted_content_notice': untrustedContentNotice,
     };
   }
