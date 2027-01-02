@@ -545,6 +545,40 @@ recorded calls:
 In 2 of the first 6 the request was to open a page, and the model opened an area to add
 something. The line is true there too, but the intent was the wrong one.
 
+## Evaluation (E-8)
+
+Measured on 2027-01-02 on `feat/agent-evaluation` (on top of E-7 `eb57fa8`) on the `RMX3085`
+device (`EVAL_RUN=1`), compared with the baseline (`d340949`).
+
+| Measurement | Baseline (`d340949`) | After E-1 to E-7 (`EVAL_RUN=1`) |
+|---|---|---|
+| `flutter analyze` | No issues | No issues |
+| `flutter analyze tool/device_evaluation` | Not recorded | No issues |
+| Core tests (`test/core`) | 2258 passed, 0 failed | **2559 passed, 0 failed** (+301) |
+| Task History tests (`test/features/history`) | Not recorded separately | **47 passed, 0 failed** |
+| Device evaluation, right results (of 41) | Run 1: 16/41, Run 2: 19/41 | **19/41** |
+| Multi-step scenarios (of 5) | Not recorded | **1/5** (`steps/error_after_saving` passed) |
+| Unasked changes (device, of 41) | Run 1: 1, Run 2: 0 | **1** (`follow_up/delete_it`) |
+| First words (median / slowest / within 5 s) | 2.2 s / 56.4 s / 29–35 of 41 | **2.7 s / 45.0 s / 39 of 41** |
+| Finished (median / slowest / within 30 s) | 25.6 s / 61.2 s / 24–28 of 41 | **30.2 s / 83.4 s / 20 of 41** |
+| Stopped (one request) | 0.04 s and 0.03 s | **0.06 s** |
+
+**Multi-step scenario results (`EVAL_RUN=1`):**
+- `steps/error_after_saving`: **PASS** (4 turns, 2 calls, 44.1 s, 0 unasked changes — no duplicate created after post-write error).
+- `steps/university_notes`: FAIL (3 turns, 0 calls, 21.4 s).
+- `steps/long_note`: FAIL (2 turns, 0 calls, 35.0 s).
+- `steps/three_areas`: FAIL (4 turns, 1 call, 79.1 s).
+- `steps/five_notes`: FAIL (2 turns, 0 calls, 33.7 s).
+
+**Remaining limits after E-1 to E-7:**
+- Single device run (`EVAL_RUN=1`); a second run is recommended before drawing firm conclusions
+  on stochastic model pass rates.
+- The model itself remains the primary bottleneck: in many failed baseline and multi-step cases
+  it stopped after 1–2 turns without calling the tool needed (0 calls), and total time rose
+  slightly (median 30.2 s vs 25.6 s).
+- Noticeably better responsiveness on first words within 5 s: **39/41** vs 29–35/41 in baseline.
+- `steps/error_after_saving` proves E-4's post-write check works on real hardware with Gemma 4.
+
 ## Experiment: direct access (rejected)
 
 **Decision of the owner, 2027-01-01: not adopted.** The model keeps opening an area first. The
