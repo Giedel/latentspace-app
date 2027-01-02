@@ -247,8 +247,12 @@ class _TaskHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           StatusChip(
-            label: taskStatusLabel(task.status),
-            color: taskStatusColor(AppStatusColors.of(context), task.status),
+            label: historyTaskLabel(task.status, task.goalOutcome),
+            color: historyTaskColor(
+              AppStatusColors.of(context),
+              task.status,
+              task.goalOutcome,
+            ),
           ),
           const SizedBox(height: AppSpacing.xl),
           Wrap(
@@ -337,6 +341,8 @@ class _ToolCallRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final statusColors = AppStatusColors.of(context);
+    final callOutcome = outcomeOf(toolCall.resultJson);
     final completed = toolCall.completedAt;
     final duration = completed != null
         ? '${completed.difference(toolCall.startedAt).inSeconds}s'
@@ -353,19 +359,25 @@ class _ToolCallRow extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.xs,
           children: [
+            if (callOutcome != null)
+              StatusChip(
+                label: executionOutcomeLabel(
+                  callOutcome.outcome,
+                  confirmation: callOutcome.confirmation,
+                ),
+                color: executionOutcomeColor(
+                  statusColors,
+                  callOutcome.outcome,
+                  confirmation: callOutcome.confirmation,
+                ),
+              ),
             StatusChip(
               label: toolRiskLabel(toolCall.riskLevel),
-              color: toolRiskColor(
-                AppStatusColors.of(context),
-                toolCall.riskLevel,
-              ),
+              color: toolRiskColor(statusColors, toolCall.riskLevel),
             ),
             StatusChip(
               label: approvalStateLabel(toolCall.approvalState),
-              color: approvalStateColor(
-                AppStatusColors.of(context),
-                toolCall.approvalState,
-              ),
+              color: approvalStateColor(statusColors, toolCall.approvalState),
             ),
           ],
         ),
