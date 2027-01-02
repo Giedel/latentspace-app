@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/ai/agent/agent_status.dart';
 import '../core/ai/agent/gateway/action_directory.dart';
+import '../core/ai/agent/tools/tool_outcome.dart';
 import '../core/theme/app_status_colors.dart';
 
 /// Shared, presentation-only helpers for agent status values.
@@ -66,6 +67,92 @@ Color taskStatusColor(AppStatusColors colors, String status) {
     AgentTaskStatus.interrupted => colors.warning,
     AgentTaskStatus.failed => colors.danger,
     _ => colors.neutral,
+  };
+}
+
+/// Task History label for [status] and persisted [goalOutcome].
+///
+/// Tasks from before `goal_outcome` existed (`null`) keep their original
+/// [taskStatusLabel] untouched.
+String historyTaskLabel(String status, String? goalOutcome) {
+  if (status != AgentTaskStatus.completed && status != AgentTaskStatus.failed) {
+    return taskStatusLabel(status);
+  }
+  return switch (taskResult(status, goalOutcome)) {
+    TaskResult.done => 'Done',
+    TaskResult.lookedUp => 'Looked up',
+    TaskResult.nothingChanged => 'Nothing changed yet',
+    TaskResult.notFinished => 'Failed',
+    TaskResult.partlyDone => 'Partly done',
+    TaskResult.notDone => 'Not done',
+    TaskResult.unconfirmed => 'Could not be confirmed',
+    null => taskStatusLabel(status),
+  };
+}
+
+/// Task History status color for [status] and persisted [goalOutcome].
+Color historyTaskColor(
+  AppStatusColors colors,
+  String status,
+  String? goalOutcome,
+) {
+  if (status != AgentTaskStatus.completed && status != AgentTaskStatus.failed) {
+    return taskStatusColor(colors, status);
+  }
+  return switch (taskResult(status, goalOutcome)) {
+    TaskResult.done => colors.success,
+    TaskResult.lookedUp || TaskResult.nothingChanged => colors.neutral,
+    TaskResult.partlyDone || TaskResult.unconfirmed => colors.warning,
+    TaskResult.notDone => colors.danger,
+    TaskResult.notFinished || null => taskStatusColor(colors, status),
+  };
+}
+
+/// User-facing label for a persisted call [outcome] and optional [confirmation].
+String executionOutcomeLabel(
+  ExecutionOutcome outcome, {
+  Confirmation? confirmation,
+}) {
+  return switch (outcome) {
+    ExecutionOutcome.succeeded => switch (confirmation) {
+      Confirmation.incomplete => 'Partly done',
+      Confirmation.unconfirmed => 'Unconfirmed',
+      Confirmation.confirmed || null => 'Done',
+    },
+    ExecutionOutcome.invalidArguments => 'Refused',
+    ExecutionOutcome.unclearTarget => 'Unclear item',
+    ExecutionOutcome.unavailable => 'Unavailable',
+    ExecutionOutcome.permissionDenied => 'Permission denied',
+    ExecutionOutcome.notRun => 'Skipped',
+    ExecutionOutcome.alreadyDone => 'Already done',
+    ExecutionOutcome.executionFailed ||
+    ExecutionOutcome.temporaryFailure => 'Failed',
+    ExecutionOutcome.outcomeUnknown => 'Could not be confirmed',
+    ExecutionOutcome.cancelled => 'Cancelled',
+  };
+}
+
+/// Semantic color for a persisted call [outcome] and optional [confirmation].
+Color executionOutcomeColor(
+  AppStatusColors colors,
+  ExecutionOutcome outcome, {
+  Confirmation? confirmation,
+}) {
+  return switch (outcome) {
+    ExecutionOutcome.succeeded => switch (confirmation) {
+      Confirmation.incomplete || Confirmation.unconfirmed => colors.warning,
+      Confirmation.confirmed || null => colors.success,
+    },
+    ExecutionOutcome.executionFailed ||
+    ExecutionOutcome.temporaryFailure ||
+    ExecutionOutcome.permissionDenied => colors.danger,
+    ExecutionOutcome.outcomeUnknown ||
+    ExecutionOutcome.invalidArguments ||
+    ExecutionOutcome.unclearTarget ||
+    ExecutionOutcome.unavailable => colors.warning,
+    ExecutionOutcome.notRun ||
+    ExecutionOutcome.alreadyDone ||
+    ExecutionOutcome.cancelled => colors.neutral,
   };
 }
 

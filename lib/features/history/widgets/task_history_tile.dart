@@ -28,9 +28,10 @@ class TaskHistoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final timestamp = task.completedAt ?? task.createdAt;
-    final statusColor = taskStatusColor(
+    final statusColor = historyTaskColor(
       AppStatusColors.of(context),
       task.status,
+      task.goalOutcome,
     );
 
     return AppSurface(
@@ -77,7 +78,7 @@ class TaskHistoryTile extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     StatusChip(
-                      label: taskStatusLabel(task.status),
+                      label: historyTaskLabel(task.status, task.goalOutcome),
                       color: statusColor,
                     ),
                     Text(
